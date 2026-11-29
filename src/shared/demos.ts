@@ -773,6 +773,11 @@ export const DEMO_CATALOG: DemoCategory[] = [
     title: "Music",
     demos: [
       {
+        file: "demo_music_stockholm85.tsuji",
+        label: "Stockholm85",
+        description: "Swedish Acid Techno meets 1985 electro-funk at 130 BPM with a 22% 16th-note swing in E Dorian: a squelching mono TB-303 wavetable acid line with live LFO filter/wavetable morphing and slides, syncopated slap-sub bass, crisp SLOOP Clavinet stabs, soulful DX Rhodes chords, a C64 SID PWM funk arpeggio, generative Solar Wind granular sweeps, and swinging 909-style drums structured across 32 bars by Sections — press Play.",
+      },
+      {
         file: "demo_music_latent_bloom.tsuji",
         label: "Latent Bloom",
         description: "An evocative cinematic electronica piece composed in F# minor at 90 BPM, marrying pure generative granular synthesis and morphing wavetables: an abyssal stochastic grain cloud with chirp pulses, a tectonic Reese sub-bass with analog drive, a formant vowel pad, crystalline FM bell arpeggios, a high Game Boy melody, and Euclidean downtempo drums pulsing a central 3D core — press Play.",
