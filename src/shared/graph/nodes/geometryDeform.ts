@@ -190,6 +190,10 @@ export const GEOMETRY_TWIST_BEND_TAPER_NODE: NodeDefinition = {
   type: "geometry/twist-bend-taper",
   label: "Twist / Bend / Taper",
   category: "deform",
+  // Depends on its params and inputs only (no clock): the evaluator skips it
+  // while nothing upstream changed, instead of re-deforming — and re-cutting
+  // normals on the tessellated mesh — every frame.
+  pure: true,
   inputs: [
     { id: "geometry", label: "Geometry", type: "geometry", owns: true },
     { id: "matrix", label: "Matrix", type: "matrix" },
@@ -209,6 +213,7 @@ export const GEOMETRY_TWIST_BEND_TAPER_NODE: NodeDefinition = {
     taper: 0,
     axis: "y",
     bendToward: "auto",
+    bendShape: "cylinder",
   },
   paramFields: [
     ...DEFORM_GROUP_FIELDS,
@@ -229,8 +234,15 @@ export const GEOMETRY_TWIST_BEND_TAPER_NODE: NodeDefinition = {
       optionLabels: ["Auto (next axis)", "X", "Y", "Z"],
     },
     {
+      id: "bendShape",
+      label: "Bend Shape",
+      kind: "select",
+      options: ["cylinder", "sphere"],
+      optionLabels: ["Cylinder (one way)", "Sphere (both ways)"],
+    },
+    {
       id: "axesNote",
-      label: "Axes are the ones on screen, whatever way the object is turned. Along: the length the shape is deformed over. Bend Toward: the way it curls — a line of text along X bends toward the viewer with Toward Z.",
+      label: "Axes are the ones on screen, whatever way the object is turned. Along: the length the shape is deformed over. Bend Toward: the way it curls — a line of text along X bends toward the viewer with Toward Z. Sphere wraps the remaining axis too, round a ball of radius length ÷ bend: 360° wraps the text once round its equator.",
       kind: "note",
     },
   ],
@@ -269,6 +281,7 @@ export const GEOMETRY_TWIST_BEND_TAPER_NODE: NodeDefinition = {
     const towardIdx = towardRaw === "x" ? 0 : towardRaw === "y" ? 1 : towardRaw === "z" ? 2 : -1;
     const uIdx = towardIdx >= 0 && towardIdx !== axisIdx ? towardIdx : (axisIdx + 1) % 3;
     const vIdx = 3 - axisIdx - uIdx;
+    const sphere = String(params.bendShape ?? "cylinder").toLowerCase() === "sphere";
 
     // The axes are the ones on screen: the vertices are turned by the
     // object's own rotation before deforming and turned back after. In the
@@ -361,11 +374,27 @@ export const GEOMETRY_TWIST_BEND_TAPER_NODE: NodeDefinition = {
         // 3. Bend: curve along axis, fixed at the pivot's own height rather
         // than the bounding-box minimum — the pivot marks the one point the
         // bend shouldn't move, same as it does for twist/taper above.
+        // The bend's centre sits at u = radius; a vertex's distance r from it
+        // is turned with the arc, so the thickness stays across the curve
+        // instead of sliding along it (a thick slab used to flatten wherever
+        // the arc ran at 90° to where it started).
         if (Math.abs(bendRad) > 1e-4 && diff > 1e-6) {
           const radius = height / bendRad;
           const alpha = (bendRad * (hVal - pivotH)) / height;
-          hVal = pivotH + radius * Math.sin(alpha);
-          uVal += radius * (1.0 - Math.cos(alpha));
+          const r = radius - uVal;
+          if (sphere) {
+            // The other cross axis wraps the same way, by the same radius:
+            // h is longitude, v latitude, the depth stays the distance from
+            // the centre — text laid along h wraps a ball, relief and all.
+            const lat = vVal / radius;
+            const ring = r * Math.cos(lat);
+            hVal = pivotH + ring * Math.sin(alpha);
+            uVal = radius - ring * Math.cos(alpha);
+            vVal = r * Math.sin(lat);
+          } else {
+            hVal = pivotH + r * Math.sin(alpha);
+            uVal = radius - r * Math.cos(alpha);
+          }
         }
 
         if (!Number.isFinite(hVal)) hVal = 0;
@@ -565,6 +594,10 @@ export const GEOMETRY_FACET_EXPLODE_NODE: NodeDefinition = {
   type: "geometry/facet-explode",
   label: "Facet Explode",
   category: "fx",
+  // Depends on its params and inputs only (no clock): the evaluator skips it
+  // while nothing upstream changed, instead of re-deforming — and re-cutting
+  // normals on the tessellated mesh — every frame.
+  pure: true,
   inputs: [
     { id: "geometry", label: "Geometry", type: "geometry", owns: true },
     { id: "matrix", label: "Matrix", type: "matrix" },

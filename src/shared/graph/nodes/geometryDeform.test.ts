@@ -256,14 +256,16 @@ describe("Bend axes", () => {
 
   it("keeps the old direction by default: along X curls toward Y", () => {
     const box = bent(bar(), { axis: "x" }, "bend-text-auto");
-    expect(box.max.y - box.min.y).toBeGreaterThan(1.3);
+    // 0.6 tall, bent 90°: the ends rise ~0.75 and their 0.6 cross-section turns with them.
+    expect(box.max.y - box.min.y).toBeGreaterThan(1.2);
     expect(box.max.z - box.min.z).toBeCloseTo(0.1, 6);
   });
 
   it("reads the axes on screen, not the object's own: a bar turned to lie along Z bends along Z", () => {
     const along = new THREE.Matrix4().makeRotationY(-Math.PI / 2); // the bar's X now points along screen Z
     const box = bent(bar(along), { axis: "z", bendToward: "y" }, "bend-turned");
-    expect(box.max.y - box.min.y).toBeGreaterThan(1.3);
+    // 0.6 tall, bent 90°: the ends rise ~0.75 and their 0.6 cross-section turns with them.
+    expect(box.max.y - box.min.y).toBeGreaterThan(1.2);
   });
 
   it("bends a lying Plane along screen Z when told to curl up", () => {
@@ -306,5 +308,57 @@ describe("Bend wraps without chords", () => {
       }
     }
     expect(worst).toBeLessThan(0.01);
+  });
+});
+
+describe("Bend keeps thickness across the curve", () => {
+  const L = 2 * Math.PI; // bent 360°, so the ring's radius is 1
+  function bent(geometry: THREE.BufferGeometry, extra: Record<string, unknown>, nodeId: string) {
+    const mesh = new THREE.Mesh(geometry);
+    mesh.matrixAutoUpdate = false;
+    return GEOMETRY_TWIST_BEND_TAPER_NODE.evaluate(
+      { geometry: mesh },
+      { ...GEOMETRY_TWIST_BEND_TAPER_NODE.defaultParams, bend: 360, axis: "x", bendToward: "z", ...extra },
+      { ...CTX, nodeId },
+    ).geometry as THREE.Mesh;
+  }
+
+  it("cylinder: a slab 0.4 thick stays 0.4 thick all round the ring, not just where it started", () => {
+    const out = bent(new THREE.BoxGeometry(L, 0.2, 0.4, 32, 1, 1), {}, "bend-thick");
+    const pos = out.geometry.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      // The end caps (back of the ring) and the top and bottom faces span every depth: skip them.
+      if (Math.abs(Math.atan2(pos.getX(i), 1 - pos.getZ(i))) > Math.PI - 0.01) continue;
+      if (Math.abs(Math.abs(pos.getY(i)) - 0.1) < 1e-4) continue;
+      const d = Math.hypot(pos.getX(i), pos.getZ(i) - 1);
+      // Front and back faces sit at radius 1 ∓ 0.2, wherever they are on the ring.
+      expect(Math.min(Math.abs(d - 0.8), Math.abs(d - 1.2))).toBeLessThan(1e-3);
+    }
+  });
+
+  it("sphere: a flat strip lands on a ball of radius length ÷ bend", () => {
+    const out = bent(new THREE.PlaneGeometry(L, 1, 8, 4), { bendShape: "sphere" }, "bend-sphere");
+    const pos = out.geometry.attributes.position as THREE.BufferAttribute;
+    let worst = 0;
+    let maxY = 0;
+    for (let i = 0; i < pos.count; i++) {
+      worst = Math.max(worst, Math.abs(Math.hypot(pos.getX(i), pos.getY(i), pos.getZ(i) - 1) - 1));
+      maxY = Math.max(maxY, Math.abs(pos.getY(i)));
+    }
+    expect(worst).toBeLessThan(1e-4);
+    // Its 1-high band, wrapped round the ball, rises to sin(0.5) — not 0.5 as on a cylinder.
+    expect(maxY).toBeCloseTo(Math.sin(0.5), 3);
+  });
+
+  it("sphere: depth stays radial, so lettering keeps its relief", () => {
+    const out = bent(new THREE.BoxGeometry(L, 1, 0.4, 16, 4, 1), { bendShape: "sphere" }, "bend-sphere-thick");
+    const pos = out.geometry.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      // Skip the end caps and the top and bottom faces: they span every depth.
+      if (Math.abs(Math.atan2(pos.getX(i), 1 - pos.getZ(i))) > Math.PI - 0.01) continue;
+      if (Math.abs(Math.abs(pos.getY(i)) - Math.abs(Math.sin(0.5)) * Math.hypot(pos.getX(i), pos.getY(i), pos.getZ(i) - 1)) < 1e-3) continue;
+      const d = Math.hypot(pos.getX(i), pos.getY(i), pos.getZ(i) - 1);
+      expect(Math.min(Math.abs(d - 0.8), Math.abs(d - 1.2))).toBeLessThan(1e-3);
+    }
   });
 });
