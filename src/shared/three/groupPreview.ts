@@ -4,6 +4,7 @@ import { resolveDefinition } from "../graph/groups";
 import { evaluateGroup } from "../graph/mesh/groupExpr";
 import { ATTR_DOMAINS, domainSize, listGroups, type AttrDomain } from "../graph/mesh/polyAttributes";
 import { readPolyMesh } from "../graph/mesh/polyIO";
+import { findFirstMesh } from "../graph/meshRequired";
 import { worldMatrixOf } from "../graph/objectPosition";
 import type { PolyMesh } from "../graph/quadMesh";
 import type { Graph, NodeDefinition, NodeInstance, NodeRegistry, ParamFieldDef } from "../graph/types";
@@ -116,6 +117,19 @@ function polyOf(value: unknown): { mesh: PolyMesh; matrix: THREE.Matrix4 } | nul
   return read ? { mesh: read.mesh, matrix: worldMatrixOf(read.srcMesh) } : null;
 }
 
+/**
+ * Whether the object's mesh can carry named groups at all: a modelling mesh
+ * of its own, or a note of the one it was made from. A plain buffer (a Text,
+ * or a deformer's re-cut output) has none, and turning it into a PolyMesh
+ * just to list nothing welded every vertex — 250 ms on a bent line of text,
+ * on every edit of the Bend, since each one rewrites the positions.
+ */
+function mayHaveGroups(value: unknown): boolean {
+  if (!(value instanceof THREE.Object3D)) return false;
+  const data = findFirstMesh(value)?.geometry?.userData;
+  return Boolean(data?.quadMesh || data?.polyAttributeSource);
+}
+
 const isDomain = (v: unknown): v is AttrDomain => typeof v === "string" && (ATTR_DOMAINS as readonly string[]).includes(v);
 
 /** The domain a group expression is read on: the field's own, the node's Domain param, else where its names live. */
@@ -168,10 +182,18 @@ export function computeGroupPreview(input: PreviewInput): GroupPreview {
       verb = "Writes";
     } else if (fields.length > 0) {
       const field = fields.find((f) => f.id === "group") ?? fields[0];
-      target = polyOf(inputGeometry(graph, results, node.id));
+      const source = inputGeometry(graph, results, node.id);
       expression = String(node.params[field.id] ?? "").trim();
-      if (target) domain = domainFor(field, node, target.mesh, expression);
       verb = "Works on";
+      if (expression === "" || expression === "*") {
+        // Everything: only the count would need the PolyMesh, and on a plain
+        // buffer that changes every frame (an animated Text) building one
+        // just to print a number cost a weld of every vertex per frame.
+        if (!mayHaveGroups(source)) {
+          if (source instanceof THREE.Object3D) out.badge = { text: `${verb}: everything`, error: false };
+        } else target = polyOf(source);
+      } else target = polyOf(source);
+      if (target) domain = domainFor(field, node, target.mesh, expression);
     }
 
     if (target) {
@@ -202,7 +224,9 @@ export function computeGroupPreview(input: PreviewInput): GroupPreview {
     }
 
     // Groups on the node's result (its input when it has none of its own), for the menu.
-    const own = polyOf(results.get(node.id)?.geometry) ?? polyOf(inputGeometry(graph, results, node.id));
+    const result = results.get(node.id)?.geometry;
+    const source = inputGeometry(graph, results, node.id);
+    const own = mayHaveGroups(result) ? polyOf(result) : mayHaveGroups(source) ? polyOf(source) : null;
     if (own) {
       const groups = listGroups(own.mesh);
       out.available = groups.map((g) => {

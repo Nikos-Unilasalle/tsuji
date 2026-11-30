@@ -98,3 +98,27 @@ describe("group overlay", () => {
     expect(overlay.group.children).toHaveLength(0);
   });
 });
+
+describe("group preview on plain meshes", () => {
+  function bent(source: NodeInstance) {
+    const graph = {
+      nodes: [source, node("bend", "geometry/twist-bend-taper", { bend: 90, axis: "x" })],
+      connections: [wire(source.id, "bend")],
+      keyframes: {},
+      markers: [],
+      exposedParams: [],
+    } as unknown as Graph;
+    const results = evaluateGraph(graph, DEFAULT_REGISTRY, { time: 0, step: 0, nodeId: "", registry: DEFAULT_REGISTRY });
+    return computeGroupPreview({ ...base, graph, results, selectedNodeId: "bend" });
+  }
+
+  it("does not weld a Text (no groups possible) just to count its points", () => {
+    const p = bent(node("txt", "object/text", { text: "tsuji" }));
+    expect(p.badge?.text).toBe("Works on: everything");
+    expect(p.available).toEqual([]);
+  });
+
+  it("still counts a modelling mesh", () => {
+    expect(bent(node("box", "object/box")).badge?.text).toMatch(/^Works on: everything · \d+ /);
+  });
+});
