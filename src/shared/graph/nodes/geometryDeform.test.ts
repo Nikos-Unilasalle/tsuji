@@ -362,3 +362,26 @@ describe("Bend keeps thickness across the curve", () => {
     }
   });
 });
+
+describe("Twist/Bend/Taper skips work when nothing changed", () => {
+  it("leaves the output untouched while its inputs are the same, and redoes it when they move", () => {
+    const source = new THREE.Mesh(new THREE.BoxGeometry(4, 0.6, 0.1, 40, 1, 1));
+    source.matrixAutoUpdate = false;
+    const params = { ...GEOMETRY_TWIST_BEND_TAPER_NODE.defaultParams, bend: 90, axis: "x" };
+    const ctx = { ...CTX, nodeId: "bend-skip" };
+    const run = (p: Record<string, unknown>) =>
+      (GEOMETRY_TWIST_BEND_TAPER_NODE.evaluate({ geometry: source }, p, ctx).geometry as THREE.Mesh).geometry.attributes
+        .position as THREE.BufferAttribute;
+
+    const first = run(params);
+    const version = first.version;
+    // A non-pure node upstream (Text) re-runs it every frame: no new upload.
+    expect(run(params).version).toBe(version);
+    // An upstream deformer rewriting the source in place bumps its version.
+    (source.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+    expect(run(params).version).toBeGreaterThan(version);
+    const after = run(params).version;
+    // So does a setting.
+    expect(run({ ...params, bend: 45 }).version).toBeGreaterThan(after);
+  });
+});

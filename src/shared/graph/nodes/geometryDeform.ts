@@ -20,6 +20,40 @@ interface DeformState {
   targets?: DeformTarget[];
   /** What the cached targets were built from — see reuseDeformTargets. */
   signature?: string;
+  /** Everything the last deformation read — see inputsKey. */
+  inputKey?: string;
+}
+
+/**
+ * What a deformation depends on, as one string: the settings, plus each source
+ * mesh's geometry and its position buffer's version — which an upstream node
+ * that rewrites positions in place bumps by setting needsUpdate.
+ *
+ * Pure only goes so far: a Text upstream isn't pure, runs every frame, and so
+ * does everything after it. Without this, Twist re-deformed (and re-uploaded
+ * to the GPU) a 100k-vertex tessellated text every single frame although
+ * nothing had moved.
+ */
+function inputsKey(settings: unknown[], meshes: THREE.Mesh[]): string {
+  let key = settings.join(";");
+  for (const mesh of meshes) {
+    const position = mesh.geometry.attributes.position as THREE.BufferAttribute | undefined;
+    key += `|${mesh.geometry.uuid}:${position?.count ?? 0}:${position?.version ?? -1}`;
+  }
+  return key;
+}
+
+/** The previous result, when nothing it was made from has changed since. */
+function unchangedResult(
+  state: DeformState,
+  key: string,
+  objMatrix: THREE.Matrix4,
+  nodeId: string,
+  raw: THREE.Object3D,
+): Record<string, unknown> | null {
+  if (state.inputKey !== key || !state.object || !state.targets) return null;
+  applyResultTransform(state.object, objMatrix, nodeId, raw);
+  return { geometry: state.object, matrix: state.object.matrix };
 }
 
 /**
@@ -304,6 +338,18 @@ export const GEOMETRY_TWIST_BEND_TAPER_NODE: NodeDefinition = {
     const pivotV = pivot.getComponent(vIdx);
     const pivotH = pivot.getComponent(axisIdx);
 
+    let state = twistCache.get(ctx.nodeId);
+    if (!state) {
+      state = {};
+      twistCache.set(ctx.nodeId, state);
+    }
+    const key = inputsKey(
+      [twistDeg, bendDeg, taperVal, axisIdx, uIdx, sphere, params.group ?? "", params.weightAttribute ?? "", toScreen.toArray().join(","), pivot.toArray().join(",")],
+      meshes,
+    );
+    const unchanged = unchangedResult(state, key, objMatrix, ctx.nodeId, raw);
+    if (unchanged) return unchanged;
+
     // Determine overall bounds along chosen axis
     let minAxis = Infinity;
     let maxAxis = -Infinity;
@@ -323,12 +369,6 @@ export const GEOMETRY_TWIST_BEND_TAPER_NODE: NodeDefinition = {
     }
     const diff = maxAxis - minAxis;
     const height = Math.max(1e-4, diff);
-
-    let state = twistCache.get(ctx.nodeId);
-    if (!state) {
-      state = {};
-      twistCache.set(ctx.nodeId, state);
-    }
     // A bend or twist moves each vertex on its own, and a triangle in between
     // stays flat: a letter's long straight strokes (one triangle can span a
     // third of a word) cut across the curve as chords, and text wrapped right
@@ -420,6 +460,7 @@ export const GEOMETRY_TWIST_BEND_TAPER_NODE: NodeDefinition = {
     }
     const resultObject = deformedObject(state, targets, raw);
     applyResultTransform(resultObject, objMatrix, ctx.nodeId, raw);
+    state.inputKey = key;
 
     return {
       geometry: resultObject,
@@ -646,6 +687,9 @@ export const GEOMETRY_FACET_EXPLODE_NODE: NodeDefinition = {
       state = {};
       explodeCache.set(ctx.nodeId, state);
     }
+    const key = inputsKey([dist, randFactor, scale], meshes);
+    const unchanged = unchangedResult(state, key, objMatrix, ctx.nodeId, raw);
+    if (unchanged) return unchanged;
     // Non-indexed: every face has to move away from its neighbours, which
     // means no vertex may be shared with one.
     const targets = reuseDeformTargets(state, meshes, true);
@@ -699,6 +743,7 @@ export const GEOMETRY_FACET_EXPLODE_NODE: NodeDefinition = {
     for (const target of targets) deformMesh(target);
     const resultObject = deformedObject(state, targets, raw);
     applyResultTransform(resultObject, objMatrix, ctx.nodeId, raw);
+    state.inputKey = key;
 
     return {
       geometry: resultObject,
