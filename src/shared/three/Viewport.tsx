@@ -3805,9 +3805,21 @@ export function Viewport({
         ? findEditMeshNode(graphRef.current, selectedNodeIdRef.current, true)
         : null;
 
+      // A press on a gizmo handle belongs to the gizmo, modifiers included:
+      // Shift there scales all three axes (gizmoScale.ts) and Cmd/Ctrl snaps
+      // the scale — neither may start a marquee or the brush instead.
+      // TransformControls keeps `axis` on the handle under the pointer from
+      // its own hover tracking.
+      const onGizmoHandle = Boolean(
+        transformControls?.enabled &&
+        transformControls.object &&
+        transformControls.axis !== null &&
+        transformControls.getHelper().visible,
+      );
+
       // Alt(+Cmd/Ctrl)+click is a loop/ring select, handled on release like
       // any click — it must not start the brush or a marquee here.
-      if (editMeshNodeOnDown && e.button === 0 && !e.altKey) {
+      if (editMeshNodeOnDown && e.button === 0 && !e.altKey && !onGizmoHandle) {
         if (e.metaKey || e.ctrlKey) {
           // Brush selection start: Cmd/Ctrl+drag. Replaces the selection
           // unless Shift is held too; every later stroke sample adds.
