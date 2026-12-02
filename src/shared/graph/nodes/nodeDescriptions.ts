@@ -148,6 +148,8 @@ export const NODE_DESCRIPTIONS: Record<string, string> = {
   "volume/offset": "Grows or shrinks a volume's surface by a distance.",
   "volume/points-to-sdf": "Turns points into a volume of spheres, to mesh them as one blobby shape.",
   "volume/sdf-to-mesh": "Turns a volume back into a mesh.",
+  "volume/sdf-shape": "An exact primitive (sphere, box, capsule, torus…) for sculpting with smooth booleans — wire it into SDF CSG.",
+  "volume/sdf-csg": "Unites, subtracts or intersects SDF shapes with a smooth blend, colours melting together — stays exact and editable at any resolution.",
   "volume/smooth": "Smooths a volume, rounding its edges and small details.",
   "volume/voxel-remesh": "Rebuilds the mesh as an even, watertight surface — fixes overlaps and holes, merges parts.",
 

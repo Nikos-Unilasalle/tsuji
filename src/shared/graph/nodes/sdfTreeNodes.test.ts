@@ -1,0 +1,128 @@
+import * as THREE from "three";
+import { describe, expect, it } from "vitest";
+import type { EvalContext, NodeDefinition } from "../types";
+import { createQuadBox } from "../quadMesh";
+import { polyMeshToGeometry } from "../mesh/polyIO";
+import { sampleSdf } from "../mesh/sdfGrid";
+import { compileSdfTree, sdfEvaluator } from "../mesh/sdfTree";
+import { readSdfTree, SDF_CSG_NODE, SDF_SHAPE_NODE, sdfTreeNodeStatus } from "./sdfTreeNodes";
+import { readSdfGrid, SDF_OFFSET_NODE } from "./volumeNodes";
+
+let n = 0;
+const ctx = (): EvalContext => ({ time: 0, step: 0, nodeId: `sdft-${n++}` });
+
+function run(def: NodeDefinition, inputs: Record<string, unknown>, params: Record<string, unknown> = {}, c = ctx()) {
+  return def.evaluate(inputs, { ...(def.defaultParams as Record<string, unknown>), ...params }, c);
+}
+
+const at = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+
+describe("SDF Shape", () => {
+  it("emits a mesh carrying its tree, with no NaN and a status", () => {
+    const c = ctx();
+    const out = run(SDF_SHAPE_NODE, {}, {}, c);
+    const obj = out.geometry as THREE.Mesh;
+    const tree = readSdfTree(obj)!;
+    expect(tree.kind).toBe("shape");
+    expect(obj.geometry.getAttribute("position").count).toBeGreaterThan(100);
+    expect(obj.geometry.getAttribute("color")).toBeTruthy();
+    expect(out.matrix).toBeInstanceOf(THREE.Matrix4);
+    expect(sdfTreeNodeStatus(c.nodeId)?.some((l) => l.text.includes("1 shape"))).toBe(true);
+  });
+
+  it("keeps the same object and geometry on an unchanged rebuild", () => {
+    const c = ctx();
+    const first = run(SDF_SHAPE_NODE, {}, { shape: "box" }, c).geometry as THREE.Mesh;
+    const geometry = first.geometry;
+    const second = run(SDF_SHAPE_NODE, {}, { shape: "box" }, c).geometry as THREE.Mesh;
+    expect(second).toBe(first);
+    expect(second.geometry).toBe(geometry);
+    expect(readSdfTree(second)).toBe(readSdfTree(first));
+  });
+
+  it("moving it changes the pose, not the mesh", () => {
+    const c = ctx();
+    const first = run(SDF_SHAPE_NODE, {}, { location: at(0, 0, 0) }, c).geometry as THREE.Mesh;
+    const geometry = first.geometry;
+    const moved = run(SDF_SHAPE_NODE, {}, { location: at(2, 0, 0) }, c).geometry as THREE.Mesh;
+    expect(moved.geometry).toBe(geometry);
+    expect(moved.matrix.elements[12]).toBeCloseTo(2);
+  });
+
+  it("paint off carries no colour", () => {
+    const tree = readSdfTree(run(SDF_SHAPE_NODE, {}, { paint: false }).geometry)!;
+    expect(tree.kind === "shape" && tree.color).toBeNull();
+  });
+
+  it("every shape meshes", () => {
+    for (const shape of ["sphere", "box", "cylinder", "capsule", "torus", "cone", "ellipsoid"]) {
+      const obj = run(SDF_SHAPE_NODE, {}, { shape, resolution: 24 }).geometry as THREE.Mesh;
+      expect(obj.geometry.getAttribute("position").count, shape).toBeGreaterThan(20);
+    }
+  });
+});
+
+describe("SDF CSG", () => {
+  it("unites two placed shapes in A's frame", () => {
+    const a = run(SDF_SHAPE_NODE, {}, { radius: 0.5, location: at(-1, 0, 0) }).geometry;
+    const b = run(SDF_SHAPE_NODE, {}, { radius: 0.5, location: at(1, 0, 0) }).geometry;
+    const out = run(SDF_CSG_NODE, { geometry: a, b }, { blend: 0 });
+    const obj = out.geometry as THREE.Mesh;
+    const tree = readSdfTree(obj)!;
+    expect(tree.kind).toBe("op");
+    // The output has A's pose; B sits 2 units to its right in that frame.
+    expect(obj.matrix.elements[12]).toBeCloseTo(-1);
+    const d = sdfEvaluator(compileSdfTree(tree));
+    expect(d(0, 0, 0)).toBeCloseTo(-0.5, 5);
+    expect(d(2, 0, 0)).toBeCloseTo(-0.5, 5);
+    expect(d(1, 0, 0)).toBeCloseTo(0.5, 5);
+  });
+
+  it("subtracts with a smooth blend", () => {
+    const a = run(SDF_SHAPE_NODE, {}, { shape: "box", size: at(1, 1, 1), round: 0 }).geometry;
+    const b = run(SDF_SHAPE_NODE, {}, { radius: 0.4, location: at(0.5, 0.5, 0.5) }).geometry;
+    const tree = readSdfTree(run(SDF_CSG_NODE, { geometry: a, b }, { operation: "subtract", blend: 0.1 }).geometry)!;
+    const d = sdfEvaluator(compileSdfTree(tree));
+    expect(d(0.45, 0.45, 0.45)).toBeGreaterThan(0);
+    expect(d(-0.3, -0.3, -0.3)).toBeLessThan(0);
+  });
+
+  it("folds C and D in and keeps identity when nothing changed", () => {
+    const c = ctx();
+    const shapes = [-1.5, -0.5, 0.5, 1.5].map((x) => run(SDF_SHAPE_NODE, {}, { radius: 0.3, location: at(x, 0, 0) }).geometry);
+    const inputs = { geometry: shapes[0], b: shapes[1], c: shapes[2], d: shapes[3] };
+    const first = run(SDF_CSG_NODE, inputs, {}, c).geometry as THREE.Mesh;
+    const tree = readSdfTree(first)!;
+    expect(tree.kind === "op" && tree.children.length).toBe(4);
+    const geometry = first.geometry;
+    const again = run(SDF_CSG_NODE, inputs, {}, c).geometry as THREE.Mesh;
+    expect(again).toBe(first);
+    expect(again.geometry).toBe(geometry);
+    expect(readSdfTree(again)).toBe(tree);
+  });
+
+  it("passes a plain mesh A through untouched, with a warning", () => {
+    const c = ctx();
+    const plain = new THREE.Mesh(polyMeshToGeometry(createQuadBox(1, 1, 1)), new THREE.MeshStandardMaterial());
+    const out = run(SDF_CSG_NODE, { geometry: plain }, {}, c);
+    expect(out.geometry).toBe(plain);
+    expect(sdfTreeNodeStatus(c.nodeId)?.[0].warn).toBe(true);
+  });
+
+  it("with nothing wired returns no geometry", () => {
+    const out = run(SDF_CSG_NODE, {});
+    expect(out.geometry).toBeNull();
+  });
+});
+
+describe("SDF trees in the grid-based Volume nodes", () => {
+  it("SDF Shape → SDF Offset samples the tree exactly", () => {
+    const shape = run(SDF_SHAPE_NODE, {}, { radius: 0.5 }).geometry;
+    const out = run(SDF_OFFSET_NODE, { geometry: shape }, { distance: 0.1, resolution: 32 });
+    const grid = readSdfGrid(out.geometry)!;
+    expect(grid).toBeTruthy();
+    // Away from the centre, where trilinear reads the distance cone's tip shallow.
+    expect(Math.abs(sampleSdf(grid, 0.3, 0, 0) + 0.3)).toBeLessThan(0.01);
+    expect(Math.abs(sampleSdf(grid, 0, 0.6, 0))).toBeLessThan(0.01);
+  });
+});

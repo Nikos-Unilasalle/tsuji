@@ -23,6 +23,7 @@ import {
   type Vec3,
 } from "../mesh/sdfGrid";
 import { createModifierMesh, emitModifiedMesh, primitiveOutputs } from "./object";
+import { rasterizedSdfTree, readSdfTree } from "./sdfTreeNodes";
 import { valueSignature } from "./polyModifier";
 
 /*
@@ -43,7 +44,8 @@ import { valueSignature } from "./polyModifier";
  *
  * Every SDF input also accepts a plain mesh: it is converted on the fly (the
  * node's Resolution, or 48 cells), so "Mesh → SDF Smooth" works without an
- * explicit Mesh to SDF in between.
+ * explicit Mesh to SDF in between. An analytic tree (SDF Shape / SDF CSG,
+ * sdfTreeNodes.ts) is sampled exactly onto the same kind of grid.
  *
  * Cost: all kernels are dense over the grid, capped at 128³ samples (the
  * voxel grows past that and the node says so). Results are memoised on the
@@ -79,6 +81,8 @@ interface VolumeInput {
   /** Its SDF: carried, or converted from the mesh. */
   grid: SdfGrid | null;
   converted: boolean;
+  /** The grid was sampled from an analytic tree (exact), not derived from a mesh. */
+  fromTree: boolean;
   world: THREE.Matrix4;
 }
 
@@ -89,11 +93,16 @@ function readVolumeInput(value: unknown, resolution: number, needGrid: boolean):
   const carried = readSdfGrid(value);
   let grid = carried;
   let converted = false;
+  let fromTree = false;
   if (!grid && needGrid) {
-    grid = convertedSdf(read.mesh, resolution);
+    // An analytic tree (SDF Shape / SDF CSG) is sampled exactly rather than
+    // re-derived from its preview mesh.
+    const tree = readSdfTree(value);
+    grid = tree ? rasterizedSdfTree(tree, resolution) : convertedSdf(read.mesh, resolution);
     converted = Boolean(grid);
+    fromTree = Boolean(tree && grid);
   }
-  return { inputObj: value, srcMesh: read.srcMesh, poly: read.mesh, grid, converted, world: worldMatrixOf(read.srcMesh) };
+  return { inputObj: value, srcMesh: read.srcMesh, poly: read.mesh, grid, converted, fromTree, world: worldMatrixOf(read.srcMesh) };
 }
 
 function objectSignature(value: unknown): string {
@@ -271,7 +280,7 @@ function defineVolumeNode(spec: VolumeSpec): NodeDefinition {
 
       const lines: { text: string; warn: boolean }[] = [];
       const note = (text: string, warn = false) => lines.push({ text, warn });
-      if (primary?.converted) note(`Input is a plain mesh: converted at ${resolution} cells`);
+      if (primary?.converted) note(primary.fromTree ? `Input is an SDF tree: sampled at ${resolution} cells` : `Input is a plain mesh: converted at ${resolution} cells`);
       const run: VolumeRun = {
         inputs,
         params,

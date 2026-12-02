@@ -1,0 +1,218 @@
+# Plan — modélisation SDF analytique non destructive
+
+Statut : proposition, à valider (décisions ouvertes en §6).
+Références : MagicaCSG (ephtracy) pour l'usage — pile de primitives, blend
+lisse, couleur par primitive, rendu raymarché, export mesh ; Inigo Quilez
+(« distance functions », « smooth minimum ») pour les formules.
+
+---
+
+## 0. Constat
+
+Tsuji a déjà les deux moitiés d'un modeleur SDF, mais elles ne se parlent pas.
+
+| Brique | Où | Ce qu'elle apporte | Ce qui manque |
+|---|---|---|---|
+| Pile SDF sur grille (phase 8) | `nodes/volumeNodes.ts`, `mesh/sdfGrid.ts` | mesh-to-sdf, points-to-sdf, combine lisse, offset, smooth, noise, sdf-to-mesh, voxel-remesh ; transport dans `geometry` via `userData.sdfGrid` | Grille dense plafonnée à 128³, thread principal, arêtes vives arrondies à ~1 voxel, pas de rendu exact |
+| Raymarch GPU des metaballs | `nodes/metaballsRaymarch.ts` | Patch du matériau three (PBR, `gl_FragDepth`, ombres reçues, depth/distance materials pour les ombres portées), boîte englobante, éléments en texture float | Le champ est une somme de bosses (blobs), pas une distance signée ; codé en dur dans `RAYMARCH_GLSL` |
+| Surface Nets hors thread | `offthread/surfaceNets.ts`, `wasm/kernels/src/surface_nets.rs` | Maillage par briques, normales analytiques, couleurs par élément, JS ≡ Rust testé bit à bit | Ne sait évaluer que le champ des blobs |
+| Ops de déformation | `nodes/` deform (Twist/Bend/Taper) | Vocabulaire et paramètres connus des utilisateurs | Opèrent sur des sommets, pas sur un domaine |
+
+**Le chaînon manquant : un arbre SDF analytique** — des primitives exactes
+combinées par des opérateurs booléens lisses, évaluable en tout point sans
+grille, à la fois sur GPU (aperçu) et sur CPU (maillage, export).
+
+**Objectif :** sculpter par primitives et blends, tout reste éditable ;
+aperçu raymarché exact à 60 fps pendant qu'on déplace une primitive ; mesh
+propre en sortie, branchable sur tout le reste du graphe.
+
+---
+
+## 1. Décisions d'architecture (à valider)
+
+### D1 — Une valeur `SdfTree`, transportée dans `geometry`
+Même choix que la phase 8 pour `sdfGrid` : pas de nouveau socket. La sortie
+est un `THREE.Mesh` dont la géométrie est l'iso-surface (aperçu, ou mesh
+réel quand le worker a fini) et dont `userData.sdfTree` porte l'arbre.
+
+```ts
+type SdfTree = SdfShape | SdfOp | SdfDomain;
+
+interface SdfShape {
+  kind: "shape";
+  shape: "sphere" | "box" | "cylinder" | "capsule" | "torus" | "cone" | "ellipsoid" | "plane";
+  size: Vec3;          // sens selon la forme (rayon, demi-taille, hauteur…)
+  round: number;       // arrondi des arêtes (box, cylinder, cone)
+  matrix: number[];    // 16, local → monde de la primitive (inverse calculée une fois)
+  color: Vec3 | null;  // null = ne colore pas (utile pour les soustractions)
+}
+
+interface SdfOp {
+  kind: "op";
+  op: "union" | "subtract" | "intersect";
+  blend: number;       // rayon de smooth-min, 0 = booléen dur
+  children: SdfTree[]; // n-aire, appliqué de gauche à droite (sémantique « pile »)
+}
+
+interface SdfDomain {
+  kind: "domain";
+  domain: "mirror" | "repeat" | "twist" | "bend" | "shell" | "displace";
+  params: number[];
+  matrix: number[];    // repère de l'opération
+  child: SdfTree;
+}
+```
+
+- Immuable une fois émis, comme `sdfGrid` : les caches aval se fondent sur l'identité et la signature.
+- **Deux signatures** : `topologyKey` (forme de l'arbre : types, ops, domaines, ordre) et `paramKey` (toutes les valeurs). La première pilote la recompilation GLSL, la seconde le remaillage.
+- Hash incrémental, pas de `JSON.stringify` (cf. transverse du plan paramétrique).
+
+### D2 — Un seul évaluateur, trois cibles
+L'arbre est compilé une fois en **liste d'instructions** (bytecode à pile,
+`Float32Array`) : `PUSH_SHAPE i`, `OP union k`, `DOMAIN twist`… Cette forme
+plate sert de source commune à :
+
+1. **GLSL** : générateur de code qui déroule la liste en une fonction `float sdTree(vec3 p, out vec3 col)`. Les *valeurs* (matrices, tailles, blends, couleurs) sont lues dans une texture float indexée par instruction. Recompilation seulement si `topologyKey` change ; déplacer une primitive = mise à jour de texture.
+2. **JS** : interpréteur du bytecode (`offthread/sdfTree.ts`), utilisé par le worker et en headless/export.
+3. **Rust/WASM** : même interpréteur, testé contre le JS comme Surface Nets aujourd'hui.
+
+Pas d'évaluation de l'arbre objet en profondeur : le bytecode est ce qui
+traverse `postMessage` (typed arrays transférables).
+
+### D3 — Couleur blendée avec la distance
+Chaque op lisse calcule aussi le facteur de mélange `h` du smooth-min
+polynomial et mélange les couleurs des deux branches avec. Une primitive
+`color: null` laisse la couleur de l'autre branche intacte (soustraction qui
+« creuse » sans teinter). Sortie : couleurs de vertex sur le mesh, `blobColor`
+équivalent dans le shader.
+
+### D4 — Le raymarch réutilise le patch des metaballs
+On extrait de `metaballsRaymarch.ts` la mécanique générique (bind/unbind sur
+le matériau existant, varyings recalculés au point d'impact, `gl_FragDepth`,
+depth/distance materials) dans un module `three/raymarchMaterial.ts`
+paramétré par :
+
+- le GLSL du champ (`float field(vec3 p)`, `vec3 fieldColor(vec3 p)`) ;
+- la méthode d'avance : *sphere tracing* (pas = distance, sûr car Lipschitz ≤ 1) pour les SDF, *pas fixe + bissection* pour les blobs actuels ;
+- la boîte englobante et la clé de programme.
+
+Les metaballs deviennent un client de ce module ; leur comportement ne
+change pas (`metaballsRaymarch.test.ts` comme filet).
+
+### D5 — Maillage hors thread, élagué par Lipschitz
+Nouveau job `sdfTree` dans `offthread/kernels.ts` :
+`{ bytecode, values, bounds, voxel } → MeshBuffers`.
+
+- Grille en briques (comme `surfaceNets.ts`). Pour chaque brique, on évalue
+  la distance au centre : si `|d| > demi-diagonale`, la brique est
+  entièrement dedans ou dehors et n'est jamais échantillonnée.
+  → coût proportionnel à la *surface*, pas au volume : 256³ et 512³ deviennent raisonnables.
+- Normales = gradient central du champ, couleurs = `fieldColor` au sommet.
+- Réutilise `requestJob` : l'aperçu raymarché est immédiat, le mesh arrive
+  quand il arrive. En mode « raymarch » sans sortie branchée, aucun job
+  ne tourne (même règle que `wantsRaymarch` des metaballs).
+
+### D6 — Ponts avec la pile phase 8
+- `readVolumeInput` sait lire un `sdfTree` : il le **rasterise** en `SdfGrid`
+  à la résolution du node (via `resampleGrid` + l'interpréteur JS). Offset,
+  Smooth, Noise, Combine avec un mesh importé acceptent donc un arbre sans
+  changement.
+- Dans l'autre sens (plus tard, §4 phase 5) : une feuille `grid` dans l'arbre,
+  échantillonnée en texture 3D sur GPU et en trilinéaire sur CPU. Permet de
+  blender un mesh importé avec des primitives analytiques.
+
+---
+
+## 2. Nodes
+
+Catégorie `volume` (`Volumes (SDF)`), à côté des nodes grille.
+
+| Node | Rôle | Entrées / paramètres principaux |
+|---|---|---|
+| `volume/sdf-shape` | Une primitive | Forme, taille, arrondi, couleur, transform (gizmo standard) |
+| `volume/sdf-combine` | A ∘ B (… N) | Op (union / subtract / intersect), Blend, entrées multiples |
+| `volume/sdf-stack` | Pile de calques à la MagicaCSG, dans un seul node | Liste ordonnée : forme, op, blend, couleur, transform par calque ; calque actif édité au gizmo |
+| `volume/sdf-mirror` | Symétrie de domaine | Plan (axe + offset), lisse |
+| `volume/sdf-repeat` | Répétition de domaine | Pas, nombre (fini / infini borné), axe(s) |
+| `volume/sdf-twist`, `volume/sdf-bend` | Déformation de domaine | Mêmes noms et paramètres que les deform maillage |
+| `volume/sdf-shell` | Coque (onion) | Épaisseur |
+| `volume/sdf-display` *(ou param commun)* | Choix d'affichage | `raymarch` / `mesh`, résolution, voxel, relax |
+
+Tous les nodes acceptent un arbre en entrée `geometry` et en ressortent un.
+`volume/sdf-to-mesh` existant gagne un chemin arbre → job `sdfTree`.
+
+**`sdf-stack` vs chaîne de nodes.** La chaîne est plus « tsuji »
+(paramétrable, branchable sur des listes). Le stack est l'expérience
+MagicaCSG : on ajoute un calque, on le déplace, on règle le blend, sans
+toucher au graphe. Les deux produisent le même `SdfTree` ; on peut empiler
+un stack dans une chaîne et inversement.
+
+---
+
+## 3. UX viewport
+
+- **Gizmo par calque** dans `sdf-stack` : clic dans le viewport → raycast
+  analytique (sphere tracing CPU depuis la caméra) → calque dont la
+  contribution domine au point touché → sélectionné et gizmo affiché.
+- **Fantômes** : les primitives soustractives et à blend fort dessinées en
+  fil de fer quand le calque est actif, sinon invisibles.
+- **Badge** : nombre de primitives, profondeur, temps de march moyen.
+- Le mode raymarch respecte l'éclairage, l'environnement et les ombres de la
+  scène (hérité de D4), donc pas de « mode aperçu » séparé.
+
+---
+
+## 4. Phases
+
+### Phase 1 — Arbre et ponts (S) — livrée (2026-12-02)
+
+> Code : `mesh/sdfTree.ts` (types, programme plat de 24 floats par enregistrement, évaluateur distance + couleur, bornes, rasterisation, maillage coloré), `nodes/sdfTreeNodes.ts` (`volume/sdf-shape`, `volume/sdf-csg` à 4 entrées A–D), pont dans `readVolumeInput` (`volumeNodes.ts`). SDF Shape est sélectionnable au gizmo et garde sa transform sur l'objet : le déplacer ne remaille pas. Démo « SDF Sculpt (analytic CSG) ». Tests : `mesh/sdfTree.test.ts`, `nodes/sdfTreeNodes.test.ts`.
+>
+> Écarts au plan : pas de primitive `plane` (bornes infinies, à revoir avec les domaines en phase 5) ; la chaîne a été retenue (question §6.1), le stack reste en phase 4.
+
+- Types `SdfTree`, signatures, compilation en bytecode, interpréteur JS.
+- Distances exactes des primitives (formules IQ), smooth union/sub/intersect avec couleur.
+- Nodes `sdf-shape`, `sdf-combine`.
+- Rasterisation arbre → `SdfGrid` dans `readVolumeInput` ; sortie = iso-surface via `sdfToPolyMesh` existant (main thread, 128³) pour avoir un résultat visible tout de suite.
+- **Tests** : distance de chaque primitive vs formule de référence ; Lipschitz ≤ 1 échantillonné ; blend k=0 ≡ min/max ; couleurs aux deux extrêmes du blend ; une démo minimale qui passe `demos.test.ts`.
+
+### Phase 2 — Raymarch GPU (M)
+- Extraction de `three/raymarchMaterial.ts` depuis `metaballsRaymarch.ts`, metaballs portés dessus sans changement visible.
+- Générateur GLSL depuis le bytecode, texture de valeurs, clé de programme = `topologyKey`.
+- Ombres portées et reçues, `gl_FragDepth`, intersection correcte avec le reste de la scène.
+- **Tests** : `metaballsRaymarch.test.ts` inchangé et vert ; snapshot du GLSL généré pour 3 arbres types ; la clé de programme ne change pas quand seule une valeur change.
+
+### Phase 3 — Maillage hors thread (M)
+- Job `sdfTree` (JS) avec élagage par briques ; branché via `requestJob`.
+- Portage Rust dans `wasm/kernels` + test de parité JS/Rust (comme `surfaceNets.test.ts`).
+- Plafond relevé : résolution 512 sur l'axe long, garde-fou sur le nombre de briques actives.
+- **Bench** : entrée dans `npm run stress` ; cible < 50 ms pour 20 primitives à 256³ dans le worker.
+
+### Phase 4 — Stack et UX (M)
+- Node `sdf-stack` avec éditeur de calques dans le panneau (ajout, ordre, visibilité, solo).
+- Picking analytique, gizmo par calque, fantômes.
+- Couleurs de vertex propagées comme attribut `Cd` (cohérent avec les attributs du plan paramétrique).
+
+### Phase 5 — Domaines et feuilles grille (M)
+- Mirror, repeat, twist, bend, shell, displace (bruit 3D partagé avec `noiseSdf`).
+- Attention : twist/bend/displace cassent la borne Lipschitz → facteur de pas < 1 dans le raymarch et marge plus large dans l'élagage, calculés depuis les paramètres.
+- Feuille `grid` (texture 3D) pour blender des meshes importés.
+
+---
+
+## 5. Transverse
+
+- **Performance** : bytecode et valeurs en `Float32Array` ; aucune allocation par échantillon dans l'interpréteur ; jamais `pure` pour ces nodes (cf. `docs/offthread-geometry.md`).
+- **Limites GPU** : nombre de primitives par arbre plafonné (ex. 256) pour le raymarch ; au-delà, le node bascule en mode mesh et le dit dans son statut. Une BVH de boîtes par primitive (comme `MAX_CANDIDATES` des metaballs) est une optimisation de phase 4+, seulement si le bench le demande.
+- **Compat** : aucun node existant ne change de `type` ni de paramètres ; les scènes phase 8 restent identiques.
+- **Docs** : section « Arbres SDF » dans `NODE_AUTHORING.md` (lire/écrire un `sdfTree`, ajouter une primitive : formule GLSL + JS + Rust + test).
+- **Démo** : une scène « sculpture par primitives » dans la catégorie Parametric Modeling (personnage stylisé à blends lisses, couleurs mélangées).
+
+---
+
+## 6. Questions ouvertes
+
+1. **`sdf-stack` dès la phase 1 ou en phase 4 ?** Le stack est ce qui donne le ressenti MagicaCSG ; la chaîne est plus simple à livrer et tester. Proposition : chaîne d'abord, stack en phase 4.
+2. **Smooth-min** : polynomial quadratique (IQ classique, bon marché) ou cubique / circulaire (blend plus régulier, coût un peu plus haut) ? Proposition : quadratique, avec un enum ajoutable plus tard.
+3. **Arêtes vives à l'export** : Surface Nets arrondit à ~1 voxel. Ajouter un mode Dual Contouring (QEF par cellule, gradient analytique disponible) en phase 3, ou laisser le Voxel Size régler la question ? Proposition : reporter, mesurer d'abord.
+4. **Affichage par défaut** : raymarch (exact, instantané) ou mesh (compatible avec tout l'aval) ? Proposition : raymarch tant que la sortie n'est pas branchée, mesh dès qu'elle l'est — la règle déjà en place pour les metaballs.
