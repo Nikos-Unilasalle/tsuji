@@ -17,6 +17,7 @@ import { ColorPickerInput } from "./ColorPickerInput";
 import { CurveProfileEditor } from "./CurveProfileEditor";
 import { ColorRampEditor } from "./ColorRampEditor";
 import { TopographyBandsEditor } from "./TopographyBandsEditor";
+import { SdfLayersEditor } from "./SdfLayersEditor";
 import { DragNumberInput } from "./DragNumberInput";
 import "./param-panel.css";
 import "./graph-editor.css";
@@ -748,7 +749,7 @@ export function ParamPanel({
                   // An editor that is itself the control needs the whole row:
                   // squeezed beside a label column it loses half its width and
                   // the label ends up ellipsed to one letter.
-                  const isWideEditor = field.kind === "topography_bands";
+                  const isWideEditor = field.kind === "topography_bands" || field.kind === "sdf_layers";
                   const axes = field.kind === "vector" ? vectorAxes(params[field.id]) : [];
                   const pinnedAxes = axes.filter((a) => exposedKeys?.has(`${field.id}.${a}`));
                   const isExposed = !!exposedKeys?.has(field.id) || pinnedAxes.length > 0;
@@ -895,6 +896,7 @@ export function ParamPanel({
                           onChange={(patch) => onChange(patch)}
                         />
                       )}
+                      {field.kind === "sdf_layers" && <SdfLayersEditor params={params} onChange={(patch) => onChange(patch)} />}
                       {field.kind === "color_ramp" && (
                         <ColorRampEditor
                           value={params[field.id] as any}

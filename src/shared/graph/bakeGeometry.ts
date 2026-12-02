@@ -22,6 +22,24 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 const KEPT_ATTRIBUTES = ["position", "normal", "uv"];
 
 /**
+ * Meshes whose drawn geometry is not their shape: a raymarched node draws a
+ * proxy box and traces the surface in its shader, so baking the box would
+ * freeze a cube. Such a node registers how to mesh its surface on demand,
+ * and baking uses that instead. Weak, so a dropped mesh drops its entry.
+ */
+const bakeSources = new WeakMap<THREE.Mesh, () => THREE.BufferGeometry | null>();
+
+/**
+ * Registers (or with null clears) the geometry to bake for `mesh` in place
+ * of the one it draws. The function returns a new geometry in the mesh's
+ * local frame, which baking owns and disposes.
+ */
+export function setBakeSource(mesh: THREE.Mesh, source: (() => THREE.BufferGeometry | null) | null): void {
+  if (source) bakeSources.set(mesh, source);
+  else bakeSources.delete(mesh);
+}
+
+/**
  * Every mesh baked into one geometry, in world space.
  *
  * The parts are concatenated rather than boolean-unioned: for disjoint solids
@@ -35,10 +53,23 @@ const KEPT_ATTRIBUTES = ["position", "normal", "uv"];
  * result" rather than an error, since both of their fallbacks are to leave
  * the graph alone.
  */
-export function bakeMeshesToGeometry(meshes: THREE.Mesh[]): THREE.BufferGeometry | null {
+export function bakeMeshesToGeometry(meshes: THREE.Mesh[], options: { colors?: boolean } = {}): THREE.BufferGeometry | null {
   const parts: THREE.BufferGeometry[] = [];
+  const shown: (THREE.BufferAttribute | null)[] = [];
+  const tints: THREE.Color[] = [];
   for (const mesh of meshes) {
-    const geometry = mesh.geometry.clone();
+    const source = bakeSources.get(mesh);
+    const geometry = source ? source() : mesh.geometry.clone();
+    if (!geometry) continue;
+    if (options.colors) {
+      const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+      const color = geometry.getAttribute("color") as THREE.BufferAttribute | undefined;
+      // A colour attribute counts when it is drawn: the material uses vertex
+      // colours, or a bake source (a raymarched node) made it to show them.
+      shown.push(color && (source || (material as THREE.MeshStandardMaterial | undefined)?.vertexColors) ? color : null);
+      const base = (material as THREE.MeshStandardMaterial | undefined)?.color;
+      tints.push(base instanceof THREE.Color ? base.clone() : new THREE.Color(1, 1, 1));
+    }
     for (const name of Object.keys(geometry.attributes)) {
       if (!KEPT_ATTRIBUTES.includes(name)) geometry.deleteAttribute(name);
     }
@@ -59,6 +90,22 @@ export function bakeMeshesToGeometry(meshes: THREE.Mesh[]): THREE.BufferGeometry
   }
 
   if (parts.length === 0) return null;
+  // Colours as drawn: vertex colour × material colour, or the material colour
+  // alone on a part without vertex colours — one material shows them all.
+  if (options.colors && shown.some((c) => c)) {
+    parts.forEach((part, i) => {
+      const count = part.getAttribute("position").count;
+      const out = new Float32Array(count * 3);
+      const tint = tints[i];
+      const src = shown[i];
+      for (let v = 0; v < count; v++) {
+        out[v * 3] = (src ? src.getX(v) : 1) * tint.r;
+        out[v * 3 + 1] = (src ? src.getY(v) : 1) * tint.g;
+        out[v * 3 + 2] = (src ? src.getZ(v) : 1) * tint.b;
+      }
+      part.setAttribute("color", new THREE.BufferAttribute(out, 3));
+    });
+  }
   if (parts.length === 1) return parts[0];
 
   // mergeGeometries also requires every part to agree on being indexed;
@@ -92,6 +139,8 @@ export interface FrozenGeometryData {
   normals: number[];
   uvs: number[];
   index: number[] | null;
+  /** Per-vertex RGB, linear — absent (or empty) when what was frozen showed no vertex colours. */
+  colors?: number[];
 }
 
 /**
@@ -107,10 +156,12 @@ export function geometryToFrozenData(geometry: THREE.BufferGeometry): FrozenGeom
   const normal = geometry.getAttribute("normal");
   const uv = geometry.getAttribute("uv");
   const index = geometry.getIndex();
+  const color = geometry.getAttribute("color");
   return {
     positions: Array.from(position.array as ArrayLike<number>),
     normals: normal ? Array.from(normal.array as ArrayLike<number>) : [],
     uvs: uv ? Array.from(uv.array as ArrayLike<number>) : [],
     index: index ? Array.from(index.array as ArrayLike<number>) : null,
+    ...(color && color.itemSize === 3 ? { colors: Array.from(color.array as ArrayLike<number>) } : {}),
   };
 }

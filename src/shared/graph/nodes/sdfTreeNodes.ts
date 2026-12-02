@@ -3,14 +3,18 @@ import type { NodeDefinition, NodeInstance, ParamFieldDef } from "../types";
 import { createNodeCache } from "../nodeCaches";
 import { worldMatrixOf } from "../objectPosition";
 import { findFirstMesh } from "../meshRequired";
-import { polyMeshToGeometry } from "../mesh/polyIO";
 import type { SdfGrid, Vec3 } from "../mesh/sdfGrid";
+import { UV_DENSITY } from "../mesh/uv";
+import { requestJob } from "../offthread/jobs";
+import type { MeshBuffers } from "../offthread/marchingCubes";
+import { applyMeshBuffers, emptyMeshBuffersGeometry } from "../offthread/meshBuffersGeometry";
+import { polygonizeSdfTree, SDF_MAX_RESOLUTION, sdfTreeGrid, sdfTreeJobFor } from "../offthread/sdfTreeMesh";
+import { setBakeSource } from "../bakeGeometry";
 import {
   compileSdfTree,
   isSdfTree,
   rasterizeSdfTree,
   sdfTreeSignature,
-  sdfTreeToPolyMesh,
   SDF_IDENTITY,
   SDF_SHAPES,
   SDF_TREE_OPS,
@@ -41,6 +45,11 @@ import { createSdfRaymarchState, disposeSdfRaymarchState, MAX_RAYMARCH_RECORDS, 
  * meshing at all, so every edit is immediate. As soon as something reads its
  * geometry it meshes again, since downstream nodes need real triangles. Saved
  * scenes and the defaults keep the mesh; nodes made in the editor raymarch.
+ *
+ * Meshing (phase 3) runs in the geometry worker (job "sdfTree",
+ * offthread/sdfTreeMesh.ts, WASM when available): Surface Nets over bricks,
+ * skipping those the distance bound proves empty, vertices projected onto
+ * the exact surface. Until a new mesh lands the previous one stays shown.
  */
 
 // ---------------------------------------------------------------- transport
@@ -67,20 +76,20 @@ export function rasterizedSdfTree(tree: SdfTree, resolution: number): SdfGrid | 
 
 // ---------------------------------------------------------------- shared bits
 
-function num(raw: unknown, fallback: number): number {
+export function num(raw: unknown, fallback: number): number {
   if (typeof raw === "boolean") return raw ? 1 : 0;
   const n = Number(raw);
   return Number.isFinite(n) ? n : fallback;
 }
 
-const statuses = new Map<string, { text: string; warn: boolean }[]>();
+export const statuses = new Map<string, { text: string; warn: boolean }[]>();
 
 /** Status lines of a node's last build (tests, panel). */
 export function sdfTreeNodeStatus(nodeId: string): { text: string; warn: boolean }[] | undefined {
   return statuses.get(nodeId);
 }
 
-function statusFields(nodeId: string): ParamFieldDef[] {
+export function statusFields(nodeId: string): ParamFieldDef[] {
   return (statuses.get(nodeId) ?? []).map((line, i) => ({
     id: `_status${i}`,
     label: (line.warn ? "⚠ " : "") + line.text,
@@ -92,45 +101,39 @@ function statusFields(nodeId: string): ParamFieldDef[] {
 
 const DISPLAYS = ["raymarch", "mesh"] as const;
 
-const PREVIEW_FIELDS: ParamFieldDef[] = [
+export const PREVIEW_FIELDS: ParamFieldDef[] = [
   { id: "display", label: "Display", kind: "select", options: [...DISPLAYS], optionLabels: ["Raymarched (GPU, exact) while nothing reads it", "Mesh"], group: "Preview" },
-  { id: "resolution", label: "Preview Resolution", kind: "number", step: 1, group: "Preview" },
-  { id: "relax", label: "Relax Iterations", kind: "number", step: 1, group: "Preview" },
+  { id: "resolution", label: "Mesh Resolution", kind: "number", step: 1, group: "Preview" },
 ];
-const PREVIEW_DEFAULTS = { display: "mesh", resolution: 64, relax: 1 };
+export const PREVIEW_DEFAULTS = { display: "mesh", resolution: 64 };
 /** What a node made in the editor starts with (saved scenes keep their mesh). */
-const NEW_NODE_PARAMS = { display: "raymarch" };
+export const NEW_NODE_PARAMS = { display: "raymarch" };
 
-function previewResolution(raw: unknown): number {
-  return Math.max(8, Math.min(128, Math.round(num(raw, 64))));
+/** Cells along the longest side; the brick-pruned mesher makes high values affordable (offthread/sdfTreeMesh.ts). */
+export function previewResolution(raw: unknown): number {
+  return Math.max(8, Math.min(SDF_MAX_RESOLUTION, Math.round(num(raw, 64))));
 }
 
-function previewRelax(raw: unknown): number {
-  return Math.max(0, Math.min(8, Math.round(num(raw, 1))));
-}
-
-function shapeCount(tree: SdfTree): number {
+export function shapeCount(tree: SdfTree): number {
   return tree.kind === "shape" ? 1 : tree.children.reduce((n, c) => n + shapeCount(c), 0);
 }
 
-type Line = { text: string; warn: boolean };
+export type Line = { text: string; warn: boolean };
 
-/** Meshes a tree for the viewport; notes what it did. */
-function buildPreview(tree: SdfTree, resolution: number, relax: number, note: (text: string, warn?: boolean) => void): THREE.BufferGeometry {
-  const raster = rasterizeSdfTree(tree, { resolution });
-  if (!raster) {
-    note("The shape is empty", true);
-    return polyMeshToGeometry({ positions: [], faces: [] });
-  }
-  if (raster.capped) note("Preview capped at 128³ samples", true);
-  const mesh = sdfTreeToPolyMesh(tree, raster.grid, { relax });
-  note(`${shapeCount(tree)} shape${shapeCount(tree) === 1 ? "" : "s"} · grid ${raster.grid.dims.join(" × ")}`);
-  note(`${mesh.positions.length} points, ${mesh.faces.length} faces`);
-  return polyMeshToGeometry(mesh);
+/** What the status says about a finished mesh. */
+function meshLines(tree: SdfTree, resolution: number, mesh: MeshBuffers): Line[] {
+  const shapes = shapeCount(tree);
+  if (mesh.count === 0) return [{ text: "The shape is empty", warn: true }];
+  const grid = sdfTreeGrid(sdfTreeJobFor(tree, resolution, UV_DENSITY));
+  const dims = grid ? ` · grid ${grid.nx} × ${grid.ny} × ${grid.nz}` : "";
+  return [
+    { text: `${shapes} shape${shapes === 1 ? "" : "s"}${dims}`, warn: false },
+    { text: `${mesh.count} vertices, ${(mesh.index?.length ?? 0) / 3} triangles`, warn: false },
+  ];
 }
 
 /** Raymarch only when asked and when nothing downstream needs triangles. */
-function wantsRaymarch(params: Record<string, unknown>, ctx: { connectedOutputs?: ReadonlySet<string> }): boolean {
+export function wantsRaymarch(params: Record<string, unknown>, ctx: { connectedOutputs?: ReadonlySet<string> }): boolean {
   return params.display === "raymarch" && !ctx.connectedOutputs?.has("geometry");
 }
 
@@ -139,8 +142,9 @@ function wantsRaymarch(params: Record<string, unknown>, ctx: { connectedOutputs?
  * the preview mesh on the tree and the mesh settings, the raymarch upload on
  * the tree alone.
  */
-interface Display {
+export interface Display {
   meshGeometry?: THREE.BufferGeometry;
+  /** Signature of the job result written into meshGeometry. */
   meshKey?: string;
   meshLines?: Line[];
   proxy?: THREE.BufferGeometry;
@@ -150,14 +154,28 @@ interface Display {
   rmLines?: Line[];
 }
 
-function disposeDisplay(d: Display): void {
+export function disposeDisplay(d: Display): void {
   d.meshGeometry?.dispose();
   d.proxy?.dispose();
   if (d.rm) disposeSdfRaymarchState(d.rm);
 }
 
-/** The geometry to draw for `tree`, and whether it is the raymarch proxy. */
-function showTree(d: Display, tree: SdfTree, raymarch: boolean, resolution: number, relax: number): { geometry: THREE.BufferGeometry; raymarched: boolean; lines: Line[] } {
+interface ShowOptions {
+  raymarch: boolean;
+  resolution: number;
+  nodeId: string;
+  /** Export capture: mesh synchronously so the frame is exact. */
+  capturing: boolean;
+}
+
+/**
+ * The geometry to draw for `tree`, and whether it is the raymarch proxy.
+ * The mesh is computed off the main thread (job "sdfTree"): until the job
+ * for the current tree lands, the previous mesh stays on screen. Nothing is
+ * meshed while raymarching.
+ */
+export function showTree(d: Display, tree: SdfTree, opts: ShowOptions): { geometry: THREE.BufferGeometry; raymarched: boolean; lines: Line[] } {
+  const { raymarch, resolution } = opts;
   const treeKey = sdfTreeSignature(tree);
   if (raymarch) {
     if (d.rmKey !== treeKey) {
@@ -178,15 +196,35 @@ function showTree(d: Display, tree: SdfTree, raymarch: boolean, resolution: numb
     }
     if (d.rmOk) return { geometry: d.proxy!, raymarched: true, lines: d.rmLines! };
   }
-  const key = `${treeKey}|r${resolution}|x${relax}`;
-  if (d.meshKey !== key || !d.meshGeometry) {
-    const lines: Line[] = [];
-    d.meshGeometry?.dispose();
-    d.meshGeometry = buildPreview(tree, resolution, relax, (text, warn = false) => lines.push({ text, warn }));
-    d.meshKey = key;
-    d.meshLines = lines;
+  const signature = `${treeKey}|r${resolution}`;
+  const job = requestJob(opts.nodeId, "sdfTree", signature, () => sdfTreeJobFor(tree, resolution, UV_DENSITY), { sync: opts.capturing });
+  d.meshGeometry ??= emptyMeshBuffersGeometry();
+  if (job.result && d.meshKey !== job.signature) {
+    applyMeshBuffers(d.meshGeometry, job.result);
+    d.meshKey = job.signature ?? undefined;
+    d.meshLines = meshLines(tree, resolution, job.result);
   }
-  return { geometry: d.meshGeometry, raymarched: false, lines: [...(raymarch ? d.rmLines ?? [] : []), ...d.meshLines!] };
+  const lines = [...(raymarch ? d.rmLines ?? [] : []), ...(d.meshLines ?? [])];
+  if (!job.fresh) lines.push({ text: "Meshing…", warn: false });
+  return { geometry: d.meshGeometry, raymarched: false, lines };
+}
+
+/**
+ * While raymarching, the drawn geometry is the proxy box: Freeze (and
+ * anything else that bakes the object) gets the tree meshed on the spot
+ * instead, at the node's mesh resolution.
+ */
+export function setTreeBakeSource(mesh: THREE.Mesh, tree: SdfTree, resolution: number, raymarched: boolean): void {
+  setBakeSource(
+    mesh,
+    raymarched
+      ? () => {
+          const geometry = emptyMeshBuffersGeometry();
+          applyMeshBuffers(geometry, polygonizeSdfTree(sdfTreeJobFor(tree, resolution, UV_DENSITY)));
+          return geometry;
+        }
+      : null,
+  );
 }
 
 /**
@@ -195,7 +233,7 @@ function showTree(d: Display, tree: SdfTree, raymarch: boolean, resolution: numb
  * on when the mesh has them, otherwise. Once a node has raymarched its state
  * stays bound, carrying its uniforms (see bindRaymarch for why).
  */
-function applyLook(mesh: THREE.Mesh, material: THREE.Material, d: Display, raymarched: boolean): void {
+export function applyLook(mesh: THREE.Mesh, material: THREE.Material, d: Display, raymarched: boolean): void {
   if (d.rm) bindRaymarch(material, d.rm, raymarched);
   const side = raymarched ? THREE.BackSide : THREE.FrontSide;
   const vertexColors = !raymarched && mesh.geometry.getAttribute("color") !== undefined;
@@ -228,7 +266,7 @@ const shapeStates = createNodeCache<ShapeState>((s) => {
   disposeDisplay(s.display);
 });
 
-const SHAPE_LABELS: Record<SdfShapeKind, string> = {
+export const SHAPE_LABELS: Record<SdfShapeKind, string> = {
   sphere: "Sphere",
   box: "Box",
   cylinder: "Cylinder",
@@ -343,11 +381,12 @@ export const SDF_SHAPE_NODE: NodeDefinition = {
     }
 
     // The transform lives on the object: moving the shape never re-meshes or re-uploads it.
-    const shown = showTree(state.display, tree, wantsRaymarch(params, ctx), previewResolution(params.resolution), previewRelax(params.relax));
+    const shown = showTree(state.display, tree, { raymarch: wantsRaymarch(params, ctx), resolution: previewResolution(params.resolution), nodeId: ctx.nodeId, capturing: ctx.capturing === true });
     statuses.set(ctx.nodeId, shown.lines);
     const mesh = state.mesh;
     mesh.geometry = shown.geometry;
     applyLook(mesh, state.material, state.display, shown.raymarched);
+    setTreeBakeSource(mesh, tree, previewResolution(params.resolution), shown.raymarched);
     if (ctx.nodeId !== ctx.liveEditNodeId) {
       mesh.matrixAutoUpdate = false;
       mesh.matrix.copy(composeNativeMatrix(inputs.matrix, params.location, params.rotation, params.scale, params));
@@ -450,7 +489,7 @@ export const SDF_CSG_NODE: NodeDefinition = {
       state.tree = tree;
     }
 
-    const shown = showTree(state.display, tree, wantsRaymarch(params, ctx), previewResolution(params.resolution), previewRelax(params.relax));
+    const shown = showTree(state.display, tree, { raymarch: wantsRaymarch(params, ctx), resolution: previewResolution(params.resolution), nodeId: ctx.nodeId, capturing: ctx.capturing === true });
     statuses.set(ctx.nodeId, [...notes, ...shown.lines]);
     if (!state.mesh) state.mesh = createModifierMesh(shown.geometry);
 
@@ -471,6 +510,7 @@ export const SDF_CSG_NODE: NodeDefinition = {
     // emitModifiedMesh copied A's userData, A's tree included: ours replaces it.
     state.mesh.userData.sdfTree = tree;
     delete state.mesh.userData.sdfGrid;
+    setTreeBakeSource(state.mesh, tree, previewResolution(params.resolution), shown.raymarched);
     return out;
   },
 };

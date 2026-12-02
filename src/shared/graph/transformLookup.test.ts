@@ -228,6 +228,7 @@ describe("GIZMO_SELECTABLE_TYPES", () => {
       "object/raccoon",
       "object/metaballs",
       "volume/sdf-shape",
+      "volume/sdf-stack",
       "modifier/contour-scan",
       "simulation/fire-fluid-volume",
       "object/laser-beam",

@@ -2,9 +2,11 @@ import * as THREE from "three";
 import { NodeDefinition, ParamFieldDef } from "../types";
 import { createNodeCache, disposeObject3D } from "../nodeCaches";
 import { UV_DENSITY } from "../mesh/uv";
-import { BALL_STRIDE, MeshBuffers, MetaballsJob } from "../offthread/marchingCubes";
-import { BLOB_POINT, BLOB_SEGMENT, BLOB_STRIDE, blobIso, BlobsJob, writeBlobElement } from "../offthread/surfaceNets";
+import { BALL_STRIDE, MetaballsJob } from "../offthread/marchingCubes";
+import { BLOB_POINT, BLOB_SEGMENT, BLOB_STRIDE, blobIso, BlobsJob, polygonizeBlobs, writeBlobElement } from "../offthread/surfaceNets";
 import { requestJob } from "../offthread/jobs";
+import { setBakeSource } from "../bakeGeometry";
+import { applyMeshBuffers as applyMesh } from "../offthread/meshBuffersGeometry";
 import { worldMatrixOf } from "../objectPosition";
 import { cachedVolumeBlobs, VolumeBlobs } from "./blobVolume";
 import { asRgb, BlobAttributes, Centre, collectCentres, collectSegments, finiteAt, isBlobField, listAt } from "./blobElements";
@@ -331,66 +333,6 @@ function blobsSignature(job: BlobsJob): string {
   return `sn|${job.resolution}|${job.iso}|${job.colors ? 1 : 0}|${words.length}|${(h1 >>> 0).toString(36)}|${(h2 >>> 0).toString(36)}`;
 }
 
-/**
- * Attaches a finished kernel result to the node's own geometry — the arrays
- * as they came back from the worker (transferred, so not copied), the bounds
- * it already computed.
- *
- * Writing into one geometry rather than handing back a new mesh keeps §9b's
- * identity contract: the object downstream caches key on never changes.
- * Same-size results are copied into the existing attributes, so the GPU
- * buffers are updated in place rather than reallocated.
- */
-function applyMesh(geometry: THREE.BufferGeometry, mesh: MeshBuffers): void {
-  const position = geometry.getAttribute("position") as THREE.BufferAttribute;
-  const color = geometry.getAttribute("color") as THREE.BufferAttribute | undefined;
-  const index = geometry.getIndex();
-  const sameShape =
-    position.count === mesh.count &&
-    (index?.count ?? -1) === (mesh.index?.length ?? -1) &&
-    (color?.count ?? -1) === (mesh.color ? mesh.count : -1);
-  if (sameShape) {
-    (position.array as Float32Array).set(mesh.position);
-    (geometry.getAttribute("normal").array as Float32Array).set(mesh.normal);
-    (geometry.getAttribute("uv").array as Float32Array).set(mesh.uv);
-    position.needsUpdate = true;
-    (geometry.getAttribute("normal") as THREE.BufferAttribute).needsUpdate = true;
-    (geometry.getAttribute("uv") as THREE.BufferAttribute).needsUpdate = true;
-    if (index && mesh.index) {
-      (index.array as Uint32Array).set(mesh.index);
-      index.needsUpdate = true;
-    }
-    if (color && mesh.color) {
-      (color.array as Float32Array).set(mesh.color);
-      color.needsUpdate = true;
-    }
-  } else {
-    // New buffers: drop the renderer's copies of the old ones first. Besides
-    // freeing them (replaced attributes are otherwise only released with the
-    // geometry), this clears three's cached wireframe index, which it never
-    // rebuilds for a non-indexed geometry and rebuilds for an indexed one only
-    // when the index's version goes up — a fresh index starts back at 0.
-    geometry.dispose();
-    geometry.setAttribute("position", new THREE.BufferAttribute(mesh.position, 3));
-    geometry.setAttribute("normal", new THREE.BufferAttribute(mesh.normal, 3));
-    geometry.setAttribute("uv", new THREE.BufferAttribute(mesh.uv, 2));
-    geometry.setIndex(mesh.index ? new THREE.BufferAttribute(mesh.index, 1) : null);
-    if (mesh.color) geometry.setAttribute("color", new THREE.BufferAttribute(mesh.color, 3));
-    else geometry.deleteAttribute("color");
-  }
-  geometry.setDrawRange(0, mesh.index ? mesh.index.length : mesh.count);
-  if (mesh.count === 0) {
-    geometry.computeBoundingBox();
-    geometry.computeBoundingSphere();
-    return;
-  }
-  const b = mesh.bounds;
-  (geometry.boundingBox ??= new THREE.Box3()).min.set(b[0], b[1], b[2]);
-  geometry.boundingBox.max.set(b[3], b[4], b[5]);
-  (geometry.boundingSphere ??= new THREE.Sphere()).center.set(b[6], b[7], b[8]);
-  geometry.boundingSphere.radius = b[9];
-}
-
 function metaballParamFields(mesher: Mesher): ParamFieldDef[] {
   const fields: ParamFieldDef[] = [
     {
@@ -656,7 +598,18 @@ export const METABALLS_NODE: NodeDefinition = {
     let count: number;
     if (raymarch) {
       count = evaluateRaymarch(ctx.nodeId, mesh, inputs, p, radius, smooth);
+      // The drawn geometry is the proxy box: baking (Freeze) meshes the blobs instead, only when asked.
+      setBakeSource(mesh, () => {
+        const geometry = new THREE.BufferGeometry();
+        const result = polygonizeBlobs(blobsPayload(inputs, p, radius, smooth).job);
+        geometry.setAttribute("position", new THREE.BufferAttribute(result.position, 3));
+        geometry.setAttribute("normal", new THREE.BufferAttribute(result.normal, 3));
+        geometry.setAttribute("uv", new THREE.BufferAttribute(result.uv, 2));
+        if (result.index) geometry.setIndex(new THREE.BufferAttribute(result.index, 1));
+        return geometry;
+      });
     } else {
+      setBakeSource(mesh, null);
       const evaluated =
         mesherOf(p) === "marchingCubes"
           ? evaluateLegacy(ctx.nodeId, inputs, p, radius, smooth, capturing)

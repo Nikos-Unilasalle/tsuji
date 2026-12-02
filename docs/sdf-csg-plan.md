@@ -187,13 +187,41 @@ un stack dans une chaîne et inversement.
 - Ombres portées et reçues, `gl_FragDepth`, intersection correcte avec le reste de la scène.
 - **Tests** : `metaballsRaymarch.test.ts` inchangé et vert ; snapshot du GLSL généré pour 3 arbres types ; la clé de programme ne change pas quand seule une valeur change.
 
-### Phase 3 — Maillage hors thread (M)
+### Phase 3 — Maillage hors thread (M) — livrée (2026-12-02)
+
+> Code : `offthread/sdfTreeMesh.ts` (job `sdfTree`) et son portage `wasm/kernels/src/sdf_tree.rs`, identiques au bit près (test de parité dans `offthread/sdfTreeMesh.test.ts`). Surface Nets en briques de 8³ ; élagage à deux niveaux (super-briques de 4³ briques, puis briques) par la borne de Lipschitz ; en plus, le programme est **spécialisé par région** : à un combine dont le poids de blend vaut 0 ou 1 partout dans la région, le côté inutile et tout son sous-arbre sont retirés. Pour que ce retrait soit exact, le smin est écrit `x·h + y·(1−h) − k·h·(1−h)` (identique en valeur, exact aux bornes). Les sommets sont projetés sur la surface exacte (un pas de Newton gardé dans la cellule) ; normales = gradient au sommet, couleurs = couleur blendée. `SDF Shape` / `SDF CSG` passent par `requestJob` : le mesh précédent reste affiché tant que le nouveau calcule (« Meshing… » dans le statut), rien n'est maillé en mode raymarch, capture d'export synchrone. `applyMesh` des metaballs est devenu `offthread/meshBuffersGeometry.ts`, partagé.
+>
+> Écarts au plan : le paramètre **Relax Iterations disparaît** (la projection sur la surface le remplace ; une valeur sauvegardée est ignorée) ; « Preview Resolution » devient « Mesh Resolution », plafond 512. Le garde-fou est un plafond de sommets (2 M) plutôt qu'un nombre de briques. Le bench est `offthread/sdfTreeMesh.bench.test.ts` (`TSUJI_KERNEL_BENCH=1`, comme celui des blobs), pas `npm run stress`.
+>
+> **Mesures** (M-series, Node, médiane) — union lissée de N primitives aléatoires :
+>
+> | formes | rés. | sommets | briques échantillonnées | enregistrements / brique | JS | WASM |
+> |---|---|---|---|---|---|---|
+> | 5 | 64 | 5 488 | 129 / 486 | 4,4 / 9 | 34 ms | 7 ms |
+> | 5 | 128 | 21 726 | 452 / 2 720 | 2,3 / 9 | 82 ms | 17 ms |
+> | 20 | 128 | 59 263 | 1 212 / 3 825 | 10,7 / 39 | 763 ms | 158 ms |
+> | 20 | 256 | 237 078 | 5 061 / 26 796 | 6,1 / 39 | 1,9 s | 396 ms |
+> | 20 | 512 | 949 019 | 20 483 / 211 120 | 4,4 / 39 | 5,9 s | 1,2 s |
+>
+> **La cible de 50 ms à 256³ pour 20 primitives n'est pas tenue** (≈ 400 ms en WASM, contre 2,2 s avant la spécialisation par région). Le coût restant est brut : ~6 M évaluations à 3–4 primitives chacune. Pistes si le besoin se confirme : SIMD sur 4 échantillons, découpage d'un job en plusieurs lanes du pool, normales tirées des échantillons au lieu d'un second gradient. En pratique le calcul est hors thread et le raymarch couvre l'édition interactive. Le premier maillage d'un node (aucun résultat encore) tourne en JS sur le thread principal, comme pour les metaballs : ~30 ms pour 5 formes à 64.
+
 - Job `sdfTree` (JS) avec élagage par briques ; branché via `requestJob`.
 - Portage Rust dans `wasm/kernels` + test de parité JS/Rust (comme `surfaceNets.test.ts`).
 - Plafond relevé : résolution 512 sur l'axe long, garde-fou sur le nombre de briques actives.
 - **Bench** : entrée dans `npm run stress` ; cible < 50 ms pour 20 primitives à 256³ dans le worker.
 
-### Phase 4 — Stack et UX (M)
+### Phase 4 — Stack et UX (M) — livrée (2026-12-02)
+
+> Code : `nodes/sdfStack.ts` (`volume/sdf-stack` : modèle de calques en JSON — forme, op, blend, dimensions, couleur/paint, location, rotation, visible —, `active`, `solo`, pliage gauche → droite en un `SdfTree`, éditions de liste pures), `windows/SdfLayersEditor.tsx` (nouveau kind de champ `sdf_layers` : liste avec op/couleur/solo/visibilité, ajout par forme, monter/descendre/dupliquer/supprimer, détail du calque actif). Chaque édition est un seul patch, donc un seul undo.
+>
+> - **Gizmo par calque** : l'origine de chaque calque est un `paramHandle` (drag = déplacer, mode rotation = tourner) ; un drag rend le calque actif. Le gizmo objet du node déplace toute la pile.
+> - **Picking analytique** : nouveau hook générique `NodeDefinition.pickParams(ray, object, params)`, appelé par le viewport au clic. Le stack fait un sphere tracing CPU dans son repère et active le calque dont la surface passe le plus près du point touché (une surface creusée appartient au calque qui creuse).
+> - **Fantôme** : le calque actif est dessiné en fil de fer (à travers la surface) quand il ne se voit pas seul — creuse, intersecte, ou caché. `LineSegments`, donc exclu de Freeze ; seulement si la sortie n'est pas branchée.
+> - **Couleurs `Cd`** : `importBufferGeometry` lit l'attribut `color` en couleurs de coin (`faceColors`, l'attribut `Cd`). Les couleurs des arbres SDF, des metaballs et des copies gelées survivent donc aux nodes PolyMesh en aval.
+> - **Freeze** garde les couleurs telles qu'affichées (couleur de sommet × couleur du matériau) dans un nouveau param `colors` de Frozen Geometry.
+>
+> Écarts : pas de badge « temps de march moyen » (le statut donne calques / formes / grille) ; pas de poignée d'échelle par calque (les dimensions se règlent dans le panneau) ; le premier calque non-union est ignoré (rien à creuser), sauf en solo.
+
 - Node `sdf-stack` avec éditeur de calques dans le panneau (ajout, ordre, visibilité, solo).
 - Picking analytique, gizmo par calque, fantômes.
 - Couleurs de vertex propagées comme attribut `Cd` (cohérent avec les attributs du plan paramétrique).

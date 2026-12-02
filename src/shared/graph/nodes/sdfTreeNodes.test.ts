@@ -8,6 +8,8 @@ import { compileSdfTree, sdfEvaluator } from "../mesh/sdfTree";
 import { readSdfTree, SDF_CSG_NODE, SDF_SHAPE_NODE, sdfTreeNodeStatus } from "./sdfTreeNodes";
 import { readSdfGrid, SDF_OFFSET_NODE } from "./volumeNodes";
 import { isRaymarchEnabled } from "../../three/raymarchMaterial";
+import { DeferredExecutor, setJobExecutor } from "../offthread/jobs";
+import { freezeObjectToGeometryData, OBJECT_FROZEN_NODE } from "./frozenGeometry";
 
 let n = 0;
 const ctx = (): EvalContext => ({ time: 0, step: 0, nodeId: `sdft-${n++}` });
@@ -175,5 +177,114 @@ describe("raymarched display", () => {
     expect(SDF_SHAPE_NODE.newNodeParams?.display).toBe("raymarch");
     expect(SDF_CSG_NODE.newNodeParams?.display).toBe("raymarch");
     expect((SDF_SHAPE_NODE.defaultParams as Record<string, unknown>).display).toBe("mesh");
+  });
+});
+
+describe("off-thread meshing", () => {
+  it("shows the previous mesh while the worker meshes the new tree", async () => {
+    const executor = new DeferredExecutor();
+    setJobExecutor(executor);
+    try {
+      const c = ctx();
+      // First evaluation: nothing to show yet, so it meshes inline.
+      const first = run(SDF_SHAPE_NODE, {}, { radius: 0.5 }, c).geometry as THREE.Mesh;
+      const geometry = first.geometry;
+      const small = geometry.getAttribute("position").count;
+      expect(small).toBeGreaterThan(100);
+      expect(executor.jobs).toBe(0);
+
+      const bigger = run(SDF_SHAPE_NODE, {}, { radius: 0.5, resolution: 160 }, c).geometry as THREE.Mesh;
+      expect(bigger.geometry).toBe(geometry);
+      expect(geometry.getAttribute("position").count).toBe(small);
+      expect(sdfTreeNodeStatus(c.nodeId)?.some((l) => l.text === "Meshing…")).toBe(true);
+
+      await executor.flush();
+      run(SDF_SHAPE_NODE, {}, { radius: 0.5, resolution: 160 }, c);
+      expect(executor.jobs).toBe(1);
+      expect(geometry.getAttribute("position").count).toBeGreaterThan(small * 4);
+      expect(sdfTreeNodeStatus(c.nodeId)?.some((l) => l.text === "Meshing…")).toBe(false);
+    } finally {
+      setJobExecutor(null);
+    }
+  });
+
+  it("raymarching asks for no mesh at all", async () => {
+    const executor = new DeferredExecutor();
+    setJobExecutor(executor);
+    try {
+      const c = { time: 0, step: 0, nodeId: `rm-${n++}`, connectedOutputs: new Set<string>() };
+      run(SDF_SHAPE_NODE, {}, { display: "raymarch" }, c);
+      run(SDF_SHAPE_NODE, {}, { display: "raymarch", radius: 0.9 }, c);
+      await executor.flush();
+      expect(executor.jobs).toBe(0);
+      expect(sdfTreeNodeStatus(c.nodeId)?.some((l) => l.text.includes("vertices"))).toBe(false);
+    } finally {
+      setJobExecutor(null);
+    }
+  });
+
+  it("accepts resolutions past the old 128 cap", () => {
+    const c = ctx();
+    run(SDF_SHAPE_NODE, {}, { shape: "box", resolution: 300 }, c);
+    expect(sdfTreeNodeStatus(c.nodeId)?.some((l) => /grid 30\d × 30\d × 30\d/.test(l.text))).toBe(true);
+  });
+});
+
+describe("Freeze", () => {
+  /** Largest distance of a frozen vertex from (cx, 0, 0). */
+  const reach = (positions: number[], cx = 0) => {
+    let r = 0;
+    for (let i = 0; i < positions.length; i += 3) r = Math.max(r, Math.hypot(positions[i] - cx, positions[i + 1], positions[i + 2]));
+    return r;
+  };
+
+  it("a raymarched shape freezes as its surface, not its proxy box", () => {
+    const c = { time: 0, step: 0, nodeId: `fz-${n++}`, connectedOutputs: new Set<string>() };
+    const obj = run(SDF_SHAPE_NODE, {}, { display: "raymarch", radius: 0.5, location: at(2, 0, 0) }, c).geometry as THREE.Mesh;
+    expect(obj.geometry.getAttribute("position").count).toBe(24);
+    const data = freezeObjectToGeometryData(obj)!;
+    expect(data.positions.length / 3).toBeGreaterThan(500);
+    // A sphere of radius 0.5 around x = 2, in world space; the proxy's corners would reach ~0.87.
+    expect(reach(data.positions, 2)).toBeLessThan(0.51);
+    expect(reach(data.positions, 2)).toBeGreaterThan(0.49);
+  });
+
+  it("a raymarched CSG freezes as its surface", () => {
+    const wiredCtx = (id: string) => ({ time: 0, step: 0, nodeId: id, connectedOutputs: new Set(["geometry"]) });
+    const a = run(SDF_SHAPE_NODE, {}, { radius: 0.5 }, wiredCtx(`fz-${n++}`)).geometry;
+    const b = run(SDF_SHAPE_NODE, {}, { radius: 0.5, location: at(0.6, 0, 0) }, wiredCtx(`fz-${n++}`)).geometry;
+    const out = run(SDF_CSG_NODE, { geometry: a, b }, { display: "raymarch", blend: 0 }, { time: 0, step: 0, nodeId: `fz-${n++}`, connectedOutputs: new Set() }).geometry as THREE.Mesh;
+    expect(out.geometry.getAttribute("position").count).toBe(24);
+    const data = freezeObjectToGeometryData(out)!;
+    expect(data.positions.length / 3).toBeGreaterThan(500);
+    let maxX = -Infinity;
+    for (let i = 0; i < data.positions.length; i += 3) maxX = Math.max(maxX, data.positions[i]);
+    expect(maxX).toBeCloseTo(1.1, 1);
+  });
+
+  it("keeps the painted colours, raymarched or meshed, and the frozen node shows them", () => {
+    for (const display of ["raymarch", "mesh"]) {
+      const c = { time: 0, step: 0, nodeId: `fz-${n++}`, connectedOutputs: new Set<string>() };
+      const obj = run(SDF_SHAPE_NODE, {}, { display, radius: 0.5, color: "#ff0000" }, c).geometry as THREE.Mesh;
+      const data = freezeObjectToGeometryData(obj)!;
+      expect(data.colors?.length, display).toBe(data.positions.length);
+      // Red, as painted (the shape's material is white, so the tint changes nothing).
+      expect(data.colors![0], display).toBeCloseTo(1, 3);
+      expect(data.colors![1], display).toBeCloseTo(0, 3);
+      const frozen = OBJECT_FROZEN_NODE.evaluate({}, { ...(OBJECT_FROZEN_NODE.defaultParams as Record<string, unknown>), ...data }, { time: 0, step: 0, nodeId: `fz-${n++}` }).geometry as THREE.Mesh;
+      expect(frozen.geometry.getAttribute("color").count).toBe(data.positions.length / 3);
+      expect((frozen.material as THREE.MeshStandardMaterial).vertexColors).toBe(true);
+    }
+  });
+
+  it("a mesh without vertex colours freezes none", () => {
+    const plain = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x00ff00 }));
+    expect(freezeObjectToGeometryData(plain)!.colors).toBeUndefined();
+  });
+
+  it("a meshed shape still freezes its own mesh", () => {
+    const obj = run(SDF_SHAPE_NODE, {}, { radius: 0.5 }).geometry as THREE.Mesh;
+    const data = freezeObjectToGeometryData(obj)!;
+    expect(data.positions.length / 3).toBe(obj.geometry.getAttribute("position").count);
   });
 });

@@ -1,0 +1,163 @@
+/* SDF Stack's layer list (SdfLayersEditor.tsx). Colours from the interface palette (theme.css). */
+
+.sdf-layers {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.sdf-layers-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--chrome-border, #5a6472);
+  border-radius: 6px;
+  overflow: hidden;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.sdf-layers-empty {
+  padding: 8px;
+  color: var(--chrome-text-muted, #9aa3ad);
+  font-size: 12px;
+}
+
+.sdf-layers-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--chrome-border, #5a6472);
+  font-size: 12px;
+}
+
+.sdf-layers-row:last-child {
+  border-bottom: none;
+}
+
+.sdf-layers-row:hover {
+  background: var(--chrome-surface, #3b434f);
+}
+
+.sdf-layers-row.active {
+  background: color-mix(in srgb, var(--accent-color, #38bdf8) 22%, transparent);
+}
+
+.sdf-layers-row.muted .sdf-layers-name,
+.sdf-layers-row.muted .sdf-layers-swatch {
+  opacity: 0.4;
+}
+
+.sdf-layers-op {
+  width: 16px;
+  text-align: center;
+  font-weight: 700;
+}
+
+.sdf-layers-op.op-subtract {
+  color: #f87171;
+}
+
+.sdf-layers-op.op-intersect {
+  color: #fbbf24;
+}
+
+.sdf-layers-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid var(--chrome-border, #5a6472);
+  flex: 0 0 auto;
+}
+
+.sdf-layers-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sdf-layers-icon {
+  background: none;
+  border: none;
+  color: var(--chrome-text-muted, #9aa3ad);
+  cursor: pointer;
+  padding: 0 3px;
+  font-size: 11px;
+}
+
+.sdf-layers-icon.on {
+  color: var(--accent-color, #38bdf8);
+}
+
+.sdf-layers-toolbar {
+  display: flex;
+  gap: 4px;
+}
+
+.sdf-layers-toolbar .sdf-layers-add {
+  flex: 1;
+  min-width: 0;
+}
+
+.sdf-layers-toolbar button {
+  background: var(--chrome-bg, #2b313a);
+  border: 1px solid var(--chrome-border, #5a6472);
+  border-radius: 4px;
+  color: var(--chrome-text, #e5e7eb);
+  cursor: pointer;
+  min-width: 26px;
+}
+
+.sdf-layers-toolbar button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.sdf-layers-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--chrome-surface, #3b434f);
+  border: 1px solid var(--chrome-border, #5a6472);
+  border-radius: 6px;
+  padding: 8px;
+}
+
+.sdf-layers-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sdf-layers-label {
+  width: 76px;
+  flex: 0 0 auto;
+  font-size: 12px;
+  color: var(--chrome-text-muted, #9aa3ad);
+}
+
+.sdf-layers-field > select,
+.sdf-layers-field > .param-text-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.sdf-layers-vector {
+  display: flex;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.sdf-layers-check {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}

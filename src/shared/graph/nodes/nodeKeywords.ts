@@ -49,6 +49,7 @@ export const NODE_KEYWORDS: Record<string, readonly string[]> = {
   "volume/combine": ["vdb combine", "smooth union", "csg"],
   "volume/sdf-shape": ["sdf primitive", "signed distance", "magicacsg", "implicit"],
   "volume/sdf-csg": ["smooth union", "csg", "boolean", "magicacsg", "blend shapes"],
+  "volume/sdf-stack": ["magicacsg", "layers", "sculpt", "smooth union", "csg stack", "primitives"],
   "volume/sdf-to-mesh": ["convert vdb", "volume to mesh", "marching cubes"],
   "volume/voxel-remesh": ["remesh", "vdb remesh"],
   "modeling/copy-to-points": ["instance", "copy", "instance on points"],

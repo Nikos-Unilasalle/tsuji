@@ -5,6 +5,7 @@ import { bindRaymarch, createRaymarchState, isRaymarchEnabled, unbindRaymarch, u
 import { blobsJob } from "../offthread/surfaceNets.fixtures";
 import { BLOB_POINT, BLOB_STRIDE } from "../offthread/surfaceNets";
 import { EvalContext } from "../types";
+import { freezeObjectToGeometryData } from "./frozenGeometry";
 
 function run(inputs: Record<string, unknown>, nodeId: string, overrides: Record<string, unknown> = {}, extra: Partial<EvalContext> = {}) {
   const params = { ...(METABALLS_NODE.defaultParams as Record<string, unknown>), ...overrides };
@@ -22,6 +23,21 @@ function compiled(material: THREE.Material, lib: { vertexShader: string; fragmen
 const points = [new THREE.Vector3(0, 0, 0), new THREE.Vector3(1, 0, 0)];
 
 describe("metaballs raymarched display", () => {
+  test("Freeze bakes the blobs' surface, not the proxy box", () => {
+    const { mesh } = run({ points }, "rm-freeze", { display: "raymarch", radius: 0.5 });
+    expect(mesh.geometry.getAttribute("position").count).toBe(24);
+    const data = freezeObjectToGeometryData(mesh)!;
+    expect(data.positions.length / 3).toBeGreaterThan(200);
+    let minX = Infinity, maxX = -Infinity;
+    for (let i = 0; i < data.positions.length; i += 3) {
+      minX = Math.min(minX, data.positions[i]);
+      maxX = Math.max(maxX, data.positions[i]);
+    }
+    // The surface sits at the radius, inside the proxy's reach of 0.8.
+    expect(minX).toBeCloseTo(-0.5, 1);
+    expect(maxX).toBeCloseTo(1.5, 1);
+  });
+
   test("draws a proxy box around the elements instead of a mesh, and patches the material", () => {
     const { mesh, out } = run({ points }, "rm-box", { display: "raymarch", radius: 0.5 });
     const geometry = mesh.geometry;

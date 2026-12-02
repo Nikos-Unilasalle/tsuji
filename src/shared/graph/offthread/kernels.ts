@@ -1,6 +1,7 @@
 import { BooleanJob, BooleanResult, evaluateBoolean } from "./csg";
 import { CurveTubeJob, sweepCurveTube, TubeBuffers } from "./curveTube";
 import { MeshBuffers, MetaballsJob, polygonizeMetaballs } from "./marchingCubes";
+import { polygonizeSdfTree, SdfTreeJob } from "./sdfTreeMesh";
 import { BlobsJob, polygonizeBlobs } from "./surfaceNets";
 
 /**
@@ -17,6 +18,7 @@ export interface JobTypes {
   blobs: { payload: BlobsJob; result: MeshBuffers };
   curveTube: { payload: CurveTubeJob; result: TubeBuffers };
   boolean: { payload: BooleanJob; result: BooleanResult };
+  sdfTree: { payload: SdfTreeJob; result: MeshBuffers };
 }
 
 export type JobKind = keyof JobTypes;
@@ -28,6 +30,7 @@ export const JS_KERNELS: { [K in JobKind]: (payload: JobPayload<K>) => JobResult
   blobs: polygonizeBlobs,
   curveTube: sweepCurveTube,
   boolean: evaluateBoolean,
+  sdfTree: polygonizeSdfTree,
 };
 
 /**

@@ -149,6 +149,7 @@ export const NODE_DESCRIPTIONS: Record<string, string> = {
   "volume/points-to-sdf": "Turns points into a volume of spheres, to mesh them as one blobby shape.",
   "volume/sdf-to-mesh": "Turns a volume back into a mesh.",
   "volume/sdf-shape": "An exact primitive (sphere, box, capsule, torus…) for sculpting with smooth booleans — wire it into SDF CSG.",
+  "volume/sdf-stack": "Sculpt from primitives in one node: a list of layers, each a shape that adds, carves or intersects with a smooth blend and its own colour. Click a layer's surface or drag its handle to edit it.",
   "volume/sdf-csg": "Unites, subtracts or intersects SDF shapes with a smooth blend, colours melting together — stays exact and editable at any resolution.",
   "volume/smooth": "Smooths a volume, rounding its edges and small details.",
   "volume/voxel-remesh": "Rebuilds the mesh as an even, watertight surface — fixes overlaps and holes, merges parts.",

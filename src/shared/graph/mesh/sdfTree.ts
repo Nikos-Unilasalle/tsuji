@@ -346,32 +346,42 @@ export function sdfTreeSignature(tree: SdfTree): string {
 
 // ---------------------------------------------------------------- primitives (Quilez)
 
-function sdShape(id: number, x: number, y: number, z: number, a: number, b: number, c: number, round: number): number {
+/**
+ * Length of (x, y[, z]) as a plain sqrt of the sum of squares — not Math.hypot,
+ * whose rounding differs between engines: the Rust kernel must match this bit
+ * for bit.
+ */
+function len(x: number, y: number, z = 0): number {
+  return Math.sqrt(x * x + y * y + z * z);
+}
+
+/** One primitive's distance in its own frame (record fields 1, 15–18). */
+export function sdShape(id: number, x: number, y: number, z: number, a: number, b: number, c: number, round: number): number {
   switch (id) {
     case 0: // sphere
-      return Math.hypot(x, y, z) - a;
+      return len(x, y, z) - a;
     case 1: {
       // round box: size is the outer half-extent, the rounding eats into it
       const r = Math.min(round, a, b, c);
       const qx = Math.abs(x) - a + r, qy = Math.abs(y) - b + r, qz = Math.abs(z) - c + r;
-      return Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - r;
+      return len(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - r;
     }
     case 2: {
       // rounded cylinder along Y
       const r = Math.min(round, a, b);
-      const dx = Math.hypot(x, z) - a + r, dy = Math.abs(y) - b + r;
-      return Math.min(Math.max(dx, dy), 0) + Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) - r;
+      const dx = len(x, z) - a + r, dy = Math.abs(y) - b + r;
+      return Math.min(Math.max(dx, dy), 0) + len(Math.max(dx, 0), Math.max(dy, 0)) - r;
     }
     case 3: {
       // capsule: segment along Y of half length b, radius a
       const cy = y - Math.max(-b, Math.min(b, y));
-      return Math.hypot(x, cy, z) - a;
+      return len(x, cy, z) - a;
     }
     case 4: // torus in XZ: major a, minor b
-      return Math.hypot(Math.hypot(x, z) - a, y) - b;
+      return len(len(x, z) - a, y) - b;
     case 5: {
       // capped cone along Y: bottom radius a at -b, top radius c at +b
-      const qx = Math.hypot(x, z), qy = y;
+      const qx = len(x, z), qy = y;
       const h = b, r1 = a, r2 = c;
       const k2x = r2 - r1, k2y = 2 * h;
       const cax = qx - Math.min(qx, qy < 0 ? r1 : r2), cay = Math.abs(qy) - h;
@@ -384,8 +394,8 @@ function sdShape(id: number, x: number, y: number, z: number, a: number, b: numb
     case 6: {
       // ellipsoid (Quilez's bound: exact on the surface, a slight underestimate off it)
       const rx = Math.max(a, 1e-6), ry = Math.max(b, 1e-6), rz = Math.max(c, 1e-6);
-      const k0 = Math.hypot(x / rx, y / ry, z / rz);
-      const k1 = Math.hypot(x / (rx * rx), y / (ry * ry), z / (rz * rz));
+      const k0 = len(x / rx, y / ry, z / rz);
+      const k1 = len(x / (rx * rx), y / (ry * ry), z / (rz * rz));
       return k1 > 1e-12 ? (k0 * (k0 - 1)) / k1 : -Math.min(rx, ry, rz);
     }
   }
@@ -445,7 +455,9 @@ export function sdfEvaluator(program: SdfProgram): SdfEvaluator {
       let d: number;
       if (k > 0) {
         h = Math.max(0, Math.min(1, 0.5 + (0.5 * (y0 - x0)) / k));
-        d = y0 + (x0 - y0) * h - k * h * (1 - h);
+        // Weighted, not y + (x − y)·h: at h = 0 or 1 this is exactly y or x,
+        // which lets the mesher drop a side that cannot matter (sdfTreeMesh.ts).
+        d = x0 * h + y0 * (1 - h) - k * h * (1 - h);
       } else {
         h = x0 < y0 ? 1 : 0;
         d = h ? x0 : y0;
@@ -455,7 +467,7 @@ export function sdfEvaluator(program: SdfProgram): SdfEvaluator {
         // h weighs A's colour; a side that paints nothing defers to the other.
         const ha = has[ia], hb = has[ib];
         if (ha && hb) {
-          for (let c = 0; c < 3; c++) col[ia * 3 + c] = col[ib * 3 + c] + (col[ia * 3 + c] - col[ib * 3 + c]) * h;
+          for (let c = 0; c < 3; c++) col[ia * 3 + c] = col[ia * 3 + c] * h + col[ib * 3 + c] * (1 - h);
         } else if (hb) {
           for (let c = 0; c < 3; c++) col[ia * 3 + c] = col[ib * 3 + c];
           has[ia] = 1;
