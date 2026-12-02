@@ -5591,7 +5591,15 @@ export function Viewport({
           })
         : undefined;
 
-      onSelectNodeRef.current(hit ? selectableNodeIdFor(hit.object, graphRef.current) : null);
+      const pickedId = hit ? selectableNodeIdFor(hit.object, graphRef.current) : null;
+      onSelectNodeRef.current(pickedId);
+      // A node that edits by picking (SDF Stack's layers) is told where the click went.
+      if (raycaster && hit && pickedId) {
+        const pickedNode = graphRef.current.nodes.find((n) => n.id === pickedId);
+        const pick = pickedNode ? registryRef.current.get(pickedNode.type)?.pickParams : undefined;
+        const patch = pick?.(raycaster.ray.clone(), hit.object, pickedNode!.params, pickedId);
+        if (patch) onParamChangeRef.current?.(patch, undefined, pickedId);
+      }
     }
 
     const onCanvasWheel = (e: WheelEvent) => {

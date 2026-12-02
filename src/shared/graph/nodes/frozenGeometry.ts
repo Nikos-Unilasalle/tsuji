@@ -41,6 +41,8 @@ function buildGeometry(params: Record<string, unknown>): THREE.BufferGeometry {
   }
   if (uvs.length > 0) geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
   if (index) geometry.setIndex(index);
+  const colors = Array.isArray(params.colors) ? (params.colors as number[]) : [];
+  if (colors.length > 0 && colors.length === positions.length) geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
   return geometry;
 }
 
@@ -65,6 +67,8 @@ export const OBJECT_FROZEN_NODE: NodeDefinition = {
     normals: [] as number[],
     uvs: [] as number[],
     index: null as number[] | null,
+    /** Per-vertex RGB a Freeze kept; empty when there were none. */
+    colors: [] as number[],
     // A baked-in geometry has no upstream node whose own default side choice
     // this could otherwise inherit (Box picks FrontSide, Plane picks
     // DoubleSide, each baked into their own evaluate call) — a source that
@@ -102,6 +106,13 @@ export const OBJECT_FROZEN_NODE: NodeDefinition = {
     const texParams = extractTextureParams(inputs, params, ctx.nodeId);
     const side = params.doubleSided ? THREE.DoubleSide : THREE.FrontSide;
     applyMaterialParams(mesh, matParams, side, texParams);
+    // Frozen vertex colours show through the material's own colour, as on the source.
+    const wantsVertexColors = mesh.geometry.getAttribute("color") !== undefined;
+    const material = mesh.material;
+    if (!Array.isArray(material) && "vertexColors" in material && material.vertexColors !== wantsVertexColors) {
+      material.vertexColors = wantsVertexColors;
+      material.needsUpdate = true;
+    }
 
     return primitiveOutputs(mesh);
   },
@@ -136,7 +147,7 @@ export function freezeObjectToGeometryData(object: THREE.Object3D): FrozenGeomet
   object.updateMatrixWorld(true);
   const meshes = collectMeshes(object);
   if (meshes.length === 0) return null;
-  const geometry = bakeMeshesToGeometry(meshes);
+  const geometry = bakeMeshesToGeometry(meshes, { colors: true });
   if (!geometry) return null;
   const data = geometryToFrozenData(geometry);
   geometry.dispose();

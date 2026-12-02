@@ -25,11 +25,15 @@ type V3 = [number, number, number];
  *   a UV seam, across a material change, when the quad would be concave, and
  *   when the two triangles disagree on winding.
  * - **Materials**: the geometry's groups become per-face material slots.
+ * - **Colours**: a `color` attribute becomes per-corner colours (the `Cd`
+ *   corner attribute), so a coloured surface (SDF trees, blobs, a frozen
+ *   copy) keeps its colours through the PolyMesh nodes downstream.
  */
 export function importBufferGeometry(geometry: THREE.BufferGeometry): PolyMesh | null {
   const posAttr = geometry.attributes.position;
   if (!posAttr) return null;
   const uvAttr = geometry.attributes.uv;
+  const colorAttr = geometry.attributes.color && geometry.attributes.color.itemSize >= 3 ? geometry.attributes.color : undefined;
   const index = geometry.index;
 
   // --- Weld positions ---------------------------------------------------
@@ -63,6 +67,7 @@ export function importBufferGeometry(geometry: THREE.BufferGeometry): PolyMesh |
   const triCount = Math.floor((index ? index.count : posAttr.count) / 3);
   const tris: V3[] = [];
   const triUVs: [number, number][][] = [];
+  const triColors: V3[][] = [];
   const triMaterial: number[] = [];
   const minArea2 = (diag * 1e-9) ** 2;
   for (let t = 0; t < triCount; t++) {
@@ -73,6 +78,7 @@ export function importBufferGeometry(geometry: THREE.BufferGeometry): PolyMesh |
     if (cross2(positions[a], positions[b], positions[c]) <= minArea2) continue;
     tris.push([a, b, c]);
     triUVs.push(uvAttr ? raw.map((r) => [uvAttr.getX(r), uvAttr.getY(r)] as [number, number]) : []);
+    triColors.push(colorAttr ? raw.map((r) => [colorAttr.getX(r), colorAttr.getY(r), colorAttr.getZ(r)] as V3) : []);
     triMaterial.push(useMaterials ? materialAt(t * 3) : 0);
   }
 
@@ -89,7 +95,7 @@ export function importBufferGeometry(geometry: THREE.BufferGeometry): PolyMesh |
   });
 
   const maxAngle = (MAX_FACE_ANGLE_DEG * Math.PI) / 180;
-  const candidates: { t0: number; t1: number; quad: number[]; uvs: [number, number][]; error: number }[] = [];
+  const candidates: { t0: number; t1: number; quad: number[]; uvs: [number, number][]; colors: V3[]; error: number }[] = [];
   for (const [key, list] of edgeTris) {
     if (list.length !== 2) continue;
     const [t0, t1] = list;
@@ -123,20 +129,23 @@ export function importBufferGeometry(geometry: THREE.BufferGeometry): PolyMesh |
     const uvs = uvAttr
       ? quad.map((q) => (tri0.includes(q) ? triUVs[t0][tri0.indexOf(q)] : triUVs[t1][tri1.indexOf(q)]))
       : [];
-    candidates.push({ t0, t1, quad, uvs, error: (bend * 180) / Math.PI + shape });
+    const colors = colorAttr
+      ? quad.map((q) => (tri0.includes(q) ? triColors[t0][tri0.indexOf(q)] : triColors[t1][tri1.indexOf(q)]))
+      : [];
+    candidates.push({ t0, t1, quad, uvs, colors, error: (bend * 180) / Math.PI + shape });
   }
   candidates.sort((a, b) => a.error - b.error);
 
   // --- Greedy pairing, best first ---------------------------------------------
-  const faceAt = new Map<number, { face: number[]; uvs: [number, number][]; material: number }>();
+  const faceAt = new Map<number, { face: number[]; uvs: [number, number][]; colors: V3[]; material: number }>();
   const paired = new Uint8Array(tris.length);
   for (const c of candidates) {
     if (paired[c.t0] || paired[c.t1]) continue;
     paired[c.t0] = paired[c.t1] = 1;
-    faceAt.set(Math.min(c.t0, c.t1), { face: c.quad, uvs: c.uvs, material: triMaterial[c.t0] });
+    faceAt.set(Math.min(c.t0, c.t1), { face: c.quad, uvs: c.uvs, colors: c.colors, material: triMaterial[c.t0] });
   }
   for (let t = 0; t < tris.length; t++) {
-    if (!paired[t]) faceAt.set(t, { face: [...tris[t]], uvs: triUVs[t], material: triMaterial[t] });
+    if (!paired[t]) faceAt.set(t, { face: [...tris[t]], uvs: triUVs[t], colors: triColors[t], material: triMaterial[t] });
   }
 
   // Faces in source order (a quad sits where its first triangle was), so the
@@ -147,6 +156,7 @@ export function importBufferGeometry(geometry: THREE.BufferGeometry): PolyMesh |
     faces: order.map((t) => faceAt.get(t)!.face),
   };
   if (uvAttr) result.faceUVs = order.map((t) => faceAt.get(t)!.uvs);
+  if (colorAttr) result.faceColors = order.map((t) => faceAt.get(t)!.colors);
   if (useMaterials) result.faceMaterials = order.map((t) => faceAt.get(t)!.material);
   return result;
 }

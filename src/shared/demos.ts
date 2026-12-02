@@ -100,6 +100,16 @@ export const DEMO_CATALOG: DemoCategory[] = [
         description: "A sphere and a box blended as signed distance fields and meshed back; a bush grown by an L-system.",
       },
       {
+        file: "demo_parametric_sdf_sculpt.tsuji",
+        label: "SDF Sculpt (analytic CSG)",
+        description: "A mushroom sculpted from exact SDF shapes: the cap's underside carved with a smooth subtract, then stem and spots melted on with a smooth union, colours blending across the seams — raymarched exactly on the GPU, no mesh.",
+      },
+      {
+        file: "demo_parametric_sdf_domains.tsuji",
+        label: "SDF Domains (twist, repeat, shell…)",
+        description: "Space bent around exact SDF shapes: a twisted bar, a mirrored column of repeated pearls, a rough hollow shell cut open, a bent plank, and a mesh box (through Mesh to SDF) melted into a sphere — all raymarched on the GPU.",
+      },
+      {
         file: "demo_parametric_city_blocks.tsuji",
         label: "City Blocks (For Each Piece)",
         description: "A plane cut into 49 lots; a Group in For Each Piece loop extrudes each lot to its own height and taper (Loop Info drives it); facades are divided, inset into windows, and a random 'lit' group glows at night.",

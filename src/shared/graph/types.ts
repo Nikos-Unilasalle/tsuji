@@ -303,6 +303,12 @@ type ParamFieldBase =
    */
   | { id: string; label: string; kind: "topography_bands"; group?: string }
   | { id: string; label: string; kind: "color_ramp"; group?: string }
+  /**
+   * SDF Stack's layer list (sdfStack.ts): add, reorder, hide, solo and edit
+   * layers. Like topography_bands it reads and writes several params at once
+   * (`layers`, `active`, `solo`).
+   */
+  | { id: string; label: string; kind: "sdf_layers"; group?: string }
   | {
       id: string;
       label: string;
@@ -412,6 +418,13 @@ export interface NodeDefinition {
     nodeId: string,
     rotation?: THREE.Quaternion,
   ) => Record<string, unknown> | null;
+  /**
+   * A click on the node's object in the viewport: `ray` in world space,
+   * `object` the mesh hit. Returns params to set — SDF Stack makes the layer
+   * under the cursor the active one — or null to leave them alone. The node
+   * is selected either way.
+   */
+  pickParams?: (ray: THREE.Ray, object: THREE.Object3D, params: Record<string, unknown>, nodeId: string) => Record<string, unknown> | null;
   /** Handles that may also be turned with the rotate gizmo (all three axes); the rest stay translate-only. */
   paramHandleRotates?: (index: number) => boolean;
   /**

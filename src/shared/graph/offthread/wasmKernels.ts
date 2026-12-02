@@ -1,4 +1,6 @@
 import { BALL_STRIDE, finishMesh, MeshBuffers, MetaballsJob, uvAndBounds } from "./marchingCubes";
+import { SDF_RECORD } from "../mesh/sdfTree";
+import { sdfTreeGrid, SdfTreeJob } from "./sdfTreeMesh";
 import { BLOB_STRIDE, blobGrid, BlobsJob } from "./surfaceNets";
 
 /**
@@ -10,6 +12,7 @@ import { BLOB_STRIDE, blobGrid, BlobsJob } from "./surfaceNets";
 export interface WasmKernels {
   metaballs(job: MetaballsJob): MeshBuffers;
   blobs(job: BlobsJob): MeshBuffers;
+  sdfTree(job: SdfTreeJob): MeshBuffers;
 }
 
 interface Exports {
@@ -29,6 +32,18 @@ interface Exports {
   blob_normal_ptr(): number;
   blob_color_ptr(): number;
   blob_index_ptr(): number;
+  sdf_records_ptr(count: number): number;
+  sdf_grids_ptr(len: number): number;
+  sdf_tree(
+    nx: number, ny: number, nz: number,
+    originX: number, originY: number, originZ: number, cell: number,
+    count: number, depth: number, pointDepth: number, maxVertices: number, maxIndices: number, colors: number,
+  ): number;
+  sdf_index_count(): number;
+  sdf_position_ptr(): number;
+  sdf_normal_ptr(): number;
+  sdf_color_ptr(): number;
+  sdf_index_ptr(): number;
 }
 
 function wrap(instance: WebAssembly.Instance): WasmKernels {
@@ -64,6 +79,28 @@ function wrap(instance: WebAssembly.Instance): WasmKernels {
       const normal = new Float32Array(buffer, wasm.blob_normal_ptr(), count * 3).slice();
       const color = job.colors ? new Float32Array(buffer, wasm.blob_color_ptr(), count * 3).slice() : undefined;
       const index = new Uint32Array(buffer, wasm.blob_index_ptr(), indexCount).slice();
+      return { ...uvAndBounds(position, normal, count, job.uvDensity), index, color };
+    },
+    sdfTree(job) {
+      const grid = sdfTreeGrid(job);
+      if (!grid) return uvAndBounds(new Float32Array(0), new Float32Array(0), 0, job.uvDensity);
+      const records = Math.min(job.count, Math.floor(job.records.length / SDF_RECORD));
+      const at = wasm.sdf_records_ptr(records);
+      new Float32Array(wasm.memory.buffer, at, records * SDF_RECORD).set(job.records.subarray(0, records * SDF_RECORD));
+      // Taken after the records were written: growing memory for the grids detaches older views.
+      const gridsAt = wasm.sdf_grids_ptr(job.grids.length);
+      new Float32Array(wasm.memory.buffer, gridsAt, job.grids.length).set(job.grids);
+      const count = wasm.sdf_tree(
+        grid.nx, grid.ny, grid.nz,
+        grid.originX, grid.originY, grid.originZ, grid.cell,
+        records, job.depth, job.pointDepth, job.maxVertices, job.maxIndices, job.colors ? 1 : 0,
+      );
+      const indexCount = wasm.sdf_index_count();
+      const buffer = wasm.memory.buffer;
+      const position = new Float32Array(buffer, wasm.sdf_position_ptr(), count * 3).slice();
+      const normal = new Float32Array(buffer, wasm.sdf_normal_ptr(), count * 3).slice();
+      const color = job.colors ? new Float32Array(buffer, wasm.sdf_color_ptr(), count * 3).slice() : undefined;
+      const index = new Uint32Array(buffer, wasm.sdf_index_ptr(), indexCount).slice();
       return { ...uvAndBounds(position, normal, count, job.uvDensity), index, color };
     },
   };

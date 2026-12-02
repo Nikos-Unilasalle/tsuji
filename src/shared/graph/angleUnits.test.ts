@@ -48,6 +48,8 @@ const DEGREE_SCALAR_SOCKETS = [
   "object/tree.curvature",
   "object/tree.droop",
   "physics/wind-field.angle",
+  "volume/sdf-bend.angle",
+  "volume/sdf-twist.angle",
 ].sort();
 
 /** Convention 1, vector: radians-stored and radians on the wire — they carry rotations between nodes. */
