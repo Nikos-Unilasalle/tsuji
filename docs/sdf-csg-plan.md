@@ -176,7 +176,12 @@ un stack dans une chaîne et inversement.
 - Rasterisation arbre → `SdfGrid` dans `readVolumeInput` ; sortie = iso-surface via `sdfToPolyMesh` existant (main thread, 128³) pour avoir un résultat visible tout de suite.
 - **Tests** : distance de chaque primitive vs formule de référence ; Lipschitz ≤ 1 échantillonné ; blend k=0 ≡ min/max ; couleurs aux deux extrêmes du blend ; une démo minimale qui passe `demos.test.ts`.
 
-### Phase 2 — Raymarch GPU (M)
+### Phase 2 — Raymarch GPU (M) — livrée (2026-12-02)
+
+> Code : `three/raymarchMaterial.ts` (patch générique, paramétré par un préfixe GLSL — `blob` pour les metaballs, `sdf` pour les arbres — et une clé de champ qui seule déclenche la recompilation), `three/sdfRaymarch.ts` (programme déroulé en GLSL, valeurs en texture de 6 texels par enregistrement, sphere tracing, normales par tétraèdre). `metaballsRaymarch.ts` délègue au module générique, son test est inchangé. Param `display` sur SDF Shape et SDF CSG : `mesh` par défaut (scènes sauvegardées), `raymarch` pour les nodes créés dans l'éditeur ; le raymarch ne sert que si la sortie n'est pas branchée. En raymarch, SDF CSG dessine avec une copie du matériau de A. Tests : `three/sdfRaymarch.test.ts`, section « raymarched display » de `nodes/sdfTreeNodes.test.ts`. La démo SDF Sculpt est raymarchée.
+>
+> Reste : `metaballs.ts` construit encore sa boîte englobante à la main (`writeProxyBox` pourrait la remplacer). Pas encore de mesure de perf GPU ; plafond de 256 enregistrements (128 formes) avant repli sur le mesh.
+
 - Extraction de `three/raymarchMaterial.ts` depuis `metaballsRaymarch.ts`, metaballs portés dessus sans changement visible.
 - Générateur GLSL depuis le bytecode, texture de valeurs, clé de programme = `topologyKey`.
 - Ombres portées et reçues, `gl_FragDepth`, intersection correcte avec le reste de la scène.

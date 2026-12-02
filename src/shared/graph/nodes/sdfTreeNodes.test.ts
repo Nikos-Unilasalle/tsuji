@@ -7,6 +7,7 @@ import { sampleSdf } from "../mesh/sdfGrid";
 import { compileSdfTree, sdfEvaluator } from "../mesh/sdfTree";
 import { readSdfTree, SDF_CSG_NODE, SDF_SHAPE_NODE, sdfTreeNodeStatus } from "./sdfTreeNodes";
 import { readSdfGrid, SDF_OFFSET_NODE } from "./volumeNodes";
+import { isRaymarchEnabled } from "../../three/raymarchMaterial";
 
 let n = 0;
 const ctx = (): EvalContext => ({ time: 0, step: 0, nodeId: `sdft-${n++}` });
@@ -124,5 +125,55 @@ describe("SDF trees in the grid-based Volume nodes", () => {
     // Away from the centre, where trilinear reads the distance cone's tip shallow.
     expect(Math.abs(sampleSdf(grid, 0.3, 0, 0) + 0.3)).toBeLessThan(0.01);
     expect(Math.abs(sampleSdf(grid, 0, 0.6, 0))).toBeLessThan(0.01);
+  });
+});
+
+describe("raymarched display", () => {
+  const free: EvalContext = { time: 0, step: 0, nodeId: "", connectedOutputs: new Set() };
+  const wired: EvalContext = { time: 0, step: 0, nodeId: "", connectedOutputs: new Set(["geometry"]) };
+
+  it("a shape nothing reads draws a proxy box with a patched material", () => {
+    const id = `rm-${n++}`;
+    const obj = run(SDF_SHAPE_NODE, {}, { display: "raymarch", shape: "torus" }, { ...free, nodeId: id }).geometry as THREE.Mesh;
+    expect(obj.geometry.getAttribute("position").count).toBe(24);
+    expect(obj.geometry.getAttribute("color")).toBeUndefined();
+    const material = obj.material as THREE.MeshStandardMaterial;
+    expect(isRaymarchEnabled(material)).toBe(true);
+    expect(material.side).toBe(THREE.BackSide);
+    expect(material.vertexColors).toBe(false);
+    expect(obj.customDepthMaterial).toBeTruthy();
+    expect(readSdfTree(obj)?.kind).toBe("shape");
+    expect(sdfTreeNodeStatus(id)?.[0].text).toContain("raymarched");
+  });
+
+  it("meshes again once something reads it, and back", () => {
+    const id = `rm-${n++}`;
+    const params = { display: "raymarch" };
+    const meshed = run(SDF_SHAPE_NODE, {}, params, { ...wired, nodeId: id }).geometry as THREE.Mesh;
+    expect(meshed.geometry.getAttribute("position").count).toBeGreaterThan(100);
+    expect(isRaymarchEnabled(meshed.material as THREE.Material)).toBe(false);
+    expect((meshed.material as THREE.Material).side).toBe(THREE.FrontSide);
+    const marched = run(SDF_SHAPE_NODE, {}, params, { ...free, nodeId: id }).geometry as THREE.Mesh;
+    expect(marched).toBe(meshed);
+    expect(isRaymarchEnabled(marched.material as THREE.Material)).toBe(true);
+    const again = run(SDF_SHAPE_NODE, {}, params, { ...wired, nodeId: id }).geometry as THREE.Mesh;
+    expect(again.customDepthMaterial).toBeUndefined();
+    expect((again.material as THREE.MeshStandardMaterial).vertexColors).toBe(true);
+  });
+
+  it("a raymarched CSG draws with its own copy of A's material, leaving A's alone", () => {
+    const a = run(SDF_SHAPE_NODE, {}, { display: "raymarch" }, { ...wired, nodeId: `rm-${n++}` }).geometry as THREE.Mesh;
+    const b = run(SDF_SHAPE_NODE, {}, { location: at(0.6, 0, 0) }, { ...wired, nodeId: `rm-${n++}` }).geometry;
+    const out = run(SDF_CSG_NODE, { geometry: a, b }, { display: "raymarch" }, { ...free, nodeId: `rm-${n++}` }).geometry as THREE.Mesh;
+    expect(out.material).not.toBe(a.material);
+    expect(isRaymarchEnabled(out.material as THREE.Material)).toBe(true);
+    expect(isRaymarchEnabled(a.material as THREE.Material)).toBe(false);
+    expect(out.geometry.getAttribute("position").count).toBe(24);
+  });
+
+  it("new nodes start raymarched, saved ones keep the mesh", () => {
+    expect(SDF_SHAPE_NODE.newNodeParams?.display).toBe("raymarch");
+    expect(SDF_CSG_NODE.newNodeParams?.display).toBe("raymarch");
+    expect((SDF_SHAPE_NODE.defaultParams as Record<string, unknown>).display).toBe("mesh");
   });
 });

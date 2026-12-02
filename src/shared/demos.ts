@@ -102,7 +102,7 @@ export const DEMO_CATALOG: DemoCategory[] = [
       {
         file: "demo_parametric_sdf_sculpt.tsuji",
         label: "SDF Sculpt (analytic CSG)",
-        description: "A mushroom sculpted from exact SDF shapes: the cap's underside carved with a smooth subtract, then stem and spots melted on with a smooth union, colours blending across the seams.",
+        description: "A mushroom sculpted from exact SDF shapes: the cap's underside carved with a smooth subtract, then stem and spots melted on with a smooth union, colours blending across the seams — raymarched exactly on the GPU, no mesh.",
       },
       {
         file: "demo_parametric_city_blocks.tsuji",
