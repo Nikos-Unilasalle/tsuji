@@ -1,7 +1,13 @@
 import * as THREE from "three";
+import type { SdfGrid } from "../graph/mesh/sdfGrid";
 import {
   compileSdfTree,
+  OPC_COMBINE,
+  OPC_GRID,
+  OPC_POP,
+  OPC_PUSH,
   OPC_SHAPE,
+  SDF_DOMAINS,
   SDF_RECORD,
   SDF_SHAPES,
   SDF_TREE_OPS,
@@ -34,6 +40,8 @@ import { createRaymarchState, disposeRaymarchMaterials, setRaymarchField, type R
 
 /** Records past this fall back to the mesh display: straight-line GLSL grows with the program. */
 export const MAX_RAYMARCH_RECORDS = 256;
+/** Grid leaves a raymarched tree may hold: one 3D texture unit each. */
+export const MAX_RAYMARCH_GRIDS = 4;
 const TEXELS = SDF_RECORD / 4;
 
 export interface SdfUniforms {
@@ -44,7 +52,34 @@ export interface SdfUniforms {
   /** Hit tolerance, in tree units: a small fraction of the bounds' diagonal. */
   uSdfEps: { value: number };
   uSdfColors: { value: boolean };
+  /** Grid leaves, by slot: half-float 3D textures (a 1³ placeholder where unused). */
+  uSdfGrid0: { value: THREE.Data3DTexture };
+  uSdfGrid1: { value: THREE.Data3DTexture };
+  uSdfGrid2: { value: THREE.Data3DTexture };
+  uSdfGrid3: { value: THREE.Data3DTexture };
+  /** Per slot: origin xyz, voxel. */
+  uSdfGridInfo: { value: THREE.Vector4[] };
 }
+
+/** The grids currently uploaded, by slot, so an unchanged grid is not re-sent. */
+const uploadedGrids = new WeakMap<SdfUniforms, (SdfGrid | null)[]>();
+
+function gridTexture(grid: SdfGrid | null): THREE.Data3DTexture {
+  const [nx, ny, nz] = grid ? grid.dims : [1, 1, 1];
+  const data = new Uint16Array(nx * ny * nz);
+  if (grid) for (let i = 0; i < data.length; i++) data[i] = THREE.DataUtils.toHalfFloat(grid.values[i]);
+  const texture = new THREE.Data3DTexture(data, nx, ny, nz);
+  texture.format = THREE.RedFormat;
+  texture.type = THREE.HalfFloatType;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.wrapS = texture.wrapT = texture.wrapR = THREE.ClampToEdgeWrapping;
+  texture.unpackAlignment = 1;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+const GRID_UNIFORMS = ["uSdfGrid0", "uSdfGrid1", "uSdfGrid2", "uSdfGrid3"] as const;
 
 export type SdfRaymarchState = RaymarchState<SdfUniforms>;
 
@@ -67,6 +102,11 @@ export function createSdfRaymarchState(): SdfRaymarchState {
       uSdfMax: { value: new THREE.Vector3() },
       uSdfEps: { value: 1e-4 },
       uSdfColors: { value: false },
+      uSdfGrid0: { value: gridTexture(null) },
+      uSdfGrid1: { value: gridTexture(null) },
+      uSdfGrid2: { value: gridTexture(null) },
+      uSdfGrid3: { value: gridTexture(null) },
+      uSdfGridInfo: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 1)) },
     },
     EMPTY_FIELD,
   );
@@ -74,6 +114,7 @@ export function createSdfRaymarchState(): SdfRaymarchState {
 
 export function disposeSdfRaymarchState(state: SdfRaymarchState): void {
   state.uniforms.uSdfTex.value.dispose();
+  for (const name of GRID_UNIFORMS) state.uniforms[name].value.dispose();
   disposeRaymarchMaterials(state);
 }
 
@@ -91,7 +132,7 @@ export function sdfFieldKey(program: SdfProgram): string {
 export function uploadSdfTree(state: SdfRaymarchState, tree: SdfTree): THREE.Box3 | null {
   const program = compileSdfTree(tree);
   const bounds = sdfTreeBounds(tree);
-  if (!bounds || program.count === 0 || program.count > MAX_RAYMARCH_RECORDS) return null;
+  if (!bounds || program.count === 0 || program.count > MAX_RAYMARCH_RECORDS || program.grids.length > MAX_RAYMARCH_GRIDS) return null;
   const u = state.uniforms;
   let texture = u.uSdfTex.value;
   if (texture.image.height < program.count) {
@@ -112,6 +153,16 @@ export function uploadSdfTree(state: SdfRaymarchState, tree: SdfTree): THREE.Box
   u.uSdfMax.value.copy(box.max);
   u.uSdfEps.value = diagonal * 2e-4;
   u.uSdfColors.value = program.colored;
+
+  const sent = uploadedGrids.get(u) ?? [null, null, null, null];
+  program.grids.forEach((grid, slot) => {
+    if (sent[slot] === grid) return;
+    u[GRID_UNIFORMS[slot]].value.dispose();
+    u[GRID_UNIFORMS[slot]].value = gridTexture(grid);
+    u.uSdfGridInfo.value[slot].set(grid.origin[0], grid.origin[1], grid.origin[2], grid.voxel);
+    sent[slot] = grid;
+  });
+  uploadedGrids.set(u, sent);
 
   const key = sdfFieldKey(program);
   if (state.field.key !== key) setRaymarchField(state, { prefix: "sdf", glsl: sdfFieldGlsl(program), colors: "uSdfColors", key });
@@ -169,48 +220,159 @@ float sdfEllipsoid( vec3 p, vec3 s, float rd ) {
 }
 `;
 
-/** The body of the field function: the program unrolled onto named stack slots d0…, c0…, h0…. */
+/** The four rows of a record's frame matrix applied to the point `p` (texels a, b, c, e of the record). */
+const FRAME = `vec4 hp = vec4( p, 1.0 ); vec3 q = vec3( dot( vec4( a.z, a.w, b.x, b.y ), hp ), dot( vec4( b.z, b.w, c.x, c.y ), hp ), dot( vec4( c.z, c.w, e.x, e.y ), hp ) );`;
+const TEXELS_ABCEF = (i: number) => `vec4 a = sdfTx( ${i}, 0 ); vec4 b = sdfTx( ${i}, 1 ); vec4 c = sdfTx( ${i}, 2 ); vec4 e = sdfTx( ${i}, 3 ); vec4 f = sdfTx( ${i}, 4 ); vec4 g = sdfTx( ${i}, 5 );`;
+
+/** The fold a PUSH applies to `q`, per domain (record values in a…g, see compileSdfTree). */
+const FOLD: Record<(typeof SDF_DOMAINS)[number], string> = {
+  mirror: "if ( e.z < 0.5 ) q.x = f.x * sqrt( q.x * q.x + e.w * e.w ); else if ( e.z < 1.5 ) q.y = f.x * sqrt( q.y * q.y + e.w * e.w ); else q.z = f.x * sqrt( q.z * q.z + e.w * e.w );",
+  repeat: "q = vec3( sdfRepeat( q.x, e.z, f.y ), sdfRepeat( q.y, e.w, f.z ), sdfRepeat( q.z, f.x, f.w ) );",
+  twist: "{ float an = e.z * q.y; float co = cos( an ); float si = sin( an ); q = vec3( co * q.x - si * q.z, q.y, si * q.x + co * q.z ); }",
+  bend: "{ float an = e.z * q.x; float co = cos( an ); float si = sin( an ); q = vec3( co * q.x - si * q.y, si * q.x + co * q.y, q.z ); }",
+  shell: "",
+  displace: "",
+};
+
+/** The body of the field function: the program unrolled onto named stack slots d0…, c0…, h0…, saved points pS0…. */
 function unrolled(program: SdfProgram, colors: boolean): string {
   const lines: string[] = [];
   const { records, count } = program;
   let sp = 0;
+  let pp = 0;
   for (let i = 0; i < count; i++) {
     const o = i * SDF_RECORD;
-    if (records[o] === OPC_SHAPE) {
-      const fn = SHAPE_FN[SDF_SHAPES[records[o + 1]]];
+    const opc = records[o];
+    if (opc === OPC_SHAPE || opc === OPC_GRID) {
       const s = sp++;
-      lines.push(
-        `\t{ vec4 a = sdfTx( ${i}, 0 ); vec4 b = sdfTx( ${i}, 1 ); vec4 c = sdfTx( ${i}, 2 ); vec4 e = sdfTx( ${i}, 3 ); vec4 f = sdfTx( ${i}, 4 );`,
-        `\t  vec4 hp = vec4( p, 1.0 );`,
-        `\t  vec3 q = vec3( dot( vec4( a.z, a.w, b.x, b.y ), hp ), dot( vec4( b.z, b.w, c.x, c.y ), hp ), dot( vec4( c.z, c.w, e.x, e.y ), hp ) );`,
-        `\t  d${s} = ${fn}( q, vec3( e.w, f.x, f.y ), f.z ) * e.z;`,
-      );
-      if (colors) lines.push(`\t  vec4 g = sdfTx( ${i}, 5 ); c${s} = vec3( f.w, g.x, g.y ); h${s} = g.z;`);
-      lines.push("\t}");
+      const value =
+        opc === OPC_SHAPE
+          ? `${SHAPE_FN[SDF_SHAPES[records[o + 1]]]}( q, vec3( e.w, f.x, f.y ), f.z )`
+          : `sdfGridSample( uSdfGrid${records[o + 1]}, uSdfGridInfo[ ${records[o + 1]} ], q )`;
+      lines.push(`	{ ${TEXELS_ABCEF(i)}`, `	  ${FRAME}`, `	  d${s} = ${value} * e.z;`);
+      if (colors) lines.push(`	  c${s} = vec3( f.w, g.x, g.y ); h${s} = g.z;`);
+      lines.push("	}");
       continue;
     }
+    if (opc === OPC_PUSH) {
+      const k = pp++;
+      const domain = SDF_DOMAINS[records[o + 1]];
+      const guarded = domain === "twist" || domain === "bend";
+      lines.push(
+        `	{ ${TEXELS_ABCEF(i)}`,
+        `	  ${FRAME}`,
+        `	  pS${k} = p; gS${k} = ${guarded ? "g.y > 0.5 ? sdfBoxDistance( q, vec3( e.w, f.x, f.y ), vec3( f.z, f.w, g.x ) ) : - 1.0" : "- 1.0"};`,
+        `	  ${FOLD[domain]}`,
+        `	  p = q;`,
+        "	}",
+      );
+      continue;
+    }
+    if (opc === OPC_POP) {
+      const k = --pp;
+      const top = sp - 1;
+      const domain = SDF_DOMAINS[records[o + 1]];
+      const post =
+        domain === "shell"
+          ? `dd = abs( dd ) - a.w;`
+          : domain === "displace"
+            ? `dd += a.w * ( sdfNoise( p * b.x + b.z * vec3( 7.13, 3.71, 5.19 ), b.y ) * ( 2.0 / sdfNoiseMax( b.y ) ) - 1.0 );`
+            : "";
+      lines.push(`	{ vec4 a = sdfTx( ${i}, 0 ); vec4 b = sdfTx( ${i}, 1 ); vec4 c = sdfTx( ${i}, 2 ); float dd = d${top};`, `	  ${post}`, `	  d${top} = gS${k} > 0.0 ? gS${k} * c.y : dd * a.z; p = pS${k};`, "	}");
+      continue;
+    }
+    if (opc !== OPC_COMBINE) continue;
     const op = SDF_TREE_OPS[records[o + 1]];
     const a = sp - 2, b = sp - 1;
-    // Every operator is a smooth min of (x, y) with hh = weight of x — see sdfEvaluator.
+    // Every operator is a smooth min of (x, y) with hh = weight of x — see SdfMachine.
     const x = op === "union" ? `d${a}` : `- d${a}`;
     const y = op === "intersect" ? `- d${b}` : `d${b}`;
     lines.push(
-      `\t{ float k = sdfTx( ${i}, 0 ).z; float x = ${x}; float y = ${y};`,
-      `\t  float hh = k > 0.0 ? clamp( 0.5 + 0.5 * ( y - x ) / k, 0.0, 1.0 ) : ( x < y ? 1.0 : 0.0 );`,
-      `\t  float d = k > 0.0 ? mix( y, x, hh ) - k * hh * ( 1.0 - hh ) : min( x, y );`,
-      `\t  d${a} = ${op === "union" ? "d" : "- d"};`,
+      `	{ float k = sdfTx( ${i}, 0 ).z; float x = ${x}; float y = ${y};`,
+      `	  float hh = k > 0.0 ? clamp( 0.5 + 0.5 * ( y - x ) / k, 0.0, 1.0 ) : ( x < y ? 1.0 : 0.0 );`,
+      `	  float d = k > 0.0 ? mix( y, x, hh ) - k * hh * ( 1.0 - hh ) : min( x, y );`,
+      `	  d${a} = ${op === "union" ? "d" : "- d"};`,
     );
-    if (colors) lines.push(`\t  if ( h${a} > 0.5 && h${b} > 0.5 ) c${a} = mix( c${b}, c${a}, hh ); else if ( h${b} > 0.5 ) { c${a} = c${b}; h${a} = 1.0; }`);
-    lines.push("\t}");
+    if (colors) lines.push(`	  if ( h${a} > 0.5 && h${b} > 0.5 ) c${a} = mix( c${b}, c${a}, hh ); else if ( h${b} > 0.5 ) { c${a} = c${b}; h${a} = 1.0; }`);
+    lines.push("	}");
     sp--;
   }
   return lines.join("\n");
 }
 
+/** Domain helpers, only for programs that use them. */
+const DOMAIN_GLSL = /* glsl */ `
+float sdfRepeat( float q, float s, float n ) {
+	if ( s <= 0.0 || n <= 1.0 ) return q;
+	float half_ = ( n - 1.0 ) * 0.5;
+	float i = clamp( floor( q / s + half_ + 0.5 ), 0.0, n - 1.0 );
+	return q - s * ( i - half_ );
+}
+float sdfBoxDistance( vec3 q, vec3 lo, vec3 hi ) {
+	return length( max( max( lo - q, vec3( 0.0 ) ), q - hi ) );
+}
+// valueNoise3 (src/shared/math/valueNoise.ts): same lattice hash and weights.
+float sdfHash( uint hx, uint hy, uint hz ) {
+	uint h = hx ^ hy ^ hz;
+	h = ( h ^ ( h >> 15u ) ) * 0x2c1b3c6du;
+	h = ( h ^ ( h >> 12u ) ) * 0x297a2d39u;
+	h ^= h >> 15u;
+	return float( h ) / 4294967296.0;
+}
+float sdfOctave( vec3 p ) {
+	vec3 i0 = floor( p );
+	vec3 t = p - i0;
+	t = t * t * ( 3.0 - 2.0 * t );
+	uint hx0 = uint( int( i0.x ) ) * 0x27d4eb2du; uint hx1 = hx0 + 0x27d4eb2du;
+	uint hy0 = uint( int( i0.y ) ) * 0x165667b1u; uint hy1 = hy0 + 0x165667b1u;
+	uint hz0 = uint( int( i0.z ) ) * 0x61c88647u; uint hz1 = hz0 + 0x61c88647u;
+	float p0 = mix( mix( sdfHash( hx0, hy0, hz0 ), sdfHash( hx1, hy0, hz0 ), t.x ), mix( sdfHash( hx0, hy1, hz0 ), sdfHash( hx1, hy1, hz0 ), t.x ), t.y );
+	float p1 = mix( mix( sdfHash( hx0, hy0, hz1 ), sdfHash( hx1, hy0, hz1 ), t.x ), mix( sdfHash( hx0, hy1, hz1 ), sdfHash( hx1, hy1, hz1 ), t.x ), t.y );
+	return mix( p0, p1, t.z );
+}
+float sdfNoise( vec3 p, float octaves ) {
+	float total = 0.0;
+	float amplitude = 0.5;
+	float frequency = 1.0;
+	for ( int i = 0; i < 4; i ++ ) {
+		if ( float( i ) >= octaves ) break;
+		total += amplitude * sdfOctave( p * frequency + float( i ) * vec3( 17.31, 5.77, 11.13 ) );
+		amplitude *= 0.5;
+		frequency *= 2.0;
+	}
+	return total;
+}
+float sdfNoiseMax( float octaves ) { return 1.0 - exp2( - octaves ); }
+`;
+
+/** A grid leaf: trilinear (the texture's filtering) inside its box, the distance to the box plus the border sample outside. */
+const GRID_GLSL = /* glsl */ `
+float sdfGridSample( highp sampler3D tex, vec4 info, vec3 q ) {
+	vec3 n = vec3( textureSize( tex, 0 ) );
+	vec3 fi = ( q - info.xyz ) / info.w;
+	vec3 cl = clamp( fi, vec3( 0.0 ), n - 1.0 );
+	float outside = length( fi - cl ) * info.w;
+	return texture( tex, ( cl + 0.5 ) / n ).r + outside;
+}
+`;
+
 function slots(depth: number, colors: boolean): string {
   const out: string[] = [];
   for (let i = 0; i < Math.max(1, depth); i++) out.push(colors ? `\tfloat d${i} = 1e10; vec3 c${i} = vec3( 1.0 ); float h${i} = 0.0;` : `\tfloat d${i} = 1e10;`);
   return out.join("\n");
+}
+
+function pointSlots(depth: number): string {
+  let out = "";
+  for (let k = 0; k < depth; k++) out += `\n\tvec3 pS${k} = vec3( 0.0 ); float gS${k} = - 1.0;`;
+  return out;
+}
+
+function gridUniforms(count: number): string {
+  if (count === 0) return "";
+  let out = `\nuniform vec4 uSdfGridInfo[ ${MAX_RAYMARCH_GRIDS} ];\n`;
+  for (let g = 0; g < count; g++) out += `uniform highp sampler3D uSdfGrid${g};\n`;
+  return out + GRID_GLSL;
 }
 
 /** The whole field GLSL for raymarchMaterial: `sdfMap`, `sdfMapColor` and `sdfTrace`. Exported for tests. */
@@ -229,15 +391,15 @@ uniform bool uSdfColors;
 #endif
 
 vec4 sdfTx( int r, int t ) { return texelFetch( uSdfTex, ivec2( t, r ), 0 ); }
-${PRIMITIVES_GLSL}
+${PRIMITIVES_GLSL}${program.pointDepth > 0 ? DOMAIN_GLSL : ""}${gridUniforms(program.grids.length)}
 float sdfMap( vec3 p ) {
-${slots(program.depth, false)}
+${slots(program.depth, false)}${pointSlots(program.pointDepth)}
 ${unrolled(program, false)}
 	return d0;
 }
 
 float sdfMapColor( vec3 p, out vec3 rgb ) {
-${slots(program.depth, true)}
+${slots(program.depth, true)}${pointSlots(program.pointDepth)}
 ${unrolled(program, true)}
 	rgb = h0 > 0.5 ? c0 : vec3( 1.0 );
 	return d0;

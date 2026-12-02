@@ -1,0 +1,595 @@
+{
+  "canvases": [
+    {
+      "nodes": [
+        {
+          "id": "setup_0",
+          "type": "object/plane",
+          "position": {
+            "x": 599,
+            "y": 160
+          },
+          "params": {
+            "visible": 1,
+            "location": {
+              "x": 0,
+              "y": -0.5,
+              "z": 0
+            },
+            "rotation": {
+              "x": 1.5707963267948966,
+              "y": 0,
+              "z": 0
+            },
+            "scale": {
+              "x": 10,
+              "y": 10,
+              "z": 1
+            },
+            "texturePath": "",
+            "normalMapPath": "",
+            "roughnessMapPath": "",
+            "uvScaleX": 1,
+            "uvScaleY": 1,
+            "uvOffsetX": 0,
+            "uvOffsetY": 0,
+            "color": 16777215,
+            "emissive": 0,
+            "emissiveIntensity": 1,
+            "shadeless": 0,
+            "roughness": 0.1,
+            "metalness": 0.1,
+            "wireframe": 0,
+            "opacity": 1,
+            "transmission": 0,
+            "thickness": 0.5
+          }
+        },
+        {
+          "id": "setup_1",
+          "type": "texture/procedural",
+          "position": {
+            "x": 375,
+            "y": 223
+          },
+          "params": {
+            "type": "checker",
+            "colorA": 16777215,
+            "colorB": 2236962,
+            "scale": 8,
+            "seed": 1,
+            "octaves": 3,
+            "resolution": 256,
+            "uvScaleX": 1,
+            "uvScaleY": 1,
+            "uvOffsetX": 0,
+            "uvOffsetY": 0
+          }
+        },
+        {
+          "id": "setup_2",
+          "type": "light/point",
+          "position": {
+            "x": 857,
+            "y": 193
+          },
+          "params": {
+            "location": {
+              "x": 0,
+              "y": 2.185514752224622,
+              "z": -4.5179526088705275
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "scale": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "color": 16768110,
+            "intensity": 50,
+            "distance": 15,
+            "decay": 2,
+            "castShadow": 1
+          }
+        },
+        {
+          "id": "setup_3",
+          "type": "light/point",
+          "position": {
+            "x": 1043,
+            "y": 187
+          },
+          "params": {
+            "location": {
+              "x": 0,
+              "y": 2.185514752224622,
+              "z": 4.487400919453167
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "scale": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "color": 440020,
+            "intensity": 50,
+            "distance": 15,
+            "decay": 2,
+            "castShadow": 1
+          }
+        },
+        {
+          "id": "setup_4",
+          "type": "render",
+          "position": {
+            "x": 610,
+            "y": 393
+          },
+          "params": {
+            "frameCount": 120,
+            "fps": 30,
+            "motionBlur": 0,
+            "resolutionPreset": "16:9 (1920x1080)",
+            "width": 1920,
+            "height": 1080,
+            "holdout": false
+          }
+        },
+        {
+          "id": "setup_5",
+          "type": "lighting/environment",
+          "position": {
+            "x": 340,
+            "y": 406
+          },
+          "params": {
+            "color": 4147542,
+            "intensity": 1,
+            "background": 1,
+            "blurriness": 0,
+            "filePath": "",
+            "backgroundImagePath": "",
+            "backgroundFit": "cover",
+            "backgroundScale": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "backgroundOffset": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "backgroundRotation": 0,
+            "ambientIntensity": 0,
+            "sunIntensity": 0
+          }
+        },
+        {
+          "id": "setup_6",
+          "type": "light/point",
+          "position": {
+            "x": 860,
+            "y": 389
+          },
+          "params": {
+            "location": {
+              "x": 3.583607412619263,
+              "y": 2.185514752224622,
+              "z": -0.48624947478730096
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "scale": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "color": 16777215,
+            "intensity": 50,
+            "distance": 15,
+            "decay": 2,
+            "castShadow": 1
+          }
+        },
+        {
+          "id": "bar",
+          "type": "volume/sdf-shape",
+          "params": {
+            "shape": "box",
+            "size": {
+              "x": 0.55,
+              "y": 2.2,
+              "z": 0.18
+            },
+            "round": 0.03,
+            "color": 15234604,
+            "location": {
+              "x": -2.4,
+              "y": 0.6,
+              "z": 0
+            },
+            "display": "raymarch"
+          },
+          "position": {
+            "x": 0,
+            "y": 700
+          }
+        },
+        {
+          "id": "twist",
+          "type": "volume/sdf-twist",
+          "params": {
+            "axis": "y",
+            "angle": 1.7453292519943295,
+            "center": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "display": "raymarch"
+          },
+          "position": {
+            "x": 320,
+            "y": 700
+          }
+        },
+        {
+          "id": "pearl",
+          "type": "volume/sdf-shape",
+          "params": {
+            "shape": "sphere",
+            "radius": 0.22,
+            "color": 4029408,
+            "location": {
+              "x": -0.8,
+              "y": 0.62,
+              "z": 0
+            },
+            "display": "raymarch"
+          },
+          "position": {
+            "x": 0,
+            "y": 950
+          }
+        },
+        {
+          "id": "column",
+          "type": "volume/sdf-repeat",
+          "params": {
+            "count": {
+              "x": 1,
+              "y": 4,
+              "z": 1
+            },
+            "spacing": {
+              "x": 0,
+              "y": 0.48,
+              "z": 0
+            },
+            "display": "raymarch"
+          },
+          "position": {
+            "x": 320,
+            "y": 950
+          }
+        },
+        {
+          "id": "mirror",
+          "type": "volume/sdf-mirror",
+          "params": {
+            "axis": "x",
+            "center": {
+              "x": 0.8,
+              "y": 0,
+              "z": 0
+            },
+            "smooth": 0.02,
+            "display": "raymarch"
+          },
+          "position": {
+            "x": 620,
+            "y": 950
+          }
+        },
+        {
+          "id": "ball",
+          "type": "volume/sdf-shape",
+          "params": {
+            "shape": "sphere",
+            "radius": 0.7,
+            "color": 6274906,
+            "location": {
+              "x": 2.4,
+              "y": 0.4,
+              "z": 0
+            },
+            "display": "raymarch"
+          },
+          "position": {
+            "x": 0,
+            "y": 1200
+          }
+        },
+        {
+          "id": "rough",
+          "type": "volume/sdf-displace",
+          "params": {
+            "amount": 0.05,
+            "frequency": 4,
+            "octaves": 3,
+            "seed": 2,
+            "display": "raymarch"
+          },
+          "position": {
+            "x": 320,
+            "y": 1200
+          }
+        },
+        {
+          "id": "skin",
+          "type": "volume/sdf-shell",
+          "params": {
+            "thickness": 0.035,
+            "display": "raymarch"
+          },
+          "position": {
+            "x": 620,
+            "y": 1200
+          }
+        },
+        {
+          "id": "cutter",
+          "type": "volume/sdf-shape",
+          "params": {
+            "shape": "box",
+            "size": {
+              "x": 1.8,
+              "y": 1.8,
+              "z": 1
+            },
+            "round": 0,
+            "paint": false,
+            "location": {
+              "x": 2.4,
+              "y": 0.9,
+              "z": 0.6
+            },
+            "display": "raymarch"
+          },
+          "position": {
+            "x": 620,
+            "y": 1450
+          }
+        },
+        {
+          "id": "cut",
+          "type": "volume/sdf-csg",
+          "params": {
+            "operation": "subtract",
+            "blend": 0.03,
+            "display": "raymarch"
+          },
+          "position": {
+            "x": 920,
+            "y": 1250
+          }
+        },
+        {
+          "id": "plank",
+          "type": "volume/sdf-shape",
+          "params": {
+            "shape": "box",
+            "size": {
+              "x": 3,
+              "y": 0.16,
+              "z": 0.35
+            },
+            "round": 0.04,
+            "color": 14271098,
+            "location": {
+              "x": 0,
+              "y": -0.25,
+              "z": 1.9
+            },
+            "display": "raymarch"
+          },
+          "position": {
+            "x": 0,
+            "y": 1700
+          }
+        },
+        {
+          "id": "arch",
+          "type": "volume/sdf-bend",
+          "params": {
+            "axis": "x",
+            "angle": 0.7853981633974483,
+            "center": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "display": "raymarch"
+          },
+          "position": {
+            "x": 320,
+            "y": 1700
+          }
+        },
+        {
+          "id": "crate",
+          "type": "object/box",
+          "params": {
+            "location": {
+              "x": 0,
+              "y": 0,
+              "z": -2
+            },
+            "scale": {
+              "x": 0.9,
+              "y": 0.9,
+              "z": 0.9
+            },
+            "color": 11565642
+          },
+          "position": {
+            "x": 0,
+            "y": 1950
+          }
+        },
+        {
+          "id": "crateSdf",
+          "type": "volume/mesh-to-sdf",
+          "params": {
+            "resolution": 48
+          },
+          "position": {
+            "x": 320,
+            "y": 1950
+          }
+        },
+        {
+          "id": "dome",
+          "type": "volume/sdf-shape",
+          "params": {
+            "shape": "sphere",
+            "radius": 0.45,
+            "color": 15921906,
+            "location": {
+              "x": 0,
+              "y": 0.55,
+              "z": -2
+            },
+            "display": "raymarch"
+          },
+          "position": {
+            "x": 320,
+            "y": 2200
+          }
+        },
+        {
+          "id": "melt",
+          "type": "volume/sdf-csg",
+          "params": {
+            "operation": "union",
+            "blend": 0.25,
+            "display": "raymarch"
+          },
+          "position": {
+            "x": 620,
+            "y": 2050
+          }
+        }
+      ],
+      "connections": [
+        {
+          "id": "setup_c0",
+          "fromNode": "setup_1",
+          "fromSocket": "texture",
+          "toNode": "setup_0",
+          "toSocket": "texture"
+        },
+        {
+          "id": "setup_c1",
+          "fromNode": "setup_5",
+          "fromSocket": "environment",
+          "toNode": "setup_4",
+          "toSocket": "environment"
+        },
+        {
+          "id": "bar.geometry->twist.geometry",
+          "fromNode": "bar",
+          "fromSocket": "geometry",
+          "toNode": "twist",
+          "toSocket": "geometry"
+        },
+        {
+          "id": "pearl.geometry->column.geometry",
+          "fromNode": "pearl",
+          "fromSocket": "geometry",
+          "toNode": "column",
+          "toSocket": "geometry"
+        },
+        {
+          "id": "column.geometry->mirror.geometry",
+          "fromNode": "column",
+          "fromSocket": "geometry",
+          "toNode": "mirror",
+          "toSocket": "geometry"
+        },
+        {
+          "id": "ball.geometry->rough.geometry",
+          "fromNode": "ball",
+          "fromSocket": "geometry",
+          "toNode": "rough",
+          "toSocket": "geometry"
+        },
+        {
+          "id": "rough.geometry->skin.geometry",
+          "fromNode": "rough",
+          "fromSocket": "geometry",
+          "toNode": "skin",
+          "toSocket": "geometry"
+        },
+        {
+          "id": "skin.geometry->cut.geometry",
+          "fromNode": "skin",
+          "fromSocket": "geometry",
+          "toNode": "cut",
+          "toSocket": "geometry"
+        },
+        {
+          "id": "cutter.geometry->cut.b",
+          "fromNode": "cutter",
+          "fromSocket": "geometry",
+          "toNode": "cut",
+          "toSocket": "b"
+        },
+        {
+          "id": "plank.geometry->arch.geometry",
+          "fromNode": "plank",
+          "fromSocket": "geometry",
+          "toNode": "arch",
+          "toSocket": "geometry"
+        },
+        {
+          "id": "crate.geometry->crateSdf.geometry",
+          "fromNode": "crate",
+          "fromSocket": "geometry",
+          "toNode": "crateSdf",
+          "toSocket": "geometry"
+        },
+        {
+          "id": "crateSdf.geometry->melt.b",
+          "fromNode": "crateSdf",
+          "fromSocket": "geometry",
+          "toNode": "melt",
+          "toSocket": "b"
+        },
+        {
+          "id": "dome.geometry->melt.geometry",
+          "fromNode": "dome",
+          "fromSocket": "geometry",
+          "toNode": "melt",
+          "toSocket": "geometry"
+        }
+      ],
+      "keyframes": {},
+      "markers": [],
+      "exposedParams": []
+    }
+  ],
+  "activeCanvas": 0
+}

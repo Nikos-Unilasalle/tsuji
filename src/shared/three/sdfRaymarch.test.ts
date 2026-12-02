@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { compileSdfTree, SDF_IDENTITY, type Mat4, type SdfShapeKind, type SdfTree } from "../graph/mesh/sdfTree";
 import type { Vec3 } from "../graph/mesh/sdfGrid";
 import { bindRaymarch, isRaymarchEnabled } from "./raymarchMaterial";
-import { createSdfRaymarchState, MAX_RAYMARCH_RECORDS, sdfFieldGlsl, sdfFieldKey, uploadSdfTree } from "./sdfRaymarch";
+import { createSdfRaymarchState, MAX_RAYMARCH_GRIDS, MAX_RAYMARCH_RECORDS, sdfFieldGlsl, sdfFieldKey, uploadSdfTree } from "./sdfRaymarch";
+import { sphereGrid } from "../graph/mesh/sdfTree.fixtures";
 
 const translate = (x: number, y: number, z: number): Mat4 => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
 const shape = (kind: SdfShapeKind, size: Vec3, matrix: Mat4 = SDF_IDENTITY, color: Vec3 | null = null): SdfTree => ({ kind: "shape", shape: kind, size, round: 0.05, matrix, color });
@@ -94,5 +95,46 @@ describe("SDF raymarch state", () => {
     expect(uploadSdfTree(state, { kind: "op", op: "intersect", blend: 0, children: [shape("sphere", [1, 0, 0]), far] })).toBeNull();
     const many: SdfTree = { kind: "op", op: "union", blend: 0, children: Array.from({ length: MAX_RAYMARCH_RECORDS }, (_, i) => shape("sphere", [0.1, 0, 0], translate(i, 0, 0))) };
     expect(uploadSdfTree(state, many)).toBeNull();
+  });
+});
+
+describe("SDF domains and grid leaves on the GPU", () => {
+  const twist: SdfTree = { kind: "domain", domain: "twist", params: [1], matrix: SDF_IDENTITY, child: shape("box", [0.2, 1, 0.4]) };
+
+  it("unrolls a domain into a saved point, a fold, and a restore", () => {
+    const tree: SdfTree = {
+      kind: "op",
+      op: "union",
+      blend: 0.1,
+      children: [twist, { kind: "domain", domain: "repeat", params: [1, 0, 0, 3, 1, 1], matrix: SDF_IDENTITY, child: { kind: "domain", domain: "displace", params: [0.1, 2, 2, 0], matrix: SDF_IDENTITY, child: shape("sphere", [0.2, 0, 0]) } }],
+    };
+    const glsl = sdfFieldGlsl(compileSdfTree(tree));
+    expect(glsl).toContain("vec3 pS1 = vec3( 0.0 )");
+    expect(glsl).toContain("pS0 = p; gS0 = g.y > 0.5 ? sdfBoxDistance(");
+    expect(glsl).toContain("q = vec3( sdfRepeat( q.x, e.z, f.y )");
+    expect(glsl).toContain("sdfNoise( p * b.x");
+    expect(glsl).toContain("float sdfOctave( vec3 p )");
+    expect(glsl).toMatch(/d0 = gS0 > 0\.0 \? gS0 \* c\.y : dd \* a\.z; p = pS0;/);
+  });
+
+  it("uploads each grid leaf as a 3D texture, once", () => {
+    const state = createSdfRaymarchState();
+    const grid = sphereGrid(0.4, 16);
+    const tree: SdfTree = { kind: "op", op: "union", blend: 0.1, children: [{ kind: "grid", grid, matrix: translate(1, 0, 0), color: null }, shape("sphere", [0.3, 0, 0])] };
+    const box = uploadSdfTree(state, tree)!;
+    expect(box.max.x).toBeGreaterThan(1.3);
+    const texture = state.uniforms.uSdfGrid0.value;
+    expect(texture.image.width).toBe(grid.dims[0]);
+    expect(state.uniforms.uSdfGridInfo.value[0].w).toBeCloseTo(grid.voxel, 6);
+    expect(sdfFieldGlsl(compileSdfTree(tree))).toContain("sdfGridSample( uSdfGrid0, uSdfGridInfo[ 0 ], q )");
+    uploadSdfTree(state, { ...tree, blend: 0.2 } as SdfTree);
+    expect(state.uniforms.uSdfGrid0.value).toBe(texture);
+  });
+
+  it("falls back to the mesh past the grid units it has", () => {
+    const state = createSdfRaymarchState();
+    const many: SdfTree = { kind: "op", op: "union", blend: 0, children: Array.from({ length: MAX_RAYMARCH_GRIDS + 1 }, (_, i) => ({ kind: "grid", grid: sphereGrid(0.3, 8), matrix: translate(i, 0, 0), color: null }) as SdfTree) };
+    expect(uploadSdfTree(state, many)).toBeNull();
+    expect(uploadSdfTree(state, twist)).not.toBeNull();
   });
 });

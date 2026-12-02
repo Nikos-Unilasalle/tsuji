@@ -1,4 +1,4 @@
-import { compileSdfTree, OPC_SHAPE, SDF_RECORD, sdfTreeBounds, sdShape, type SdfTree } from "../mesh/sdfTree";
+import { compileSdfTree, isGuardedDomain, OPC_COMBINE, OPC_GRID, OPC_POP, OPC_PUSH, OPC_SHAPE, packSdfGrids, SDF_RECORD, SdfMachine, sdfTreeBounds, type SdfTree } from "../mesh/sdfTree";
 import { MeshBuffers, uvAndBounds } from "./marchingCubes";
 
 /**
@@ -43,6 +43,10 @@ export interface SdfTreeJob {
   count: number;
   /** Stack slots the program needs. */
   depth: number;
+  /** Domains nested at most this deep. */
+  pointDepth: number;
+  /** The program's grids, packed (packSdfGrids). */
+  grids: Float32Array;
   /** Blend each vertex's colour from the tree. */
   colors: boolean;
   /** Box the surface lies in, in the tree's frame: min xyz, max xyz. */
@@ -69,6 +73,8 @@ export function sdfTreeJobFor(tree: SdfTree, resolution: number, uvDensity: numb
     records: program.records.slice(0, program.count * SDF_RECORD),
     count: program.count,
     depth: program.depth,
+    pointDepth: program.pointDepth,
+    grids: packSdfGrids(program.grids),
     colors: program.colored,
     bounds,
     resolution,
@@ -187,24 +193,31 @@ const USE_B = 1;
 const USE_A = 2;
 
 /**
- * The program as a tree of record indices, an evaluator over any post-order
- * list of them, and the per-region specialisation. sdf_tree.rs mirrors it
- * line for line.
+ * The program as a tree of record indices, its interpreter (SdfMachine,
+ * mesh/sdfTree.ts) over any post-order list of them, and the per-region
+ * specialisation. sdf_tree.rs mirrors it line for line.
+ *
+ * A domain (PUSH … POP) is one node whose child is everything between: it is
+ * kept or dropped whole, never specialised inside — its folds (repeat, twist)
+ * move points by more than the region's reach, so the bound that justifies
+ * dropping a side does not carry through them.
  */
 class Field {
   readonly rec: Float32Array;
   readonly count: number;
   readonly left: Int32Array;
   readonly right: Int32Array;
+  /** First record of each record's subtree (itself for a leaf, its PUSH for a POP). */
+  readonly start: Int32Array;
   /** Some shape in the record's subtree paints. */
   readonly paints: Uint8Array;
+  /** The record's subtree holds a twist or bend, whose field jumps at its guard box: never decided on. */
+  readonly guarded: Uint8Array;
   readonly root: number;
   /** Every record's value at the last recorded evaluation. */
   readonly vals: Float64Array;
   readonly full: Int32Array;
-  private readonly dist: Float64Array;
-  private readonly col: Float64Array;
-  private readonly has: Uint8Array;
+  private readonly machine: SdfMachine;
 
   constructor(job: SdfTreeJob) {
     const rec = job.records;
@@ -213,98 +226,49 @@ class Field {
     this.count = count;
     this.left = new Int32Array(count).fill(-1);
     this.right = new Int32Array(count).fill(-1);
+    this.start = new Int32Array(count);
     this.paints = new Uint8Array(count);
+    this.guarded = new Uint8Array(count);
     this.vals = new Float64Array(count);
     this.full = new Int32Array(count);
     const stack: number[] = [];
+    const opens: number[] = [];
+    let root = -1;
     for (let i = 0; i < count; i++) {
       this.full[i] = i;
       const o = i * SDF_RECORD;
-      if (rec[o] === OPC_SHAPE) {
-        this.paints[i] = rec[o + 22] ? 1 : 0;
-      } else {
-        const b = stack.pop()!;
-        const a = stack.pop()!;
-        this.left[i] = a;
-        this.right[i] = b;
-        this.paints[i] = this.paints[a] | this.paints[b];
-      }
-      stack.push(i);
-    }
-    this.root = count - 1;
-    const n = Math.max(1, job.depth);
-    this.dist = new Float64Array(n);
-    this.col = new Float64Array(n * 3);
-    this.has = new Uint8Array(n);
-  }
-
-  /**
-   * Runs the first `n` records of `list` at (x, y, z). With `record`, every
-   * record's value lands in vals; with `colors`, the blended colour is left
-   * in rgb (white where nothing paints).
-   */
-  run(list: Int32Array, n: number, x: number, y: number, z: number, colors: boolean, record: boolean, rgb?: Float64Array): number {
-    const r = this.rec;
-    const dist = this.dist, col = this.col, has = this.has;
-    let sp = 0;
-    for (let li = 0; li < n; li++) {
-      const i = list[li];
-      const o = i * SDF_RECORD;
-      if (r[o] === OPC_SHAPE) {
-        const lx = r[o + 2] * x + r[o + 3] * y + r[o + 4] * z + r[o + 5];
-        const ly = r[o + 6] * x + r[o + 7] * y + r[o + 8] * z + r[o + 9];
-        const lz = r[o + 10] * x + r[o + 11] * y + r[o + 12] * z + r[o + 13];
-        dist[sp] = sdShape(r[o + 1], lx, ly, lz, r[o + 15], r[o + 16], r[o + 17], r[o + 18]) * r[o + 14];
-        if (colors) {
-          has[sp] = r[o + 22] ? 1 : 0;
-          col[sp * 3] = r[o + 19];
-          col[sp * 3 + 1] = r[o + 20];
-          col[sp * 3 + 2] = r[o + 21];
-        }
-        if (record) this.vals[i] = dist[sp];
-        sp++;
+      const opc = rec[o];
+      if (opc === OPC_PUSH) {
+        opens.push(i);
         continue;
       }
-      const op = r[o + 1];
-      const k = r[o + 2];
-      const ia = sp - 2, ib = sp - 1;
-      const a = dist[ia], b = dist[ib];
-      const x0 = op === 0 ? a : -a;
-      const y0 = op === 2 ? -b : b;
-      let h: number;
-      let d: number;
-      if (k > 0) {
-        h = Math.max(0, Math.min(1, 0.5 + (0.5 * (y0 - x0)) / k));
-        d = x0 * h + y0 * (1 - h) - k * h * (1 - h);
+      if (opc === OPC_SHAPE || opc === OPC_GRID) {
+        this.start[i] = i;
+        this.paints[i] = rec[o + 22] ? 1 : 0;
+      } else if (opc === OPC_POP) {
+        const child = stack.pop() ?? i;
+        this.start[i] = opens.pop() ?? i;
+        this.paints[i] = this.paints[child];
+        this.guarded[i] = isGuardedDomain(rec[o + 1]) ? 1 : this.guarded[child];
       } else {
-        h = x0 < y0 ? 1 : 0;
-        d = h ? x0 : y0;
+        const b = stack.pop() ?? 0;
+        const a = stack.pop() ?? 0;
+        this.left[i] = a;
+        this.right[i] = b;
+        this.start[i] = this.start[a];
+        this.paints[i] = this.paints[a] | this.paints[b];
+        this.guarded[i] = this.guarded[a] | this.guarded[b];
       }
-      dist[ia] = op === 0 ? d : -d;
-      if (colors) {
-        const ha = has[ia], hb = has[ib];
-        if (ha && hb) {
-          for (let c = 0; c < 3; c++) col[ia * 3 + c] = col[ia * 3 + c] * h + col[ib * 3 + c] * (1 - h);
-        } else if (hb) {
-          for (let c = 0; c < 3; c++) col[ia * 3 + c] = col[ib * 3 + c];
-          has[ia] = 1;
-        }
-      }
-      if (record) this.vals[i] = dist[ia];
-      sp--;
+      stack.push(i);
+      root = i;
     }
-    if (rgb) {
-      if (sp > 0 && has[0]) {
-        rgb[0] = col[0];
-        rgb[1] = col[1];
-        rgb[2] = col[2];
-      } else {
-        rgb[0] = 1;
-        rgb[1] = 1;
-        rgb[2] = 1;
-      }
-    }
-    return sp > 0 ? dist[0] : Infinity;
+    this.root = root;
+    this.machine = new SdfMachine(rec, count, job.depth, job.pointDepth, job.grids);
+  }
+
+  /** The field at (x, y, z) through the first `n` records of `list`; `record` keeps every record's value in vals. */
+  run(list: Int32Array, n: number, x: number, y: number, z: number, colors: boolean, record: boolean, rgb?: Float64Array): number {
+    return this.machine.run(list, n, x, y, z, colors, record ? this.vals : null, rgb ?? null);
   }
 
   /**
@@ -317,14 +281,16 @@ class Field {
     let n = 0;
     const r = this.rec;
     const visit = (i: number): void => {
-      const a = this.left[i];
-      if (a < 0) {
-        out[n++] = i;
+      const opc = r[i * SDF_RECORD];
+      if (opc !== OPC_COMBINE) {
+        // A leaf, or a whole domain: as it is.
+        for (let k = this.start[i]; k <= i; k++) out[n++] = k;
         return;
       }
+      const a = this.left[i];
       const b = this.right[i];
       let d = parent ? parent[i] : KEEP;
-      if (d === KEEP) {
+      if (d === KEEP && !this.guarded[a] && !this.guarded[b]) {
         const o = i * SDF_RECORD;
         const op = r[o + 1];
         const k = r[o + 2];
@@ -348,7 +314,7 @@ class Field {
         out[n++] = i;
       }
     };
-    if (this.count > 0) visit(this.root);
+    if (this.root >= 0) visit(this.root);
     return n;
   }
 }

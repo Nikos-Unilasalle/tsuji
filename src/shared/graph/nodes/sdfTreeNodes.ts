@@ -1,9 +1,9 @@
 import * as THREE from "three";
-import type { NodeDefinition, NodeInstance, ParamFieldDef } from "../types";
+import type { EvalContext, NodeDefinition, NodeInstance, ParamFieldDef } from "../types";
 import { createNodeCache } from "../nodeCaches";
 import { worldMatrixOf } from "../objectPosition";
 import { findFirstMesh } from "../meshRequired";
-import type { SdfGrid, Vec3 } from "../mesh/sdfGrid";
+import { isSdfGrid, type SdfGrid, type Vec3 } from "../mesh/sdfGrid";
 import { UV_DENSITY } from "../mesh/uv";
 import { requestJob } from "../offthread/jobs";
 import type { MeshBuffers } from "../offthread/marchingCubes";
@@ -62,6 +62,33 @@ export function readSdfTree(object: unknown): SdfTree | null {
   return isSdfTree(carried) ? carried : null;
 }
 
+const gridLeaves = new WeakMap<SdfGrid, Map<string, SdfTree>>();
+
+/**
+ * What an SDF node can take as a tree: a carried tree, or else a carried
+ * grid (Mesh to SDF and the other grid-based Volume nodes) as a grid leaf —
+ * coloured by the mesh's material (except as the base, `base`: see below)
+ * — so an imported mesh blends with analytic shapes. Same grid and colour,
+ * same leaf object.
+ */
+export function readSdfTreeOrGrid(object: unknown, opts: { base?: boolean } = {}): SdfTree | null {
+  const tree = readSdfTree(object);
+  if (tree || !(object instanceof THREE.Object3D)) return tree;
+  const mesh = findFirstMesh(object);
+  const grid = mesh?.userData?.sdfGrid ?? object.userData?.sdfGrid ?? mesh?.geometry?.userData?.sdfGrid;
+  if (!isSdfGrid(grid)) return null;
+  const material = mesh ? (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) : undefined;
+  const c = (material as THREE.MeshStandardMaterial | undefined)?.color;
+  // As the base (A) its material is the result's: it already tints everything, so the leaf paints nothing.
+  const color: Vec3 | null = !opts.base && c instanceof THREE.Color ? [c.r, c.g, c.b] : null;
+  const key = color ? color.join(",") : "none";
+  let byColor = gridLeaves.get(grid);
+  if (!byColor) gridLeaves.set(grid, (byColor = new Map()));
+  let leaf = byColor.get(key);
+  if (!leaf) byColor.set(key, (leaf = { kind: "grid", grid, matrix: SDF_IDENTITY, color }));
+  return leaf;
+}
+
 const rasterCache = new WeakMap<SdfTree, { key: string; grid: SdfGrid | null }>();
 
 /** A tree rasterised for the grid-based Volume nodes, memoised per tree object. */
@@ -115,7 +142,8 @@ export function previewResolution(raw: unknown): number {
 }
 
 export function shapeCount(tree: SdfTree): number {
-  return tree.kind === "shape" ? 1 : tree.children.reduce((n, c) => n + shapeCount(c), 0);
+  if (tree.kind === "op") return tree.children.reduce((n, c) => n + shapeCount(c), 0);
+  return tree.kind === "domain" ? shapeCount(tree.child) : 1;
 }
 
 export type Line = { text: string; warn: boolean };
@@ -398,7 +426,7 @@ export const SDF_SHAPE_NODE: NodeDefinition = {
 
 // ============================================================ SDF CSG
 
-interface CsgState {
+export interface CsgState {
   mesh?: THREE.Mesh;
   display: Display;
   signature?: string;
@@ -444,14 +472,14 @@ export const SDF_CSG_NODE: NodeDefinition = {
   ],
   evaluate: (inputs, params, ctx) => {
     const a = inputs.geometry;
-    const aTree = readSdfTree(a);
+    const aTree = readSdfTreeOrGrid(a, { base: true });
     if (!(a instanceof THREE.Object3D)) {
       statuses.set(ctx.nodeId, [{ text: "Connect an SDF Shape (or another SDF CSG) to A", warn: false }]);
       return { geometry: null, matrix: new THREE.Matrix4() };
     }
     const aMesh = findFirstMesh(a);
     if (!aTree || !aMesh) {
-      statuses.set(ctx.nodeId, [{ text: "A is not an SDF tree: wire an SDF Shape or SDF CSG (meshes go through SDF Combine)", warn: true }]);
+      statuses.set(ctx.nodeId, [{ text: "A is not an SDF: wire an SDF node, or a mesh through Mesh to SDF", warn: true }]);
       return primitiveOutputs(a);
     }
 
@@ -466,10 +494,10 @@ export const SDF_CSG_NODE: NodeDefinition = {
     for (const id of OTHER_INPUTS) {
       const value = inputs[id];
       if (!(value instanceof THREE.Object3D)) continue;
-      const tree = readSdfTree(value);
+      const tree = readSdfTreeOrGrid(value);
       const mesh = findFirstMesh(value);
       if (!tree || !mesh) {
-        notes.push({ text: `${id.toUpperCase()} is not an SDF tree: ignored`, warn: true });
+        notes.push({ text: `${id.toUpperCase()} is not an SDF: ignored (meshes go through Mesh to SDF)`, warn: true });
         continue;
       }
       const m = toA.clone().multiply(worldMatrixOf(mesh));
@@ -477,42 +505,68 @@ export const SDF_CSG_NODE: NodeDefinition = {
     }
     if (children.length === 1) notes.push({ text: "Connect B to combine: passing A through", warn: false });
 
-    let state = csgStates.get(ctx.nodeId);
-    if (!state) csgStates.set(ctx.nodeId, (state = { display: {} }));
-
-    let tree: SdfTree = children.length > 1 ? { kind: "op", op, blend, children } : aTree;
-    const signature = sdfTreeSignature(tree);
-    // Same content: hand back the tree downstream already holds.
-    if (state.signature === signature) tree = state.tree!;
-    else {
-      state.signature = signature;
-      state.tree = tree;
-    }
-
-    const shown = showTree(state.display, tree, { raymarch: wantsRaymarch(params, ctx), resolution: previewResolution(params.resolution), nodeId: ctx.nodeId, capturing: ctx.capturing === true });
-    statuses.set(ctx.nodeId, [...notes, ...shown.lines]);
-    if (!state.mesh) state.mesh = createModifierMesh(shown.geometry);
-
-    let material: THREE.Material | undefined;
-    if (shown.raymarched) {
-      const source = Array.isArray(aMesh.material) ? aMesh.material[0] : aMesh.material;
-      if (!state.rmMaterial || state.rmSource !== source) {
-        state.rmMaterial?.dispose();
-        state.rmMaterial = source ? source.clone() : new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55 });
-        state.rmSource = source;
-      }
-      material = state.rmMaterial;
-    }
-    const out = emitModifiedMesh(state.mesh, { inputObj: a, srcMesh: aMesh, geometry: shown.geometry, nodeId: ctx.nodeId, material });
-    if (material) applyLook(state.mesh, material, state.display, true);
-    // A's material is passed on untouched in mesh display; only the shadow passes are ours to reset.
-    else setShadowMaterials(state.mesh, state.display, false);
-    // emitModifiedMesh copied A's userData, A's tree included: ours replaces it.
-    state.mesh.userData.sdfTree = tree;
-    delete state.mesh.userData.sdfGrid;
-    setTreeBakeSource(state.mesh, tree, previewResolution(params.resolution), shown.raymarched);
-    return out;
+    const tree: SdfTree = children.length > 1 ? { kind: "op", op, blend, children } : aTree;
+    return emitTree(csgStates, ctx, params, a, aMesh, tree, notes);
   },
 };
+
+/**
+ * Hands `tree` back on A's object, the way every SDF node that takes an input
+ * does (SDF CSG, the domain nodes): the tree's own identity kept while its
+ * content is unchanged, shown as a mesh or raymarched (with a copy of A's
+ * material, so A's own is never patched), A's pose kept.
+ */
+export function emitTree(
+  states: ReturnType<typeof createNodeCache<CsgState>>,
+  ctx: EvalContext,
+  params: Record<string, unknown>,
+  a: THREE.Object3D,
+  aMesh: THREE.Mesh,
+  fresh: SdfTree,
+  notes: Line[],
+): Record<string, unknown> {
+  let state = states.get(ctx.nodeId);
+  if (!state) states.set(ctx.nodeId, (state = { display: {} }));
+  let tree = fresh;
+  const signature = sdfTreeSignature(tree);
+  // Same content: hand back the tree downstream already holds.
+  if (state.signature === signature) tree = state.tree!;
+  else {
+    state.signature = signature;
+    state.tree = tree;
+  }
+
+  const shown = showTree(state.display, tree, { raymarch: wantsRaymarch(params, ctx), resolution: previewResolution(params.resolution), nodeId: ctx.nodeId, capturing: ctx.capturing === true });
+  statuses.set(ctx.nodeId, [...notes, ...shown.lines]);
+  if (!state.mesh) state.mesh = createModifierMesh(shown.geometry);
+
+  let material: THREE.Material | undefined;
+  if (shown.raymarched) {
+    const source = Array.isArray(aMesh.material) ? aMesh.material[0] : aMesh.material;
+    if (!state.rmMaterial || state.rmSource !== source) {
+      state.rmMaterial?.dispose();
+      state.rmMaterial = source ? source.clone() : new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55 });
+      state.rmSource = source;
+    }
+    material = state.rmMaterial;
+  }
+  const out = emitModifiedMesh(state.mesh, { inputObj: a, srcMesh: aMesh, geometry: shown.geometry, nodeId: ctx.nodeId, material });
+  if (material) applyLook(state.mesh, material, state.display, true);
+  // A's material is passed on untouched in mesh display; only the shadow passes are ours to reset.
+  else setShadowMaterials(state.mesh, state.display, false);
+  // emitModifiedMesh copied A's userData, A's tree included: ours replaces it.
+  state.mesh.userData.sdfTree = tree;
+  delete state.mesh.userData.sdfGrid;
+  setTreeBakeSource(state.mesh, tree, previewResolution(params.resolution), shown.raymarched);
+  return out;
+}
+
+/** Per-node state of a node that emits through emitTree. */
+export function createTreeStates() {
+  return createNodeCache<CsgState>((s) => {
+    disposeDisplay(s.display);
+    s.rmMaterial?.dispose();
+  });
+}
 
 export const SDF_TREE_NODES: NodeDefinition[] = [SDF_SHAPE_NODE, SDF_CSG_NODE];

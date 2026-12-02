@@ -1,5 +1,6 @@
 import type { PolyMesh } from "../quadMesh";
-import { planGrid, resampleGrid, sdfToPolyMesh, type SdfGrid, type Vec3 } from "./sdfGrid";
+import { isSdfGrid, planGrid, resampleGrid, sdfToPolyMesh, type SdfGrid, type Vec3 } from "./sdfGrid";
+import { valueNoise3 } from "../../math/valueNoise";
 
 /*
  * Analytic SDF trees — phase 1 of docs/sdf-csg-plan.md.
@@ -58,7 +59,43 @@ export interface SdfOpNode {
   children: SdfTree[];
 }
 
-export type SdfTree = SdfShapeNode | SdfOpNode;
+export const SDF_DOMAINS = ["mirror", "repeat", "twist", "bend", "shell", "displace"] as const;
+export type SdfDomainKind = (typeof SDF_DOMAINS)[number];
+
+/**
+ * An operation on space (mirror, repeat, twist, bend) or on the distance
+ * (shell, displace) applied to one subtree — phase 5. The child is expressed
+ * in the domain's own frame (`matrix`: domain → parent frame), blends
+ * included, so moving the domain moves the effect, not the shapes.
+ *
+ * `params`, per domain:
+ *   mirror   [axis 0|1|2, smooth]           |x| (or √(x² + smooth²)) along that axis, on the child's side
+ *   repeat   [sx, sy, sz, cx, cy, cz]       cx copies spaced sx along x (1 or a spacing ≤ 0: none)
+ *   twist    [rate]                         turns the XZ plane by rate × y radians
+ *   bend     [rate]                         turns the XY plane by rate × x radians
+ *   shell    [thickness]                    |d| − thickness: a hollow skin
+ *   displace [amount, frequency, octaves, seed]   d + amount × noise (valueNoise3, centred to ±1)
+ */
+export interface SdfDomainNode {
+  kind: "domain";
+  domain: SdfDomainKind;
+  params: number[];
+  matrix: Mat4;
+  child: SdfTree;
+}
+
+/**
+ * A sampled distance field as a leaf — phase 5: an imported or grid-built
+ * volume blended with analytic shapes. `matrix`: grid-local → parent frame.
+ */
+export interface SdfGridNode {
+  kind: "grid";
+  grid: SdfGrid;
+  matrix: Mat4;
+  color: Vec3 | null;
+}
+
+export type SdfTree = SdfShapeNode | SdfOpNode | SdfDomainNode | SdfGridNode;
 
 const IDENTITY: Mat4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 export const SDF_IDENTITY = IDENTITY;
@@ -85,6 +122,13 @@ export function isSdfTree(v: unknown, depth = 0): v is SdfTree {
   }
   if (t.kind === "op") {
     return (SDF_TREE_OPS as readonly string[]).includes(t.op as string) && typeof t.blend === "number" && Number.isFinite(t.blend) && Array.isArray(t.children) && t.children.length > 0 && t.children.every((c: unknown) => isSdfTree(c, depth + 1));
+  }
+  const d = v as { domain?: unknown; params?: unknown; child?: unknown; grid?: unknown };
+  if (t.kind === "domain") {
+    return (SDF_DOMAINS as readonly string[]).includes(d.domain as string) && Array.isArray(d.params) && d.params.every((n) => typeof n === "number" && Number.isFinite(n)) && isMat4(t.matrix) && isSdfTree(d.child, depth + 1);
+  }
+  if (t.kind === "grid") {
+    return isSdfGrid(d.grid) && isMat4(t.matrix) && (t.color === null || isVec3(t.color));
   }
   return false;
 }
@@ -156,7 +200,9 @@ function isIdentity(m: Mat4): boolean {
 export function transformSdfTree(tree: SdfTree, m: Mat4): SdfTree {
   if (isIdentity(m)) return tree;
   const s = meanScale(m);
-  const walk = (t: SdfTree): SdfTree => (t.kind === "shape" ? { ...t, matrix: mul(m, t.matrix) } : { ...t, blend: t.blend * s, children: t.children.map(walk) });
+  // A domain or a grid carries its subtree in its own frame: only its placement changes.
+  const walk = (t: SdfTree): SdfTree =>
+    t.kind === "op" ? { ...t, blend: t.blend * s, children: t.children.map(walk) } : { ...t, matrix: mul(m, t.matrix) };
   return walk(tree);
 }
 
@@ -191,6 +237,84 @@ function shapeExtent(s: SdfShapeNode): Vec3 {
   }
 }
 
+/** The box `min..max` carried through an affine matrix (its eight corners' box). */
+function boxThrough(m: Mat4, min: Vec3, max: Vec3): SdfBounds {
+  const outMin: Vec3 = [Infinity, Infinity, Infinity];
+  const outMax: Vec3 = [-Infinity, -Infinity, -Infinity];
+  for (let corner = 0; corner < 8; corner++) {
+    const x = corner & 1 ? max[0] : min[0];
+    const y = corner & 2 ? max[1] : min[1];
+    const z = corner & 4 ? max[2] : min[2];
+    for (let k = 0; k < 3; k++) {
+      const v = m[k] * x + m[4 + k] * y + m[8 + k] * z + m[12 + k];
+      if (v < outMin[k]) outMin[k] = v;
+      if (v > outMax[k]) outMax[k] = v;
+    }
+  }
+  return { min: outMin, max: outMax };
+}
+
+/** Largest distance from the axis pair (i, j) over a box's corners. */
+function cornerRadius(box: SdfBounds, i: number, j: number): number {
+  let r = 0;
+  for (const a of [box.min[i], box.max[i]]) for (const b of [box.min[j], box.max[j]]) r = Math.max(r, Math.sqrt(a * a + b * b));
+  return r;
+}
+
+/** The grid's sampled box, in grid-local units. */
+function gridBox(g: SdfGrid): SdfBounds {
+  return { min: [...g.origin] as Vec3, max: [0, 1, 2].map((k) => g.origin[k] + g.voxel * (g.dims[k] - 1)) as Vec3 };
+}
+
+/** A domain's box in its own frame, from its child's (null: empty). */
+function domainBox(t: SdfDomainNode, child: SdfBounds | null): SdfBounds | null {
+  if (!child) return null;
+  const min: Vec3 = [...child.min];
+  const max: Vec3 = [...child.max];
+  const p = t.params;
+  switch (t.domain) {
+    case "mirror": {
+      const a = Math.max(0, Math.min(2, Math.round(p[0] ?? 0)));
+      const m = Math.max(Math.abs(min[a]), Math.abs(max[a])) + Math.max(0, p[1] ?? 0);
+      min[a] = -m;
+      max[a] = m;
+      break;
+    }
+    case "repeat":
+      for (let k = 0; k < 3; k++) {
+        const sp = p[k] ?? 0, c = Math.round(p[3 + k] ?? 1);
+        if (sp > 0 && c > 1) {
+          min[k] -= (sp * (c - 1)) / 2;
+          max[k] += (sp * (c - 1)) / 2;
+        }
+      }
+      break;
+    case "twist": {
+      // Turning about Y keeps each point's distance to the axis.
+      const r = cornerRadius(child, 0, 2);
+      min[0] = min[2] = -r;
+      max[0] = max[2] = r;
+      break;
+    }
+    case "bend": {
+      const r = cornerRadius(child, 0, 1);
+      min[0] = min[1] = -r;
+      max[0] = max[1] = r;
+      break;
+    }
+    case "shell":
+    case "displace": {
+      const pad = Math.abs(p[0] ?? 0);
+      for (let k = 0; k < 3; k++) {
+        min[k] -= pad;
+        max[k] += pad;
+      }
+      break;
+    }
+  }
+  return { min, max };
+}
+
 /**
  * A box the surface is guaranteed to lie in, in the tree's frame, or null
  * when the tree is empty (an intersection of disjoint shapes).
@@ -198,20 +322,15 @@ function shapeExtent(s: SdfShapeNode): Vec3 {
 export function sdfTreeBounds(tree: SdfTree): SdfBounds | null {
   if (tree.kind === "shape") {
     const e = shapeExtent(tree);
-    const m = tree.matrix;
-    const min: Vec3 = [Infinity, Infinity, Infinity];
-    const max: Vec3 = [-Infinity, -Infinity, -Infinity];
-    for (let corner = 0; corner < 8; corner++) {
-      const x = corner & 1 ? e[0] : -e[0];
-      const y = corner & 2 ? e[1] : -e[1];
-      const z = corner & 4 ? e[2] : -e[2];
-      for (let k = 0; k < 3; k++) {
-        const v = m[k] * x + m[4 + k] * y + m[8 + k] * z + m[12 + k];
-        if (v < min[k]) min[k] = v;
-        if (v > max[k]) max[k] = v;
-      }
-    }
-    return { min, max };
+    return boxThrough(tree.matrix, [-e[0], -e[1], -e[2]], e);
+  }
+  if (tree.kind === "grid") {
+    const b = gridBox(tree.grid);
+    return boxThrough(tree.matrix, b.min, b.max);
+  }
+  if (tree.kind === "domain") {
+    const b = domainBox(tree, sdfTreeBounds(tree.child));
+    return b ? boxThrough(tree.matrix, b.min, b.max) : null;
   }
   const boxes = tree.children.map(sdfTreeBounds);
   if (tree.op === "subtract") return boxes[0];
@@ -241,37 +360,155 @@ export function sdfTreeBounds(tree: SdfTree): SdfBounds | null {
 /*
  * Record layout, SDF_RECORD floats each (6 RGBA texels once on the GPU):
  *
- *   [0]  opcode: OPC_SHAPE | OPC_COMBINE
- *   shape:   [1] shape id · [2..13] tree frame → shape local, 3 rows of 4
+ *   [0]  opcode
+ *   SHAPE:   [1] shape id · [2..13] frame → shape local, 3 rows of 4
  *            [14] distance scale · [15..17] size · [18] round
  *            [19..21] colour · [22] has colour (0/1)
- *   combine: [1] op id · [2] blend
+ *   COMBINE: [1] op id · [2] blend
+ *   GRID:    [1] grid slot (program.grids) · [2..13] frame → grid local
+ *            [14] distance scale · [19..21] colour · [22] has colour
+ *   PUSH:    [1] domain id · [2..13] frame → domain frame · [14..19] params
+ *            twist / bend: [14] rate · [15..20] guard box · [21] has guard
+ *            Saves the point, moves it into the domain frame and folds it
+ *            (mirror, repeat, twist, bend); the records up to the matching
+ *            POP run on the folded point.
+ *   POP:     [1] domain id · [2] factor · [3..8] params · [9] distance scale
+ *            Applies the distance part (shell, displace), multiplies by
+ *            factor = the domain's distance scale / its Lipschitz constant,
+ *            and restores the point.
+ *
+ * "frame" is the enclosing domain's frame, or the tree's at the top level.
+ * Dividing by the Lipschitz constant keeps the whole field a distance bound
+ * (≤ 1-Lipschitz) even through twist, bend and displace, so sphere tracing,
+ * brick pruning and the mesher's region specialisation stay safe unchanged.
  */
 export const SDF_RECORD = 24;
 export const OPC_SHAPE = 1;
 export const OPC_COMBINE = 2;
+export const OPC_GRID = 3;
+export const OPC_PUSH = 4;
+export const OPC_POP = 5;
 
 export interface SdfProgram {
   records: Float32Array;
   count: number;
   /** Stack slots the program needs. */
   depth: number;
+  /** Domains nested at most this deep (saved points). */
+  pointDepth: number;
   /** True when some shape paints a colour. */
   colored: boolean;
+  /** The sampled leaves, by slot. */
+  grids: SdfGrid[];
   /** Hash of the program's shape (opcodes, shape and op kinds) — what a compiled shader depends on. */
   topologyKey: string;
-  /** Hash of every value — what a mesh depends on. */
+  /** Hash of every value, grid samples included — what a mesh depends on. */
   key: string;
 }
 
-function fnv(words: Uint32Array, filter?: (i: number) => boolean): string {
-  let h = 0x811c9dc5;
+function fnv(words: Uint32Array, filter?: (i: number) => boolean, seed = 0x811c9dc5): number {
+  let h = seed;
   for (let i = 0; i < words.length; i++) {
     if (filter && !filter(i)) continue;
     h ^= words[i];
     h = Math.imul(h, 0x01000193) >>> 0;
   }
-  return h.toString(36);
+  return h;
+}
+
+const gridHashes = new WeakMap<SdfGrid, number>();
+
+function gridHash(g: SdfGrid): number {
+  let h = gridHashes.get(g);
+  if (h === undefined) {
+    const v = g.values;
+    h = fnv(new Uint32Array(v.buffer, v.byteOffset, v.length), undefined, fnv(new Uint32Array(new Float32Array([...g.dims, ...g.origin, g.voxel]).buffer)));
+    gridHashes.set(g, h);
+  }
+  return h;
+}
+
+/** Largest value valueNoise3 reaches with `octaves` octaves (Processing-style weights 1/2, 1/4…). */
+export function noiseMax(octaves: number): number {
+  // Multiplied out rather than Math.pow, so the Rust kernel computes the same bits.
+  let w = 1;
+  for (let i = 0; i < octaves; i++) w *= 0.5;
+  return 1 - w;
+}
+
+export function noiseOctaves(raw: number): number {
+  return Math.max(1, Math.min(4, Math.round(raw)));
+}
+
+/**
+ * How much a domain can stretch distances: the Lipschitz constant its POP
+ * divides by. Twist and bend from the turn rate times the farthest radius
+ * the child reaches; displace from the noise's slope (smoothstep 1.5 per
+ * axis, octave i at 2^i × frequency with weight 2^−(i+1), centred to ±1).
+ */
+function domainLipschitz(t: SdfDomainNode): number {
+  const p = t.params;
+  switch (t.domain) {
+    case "twist":
+    case "bend": {
+      const guard = guardBox(t);
+      if (!guard) return 1;
+      const r = t.domain === "twist" ? cornerRadius(guard, 0, 2) : cornerRadius(guard, 0, 1);
+      const k = (p[0] ?? 0) * r;
+      return Math.sqrt(1 + k * k);
+    }
+    case "displace": {
+      const octaves = noiseOctaves(p[2] ?? 3);
+      const slope = octaves * 0.5 * Math.abs(p[1] ?? 1) * 1.5 * Math.sqrt(3);
+      return 1 + Math.abs(p[0] ?? 0) * (2 / noiseMax(octaves)) * slope;
+    }
+    default:
+      return 1;
+  }
+}
+
+/**
+ * Twist and bend stretch space more the farther a point is from their axis,
+ * without limit. Their field is divided by the stretch over this box (the
+ * domain's own box grown by a margin) and, outside it, replaced by the
+ * distance to it — both lower bounds of the true distance, so marching and
+ * pruning stay safe everywhere (the field jumps at the box's faces, which
+ * is why the mesher never specialises around these domains).
+ */
+function guardBox(t: SdfDomainNode): SdfBounds | null {
+  const b = domainBox(t, sdfTreeBounds(t.child));
+  if (!b) return null;
+  const diag = Math.sqrt([0, 1, 2].reduce((acc, k) => acc + (b.max[k] - b.min[k]) ** 2, 0));
+  const m = diag * 0.1 + 1e-3;
+  return { min: b.min.map((v) => v - m) as Vec3, max: b.max.map((v) => v + m) as Vec3 };
+}
+
+/** Domains whose field jumps at their guard box (twist, bend): no Lipschitz bound across them. */
+export function isGuardedDomain(id: number): boolean {
+  return id === 2 || id === 3;
+}
+
+/** Domain params as stored in PUSH/POP records: defaults filled in, octaves clamped. */
+function domainParams(t: SdfDomainNode): number[] {
+  const p = t.params;
+  switch (t.domain) {
+    case "mirror": {
+      // The fold keeps the side the child is on: whichever half its box's centre lies in.
+      const axis = Math.max(0, Math.min(2, Math.round(p[0] ?? 0)));
+      const box = sdfTreeBounds(t.child);
+      const side = box && box.min[axis] + box.max[axis] < 0 ? -1 : 1;
+      return [axis, Math.max(0, p[1] ?? 0), side];
+    }
+    case "repeat":
+      return [0, 1, 2].map((k) => p[k] ?? 0).concat([3, 4, 5].map((k) => Math.max(1, Math.round(p[k] ?? 1))));
+    case "twist":
+    case "bend":
+      return [p[0] ?? 0];
+    case "shell":
+      return [Math.max(0, p[0] ?? 0)];
+    case "displace":
+      return [p[0] ?? 0, p[1] ?? 1, noiseOctaves(p[2] ?? 3), p[3] ?? 0];
+  }
 }
 
 const programCache = new WeakMap<SdfTree, SdfProgram>();
@@ -281,34 +518,89 @@ export function compileSdfTree(tree: SdfTree): SdfProgram {
   const hit = programCache.get(tree);
   if (hit) return hit;
   const recs: number[][] = [];
+  const grids: SdfGrid[] = [];
   let depth = 0;
   let maxDepth = 0;
+  let nesting = 0;
+  let maxNesting = 0;
   let colored = false;
   const push = () => {
     depth++;
     if (depth > maxDepth) maxDepth = depth;
   };
+  const writeFrame = (rec: number[], m: Mat4) => {
+    const inv = invertAffine(m);
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) rec[2 + r * 4 + c] = inv[c * 4 + r];
+  };
+  const writeColor = (rec: number[], color: Vec3 | null) => {
+    if (!color) return;
+    rec[19] = color[0];
+    rec[20] = color[1];
+    rec[21] = color[2];
+    rec[22] = 1;
+    colored = true;
+  };
   const walk = (t: SdfTree) => {
     if (t.kind === "shape") {
-      const inv = invertAffine(t.matrix);
       const rec = new Array<number>(SDF_RECORD).fill(0);
       rec[0] = OPC_SHAPE;
       rec[1] = SDF_SHAPES.indexOf(t.shape);
-      for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) rec[2 + r * 4 + c] = inv[c * 4 + r];
+      writeFrame(rec, t.matrix);
       rec[14] = distanceScale(t.matrix);
       rec[15] = Math.max(0, t.size[0]);
       rec[16] = Math.max(0, t.size[1]);
       rec[17] = Math.max(0, t.size[2]);
       rec[18] = Math.max(0, t.round);
-      if (t.color) {
-        rec[19] = t.color[0];
-        rec[20] = t.color[1];
-        rec[21] = t.color[2];
-        rec[22] = 1;
-        colored = true;
-      }
+      writeColor(rec, t.color);
       recs.push(rec);
       push();
+      return;
+    }
+    if (t.kind === "grid") {
+      const rec = new Array<number>(SDF_RECORD).fill(0);
+      rec[0] = OPC_GRID;
+      let slot = grids.indexOf(t.grid);
+      if (slot < 0) slot = grids.push(t.grid) - 1;
+      rec[1] = slot;
+      writeFrame(rec, t.matrix);
+      rec[14] = distanceScale(t.matrix);
+      writeColor(rec, t.color);
+      recs.push(rec);
+      push();
+      return;
+    }
+    if (t.kind === "domain") {
+      const id = SDF_DOMAINS.indexOf(t.domain);
+      const params = domainParams(t);
+      const open = new Array<number>(SDF_RECORD).fill(0);
+      open[0] = OPC_PUSH;
+      open[1] = id;
+      writeFrame(open, t.matrix);
+      params.forEach((v, i) => (open[14 + i] = v));
+      if (t.domain === "twist" || t.domain === "bend") {
+        const guard = guardBox(t);
+        if (guard) {
+          open[15] = guard.min[0];
+          open[16] = guard.min[1];
+          open[17] = guard.min[2];
+          open[18] = guard.max[0];
+          open[19] = guard.max[1];
+          open[20] = guard.max[2];
+          open[21] = 1;
+        }
+      }
+      recs.push(open);
+      nesting++;
+      if (nesting > maxNesting) maxNesting = nesting;
+      walk(t.child);
+      nesting--;
+      const close = new Array<number>(SDF_RECORD).fill(0);
+      close[0] = OPC_POP;
+      close[1] = id;
+      close[2] = distanceScale(t.matrix) / domainLipschitz(t);
+      params.forEach((v, i) => (close[3 + i] = v));
+      close[9] = distanceScale(t.matrix);
+      recs.push(close);
       return;
     }
     walk(t.children[0]);
@@ -326,13 +618,17 @@ export function compileSdfTree(tree: SdfTree): SdfProgram {
   const records = new Float32Array(recs.length * SDF_RECORD);
   recs.forEach((r, i) => records.set(r, i * SDF_RECORD));
   const words = new Uint32Array(records.buffer);
+  let key = fnv(words);
+  for (const g of grids) key = Math.imul(key ^ gridHash(g), 0x01000193) >>> 0;
   const program: SdfProgram = {
     records,
     count: recs.length,
     depth: maxDepth,
+    pointDepth: maxNesting,
     colored,
-    topologyKey: fnv(words, (i) => i % SDF_RECORD < 2),
-    key: fnv(words),
+    grids,
+    topologyKey: `${fnv(words, (i) => i % SDF_RECORD < 2).toString(36)}g${grids.length}`,
+    key: key.toString(36),
   };
   programCache.set(tree, program);
   return program;
@@ -404,45 +700,209 @@ export function sdShape(id: number, x: number, y: number, z: number, a: number, 
 
 // ---------------------------------------------------------------- evaluation
 
-export interface SdfEvaluator {
-  /** Signed distance at (x, y, z), in the tree's frame; negative inside. */
-  (x: number, y: number, z: number): number;
-  /** Same, writing the blended surface colour into `out` (SDF_DEFAULT_COLOR where nothing paints). */
-  withColor(x: number, y: number, z: number, out: Vec3): number;
+/** Floats before a packed grid's samples: nx, ny, nz, origin xyz, voxel. */
+export const SDF_GRID_HEADER = 7;
+
+/** The program's grids packed for the evaluator and the worker: per grid its header, then its samples. */
+export function packSdfGrids(grids: readonly SdfGrid[]): Float32Array {
+  let total = 0;
+  for (const g of grids) total += SDF_GRID_HEADER + g.values.length;
+  const out = new Float32Array(total);
+  let o = 0;
+  for (const g of grids) {
+    out.set([g.dims[0], g.dims[1], g.dims[2], g.origin[0], g.origin[1], g.origin[2], g.voxel], o);
+    out.set(g.values, o + SDF_GRID_HEADER);
+    o += SDF_GRID_HEADER + g.values.length;
+  }
+  return out;
+}
+
+/** Offsets of each packed grid's header. */
+function gridOffsets(data: Float32Array): number[] {
+  const offsets: number[] = [];
+  for (let o = 0; o + SDF_GRID_HEADER <= data.length; ) {
+    offsets.push(o);
+    o += SDF_GRID_HEADER + data[o] * data[o + 1] * data[o + 2];
+  }
+  return offsets;
+}
+
+/** Trilinear sample of packed grid at `o`; outside its box, the distance to the box plus the border sample. */
+function sampleGrid(data: Float32Array, o: number, x: number, y: number, z: number): number {
+  const nx = data[o], ny = data[o + 1], nz = data[o + 2];
+  if (nx < 2 || ny < 2 || nz < 2) return Infinity;
+  const voxel = data[o + 6];
+  const inv = 1 / voxel;
+  let fx = (x - data[o + 3]) * inv;
+  let fy = (y - data[o + 4]) * inv;
+  let fz = (z - data[o + 5]) * inv;
+  let outside = 0;
+  if (fx < 0 || fx > nx - 1 || fy < 0 || fy > ny - 1 || fz < 0 || fz > nz - 1) {
+    const cx = Math.min(Math.max(fx, 0), nx - 1);
+    const cy = Math.min(Math.max(fy, 0), ny - 1);
+    const cz = Math.min(Math.max(fz, 0), nz - 1);
+    outside = len(fx - cx, fy - cy, fz - cz) * voxel;
+    fx = cx;
+    fy = cy;
+    fz = cz;
+  }
+  const x0 = Math.min(Math.floor(fx), nx - 2);
+  const y0 = Math.min(Math.floor(fy), ny - 2);
+  const z0 = Math.min(Math.floor(fz), nz - 2);
+  const tx = fx - x0, ty = fy - y0, tz = fz - z0;
+  const sxy = nx * ny;
+  const i = o + SDF_GRID_HEADER + x0 + nx * y0 + sxy * z0;
+  const v = data;
+  const c00 = v[i] + (v[i + 1] - v[i]) * tx;
+  const c10 = v[i + nx] + (v[i + nx + 1] - v[i + nx]) * tx;
+  const c01 = v[i + sxy] + (v[i + sxy + 1] - v[i + sxy]) * tx;
+  const c11 = v[i + sxy + nx] + (v[i + sxy + nx + 1] - v[i + sxy + nx]) * tx;
+  const c0 = c00 + (c10 - c00) * ty;
+  const c1 = c01 + (c11 - c01) * ty;
+  return c0 + (c1 - c0) * tz + outside;
 }
 
 /**
- * An evaluator for a program, with its stacks preallocated: no allocation per
- * sample. Not re-entrant — one evaluator per thread of evaluation.
+ * The program's interpreter: runs any post-order list of its records (the
+ * whole program, or a mesher's per-region specialisation of it). Stacks are
+ * preallocated — no allocation per sample. Not re-entrant: one per thread
+ * of evaluation. wasm/kernels/src/sdf_tree.rs mirrors it operation for
+ * operation (no Math.hypot, no fused multiply-adds), so both mesh the same.
  */
-export function sdfEvaluator(program: SdfProgram): SdfEvaluator {
-  const { records, count } = program;
-  const n = Math.max(1, program.depth);
-  const dist = new Float64Array(n);
-  const col = new Float64Array(n * 3);
-  const has = new Uint8Array(n);
+export class SdfMachine {
+  readonly records: Float32Array;
+  readonly count: number;
+  readonly grids: Float32Array;
+  private readonly offsets: number[];
+  private readonly dist: Float64Array;
+  private readonly col: Float64Array;
+  private readonly has: Uint8Array;
+  private readonly pts: Float64Array;
 
-  const run = (x: number, y: number, z: number, colors: boolean): number => {
+  constructor(records: Float32Array, count: number, depth: number, pointDepth: number, grids: Float32Array) {
+    this.records = records;
+    this.count = Math.min(count, Math.floor(records.length / SDF_RECORD));
+    this.grids = grids;
+    this.offsets = gridOffsets(grids);
+    const n = Math.max(1, depth);
+    this.dist = new Float64Array(n);
+    this.col = new Float64Array(n * 3);
+    this.has = new Uint8Array(n);
+    this.pts = new Float64Array(Math.max(1, pointDepth) * POINT_SLOT);
+  }
+
+  /**
+   * Runs the first `n` records of `list` (null: the program in order) at
+   * (x, y, z). `vals`, when given, receives every record's value; `rgb`, the
+   * blended colour (white where nothing paints).
+   */
+  run(list: Int32Array | null, n: number, x: number, y: number, z: number, colors: boolean, vals: Float64Array | null, rgb: Float64Array | Vec3 | null): number {
+    const r = this.records;
+    const dist = this.dist, col = this.col, has = this.has, pts = this.pts;
     let sp = 0;
-    for (let i = 0; i < count; i++) {
+    let pp = 0;
+    let px = x, py = y, pz = z;
+    for (let li = 0; li < n; li++) {
+      const i = list ? list[li] : li;
       const o = i * SDF_RECORD;
-      if (records[o] === OPC_SHAPE) {
-        const lx = records[o + 2] * x + records[o + 3] * y + records[o + 4] * z + records[o + 5];
-        const ly = records[o + 6] * x + records[o + 7] * y + records[o + 8] * z + records[o + 9];
-        const lz = records[o + 10] * x + records[o + 11] * y + records[o + 12] * z + records[o + 13];
-        dist[sp] = sdShape(records[o + 1], lx, ly, lz, records[o + 15], records[o + 16], records[o + 17], records[o + 18]) * records[o + 14];
+      const opc = r[o];
+      if (opc === OPC_SHAPE || opc === OPC_GRID) {
+        const lx = r[o + 2] * px + r[o + 3] * py + r[o + 4] * pz + r[o + 5];
+        const ly = r[o + 6] * px + r[o + 7] * py + r[o + 8] * pz + r[o + 9];
+        const lz = r[o + 10] * px + r[o + 11] * py + r[o + 12] * pz + r[o + 13];
+        const d =
+          opc === OPC_SHAPE
+            ? sdShape(r[o + 1], lx, ly, lz, r[o + 15], r[o + 16], r[o + 17], r[o + 18])
+            : r[o + 1] < this.offsets.length
+              ? sampleGrid(this.grids, this.offsets[r[o + 1]], lx, ly, lz)
+              : Infinity;
+        dist[sp] = d * r[o + 14];
         if (colors) {
-          has[sp] = records[o + 22];
-          col[sp * 3] = records[o + 19];
-          col[sp * 3 + 1] = records[o + 20];
-          col[sp * 3 + 2] = records[o + 21];
+          has[sp] = r[o + 22] ? 1 : 0;
+          col[sp * 3] = r[o + 19];
+          col[sp * 3 + 1] = r[o + 20];
+          col[sp * 3 + 2] = r[o + 21];
         }
+        if (vals) vals[i] = dist[sp];
         sp++;
         continue;
       }
-      // Combine the top two: a = left (sp-2), b = right (sp-1).
-      const op = records[o + 1];
-      const k = records[o + 2];
+      if (opc === OPC_PUSH) {
+        let qx = r[o + 2] * px + r[o + 3] * py + r[o + 4] * pz + r[o + 5];
+        let qy = r[o + 6] * px + r[o + 7] * py + r[o + 8] * pz + r[o + 9];
+        let qz = r[o + 10] * px + r[o + 11] * py + r[o + 12] * pz + r[o + 13];
+        const slot = pp * POINT_SLOT;
+        pts[slot] = px;
+        pts[slot + 1] = py;
+        pts[slot + 2] = pz;
+        // Twist / bend: the distance to the guard box, when outside it (−1 inside).
+        pts[slot + 3] = r[o + 21] ? boxDistance(qx, qy, qz, r[o + 15], r[o + 16], r[o + 17], r[o + 18], r[o + 19], r[o + 20]) : -1;
+        pp++;
+        switch (r[o + 1]) {
+          case 0: {
+            // mirror: |q| along the axis, rounded by `smooth` at the plane
+            const k = r[o + 15];
+            const axis = r[o + 14];
+            const side = r[o + 16];
+            if (axis === 0) qx = side * Math.sqrt(qx * qx + k * k);
+            else if (axis === 1) qy = side * Math.sqrt(qy * qy + k * k);
+            else qz = side * Math.sqrt(qz * qz + k * k);
+            break;
+          }
+          case 1: {
+            // repeat: back into the nearest of c copies spaced s apart, centred
+            qx = repeatAxis(qx, r[o + 14], r[o + 17]);
+            qy = repeatAxis(qy, r[o + 15], r[o + 18]);
+            qz = repeatAxis(qz, r[o + 16], r[o + 19]);
+            break;
+          }
+          case 2: {
+            // twist: the XZ plane turned by rate × y
+            const a = r[o + 14] * qy;
+            const c = Math.cos(a), s = Math.sin(a);
+            const tx = c * qx - s * qz;
+            qz = s * qx + c * qz;
+            qx = tx;
+            break;
+          }
+          case 3: {
+            // bend: the XY plane turned by rate × x
+            const a = r[o + 14] * qx;
+            const c = Math.cos(a), s = Math.sin(a);
+            const tx = c * qx - s * qy;
+            qy = s * qx + c * qy;
+            qx = tx;
+            break;
+          }
+        }
+        px = qx;
+        py = qy;
+        pz = qz;
+        continue;
+      }
+      if (opc === OPC_POP) {
+        let d = dist[sp - 1];
+        const id = r[o + 1];
+        if (id === 4) {
+          d = Math.abs(d) - r[o + 3];
+        } else if (id === 5) {
+          const f = r[o + 4], octaves = r[o + 5], seed = r[o + 6];
+          const noise = valueNoise3(px * f + seed * 7.13, py * f + seed * 3.71, pz * f + seed * 5.19, octaves, 0.5);
+          d = d + r[o + 3] * (noise * (2 / noiseMax(octaves)) - 1);
+        }
+        pp--;
+        const slot = pp * POINT_SLOT;
+        const guard = pts[slot + 3];
+        dist[sp - 1] = guard > 0 ? guard * r[o + 9] : d * r[o + 2];
+        if (vals) vals[i] = dist[sp - 1];
+        px = pts[slot];
+        py = pts[slot + 1];
+        pz = pts[slot + 2];
+        continue;
+      }
+      // COMBINE the top two: a = left (sp-2), b = right (sp-1).
+      const op = r[o + 1];
+      const k = r[o + 2];
       const ia = sp - 2, ib = sp - 1;
       const a = dist[ia], b = dist[ib];
       // Everything is a smooth min of (x, y) with h = weight of x:
@@ -473,25 +933,51 @@ export function sdfEvaluator(program: SdfProgram): SdfEvaluator {
           has[ia] = 1;
         }
       }
+      if (vals) vals[i] = dist[ia];
       sp--;
     }
-    return sp > 0 ? dist[0] : Infinity;
-  };
-
-  const evaluate = ((x: number, y: number, z: number) => run(x, y, z, false)) as SdfEvaluator;
-  evaluate.withColor = (x, y, z, out) => {
-    const d = run(x, y, z, true);
-    if (has[0]) {
-      out[0] = col[0];
-      out[1] = col[1];
-      out[2] = col[2];
-    } else {
-      out[0] = SDF_DEFAULT_COLOR[0];
-      out[1] = SDF_DEFAULT_COLOR[1];
-      out[2] = SDF_DEFAULT_COLOR[2];
+    if (rgb) {
+      const painted = sp > 0 && has[0];
+      rgb[0] = painted ? col[0] : SDF_DEFAULT_COLOR[0];
+      rgb[1] = painted ? col[1] : SDF_DEFAULT_COLOR[1];
+      rgb[2] = painted ? col[2] : SDF_DEFAULT_COLOR[2];
     }
-    return d;
-  };
+    return sp > 0 ? dist[0] : Infinity;
+  }
+}
+
+/** Floats saved per open domain: the point, then the guard-box distance. */
+const POINT_SLOT = 4;
+
+/** Distance from q to the box (0 inside). */
+function boxDistance(x: number, y: number, z: number, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): number {
+  const dx = Math.max(x0 - x, 0, x - x1);
+  const dy = Math.max(y0 - y, 0, y - y1);
+  const dz = Math.max(z0 - z, 0, z - z1);
+  return len(dx, dy, dz);
+}
+
+/** One repeat axis: q folded into the nearest of `count` copies spaced `spacing` apart, centred on 0. */
+function repeatAxis(q: number, spacing: number, count: number): number {
+  if (!(spacing > 0) || count <= 1) return q;
+  const half = (count - 1) / 2;
+  const i = Math.min(count - 1, Math.max(0, Math.floor(q / spacing + half + 0.5)));
+  return q - spacing * (i - half);
+}
+
+export interface SdfEvaluator {
+  /** Signed distance at (x, y, z), in the tree's frame; negative inside. */
+  (x: number, y: number, z: number): number;
+  /** Same, writing the blended surface colour into `out` (SDF_DEFAULT_COLOR where nothing paints). */
+  withColor(x: number, y: number, z: number, out: Vec3): number;
+}
+
+/** An evaluator for a whole program (see SdfMachine). Not re-entrant. */
+export function sdfEvaluator(program: SdfProgram): SdfEvaluator {
+  const m = new SdfMachine(program.records, program.count, program.depth, program.pointDepth, packSdfGrids(program.grids));
+  const n = m.count;
+  const evaluate = ((x: number, y: number, z: number) => m.run(null, n, x, y, z, false, null, null)) as SdfEvaluator;
+  evaluate.withColor = (x, y, z, out) => m.run(null, n, x, y, z, true, null, out);
   return evaluate;
 }
 

@@ -7,6 +7,7 @@ import { UV_DENSITY } from "../mesh/uv";
 import { MeshBuffers } from "./marchingCubes";
 import { lastSdfTreeMeshStats, polygonizeSdfTree, sdfTreeJobFor, setSdfTreePruning } from "./sdfTreeMesh";
 import { components, meshVolume, openEdges } from "./surfaceNets.fixtures";
+import { sphereGrid } from "../mesh/sdfTree.fixtures";
 import { instantiateWasmKernelsSync } from "./wasmKernels";
 
 const translate = (x: number, y: number, z: number): Mat4 => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
@@ -32,6 +33,27 @@ export const sampleTree: SdfTree = {
     shape("torus", [0.5, 0.12, 0], translate(-1.3, 0, 0.2)),
     shape("cone", [0.3, 0.4, 0.05], translate(0, -0.9, 0.5), [0.2, 0.3, 0.9]),
     { kind: "op", op: "intersect", blend: 0.05, children: [shape("ellipsoid", [0.5, 0.3, 0.4], translate(0.9, -0.8, -0.6)), shape("box", [0.4, 0.4, 0.4], translate(1.1, -0.8, -0.6))] },
+  ],
+};
+
+/** Every domain and a grid leaf, nested, blended with shapes. */
+export const domainTree: SdfTree = {
+  kind: "op",
+  op: "union",
+  blend: 0.1,
+  children: [
+    { kind: "domain", domain: "twist", params: [1.5], matrix: translate(-1.2, 0, 0), child: shape("box", [0.15, 0.6, 0.35], SDF_IDENTITY, [0.9, 0.3, 0.1]) },
+    { kind: "domain", domain: "bend", params: [0.8], matrix: translate(0, -0.9, 0), child: shape("box", [0.8, 0.1, 0.2]) },
+    {
+      kind: "domain",
+      domain: "mirror",
+      params: [0, 0.02],
+      matrix: SDF_IDENTITY,
+      child: { kind: "domain", domain: "repeat", params: [0, 0.5, 0, 1, 2, 1], matrix: translate(0.6, 0.4, 0), child: shape("sphere", [0.18, 0, 0], SDF_IDENTITY, [0.2, 0.4, 0.9]) },
+    },
+    { kind: "domain", domain: "shell", params: [0.04], matrix: translate(0, 0, 0.9), child: shape("sphere", [0.35, 0, 0]) },
+    { kind: "domain", domain: "displace", params: [0.05, 3, 2, 1], matrix: translate(1.2, -0.3, 0), child: shape("sphere", [0.3, 0, 0]) },
+    { kind: "grid", grid: sphereGrid(0.3, 20), matrix: translate(0, 0.9, -0.6), color: [0.1, 0.8, 0.2] },
   ],
 };
 
@@ -110,6 +132,19 @@ describe("SDF tree kernel", () => {
     expect(openEdges(pruned)).toBe(0);
   });
 
+  it("meshes domains and grid leaves; pruning still loses nothing", () => {
+    const job = () => sdfTreeJobFor(domainTree, 96, UV_DENSITY);
+    const pruned = polygonizeSdfTree(job());
+    expect(pruned.count).toBeGreaterThan(2000);
+    expect(lastSdfTreeMeshStats.sampledBricks).toBeLessThan(lastSdfTreeMeshStats.totalBricks);
+    setSdfTreePruning(false);
+    try {
+      expectIdentical(pruned, polygonizeSdfTree(job()));
+    } finally {
+      setSdfTreePruning(true);
+    }
+  });
+
   it("an empty tree meshes to nothing", () => {
     const far = shape("sphere", [1, 0, 0], translate(5, 0, 0));
     const m = mesh({ kind: "op", op: "intersect", blend: 0, children: [shape("sphere", [1, 0, 0]), far] }, 64);
@@ -121,6 +156,8 @@ describe("SDF tree kernel", () => {
     const job = sdfTreeJobFor(sampleTree, 80, UV_DENSITY);
     const js = polygonizeSdfTree({ ...job, records: job.records.slice(), bounds: job.bounds.slice() });
     expectIdentical(wasm.sdfTree(job), js);
+    const domains = sdfTreeJobFor(domainTree, 72, UV_DENSITY);
+    expectIdentical(wasm.sdfTree(domains), polygonizeSdfTree(sdfTreeJobFor(domainTree, 72, UV_DENSITY)));
     const plain = sdfTreeJobFor(shape("torus", [1, 0.3, 0], rotZ(0.3)), 64, UV_DENSITY);
     expectIdentical(wasm.sdfTree(plain), polygonizeSdfTree(plain));
   });

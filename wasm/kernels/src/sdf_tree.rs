@@ -97,52 +97,231 @@ const KEEP: u8 = 0;
 const USE_B: u8 = 1;
 const USE_A: u8 = 2;
 
-/// The program as a tree of record indices, an evaluator over post-order
-/// lists of them, and the per-region specialisation (Field in sdfTreeMesh.ts).
+const OPC_COMBINE: f32 = 2.0;
+const OPC_GRID: f32 = 3.0;
+const OPC_PUSH: f32 = 4.0;
+const OPC_POP: f32 = 5.0;
+const GRID_HEADER: usize = 7;
+
+// ---------------------------------------------------------------- noise (src/shared/math/valueNoise.ts)
+
+const HX: i32 = 0x27d4eb2d;
+const HY: i32 = 0x165667b1;
+const HZ: i32 = 0x61c88647;
+
+fn hash_corner(hx: i32, hy: i32, hz: i32) -> f64 {
+    let mut h = (hx ^ hy ^ hz) as u32;
+    h = (h ^ (h >> 15)).wrapping_mul(0x2c1b3c6d);
+    h = (h ^ (h >> 12)).wrapping_mul(0x297a2d39);
+    h ^= h >> 15;
+    h as f64 / 4294967296.0
+}
+
+/// JS `x | 0` for the lattice coordinates.
+fn to_i32(x: f64) -> i32 {
+    (x as i64) as i32
+}
+
+fn octave(x: f64, y: f64, z: f64) -> f64 {
+    let x0 = x.floor();
+    let y0 = y.floor();
+    let z0 = z.floor();
+    let mut fx = x - x0;
+    let mut fy = y - y0;
+    let mut fz = z - z0;
+    fx = fx * fx * (3.0 - 2.0 * fx);
+    fy = fy * fy * (3.0 - 2.0 * fy);
+    fz = fz * fz * (3.0 - 2.0 * fz);
+    let hx0 = to_i32(x0).wrapping_mul(HX);
+    let hx1 = hx0.wrapping_add(HX);
+    let hy0 = to_i32(y0).wrapping_mul(HY);
+    let hy1 = hy0.wrapping_add(HY);
+    let hz0 = to_i32(z0).wrapping_mul(HZ);
+    let hz1 = hz0.wrapping_add(HZ);
+
+    let mut a = hash_corner(hx0, hy0, hz0);
+    let mut b = hash_corner(hx1, hy0, hz0);
+    let ab0 = a + (b - a) * fx;
+    a = hash_corner(hx0, hy1, hz0);
+    b = hash_corner(hx1, hy1, hz0);
+    let cd0 = a + (b - a) * fx;
+    let p0 = ab0 + (cd0 - ab0) * fy;
+    a = hash_corner(hx0, hy0, hz1);
+    b = hash_corner(hx1, hy0, hz1);
+    let ab1 = a + (b - a) * fx;
+    a = hash_corner(hx0, hy1, hz1);
+    b = hash_corner(hx1, hy1, hz1);
+    let cd1 = a + (b - a) * fx;
+    let p1 = ab1 + (cd1 - ab1) * fy;
+    p0 + (p1 - p0) * fz
+}
+
+fn value_noise3(x: f64, y: f64, z: f64, octaves: f64) -> f64 {
+    if !x.is_finite() || !y.is_finite() || !z.is_finite() {
+        return 0.0;
+    }
+    let mut total = 0.0;
+    let mut amplitude = 0.5;
+    let mut frequency = 1.0;
+    let mut i = 0.0;
+    while i < octaves {
+        total += amplitude * octave(x * frequency + i * 17.31, y * frequency + i * 5.77, z * frequency + i * 11.13);
+        amplitude *= 0.5;
+        frequency *= 2.0;
+        i += 1.0;
+    }
+    total
+}
+
+fn noise_max(octaves: f64) -> f64 {
+    let mut w = 1.0;
+    let mut i = 0.0;
+    while i < octaves {
+        w *= 0.5;
+        i += 1.0;
+    }
+    1.0 - w
+}
+
+const POINT_SLOT: usize = 4;
+
+#[allow(clippy::too_many_arguments)]
+fn box_distance(x: f64, y: f64, z: f64, x0: f64, y0: f64, z0: f64, x1: f64, y1: f64, z1: f64) -> f64 {
+    let dx = jmax(jmax(x0 - x, 0.0), x - x1);
+    let dy = jmax(jmax(y0 - y, 0.0), y - y1);
+    let dz = jmax(jmax(z0 - z, 0.0), z - z1);
+    len3(dx, dy, dz)
+}
+
+fn repeat_axis(q: f64, spacing: f64, count: f64) -> f64 {
+    if !(spacing > 0.0) || count <= 1.0 {
+        return q;
+    }
+    let half = (count - 1.0) / 2.0;
+    let i = jmin(count - 1.0, jmax(0.0, (q / spacing + half + 0.5).floor()));
+    q - spacing * (i - half)
+}
+
+fn sample_grid(data: &[f32], o: usize, x: f64, y: f64, z: f64) -> f64 {
+    let nx = data[o] as f64;
+    let ny = data[o + 1] as f64;
+    let nz = data[o + 2] as f64;
+    if nx < 2.0 || ny < 2.0 || nz < 2.0 {
+        return f64::INFINITY;
+    }
+    let voxel = data[o + 6] as f64;
+    let inv = 1.0 / voxel;
+    let mut fx = (x - data[o + 3] as f64) * inv;
+    let mut fy = (y - data[o + 4] as f64) * inv;
+    let mut fz = (z - data[o + 5] as f64) * inv;
+    let mut outside = 0.0;
+    if fx < 0.0 || fx > nx - 1.0 || fy < 0.0 || fy > ny - 1.0 || fz < 0.0 || fz > nz - 1.0 {
+        let cx = jmin(jmax(fx, 0.0), nx - 1.0);
+        let cy = jmin(jmax(fy, 0.0), ny - 1.0);
+        let cz = jmin(jmax(fz, 0.0), nz - 1.0);
+        outside = len3(fx - cx, fy - cy, fz - cz) * voxel;
+        fx = cx;
+        fy = cy;
+        fz = cz;
+    }
+    let x0 = jmin(fx.floor(), nx - 2.0);
+    let y0 = jmin(fy.floor(), ny - 2.0);
+    let z0 = jmin(fz.floor(), nz - 2.0);
+    let (tx, ty, tz) = (fx - x0, fy - y0, fz - z0);
+    let (nxu, sxy) = (nx as usize, (nx * ny) as usize);
+    let i = o + GRID_HEADER + x0 as usize + nxu * y0 as usize + sxy * z0 as usize;
+    let v = |k: usize| data[k] as f64;
+    let c00 = v(i) + (v(i + 1) - v(i)) * tx;
+    let c10 = v(i + nxu) + (v(i + nxu + 1) - v(i + nxu)) * tx;
+    let c01 = v(i + sxy) + (v(i + sxy + 1) - v(i + sxy)) * tx;
+    let c11 = v(i + sxy + nxu) + (v(i + sxy + nxu + 1) - v(i + sxy + nxu)) * tx;
+    let c0 = c00 + (c10 - c00) * ty;
+    let c1 = c01 + (c11 - c01) * ty;
+    c0 + (c1 - c0) * tz + outside
+}
+
+/// The program as a tree of record indices, its interpreter (SdfMachine in
+/// mesh/sdfTree.ts) over post-order lists of them, and the per-region
+/// specialisation (Field in sdfTreeMesh.ts).
 struct Field<'a> {
     rec: &'a [f32],
-    count: usize,
+    grids: &'a [f32],
+    offsets: Vec<usize>,
     left: Vec<i32>,
     right: Vec<i32>,
+    start: Vec<usize>,
     paints: Vec<u8>,
+    guarded: Vec<u8>,
+    root: Option<usize>,
     vals: Vec<f64>,
     full: Vec<i32>,
     dist: Vec<f64>,
     col: Vec<f64>,
     has: Vec<u8>,
+    pts: Vec<f64>,
 }
 
 impl<'a> Field<'a> {
-    fn new(rec: &'a [f32], count: usize, depth: usize) -> Self {
+    fn new(rec: &'a [f32], count: usize, depth: usize, point_depth: usize, grids: &'a [f32]) -> Self {
         let mut left = vec![-1i32; count];
         let mut right = vec![-1i32; count];
+        let mut start = vec![0usize; count];
         let mut paints = vec![0u8; count];
+        let mut guarded = vec![0u8; count];
         let mut stack: Vec<usize> = Vec::new();
+        let mut opens: Vec<usize> = Vec::new();
+        let mut root = None;
         for i in 0..count {
             let o = i * RECORD;
-            if rec[o] == OPC_SHAPE {
+            let opc = rec[o];
+            if opc == OPC_PUSH {
+                opens.push(i);
+                continue;
+            }
+            if opc == OPC_SHAPE || opc == OPC_GRID {
+                start[i] = i;
                 paints[i] = if rec[o + 22] != 0.0 { 1 } else { 0 };
+            } else if opc == OPC_POP {
+                let child = stack.pop().unwrap_or(i);
+                start[i] = opens.pop().unwrap_or(i);
+                paints[i] = paints[child];
+                let id = rec[o + 1];
+                guarded[i] = if id == 2.0 || id == 3.0 { 1 } else { guarded[child] };
             } else {
                 let b = stack.pop().unwrap_or(0);
                 let a = stack.pop().unwrap_or(0);
                 left[i] = a as i32;
                 right[i] = b as i32;
+                start[i] = start[a];
                 paints[i] = paints[a] | paints[b];
+                guarded[i] = guarded[a] | guarded[b];
             }
             stack.push(i);
+            root = Some(i);
+        }
+        let mut offsets = Vec::new();
+        let mut o = 0usize;
+        while o + GRID_HEADER <= grids.len() {
+            offsets.push(o);
+            o += GRID_HEADER + (grids[o] as usize) * (grids[o + 1] as usize) * (grids[o + 2] as usize);
         }
         let n = depth.max(1);
         Field {
             rec,
-            count,
+            grids,
+            offsets,
             left,
             right,
+            start,
             paints,
+            guarded,
+            root,
             vals: vec![0.0; count],
             full: (0..count as i32).collect(),
             dist: vec![0.0; n],
             col: vec![0.0; n * 3],
             has: vec![0; n],
+            pts: vec![0.0; point_depth.max(1) * POINT_SLOT],
         }
     }
 
@@ -150,15 +329,24 @@ impl<'a> Field<'a> {
     fn run(&mut self, list: &[i32], x: f64, y: f64, z: f64, colors: bool, record: bool, rgb: Option<&mut [f64; 3]>) -> f64 {
         let r = self.rec;
         let mut sp = 0usize;
+        let mut pp = 0usize;
+        let (mut px, mut py, mut pz) = (x, y, z);
         for &li in list {
             let i = li as usize;
             let o = i * RECORD;
             let f = |k: usize| r[o + k] as f64;
-            if r[o] == OPC_SHAPE {
-                let lx = f(2) * x + f(3) * y + f(4) * z + f(5);
-                let ly = f(6) * x + f(7) * y + f(8) * z + f(9);
-                let lz = f(10) * x + f(11) * y + f(12) * z + f(13);
-                self.dist[sp] = sd_shape(f(1), lx, ly, lz, f(15), f(16), f(17), f(18)) * f(14);
+            let opc = r[o];
+            if opc == OPC_SHAPE || opc == OPC_GRID {
+                let lx = f(2) * px + f(3) * py + f(4) * pz + f(5);
+                let ly = f(6) * px + f(7) * py + f(8) * pz + f(9);
+                let lz = f(10) * px + f(11) * py + f(12) * pz + f(13);
+                let d = if opc == OPC_SHAPE {
+                    sd_shape(f(1), lx, ly, lz, f(15), f(16), f(17), f(18))
+                } else {
+                    let slot = r[o + 1] as usize;
+                    if slot < self.offsets.len() { sample_grid(self.grids, self.offsets[slot], lx, ly, lz) } else { f64::INFINITY }
+                };
+                self.dist[sp] = d * f(14);
                 if colors {
                     self.has[sp] = if r[o + 22] != 0.0 { 1 } else { 0 };
                     self.col[sp * 3] = f(19);
@@ -169,6 +357,77 @@ impl<'a> Field<'a> {
                     self.vals[i] = self.dist[sp];
                 }
                 sp += 1;
+                continue;
+            }
+            if opc == OPC_PUSH {
+                let mut qx = f(2) * px + f(3) * py + f(4) * pz + f(5);
+                let mut qy = f(6) * px + f(7) * py + f(8) * pz + f(9);
+                let mut qz = f(10) * px + f(11) * py + f(12) * pz + f(13);
+                let slot = pp * POINT_SLOT;
+                self.pts[slot] = px;
+                self.pts[slot + 1] = py;
+                self.pts[slot + 2] = pz;
+                self.pts[slot + 3] = if r[o + 21] != 0.0 { box_distance(qx, qy, qz, f(15), f(16), f(17), f(18), f(19), f(20)) } else { -1.0 };
+                pp += 1;
+                match r[o + 1] as i32 {
+                    0 => {
+                        let k = f(15);
+                        let axis = f(14);
+                        let side = f(16);
+                        if axis == 0.0 {
+                            qx = side * (qx * qx + k * k).sqrt();
+                        } else if axis == 1.0 {
+                            qy = side * (qy * qy + k * k).sqrt();
+                        } else {
+                            qz = side * (qz * qz + k * k).sqrt();
+                        }
+                    }
+                    1 => {
+                        qx = repeat_axis(qx, f(14), f(17));
+                        qy = repeat_axis(qy, f(15), f(18));
+                        qz = repeat_axis(qz, f(16), f(19));
+                    }
+                    2 => {
+                        let a = f(14) * qy;
+                        let (c, s) = (a.cos(), a.sin());
+                        let tx = c * qx - s * qz;
+                        qz = s * qx + c * qz;
+                        qx = tx;
+                    }
+                    3 => {
+                        let a = f(14) * qx;
+                        let (c, s) = (a.cos(), a.sin());
+                        let tx = c * qx - s * qy;
+                        qy = s * qx + c * qy;
+                        qx = tx;
+                    }
+                    _ => {}
+                }
+                px = qx;
+                py = qy;
+                pz = qz;
+                continue;
+            }
+            if opc == OPC_POP {
+                let mut d = self.dist[sp - 1];
+                let id = r[o + 1] as i32;
+                if id == 4 {
+                    d = d.abs() - f(3);
+                } else if id == 5 {
+                    let (fr, octaves, seed) = (f(4), f(5), f(6));
+                    let noise = value_noise3(px * fr + seed * 7.13, py * fr + seed * 3.71, pz * fr + seed * 5.19, octaves);
+                    d = d + f(3) * (noise * (2.0 / noise_max(octaves)) - 1.0);
+                }
+                pp -= 1;
+                let slot = pp * POINT_SLOT;
+                let guard = self.pts[slot + 3];
+                self.dist[sp - 1] = if guard > 0.0 { guard * f(9) } else { d * f(2) };
+                if record {
+                    self.vals[i] = self.dist[sp - 1];
+                }
+                px = self.pts[slot];
+                py = self.pts[slot + 1];
+                pz = self.pts[slot + 2];
                 continue;
             }
             let op = f(1);
@@ -217,14 +476,16 @@ impl<'a> Field<'a> {
 
     fn specialise(&self, parent: Option<&[u8]>, reach: f64, colors: bool, out: &mut Vec<i32>, dec: &mut [u8]) {
         out.clear();
-        if self.count > 0 {
-            self.visit(self.count - 1, parent, reach, colors, out, dec);
+        if let Some(root) = self.root {
+            self.visit(root, parent, reach, colors, out, dec);
         }
     }
 
     fn visit(&self, i: usize, parent: Option<&[u8]>, reach: f64, colors: bool, out: &mut Vec<i32>, dec: &mut [u8]) {
-        if self.left[i] < 0 {
-            out.push(i as i32);
+        if self.rec[i * RECORD] != OPC_COMBINE {
+            for k in self.start[i]..=i {
+                out.push(k as i32);
+            }
             return;
         }
         let a = self.left[i] as usize;
@@ -233,7 +494,7 @@ impl<'a> Field<'a> {
             Some(p) => p[i],
             None => KEEP,
         };
-        if d == KEEP {
+        if d == KEEP && self.guarded[a] == 0 && self.guarded[b] == 0 {
             let o = i * RECORD;
             let op = self.rec[o + 1] as f64;
             let k = self.rec[o + 2] as f64;
@@ -272,6 +533,7 @@ fn gradient(f: &mut Field, list: &[i32], px: f64, py: f64, pz: f64, e: f64) -> [
 #[derive(Default)]
 pub struct SdfTree {
     records: Vec<f32>,
+    grids: Vec<f32>,
     vertex_of: Vec<Vec<i32>>,
     edge_bits: Vec<Vec<u8>>,
     pub position: Vec<f32>,
@@ -286,16 +548,23 @@ impl SdfTree {
         self.records.as_mut_ptr()
     }
 
+    /// Room for the packed grids (packSdfGrids on the JS side), `len` floats.
+    pub fn grids_ptr(&mut self, len: usize) -> *mut f32 {
+        self.grids.resize(len, 0.0);
+        self.grids.as_mut_ptr()
+    }
+
     /// Returns the vertex count; the index count is `self.index.len()`.
     #[allow(clippy::too_many_arguments)]
-    pub fn run(&mut self, g: &Grid, count: usize, depth: usize, max_vertices: usize, max_indices: usize, colors: bool) -> usize {
+    pub fn run(&mut self, g: &Grid, count: usize, depth: usize, point_depth: usize, max_vertices: usize, max_indices: usize, colors: bool) -> usize {
         let count = count.min(self.records.len() / RECORD);
         self.position.clear();
         self.normal.clear();
         self.color.clear();
         self.index.clear();
         let records = std::mem::take(&mut self.records);
-        let mut f = Field::new(&records, count, depth);
+        let grids = std::mem::take(&mut self.grids);
+        let mut f = Field::new(&records, count, depth, point_depth, &grids);
         let h = g.cell;
         let nbx = (g.n[0] + BRICK - 1) / BRICK;
         let nby = (g.n[1] + BRICK - 1) / BRICK;
@@ -470,6 +739,7 @@ impl SdfTree {
         }
         drop(f);
         self.records = records;
+        self.grids = grids;
 
         let vertex_of = &self.vertex_of;
         let vertex_at = |cx: isize, cy: isize, cz: isize| -> i32 {

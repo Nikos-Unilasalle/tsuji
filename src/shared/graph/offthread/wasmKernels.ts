@@ -33,10 +33,11 @@ interface Exports {
   blob_color_ptr(): number;
   blob_index_ptr(): number;
   sdf_records_ptr(count: number): number;
+  sdf_grids_ptr(len: number): number;
   sdf_tree(
     nx: number, ny: number, nz: number,
     originX: number, originY: number, originZ: number, cell: number,
-    count: number, depth: number, maxVertices: number, maxIndices: number, colors: number,
+    count: number, depth: number, pointDepth: number, maxVertices: number, maxIndices: number, colors: number,
   ): number;
   sdf_index_count(): number;
   sdf_position_ptr(): number;
@@ -86,10 +87,13 @@ function wrap(instance: WebAssembly.Instance): WasmKernels {
       const records = Math.min(job.count, Math.floor(job.records.length / SDF_RECORD));
       const at = wasm.sdf_records_ptr(records);
       new Float32Array(wasm.memory.buffer, at, records * SDF_RECORD).set(job.records.subarray(0, records * SDF_RECORD));
+      // Taken after the records were written: growing memory for the grids detaches older views.
+      const gridsAt = wasm.sdf_grids_ptr(job.grids.length);
+      new Float32Array(wasm.memory.buffer, gridsAt, job.grids.length).set(job.grids);
       const count = wasm.sdf_tree(
         grid.nx, grid.ny, grid.nz,
         grid.originX, grid.originY, grid.originZ, grid.cell,
-        records, job.depth, job.maxVertices, job.maxIndices, job.colors ? 1 : 0,
+        records, job.depth, job.pointDepth, job.maxVertices, job.maxIndices, job.colors ? 1 : 0,
       );
       const indexCount = wasm.sdf_index_count();
       const buffer = wasm.memory.buffer;

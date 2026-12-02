@@ -189,6 +189,7 @@ import { SPREADSHEET_NODE } from "./spreadsheet";
 import { VOLUME_NODES } from "./volumeNodes";
 import { SDF_TREE_NODES } from "./sdfTreeNodes";
 import { SDF_STACK_NODE } from "./sdfStack";
+import { SDF_DOMAIN_NODES } from "./sdfDomainNodes";
 import { PROCEDURAL_NODES } from "./proceduralNodes";
 import { EXTRUDE_MESH_NODE, DELETE_GEOMETRY_NODE, FACE_SELECTION_NODE } from "./meshEdit";
 import { EDIT_MESH_NODE } from "./editMesh";
@@ -562,6 +563,7 @@ export const STARTER_NODES = [
   ...VOLUME_NODES,
   ...SDF_TREE_NODES,
   SDF_STACK_NODE,
+  ...SDF_DOMAIN_NODES,
   ...PROCEDURAL_NODES,
   EXTRUDE_MESH_NODE,
   EDIT_MESH_NODE,

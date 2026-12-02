@@ -226,7 +226,19 @@ un stack dans une chaîne et inversement.
 - Picking analytique, gizmo par calque, fantômes.
 - Couleurs de vertex propagées comme attribut `Cd` (cohérent avec les attributs du plan paramétrique).
 
-### Phase 5 — Domaines et feuilles grille (M)
+### Phase 5 — Domaines et feuilles grille (M) — livrée (2026-12-02)
+
+> Code : `mesh/sdfTree.ts` (nœuds `domain` et `grid`, programme `PUSH`/`POP`/`GRID`, interpréteur unique `SdfMachine`), `offthread/sdfTreeMesh.ts` + `wasm/kernels/src/sdf_tree.rs` (parité bit à bit, bruit et sin/cos compris), `three/sdfRaymarch.ts` (GLSL des plis, bruit GLSL, grilles en textures 3D half-float), `nodes/sdfDomainNodes.ts` (`volume/sdf-mirror`, `-repeat`, `-twist`, `-bend`, `-shell`, `-displace`). Démo « SDF Domains (twist, repeat, shell…) ».
+>
+> - **Repère** : un domaine porte sa matrice (domaine → parent) et son enfant est exprimé *dans* son repère, blends compris. Déplacer l'effet ne bouge pas les formes, et `transformSdfTree` ne touche qu'à la matrice du domaine. Les nodes placent l'effet dans le repère de l'entrée (centre, axe).
+> - **Programme** : `PUSH` sauve le point (pile par niveau d'imbrication), le passe dans le repère du domaine et le plie ; `POP` applique la partie distance (shell, displace), multiplie par `échelle / L` et restaure le point. Aucun branchement dans le GLSL : la forme du programme (types de domaines, nombre de grilles) est dans `topologyKey`, les valeurs dans la texture.
+> - **Lipschitz** : au lieu d'un facteur de pas au raymarch et d'une marge à l'élagage, chaque domaine **divise sa distance par sa constante** (displace : pente du bruit ; twist / bend : rayon maximal × taux). Le champ reste une borne de distance, donc raymarch, élagage par briques et pick restent inchangés. Twist et bend étirent sans limite loin de leur axe : au-delà d'une **boîte garde** (boîte du domaine + 10 % de marge), le champ devient la distance à cette boîte. C'est une borne inférieure exacte, mais le champ saute à la frontière : le mesher ne spécialise donc jamais autour d'eux.
+> - **Feuille grille** : `SdfGrid` placé (trilinéaire ; hors de la boîte, distance à la boîte + échantillon du bord), jusqu'à 4 par arbre raymarché (au-delà : mesh). SDF CSG et les domaines prennent une grille en entrée (Mesh to SDF…) : **un mesh importé se fond avec des primitives analytiques**. En B, la feuille prend la couleur du matériau du mesh ; en A, non (le matériau de A teinte déjà le résultat).
+> - **Mirror** garde le côté où est l'enfant (choisi à la compilation) et peut lisser la couture ; **Repeat** n'a pas de centre : les copies se répartissent autour de l'origine de l'entrée (le repli coupe ce qui en est loin, limite classique de la répétition de domaine).
+> - Les entrées d'angle (Twist, Bend) lisent le fil en degrés, comme toutes les entrées `value` d'angle (`angleUnits.test.ts`).
+>
+> Écarts : pas de répétition infinie (bornes infinies) ; twist / bend : un axe au choix + un centre, pas de rotation libre du repère ; displace : bruit de valeur `valueNoise3` (celui des pinceaux), pas `noiseSdf`.
+
 - Mirror, repeat, twist, bend, shell, displace (bruit 3D partagé avec `noiseSdf`).
 - Attention : twist/bend/displace cassent la borne Lipschitz → facteur de pas < 1 dans le raymarch et marge plus large dans l'élagage, calculés depuis les paramètres.
 - Feuille `grid` (texture 3D) pour blender des meshes importés.

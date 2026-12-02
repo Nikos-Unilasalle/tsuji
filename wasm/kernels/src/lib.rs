@@ -94,6 +94,12 @@ pub extern "C" fn sdf_records_ptr(count: u32) -> *mut f32 {
     SDF.with(|s| s.borrow_mut().records_ptr(count as usize))
 }
 
+/// Room for the packed grids of the next sdf_tree call (`len` f32).
+#[no_mangle]
+pub extern "C" fn sdf_grids_ptr(len: u32) -> *mut f32 {
+    SDF.with(|s| s.borrow_mut().grids_ptr(len as usize))
+}
+
 /// Meshes the first `count` records over the given grid (sdfTreeGrid on the JS side).
 /// Returns the vertex count; `sdf_index_count` has the index count.
 #[no_mangle]
@@ -101,10 +107,10 @@ pub extern "C" fn sdf_records_ptr(count: u32) -> *mut f32 {
 pub extern "C" fn sdf_tree(
     nx: u32, ny: u32, nz: u32,
     origin_x: f64, origin_y: f64, origin_z: f64, cell: f64,
-    count: u32, depth: u32, max_vertices: u32, max_indices: u32, colors: u32,
+    count: u32, depth: u32, point_depth: u32, max_vertices: u32, max_indices: u32, colors: u32,
 ) -> u32 {
     let grid = sdf_tree::Grid { origin: [origin_x, origin_y, origin_z], cell, n: [nx as usize, ny as usize, nz as usize] };
-    SDF.with(|s| s.borrow_mut().run(&grid, count as usize, depth as usize, max_vertices as usize, max_indices as usize, colors != 0) as u32)
+    SDF.with(|s| s.borrow_mut().run(&grid, count as usize, depth as usize, point_depth as usize, max_vertices as usize, max_indices as usize, colors != 0) as u32)
 }
 
 #[no_mangle]
