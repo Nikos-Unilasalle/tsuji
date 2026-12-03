@@ -18,6 +18,7 @@ import {
   PREVIEW_FIELDS,
   previewResolution,
   setTreeBakeSource,
+  treeOnly,
   shapeCount,
   shapeTree,
   showTree,
@@ -32,7 +33,7 @@ import {
  * SDF Stack (phase 4 of docs/sdf-csg-plan.md): MagicaCSG's way of working in
  * one node. An ordered list of layers, each a primitive with its own
  * operation, blend, colour and placement, folded left to right into one
- * analytic tree — the same SdfTree the SDF Shape / SDF CSG chain produces,
+ * analytic tree — the same SdfTree the SDF Shape / SDF Combine chain produces,
  * so a stack can feed a chain and the other way round.
  *
  * Editing happens without touching the graph: the panel's layer list
@@ -332,6 +333,8 @@ export const SDF_STACK_NODE: NodeDefinition = {
   type: SDF_STACK_TYPE,
   label: "SDF Stack",
   category: "volume",
+  pure: true,
+  sdfSource: true,
   inputs: [{ id: "matrix", label: "Matrix", type: "matrix" }],
   outputs: [
     { id: "geometry", label: "SDF", type: "geometry" },
@@ -411,13 +414,13 @@ export const SDF_STACK_NODE: NodeDefinition = {
     const lines: Line[] = [];
     const resolution = previewResolution(params.resolution);
     if (tree) {
-      const shown = showTree(state.display, tree, { raymarch: wantsRaymarch(params, ctx), resolution, nodeId: ctx.nodeId, capturing: ctx.capturing === true });
+      const shown = showTree(state.display, tree, { raymarch: wantsRaymarch(params, ctx), resolution, nodeId: ctx.nodeId, capturing: ctx.capturing === true, treeOnly: treeOnly(ctx) });
       const count = shapeCount(tree);
       lines.push({ text: `${layers.length} layer${layers.length === 1 ? "" : "s"}, ${count} shown${solo >= 0 ? " (solo)" : ""}`, warn: false });
       lines.push(...shown.lines);
       mesh.geometry = shown.geometry;
       applyLook(mesh, state.material, state.display, shown.raymarched);
-      setTreeBakeSource(mesh, tree, resolution, shown.raymarched);
+      setTreeBakeSource(mesh, tree, resolution, shown.standIn);
     } else {
       lines.push({ text: layers.length ? "Nothing shown: every layer is hidden, or none adds to the shape" : "Add a layer", warn: layers.length > 0 });
       mesh.geometry = state.empty;

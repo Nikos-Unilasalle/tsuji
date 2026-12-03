@@ -1,5 +1,6 @@
 import { getEvalProfiler } from "../evalProfiler";
 import { createNodeCache } from "../nodeCaches";
+import { invalidateNode, setNodeAwaiting } from "../nodeInvalidation";
 import { JobKind, JobPayload, JobResult, JS_KERNELS } from "./kernels";
 
 /**
@@ -20,9 +21,10 @@ import { JobKind, JobPayload, JobResult, JS_KERNELS } from "./kernels";
  *     yet (first evaluation) → the JS kernel runs inline, so those see an
  *     exact, current result on the very frame they ask.
  *
- * Results land between frames; the node picks them up on its next evaluate,
- * which the viewport runs every frame. That is why a node using this must not
- * be `pure`: the memo would never call it again to collect the result.
+ * Results land between frames; the node picks them up on its next evaluate.
+ * Landing invalidates the node (nodeInvalidation.ts), so a node using this
+ * may be `pure`: the memo runs it again on the next frame to collect the
+ * result, and skips it otherwise.
  */
 
 export interface JobExecutor {
@@ -148,6 +150,7 @@ function dispatch(nodeId: string, slot: Slot, signature: string, payload: unknow
         slot.result = result;
         slot.signature = signature;
         slot.version++;
+        invalidateNode(nodeId);
       }
       if (slot.queued) dispatch(nodeId, slot, slot.queued.signature, slot.queued.payload);
     },
@@ -159,6 +162,8 @@ function dispatch(nodeId: string, slot: Slot, signature: string, payload: unknow
       if (slots.get(nodeId) === slot) {
         slot.inflight = null;
         slot.queued = null;
+        // Its next evaluate runs the job inline.
+        invalidateNode(nodeId);
       }
     },
   );
@@ -175,7 +180,14 @@ export function requestJob<K extends JobKind>(
   kind: K,
   signature: string,
   buildPayload: () => JobPayload<K>,
-  options: { sync?: boolean } = {},
+  options: {
+    sync?: boolean;
+    /**
+     * Never run inline for want of a first result: wait for the worker even
+     * then (the node has something else to show meanwhile). `sync` still wins.
+     */
+    defer?: boolean;
+  } = {},
 ): JobView<K> {
   let slot = slots.get(nodeId);
   if (!slot || slot.kind !== kind) {
@@ -183,7 +195,7 @@ export function requestJob<K extends JobKind>(
     slots.set(nodeId, slot);
   }
   if (slot.signature !== signature) {
-    if (options.sync || slot.result === null || !currentExecutor()) {
+    if (options.sync || (slot.result === null && !options.defer) || !currentExecutor()) {
       runInline(slot, kind, signature, buildPayload());
     } else if (slot.inflight === signature) {
       slot.queued = null;
@@ -196,6 +208,7 @@ export function requestJob<K extends JobKind>(
     // Back to what is already shown (a scrub returned to where it was): whatever was queued is moot.
     slot.queued = null;
   }
+  setNodeAwaiting(nodeId, slot.signature !== signature);
   return { result: slot.result as JobResult<K> | null, signature: slot.signature, fresh: slot.signature === signature };
 }
 

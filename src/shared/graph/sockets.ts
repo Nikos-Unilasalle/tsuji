@@ -90,6 +90,13 @@ export interface SocketDef {
    * where it is.
    */
   owns?: boolean;
+  /**
+   * When the object wired in carries an SDF (userData.sdfTree or sdfGrid),
+   * only that is read — never its geometry. A node that produces an SDF
+   * (NodeDefinition.sdfSource) whose output goes nowhere else skips meshing
+   * it: see EvalContext.sdfOnlyOutputs.
+   */
+  readsSdf?: boolean;
 }
 
 /**

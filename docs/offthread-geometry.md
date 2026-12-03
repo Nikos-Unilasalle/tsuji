@@ -48,11 +48,15 @@ that is the signature just asked for. Behind it, one slot per node:
 - **Inline when it must be exact or cannot be async**: no executor (Node,
   tests — so the whole suite runs as before), `sync` (export capture, below),
   or no result yet (first evaluation after load/creation: one blocking frame
-  instead of a frame with nothing in it).
-- **Results land between frames.** The node is not `pure`, so the viewport's
-  per-frame evaluate calls it and it picks the result up on the next tick. A
-  node using this must never be marked `pure`: the memo would never call it
-  again to collect the result. Downstream nodes see the same `Mesh` object
+  instead of a frame with nothing in it) — unless the node passes `defer`,
+  because it has something else to show meanwhile (an SDF node keeps
+  raymarching until its first mesh lands).
+- **Results land between frames.** Landing invalidates the node
+  (`nodeInvalidation.ts`): the memo runs it on the next frame, and it picks
+  the result up. So a node using this may be `pure` — it is then skipped on
+  every frame where nothing changed, instead of re-hashing its inputs each
+  frame (the SDF nodes are). A node still waiting for a result is never
+  reused by an export capture, which must compute it inline. Downstream nodes see the same `Mesh` object
   throughout (the node writes into its own geometry), so downstream caches keyed
   on identity behave as before.
 - **Versioned writes.** A result computed inline (a captured frame) bumps the
@@ -464,7 +468,8 @@ back to two workers. No console errors.
    (no THREE objects in or out), add it to `JobTypes` / `JS_KERNELS`.
 2. In the node: compute the signature, call `requestJob(..., { sync: ctx.capturing })`,
    attach the result to the node's own long-lived geometry when its signature
-   differs from the one last attached. Do not mark the node `pure`.
+   differs from the one last attached. The node may be `pure` if nothing else
+   it reads changes between frames (job results invalidate it on landing).
 3. Tests: kernel parity against the old main-thread path; scheduler behaviour
    comes for free (`jobs.test.ts`).
 4. Optionally a Rust port in `wasm/kernels`, behind the same job kind, with a
