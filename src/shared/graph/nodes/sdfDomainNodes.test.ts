@@ -77,7 +77,7 @@ describe("SDF domain nodes", () => {
 });
 
 describe("meshes as grid leaves", () => {
-  it("Mesh to SDF → SDF CSG blends an imported mesh with an analytic shape", () => {
+  it("Mesh to SDF → SDF Combine blends an imported mesh with an analytic shape", () => {
     const box = new THREE.Mesh(polyMeshToGeometry(createQuadBox(1, 1, 1)), new THREE.MeshStandardMaterial({ color: 0x00ff00 }));
     const volume = run(MESH_TO_SDF_NODE, { geometry: box }, { resolution: 32 }).geometry;
     const sphere = run(SDF_SHAPE_NODE, {}, { radius: 0.4, location: at(0.8, 0, 0) }).geometry;

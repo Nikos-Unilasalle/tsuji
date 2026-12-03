@@ -44,7 +44,7 @@ import { valueSignature } from "./polyModifier";
  *
  * Every SDF input also accepts a plain mesh: it is converted on the fly (the
  * node's Resolution, or 48 cells), so "Mesh → SDF Smooth" works without an
- * explicit Mesh to SDF in between. An analytic tree (SDF Shape / SDF CSG,
+ * explicit Mesh to SDF in between. An analytic tree (SDF Shape / SDF Combine,
  * sdfTreeNodes.ts) is sampled exactly onto the same kind of grid.
  *
  * Cost: all kernels are dense over the grid, capped at 128³ samples (the
@@ -95,7 +95,7 @@ function readVolumeInput(value: unknown, resolution: number, needGrid: boolean):
   let converted = false;
   let fromTree = false;
   if (!grid && needGrid) {
-    // An analytic tree (SDF Shape / SDF CSG) is sampled exactly rather than
+    // An analytic tree (SDF Shape / SDF Combine) is sampled exactly rather than
     // re-derived from its preview mesh.
     const tree = readSdfTree(value);
     grid = tree ? rasterizedSdfTree(tree, resolution) : convertedSdf(read.mesh, resolution);
@@ -179,6 +179,8 @@ interface VolumeResult {
 interface VolumeSpec {
   type: string;
   label: string;
+  /** Kept for old files, no longer offered (NodeDefinition.hidden). */
+  hidden?: boolean;
   /** How the "geometry" input is read: as an SDF (converted if needed), as a mesh, or optional. */
   primary: "sdf" | "mesh" | "optional";
   inputs?: SocketDef[];
@@ -217,6 +219,7 @@ function defineVolumeNode(spec: VolumeSpec): NodeDefinition {
   return {
     type: spec.type,
     label: spec.label,
+    ...(spec.hidden ? { hidden: true } : {}),
     category: "volume",
     inputs: [{ id: "geometry", label: spec.primary === "mesh" ? "Mesh" : spec.primary === "optional" ? "Points (Geometry)" : "SDF", type: "geometry", owns: true }, ...(spec.inputs ?? [])],
     outputs: [{ id: "geometry", label: spec.primary === "mesh" || spec.type === "volume/sdf-to-mesh" ? "Mesh" : "SDF", type: "geometry" }, { id: "matrix", label: "Matrix", type: "matrix" }, ...extraOutputs],
@@ -463,13 +466,17 @@ export const POINTS_TO_SDF_NODE = defineVolumeNode({
   },
 });
 
-// ============================================================ 3. SDF Combine
+// ============================================================ 3. SDF Grid Combine (legacy)
+//
+// Superseded by SDF Combine (volume/sdf-csg, sdfTreeNodes.ts), which blends
+// the same grids exactly as leaves of an analytic tree. Kept so old files load.
 
 export const SDF_COMBINE_OPS: SdfCombineOp[] = ["union", "subtract", "intersect"];
 
 export const SDF_COMBINE_NODE = defineVolumeNode({
   type: "volume/combine",
-  label: "SDF Combine",
+  label: "SDF Grid Combine (legacy)",
+  hidden: true,
   primary: "sdf",
   inputs: [
     { id: "b", label: "SDF B", type: "geometry", owns: true },

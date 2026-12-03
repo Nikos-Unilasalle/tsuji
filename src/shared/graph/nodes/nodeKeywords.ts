@@ -48,7 +48,7 @@ export const NODE_KEYWORDS: Record<string, readonly string[]> = {
   "volume/points-to-sdf": ["vdb from particles", "points to volume"],
   "volume/combine": ["vdb combine", "smooth union", "csg"],
   "volume/sdf-shape": ["sdf primitive", "signed distance", "magicacsg", "implicit"],
-  "volume/sdf-csg": ["smooth union", "csg", "boolean", "magicacsg", "blend shapes"],
+  "volume/sdf-csg": ["sdf csg", "smooth union", "csg", "boolean", "magicacsg", "blend shapes"],
   "volume/sdf-mirror": ["symmetry", "mirror", "magicacsg", "domain"],
   "volume/sdf-repeat": ["array", "repeat", "instances", "domain repetition"],
   "volume/sdf-twist": ["twist", "deform", "domain"],

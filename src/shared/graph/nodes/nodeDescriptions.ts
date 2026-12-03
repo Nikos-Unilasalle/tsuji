@@ -142,13 +142,13 @@ export const NODE_DESCRIPTIONS: Record<string, string> = {
   "object/shape_key": "Blends between versions of a mesh with the same points.",
 
   // ---------------------------------------------------------------- volumes
-  "volume/combine": "Unites, subtracts or intersects two volumes — with a smooth blend that melts the shapes into each other.",
+  "volume/combine": "Legacy grid boolean, kept for old files — use SDF Combine, which blends the same volumes exactly.",
   "volume/mesh-to-sdf": "Turns a mesh into a volume (a distance field), the starting point for smooth blends and remeshing.",
   "volume/noise": "Adds noise to a volume's surface — erosion, rock, coral.",
   "volume/offset": "Grows or shrinks a volume's surface by a distance.",
   "volume/points-to-sdf": "Turns points into a volume of spheres, to mesh them as one blobby shape.",
   "volume/sdf-to-mesh": "Turns a volume back into a mesh.",
-  "volume/sdf-shape": "An exact primitive (sphere, box, capsule, torus…) for sculpting with smooth booleans — wire it into SDF CSG.",
+  "volume/sdf-shape": "An exact primitive (sphere, box, capsule, torus…) for sculpting with smooth booleans — wire it into SDF Combine.",
   "volume/sdf-mirror": "Mirrors an SDF across a plane through its centre, optionally smoothing the seam — exact, no remeshing artefacts.",
   "volume/sdf-repeat": "Repeats an SDF along x, y and z: a set number of copies at a set spacing, as one shape you can still blend.",
   "volume/sdf-twist": "Twists an SDF around an axis by an angle per unit of length.",

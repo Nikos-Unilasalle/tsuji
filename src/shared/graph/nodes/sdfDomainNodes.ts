@@ -11,7 +11,7 @@ import { createTreeStates, emitTree, NEW_NODE_PARAMS, num, PREVIEW_DEFAULTS, PRE
  * Domain nodes (phase 5 of docs/sdf-csg-plan.md): Mirror, Repeat, Twist,
  * Bend, Shell and Displace wrap the SDF wired in (a tree, or a grid from
  * Mesh to SDF) in one domain of the tree — still analytic, still raymarched
- * or meshed at any resolution, and blendable afterwards in SDF CSG.
+ * or meshed at any resolution, and blendable afterwards in SDF Combine.
  *
  * Each places its effect in the input's own frame: a centre (the mirror's
  * plane, the twist's or bend's origin) and, for the effects that have one,
@@ -69,7 +69,9 @@ function makeDomainNode(spec: DomainSpec): NodeDefinition {
     type: spec.type,
     label: spec.label,
     category: "volume",
-    inputs: [{ id: "geometry", label: "SDF", type: "geometry", owns: true }, ...spec.inputs],
+    pure: true,
+    sdfSource: true,
+    inputs: [{ id: "geometry", label: "SDF", type: "geometry", owns: true, readsSdf: true }, ...spec.inputs],
     outputs: [
       { id: "geometry", label: "SDF", type: "geometry" },
       { id: "matrix", label: "Matrix", type: "matrix" },

@@ -250,6 +250,12 @@ un stack dans une chaîne et inversement.
 - **Performance** : bytecode et valeurs en `Float32Array` ; aucune allocation par échantillon dans l'interpréteur ; jamais `pure` pour ces nodes (cf. `docs/offthread-geometry.md`).
 - **Limites GPU** : nombre de primitives par arbre plafonné (ex. 256) pour le raymarch ; au-delà, le node bascule en mode mesh et le dit dans son statut. Une BVH de boîtes par primitive (comme `MAX_CANDIDATES` des metaballs) est une optimisation de phase 4+, seulement si le bench le demande.
 - **Compat** : aucun node existant ne change de `type` ni de paramètres ; les scènes phase 8 restent identiques.
+- **Coût au repos (après la phase 5)** : une scène SDF immobile ne coûte plus que ce que coûte un mesh.
+  - Les nodes SDF sont `pure` : une chaîne inchangée n'est plus évaluée à chaque frame (le retour d'un job ou la fin du délai de repos invalide le node, `nodeInvalidation.ts`).
+  - Les nœuds internes d'une chaîne ne maillent rien : une entrée marquée `readsSdf` (SDF Combine, domaines) ne lit que l'arbre ; l'évaluateur en déduit `ctx.sdfOnlyOutputs` pour les nodes `sdfSource`. Un consommateur non-SDF (Subdivide, SDF to Mesh…) les fait mailler comme avant.
+  - Raymarch pendant l'édition seulement : arbre inchangé depuis `SETTLE_MS` (400 ms) → maillage en tâche de fond (`requestJob(..., { defer })`, jamais en ligne), puis le mesh remplace le raymarch, ombres comprises. Toute édition repasse au raymarch.
+  - SDF Combine en mesh garde le matériau de A, mais en copie avec `vertexColors` corrigé quand celui de A ne correspond pas (A interne ne maille plus).
+- **Noms (après la phase 5)** : `volume/sdf-csg` s'affiche « SDF Combine » (le type ne change pas). L'ancien `volume/combine` (booléen sur grilles) devient « SDF Grid Combine (legacy) », caché de la palette et de la recherche mais toujours chargé : SDF Combine prend les mêmes grilles en feuilles et les blende exactement. Seul cas qu'il couvrait encore : plus de 4 grilles dans un arbre raymarché.
 - **Docs** : section « Arbres SDF » dans `NODE_AUTHORING.md` (lire/écrire un `sdfTree`, ajouter une primitive : formule GLSL + JS + Rust + test).
 - **Démo** : une scène « sculpture par primitives » dans la catégorie Parametric Modeling (personnage stylisé à blends lisses, couleurs mélangées).
 

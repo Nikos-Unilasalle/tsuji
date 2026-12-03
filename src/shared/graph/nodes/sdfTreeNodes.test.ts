@@ -65,7 +65,7 @@ describe("SDF Shape", () => {
   });
 });
 
-describe("SDF CSG", () => {
+describe("SDF Combine (volume/sdf-csg)", () => {
   it("unites two placed shapes in A's frame", () => {
     const a = run(SDF_SHAPE_NODE, {}, { radius: 0.5, location: at(-1, 0, 0) }).geometry;
     const b = run(SDF_SHAPE_NODE, {}, { radius: 0.5, location: at(1, 0, 0) }).geometry;

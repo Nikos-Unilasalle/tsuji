@@ -159,6 +159,13 @@ export interface EvalContext {
    */
   connectedOutputs?: ReadonlySet<string>;
   /**
+   * Filled for NodeDefinition.sdfSource nodes only: the connected output
+   * sockets whose every wire ends on an input marked `readsSdf`. Nothing
+   * downstream looks at that output's geometry, only at the SDF it carries,
+   * so the node need not mesh it. Absent elsewhere and outside a graph.
+   */
+  sdfOnlyOutputs?: ReadonlySet<string>;
+  /**
    * Which node feeds each connected input socket, by socket id.
    *
    * Rarer still than connectedInputs, and for one reason: a node that has to
@@ -450,6 +457,8 @@ export interface NodeDefinition {
    * freezes the node, so only set it after checking every ctx read.
    */
   pure?: boolean;
+  /** The node outputs an SDF object: the evaluator fills EvalContext.sdfOnlyOutputs for it. */
+  sdfSource?: boolean;
   /**
    * Kept so the files that use it still load and play, but no longer offered
    * in the palette or the search: another node now does its job the way

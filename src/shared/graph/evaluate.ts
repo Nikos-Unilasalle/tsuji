@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { getEvalProfiler } from "./evalProfiler";
 import { resolveDefinition } from "./groups";
 import { createNodeCache } from "./nodeCaches";
+import { isNodeAwaiting, nodeRevision } from "./nodeInvalidation";
 import { applyBakedTransform, applyPoseSockets } from "./poseSockets";
 import { coerceInput } from "./socketCoercion";
 import { isTeleport, teleportSource } from "./nodes/teleport";
@@ -603,7 +604,9 @@ export function disposeEvalSession(sessionId: string): void {
  *     fed by anything that runs every frame (a clock, a simulation, any
  *     non-pure node) simply runs every frame, as before,
  *   - it has no keyframes, isn't in a cycle (it would read last frame's
- *     outputs) and isn't the one the gizmo is dragging.
+ *     outputs) and isn't the one the gizmo is dragging,
+ *   - nothing invalidated it (nodeInvalidation.ts: an off-thread result
+ *     landed), and it isn't awaiting one during an export capture.
  * Only the outermost pass memoizes; a group's subgraph runs as before.
  *
  * Per node id (so deleting a node drops its entries, see nodeCaches.ts),
@@ -615,6 +618,8 @@ interface MemoEntry {
   wiring: string;
   /** Evaluated while it had keyframes: its params were not the instance's own. Never reused. */
   keyed: boolean;
+  /** nodeRevision when evaluated. */
+  revision: number;
   result: Record<string, unknown>;
 }
 
@@ -627,6 +632,20 @@ export function setEvalMemoEnabled(enabled: boolean): void {
   if (!enabled) memoByNode.clear();
 }
 
+/** See EvalContext.sdfOnlyOutputs. A reader whose sockets can't be resolved (a teleport, a dynamic socket) counts as reading the geometry. */
+function collectSdfOnlyOutputs(outgoing: Connection[], nodesById: Map<string, NodeInstance>, registry: NodeRegistry, out: Set<string>): void {
+  const geometryRead = new Set<string>();
+  for (let i = 0; i < outgoing.length; i++) {
+    const c = outgoing[i];
+    const target = nodesById.get(c.toNode);
+    const def = target && !isTeleport(target) ? resolveDefinition(target, registry) : undefined;
+    const socket = def?.inputs?.find((s) => s.id === c.toSocket);
+    if (socket?.readsSdf) out.add(c.fromSocket);
+    else geometryRead.add(c.fromSocket);
+  }
+  for (const id of geometryRead) out.delete(id);
+}
+
 function wiringSignature(incoming: Connection[], outgoing: Connection[] | undefined): string {
   let sig = "";
   for (let i = 0; i < incoming.length; i++) {
@@ -635,7 +654,8 @@ function wiringSignature(incoming: Connection[], outgoing: Connection[] | undefi
   }
   sig += "|";
   if (outgoing) {
-    for (let i = 0; i < outgoing.length; i++) sig += `${outgoing[i].fromSocket};`;
+    // Where each wire goes, not only which output it leaves: an SDF node meshes or not by what reads it (sdfOnlyOutputs).
+    for (let i = 0; i < outgoing.length; i++) sig += `${outgoing[i].fromSocket}>${outgoing[i].toNode}.${outgoing[i].toSocket};`;
   }
   return sig;
 }
@@ -729,6 +749,7 @@ function getMutableDefaultKeys(defaultParams: Record<string, unknown>): string[]
 const pooledConnectedInputs = new Set<string>();
 const pooledInputSources = new Map<string, string>();
 const pooledConnectedOutputs = new Set<string>();
+const pooledSdfOnlyOutputs = new Set<string>();
 const EMPTY_CONNECTIONS: Connection[] = [];
 
 /** >0 while a group's subgraph is being evaluated — only the outermost pass counts as a profiled frame. */
@@ -774,6 +795,8 @@ export function evaluateGraph(graph: Graph, registry: NodeRegistry, ctx: EvalCon
       let wiring = "";
       let keyed = false;
       const memoizable = memo && def.pure === true && cyclicSet?.has(nodeId) !== true && nodeId !== ctx.liveEditNodeId;
+      // Read before evaluating: an invalidation during the node's own evaluate still means "run again".
+      const revision = memoizable ? nodeRevision(nodeId) : 0;
       if (memoizable) {
         const incoming = connectionsByToNode.get(nodeId) ?? EMPTY_CONNECTIONS;
         wiring = wiringSignature(incoming, connectionsByFromNode.get(nodeId));
@@ -787,6 +810,8 @@ export function evaluateGraph(graph: Graph, registry: NodeRegistry, ctx: EvalCon
           entry.def === def &&
           entry.params === instance.params &&
           entry.wiring === wiring &&
+          entry.revision === revision &&
+          !(ctx.capturing && isNodeAwaiting(nodeId)) &&
           incoming.every((c) => !ran.has(c.fromNode) && results.has(c.fromNode))
         ) {
           results.set(nodeId, entry.result);
@@ -841,13 +866,16 @@ export function evaluateGraph(graph: Graph, registry: NodeRegistry, ctx: EvalCon
       const connectedInputs = nested ? new Set<string>() : pooledConnectedInputs;
       const inputSources = nested ? new Map<string, string>() : pooledInputSources;
       const connectedOutputs = nested ? new Set<string>() : pooledConnectedOutputs;
+      const sdfOnlyOutputs = def.sdfSource ? (nested ? new Set<string>() : pooledSdfOnlyOutputs) : undefined;
 
       connectedInputs.clear();
       inputSources.clear();
       connectedOutputs.clear();
+      sdfOnlyOutputs?.clear();
       const outgoing = connectionsByFromNode.get(nodeId);
       if (outgoing) {
         for (let i = 0; i < outgoing.length; i++) connectedOutputs.add(outgoing[i].fromSocket);
+        if (sdfOnlyOutputs) collectSdfOnlyOutputs(outgoing, nodesById, registry, sdfOnlyOutputs);
       }
 
       for (let i = 0; i < socketDefs.length; i++) {
@@ -893,6 +921,7 @@ export function evaluateGraph(graph: Graph, registry: NodeRegistry, ctx: EvalCon
             connectedInputs,
             inputSources,
             connectedOutputs,
+            sdfOnlyOutputs,
             markers: ctx.markers || graph.markers,
           }) || {};
         applyBakedTransform(def, params, outputs, nodeId === ctx.liveEditNodeId);
@@ -908,7 +937,7 @@ export function evaluateGraph(graph: Graph, registry: NodeRegistry, ctx: EvalCon
             bySlot = new Map();
             memoByNode.set(nodeId, bySlot);
           }
-          bySlot.set(slotKey, { def, params: instance.params, wiring, keyed, result });
+          bySlot.set(slotKey, { def, params: instance.params, wiring, keyed, revision, result });
         }
       } catch (err) {
         console.error(`node ${nodeId} (${instance.type}) failed to evaluate`, err);
