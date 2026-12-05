@@ -385,3 +385,54 @@ describe("Twist/Bend/Taper skips work when nothing changed", () => {
     expect(run({ ...params, bend: 45 }).version).toBeGreaterThan(after);
   });
 });
+
+describe("Wrap Radius wraps round the object's own origin", () => {
+  // A line of text: along X, 0.6 tall, 0.14 deep (facing +Z), centred on its origin.
+  function wrapped(length: number, extra: Record<string, unknown>, nodeId: string) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(length, 0.6, 0.14, 32, 2, 1));
+    mesh.matrixAutoUpdate = false;
+    const out = GEOMETRY_TWIST_BEND_TAPER_NODE.evaluate(
+      { geometry: mesh },
+      { ...GEOMETRY_TWIST_BEND_TAPER_NODE.defaultParams, axis: "x", wrapRadius: 1, ...extra },
+      { ...CTX, nodeId },
+    ).geometry as THREE.Mesh;
+    return out.geometry.attributes.position as THREE.BufferAttribute;
+  }
+
+  it("cylinder: sits on a radius-1 cylinder round the Y axis through its origin, facing the viewer (auto = the way it faces)", () => {
+    const pos = wrapped(3, {}, "wrap-cyl");
+    let front = -Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      const r = Math.hypot(pos.getX(i), pos.getZ(i));
+      expect(r).toBeGreaterThan(1 - 0.07 - 1e-3);
+      expect(r).toBeLessThan(1 + 0.07 + 1e-3);
+      front = Math.max(front, pos.getZ(i));
+    }
+    // Its middle stays in front, on the +Z side, one radius out.
+    expect(front).toBeCloseTo(1.07, 2);
+  });
+
+  it("a text one circumference long closes the ring at the back", () => {
+    const pos = wrapped(2 * Math.PI, { bendToward: "z" }, "wrap-ring");
+    let back = Infinity;
+    for (let i = 0; i < pos.count; i++) back = Math.min(back, pos.getZ(i));
+    expect(back).toBeCloseTo(-1.07, 2);
+  });
+
+  it("sphere: sits on a radius-1 ball centred on its origin", () => {
+    const pos = wrapped(3, { bendShape: "sphere" }, "wrap-ball");
+    for (let i = 0; i < pos.count; i++) {
+      const r = Math.hypot(pos.getX(i), pos.getY(i), pos.getZ(i));
+      expect(r).toBeGreaterThan(1 - 0.07 - 1e-3);
+      expect(r).toBeLessThan(1 + 0.07 + 1e-3);
+    }
+  });
+
+  it("Toward picks the side: Toward Y wraps round the Z axis, text on top", () => {
+    const pos = wrapped(3, { bendToward: "y" }, "wrap-top");
+    for (let i = 0; i < pos.count; i++) {
+      const r = Math.hypot(pos.getX(i), pos.getY(i));
+      expect(Math.abs(r - 1)).toBeLessThan(0.3 + 1e-3);
+    }
+  });
+});

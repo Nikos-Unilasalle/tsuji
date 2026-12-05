@@ -234,6 +234,7 @@ export const GEOMETRY_TWIST_BEND_TAPER_NODE: NodeDefinition = {
     { id: "twist", label: "Twist (°)", type: "value" },
     { id: "bend", label: "Bend (°)", type: "value" },
     { id: "taper", label: "Taper", type: "value" },
+    { id: "wrapRadius", label: "Wrap Radius", type: "value" },
   ],
   outputs: [
     { id: "geometry", label: "Geometry", type: "geometry" },
@@ -244,6 +245,7 @@ export const GEOMETRY_TWIST_BEND_TAPER_NODE: NodeDefinition = {
     weightAttribute: "",
     twist: 0,
     bend: 0,
+    wrapRadius: 0,
     taper: 0,
     axis: "y",
     bendToward: "auto",
@@ -253,6 +255,7 @@ export const GEOMETRY_TWIST_BEND_TAPER_NODE: NodeDefinition = {
     ...DEFORM_GROUP_FIELDS,
     { id: "twist", label: "Twist (°)", kind: "number", step: 5.0 },
     { id: "bend", label: "Bend (°)", kind: "number", step: 5.0 },
+    { id: "wrapRadius", label: "Wrap Radius (0 = off)", kind: "number", step: 0.05 },
     { id: "taper", label: "Taper", kind: "number", step: 0.1 },
     {
       id: "axis",
@@ -265,7 +268,7 @@ export const GEOMETRY_TWIST_BEND_TAPER_NODE: NodeDefinition = {
       label: "Bend Toward",
       kind: "select",
       options: ["auto", "x", "y", "z"],
-      optionLabels: ["Auto (next axis)", "X", "Y", "Z"],
+      optionLabels: ["Auto", "X", "Y", "Z"],
     },
     {
       id: "bendShape",
@@ -276,7 +279,7 @@ export const GEOMETRY_TWIST_BEND_TAPER_NODE: NodeDefinition = {
     },
     {
       id: "axesNote",
-      label: "Axes are the ones on screen, whatever way the object is turned. Along: the length the shape is deformed over. Bend Toward: the way it curls — a line of text along X bends toward the viewer with Toward Z. Sphere wraps the remaining axis too, round a ball of radius length ÷ bend: 360° wraps the text once round its equator.",
+      label: "To wrap a text round a cylinder or a ball: put both at the same place, set Wrap Radius to their radius (a hair more to sit on it), Along X, Bend Shape Cylinder or Sphere. The text wraps round its own origin, letters facing out, on the side Bend Toward points to (Auto: the side the text faces) — Bend is then ignored. Without a Wrap Radius, Bend curls the shape by that angle, toward Bend Toward (Auto: the next axis after Along); negative curls the other way. Axes are the ones on screen, whatever way the object is turned.",
       kind: "note",
     },
   ],
@@ -297,24 +300,26 @@ export const GEOMETRY_TWIST_BEND_TAPER_NODE: NodeDefinition = {
     const twistDeg = numberInput(inputs.twist, params.twist, 0);
     const bendDeg = numberInput(inputs.bend, params.bend, 0);
     const taperVal = numberInput(inputs.taper, params.taper, 0);
+    // Wrapping round a cylinder or ball of this radius, centred on the
+    // object's own origin. A plain Bend curls round a centre one radius off
+    // the shape — in front of a text for a positive angle, with the letters
+    // facing in — and the radius follows from the angle and the text's
+    // length: nothing could be lined up with a Cylinder at the same place.
+    const wrapRadius = Math.max(0, numberInput(inputs.wrapRadius, params.wrapRadius, 0));
+    const wrap = wrapRadius > 1e-6;
     const axis = String(params.axis || "y").toLowerCase();
 
     // Fast pass-through if no deformation is requested — leaves upstream hierarchy untouched
-    if (Math.abs(twistDeg) < 1e-4 && Math.abs(bendDeg) < 1e-4 && Math.abs(taperVal) < 1e-4) {
+    if (!wrap && Math.abs(twistDeg) < 1e-4 && Math.abs(bendDeg) < 1e-4 && Math.abs(taperVal) < 1e-4) {
       return { geometry: raw, matrix: objMatrix };
     }
 
     const twistRad = (twistDeg * Math.PI) / 180;
-    const bendRad = (bendDeg * Math.PI) / 180;
+    let bendRad = (bendDeg * Math.PI) / 180;
 
     const axisIdx = axis === "x" ? 0 : axis === "z" ? 2 : 1;
-    // u is the way the bend curls, v the remaining axis. "auto" keeps the
-    // fixed next-axis choice this node always made, so older scenes bend as
-    // they did; naming one lets a line of text along X curl toward Z.
     const towardRaw = String(params.bendToward ?? "auto").toLowerCase();
     const towardIdx = towardRaw === "x" ? 0 : towardRaw === "y" ? 1 : towardRaw === "z" ? 2 : -1;
-    const uIdx = towardIdx >= 0 && towardIdx !== axisIdx ? towardIdx : (axisIdx + 1) % 3;
-    const vIdx = 3 - axisIdx - uIdx;
     const sphere = String(params.bendShape ?? "cylinder").toLowerCase() === "sphere";
 
     // The axes are the ones on screen: the vertices are turned by the
@@ -334,9 +339,6 @@ export const GEOMETRY_TWIST_BEND_TAPER_NODE: NodeDefinition = {
     // composeNativeMatrixWithPivot), so it is turned the same way.
     const pivot = getSourcePivot(raw).clone();
     if (turned) pivot.applyQuaternion(toScreen);
-    const pivotU = pivot.getComponent(uIdx);
-    const pivotV = pivot.getComponent(vIdx);
-    const pivotH = pivot.getComponent(axisIdx);
 
     let state = twistCache.get(ctx.nodeId);
     if (!state) {
@@ -344,31 +346,53 @@ export const GEOMETRY_TWIST_BEND_TAPER_NODE: NodeDefinition = {
       twistCache.set(ctx.nodeId, state);
     }
     const key = inputsKey(
-      [twistDeg, bendDeg, taperVal, axisIdx, uIdx, sphere, params.group ?? "", params.weightAttribute ?? "", toScreen.toArray().join(","), pivot.toArray().join(",")],
+      [twistDeg, bendDeg, taperVal, wrapRadius, axisIdx, towardIdx, sphere, params.group ?? "", params.weightAttribute ?? "", toScreen.toArray().join(","), pivot.toArray().join(",")],
       meshes,
     );
     const unchanged = unchangedResult(state, key, objMatrix, ctx.nodeId, raw);
     if (unchanged) return unchanged;
 
-    // Determine overall bounds along chosen axis
-    let minAxis = Infinity;
-    let maxAxis = -Infinity;
+    // Bounds on screen, all three axes: Along's gives the length, and the
+    // others where a wrapped shape faces.
+    const lo = [Infinity, Infinity, Infinity];
+    const hi = [-Infinity, -Infinity, -Infinity];
     for (const mesh of meshes) {
       const pos = mesh.geometry?.attributes?.position;
       if (!pos) continue;
       for (let i = 0; i < pos.count; i++) {
         scratch.fromBufferAttribute(pos, i);
         if (turned) scratch.applyQuaternion(toScreen);
-        const val = scratch.getComponent(axisIdx);
-        if (val < minAxis) minAxis = val;
-        if (val > maxAxis) maxAxis = val;
+        for (let a = 0; a < 3; a++) {
+          const val = scratch.getComponent(a);
+          if (val < lo[a]) lo[a] = val;
+          if (val > hi[a]) hi[a] = val;
+        }
       }
     }
+    const minAxis = lo[axisIdx];
+    const maxAxis = hi[axisIdx];
     if (!Number.isFinite(minAxis) || !Number.isFinite(maxAxis)) {
       return { geometry: raw, matrix: objMatrix };
     }
     const diff = maxAxis - minAxis;
     const height = Math.max(1e-4, diff);
+
+    // u is the way the shape curls, v the remaining axis. A plain Bend's
+    // "auto" keeps the next-axis choice this node always made, so older
+    // scenes bend as they did. A wrap's "auto" is the axis the shape is
+    // thinnest along — the way a text faces — so it lands on the side the
+    // reader sees, letters out.
+    const others = [0, 1, 2].filter((a) => a !== axisIdx);
+    const thinnest = hi[others[0]] - lo[others[0]] <= hi[others[1]] - lo[others[1]] ? others[0] : others[1];
+    const uIdx = towardIdx >= 0 && towardIdx !== axisIdx ? towardIdx : wrap ? thinnest : (axisIdx + 1) % 3;
+    const vIdx = 3 - axisIdx - uIdx;
+    const pivotU = pivot.getComponent(uIdx);
+    const pivotV = pivot.getComponent(vIdx);
+    const pivotH = pivot.getComponent(axisIdx);
+    // Wrapping: the centre one radius behind the shape (negative radius),
+    // then moved onto the origin below — so the shape sits at the wrap
+    // radius on the u side, facing out, its length laid along the circle.
+    if (wrap) bendRad = -height / wrapRadius;
     // A bend or twist moves each vertex on its own, and a triangle in between
     // stays flat: a letter's long straight strokes (one triangle can span a
     // third of a word) cut across the curve as chords, and text wrapped right
@@ -435,6 +459,7 @@ export const GEOMETRY_TWIST_BEND_TAPER_NODE: NodeDefinition = {
             hVal = pivotH + r * Math.sin(alpha);
             uVal = radius - r * Math.cos(alpha);
           }
+          if (wrap) uVal -= radius;
         }
 
         if (!Number.isFinite(hVal)) hVal = 0;
