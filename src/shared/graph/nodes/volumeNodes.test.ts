@@ -36,6 +36,21 @@ describe("volume nodes", () => {
     }
   });
 
+  it("mesh to SDF reads every part of a merged input, not only the first", () => {
+    const a = meshObj(createQuadSphere(0.5, 6));
+    a.position.set(1, 0, 0);
+    const b = meshObj(createQuadSphere(0.5, 6));
+    b.position.set(4, 0, 0);
+    const group = new THREE.Group();
+    group.add(a, b);
+    group.updateMatrixWorld(true);
+    const grid = readSdfGrid(run(MESH_TO_SDF_NODE, { geometry: group }, { resolution: 32 }).geometry)!;
+    // The grid is in the first part's frame: a at its origin, b 3 along x.
+    expect(sampleSdf(grid, 0, 0, 0)).toBeLessThan(-0.3);
+    expect(sampleSdf(grid, 3, 0, 0)).toBeLessThan(-0.3);
+    expect(sampleSdf(grid, 1.5, 0, 0)).toBeGreaterThan(0.5);
+  });
+
   it("sphere: mesh to SDF to mesh lands near the radius", () => {
     const sdf = run(MESH_TO_SDF_NODE, { geometry: meshObj(createQuadSphere(1, 8)) }, { resolution: 24 });
     const grid = readSdfGrid(sdf.geometry)!;
