@@ -18,7 +18,7 @@ const node = (id: string, type: string, params: Record<string, unknown> = {}): N
 const edge = (from: string, to: string, toSocket: string): Connection => ({ id: `${from}-${to}-${toSocket}`, fromNode: from, fromSocket: "geometry", toNode: to, toSocket });
 
 /** Two shapes into an SDF Combine; ids unique per graph so node caches never mix. */
-function chain(display: "mesh" | "raymarch", extra: { nodes?: NodeInstance[]; connections?: Connection[] } = {}) {
+function chain(display: "mesh" | "raymarch" | "raymarchAlways", extra: { nodes?: NodeInstance[]; connections?: Connection[] } = {}) {
   const p = `idle${graphs++}-`;
   const ids = { a: `${p}a`, b: `${p}b`, combine: `${p}combine` };
   const graph: Graph = {
@@ -137,5 +137,41 @@ describe("raymarch while editing, mesh once settled", () => {
 
     // An edit goes straight back to raymarching.
     expect(vertices(meshOf(frame(edited(graph, 1, { radius: 0.4 }), 3), ids.combine))).toBe(24);
+  });
+
+  it("keeps showing meshes while Mesh Resolution is dragged, not the raymarch", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    const executor = new DeferredExecutor();
+    setJobExecutor(executor);
+    const { graph, ids } = chain("raymarch");
+    frame(graph);
+    vi.advanceTimersByTime(SETTLE_MS + 1);
+    frame(graph, 1);
+    vi.useRealTimers();
+    await executor.flush();
+    const coarse = vertices(meshOf(frame(graph, 2), ids.combine));
+    expect(coarse).toBeGreaterThan(100);
+
+    // A finer resolution: the coarse mesh stays until the fine one lands.
+    const finer = edited(graph, 2, { resolution: 160 });
+    expect(vertices(meshOf(frame(finer, 3), ids.combine))).toBe(coarse);
+    await executor.flush();
+    expect(vertices(meshOf(frame(finer, 4), ids.combine))).toBeGreaterThan(coarse);
+  });
+});
+
+describe("raymarched (always)", () => {
+  it("never hands over to the mesh while nothing downstream reads one", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    const executor = new DeferredExecutor();
+    setJobExecutor(executor);
+    const { graph, ids } = chain("raymarchAlways");
+    expect(vertices(meshOf(frame(graph), ids.combine))).toBe(24);
+    vi.advanceTimersByTime(SETTLE_MS * 10);
+    expect(vertices(meshOf(frame(graph, 1), ids.combine))).toBe(24);
+    vi.useRealTimers();
+    await executor.flush();
+    expect(executor.jobs).toBe(0);
+    expect(vertices(meshOf(frame(graph, 2), ids.combine))).toBe(24);
   });
 });
