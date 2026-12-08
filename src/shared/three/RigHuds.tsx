@@ -25,7 +25,7 @@ const icon = (children: ReactNode) => (
 const TOOLS: { op: SkeletonOp; title: string; edits: boolean; glyph: ReactNode }[] = [
   {
     op: "add",
-    title: "Add a joint under the selected one (E: it follows the mouse until you click)",
+    title: "Add a joint under the selected one (E: it follows the mouse until you click · Cmd-click: a joint right there · double-click a bone: insert one)",
     edits: true,
     glyph: (
       <>
@@ -180,7 +180,7 @@ export function SkeletonHud({
           {data.points.length} joint{data.points.length === 1 ? "" : "s"}
         </span>
         {skinGraph && editing && inRange && (
-          <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: "#cbd5e1" }} title={selection.length > 1 ? `Radius of the ${selection.length} picked joints` : "Radius of the selected joint"}>
+          <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: "#cbd5e1" }} title={`${selection.length > 1 ? `Radius of the ${selection.length} picked joints` : "Radius of the selected joint"} — also S, Alt + wheel, or drag its ring`}>
             Radius
             <input
               type="range"

@@ -242,6 +242,37 @@ sélection parent / enfants) et ajoute :
 - Plan de symétrie affiché quand `symmetry: x`.
 - Image de référence : hors périmètre (déjà possible avec un plan texturé).
 
+### 5.1 Fait (phase 4) — écarts au plan
+
+- **Rayon** :
+  - `S` sur des joints choisis : modal façon Blender, rayon × (distance souris
+    au centre écran des joints / distance de départ). Clic ou Entrée valide,
+    Échap ou clic droit restaure. Le `S` du gizmo reste pour le reste.
+  - Anneau-poignée : chaque joint a un anneau face caméra à son rayon (gris,
+    rose épais si choisi). Presser à ±6 px de l'anneau d'un joint choisi =
+    même modal, fini au relâcher.
+  - `Alt` + molette : × e^(−0.0015·deltaY) par cran ; une rafale (< 500 ms)
+    = un seul undo, cumulée localement (les crans arrivent plus vite que le
+    graphe ne rend les params).
+- **Extrude** : Cmd-clic (pas de drag, hors poignée) = `extrudeJointAt`,
+  enfant du joint actif au point cliqué sur le plan de vue passant par lui,
+  rayon hérité, devient actif → clics successifs = chaîne. Ctrl-clic non
+  retenu : sur macOS c'est le clic droit, déjà neutralisé par le viewport.
+- **Insert** : double-clic sur un os (lignes fines de l'overlay) =
+  `insertJointOnBone` à t (`subdivideBone` prend t), rayon interpolé ;
+  `boneAtScreen` ignore les bouts de l'os (là, c'est une poignée).
+- **Aperçu** : anneaux + os dans `jointRingOverlay.ts` (LineSegments2, par-dessus
+  la scène) ; la surface se met à jour en direct comme avant.
+- **Plan de symétrie** : plan YZ du repère du nœud, translucide, taillé sur
+  le corps, quand `symmetry` est coché.
+- Tout est désactivé en mode Pose (le repos est figé).
+- **Non fait** : ellipse / roll — il faut d'abord un modèle de données
+  (rayon 2 + angle par joint, sections elliptiques dans `skinQuads`). Reporté.
+- Limite connue : avec Subdivisions > 0, un joint très gros entre deux petits
+  reste sous son anneau (Catmull-Clark tire vers les rings voisins ; le
+  `ringLimitFactor` ne corrige que la contraction dans l'anneau). La sortie
+  SDF, elle, colle aux rayons.
+
 ---
 
 ## 6. Hors v1 (v2+)

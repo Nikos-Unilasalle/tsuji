@@ -125,11 +125,12 @@ export function removeJoints(data: SkeletonData, indices: number[]): { data: Ske
   };
 }
 
-/** A joint halfway along the bone that ends at `joint`; the bone is split in two. */
-export function subdivideBone(data: SkeletonData, joint: number): { data: SkeletonData; index: number } | null {
+/** A joint along the bone that ends at `joint` (halfway by default); the bone is split in two. */
+export function subdivideBone(data: SkeletonData, joint: number, t = 0.5): { data: SkeletonData; index: number } | null {
   const parent = data.parents[joint];
   if (joint < 0 || joint >= data.points.length || parent < 0) return null;
-  const mid = data.points[parent].clone().add(data.points[joint]).multiplyScalar(0.5);
+  // t runs from the parent (0) to the joint (1).
+  const mid = data.points[parent].clone().lerp(data.points[joint], Math.min(1, Math.max(0, t)));
   const index = data.points.length;
   const parents = [...data.parents, parent];
   parents[joint] = index;
