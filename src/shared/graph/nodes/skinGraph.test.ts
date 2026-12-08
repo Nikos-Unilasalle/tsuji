@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { compileSdfTree, sdfEvaluator, type SdfTree } from "../mesh/sdfTree";
 import { readSkeleton } from "../ik/skeletonEdit";
-import { readRadii, skinGraphTree, SKIN_GRAPH_NODE } from "./skinGraph";
+import { readRadii, skinGraphMesh, skinGraphTree, SKIN_GRAPH_NODE } from "./skinGraph";
 import { skeletonOp } from "../../three/skeletonEditor";
 
 const v = (x: number, y: number, z = 0) => new THREE.Vector3(x, y, z);
@@ -78,5 +78,27 @@ describe("joint edits keep radii in step", () => {
   it("a plain skeleton gains no radii", () => {
     const { radii: _drop, ...plain } = node();
     expect(skeletonOp("add", plain, [0])!.params!.radii).toBeUndefined();
+  });
+});
+
+describe("skin graph mesh output", () => {
+  const data = { points: [v(0, 0), v(0, 0.6), v(0.5, 1), v(0, 1.2)], parents: [-1, 0, 1, 1], names: ["a", "b", "c", "d"] };
+  const radii = [0.2, 0.18, 0.07, 0.1];
+
+  it("subdivides the cage, mostly quads", () => {
+    const flat = skinGraphMesh(data, radii, { sides: 4, subdiv: 0, cap: "round", symmetry: false });
+    const smooth = skinGraphMesh(data, radii, { sides: 4, subdiv: 2, cap: "round", symmetry: false });
+    expect(flat.warnings).toEqual([]);
+    expect(flat.mesh.faces.length).toBe(flat.cageFaces);
+    // Catmull-Clark: every face of the cage becomes one quad per corner, twice over.
+    expect(smooth.mesh.faces.every((f) => f.length === 4)).toBe(true);
+    expect(smooth.mesh.faces.length).toBeGreaterThan(smooth.cageFaces * 12);
+  });
+
+  it("symmetry adds the mirrored arm and stays symmetric", () => {
+    const m = skinGraphMesh(data, radii, { sides: 4, subdiv: 0, cap: "round", symmetry: true });
+    const xs = m.mesh.positions.map((p) => p[0]);
+    expect(Math.min(...xs)).toBeCloseTo(-Math.max(...xs), 6);
+    expect(m.cageFaces).toBeGreaterThan(skinGraphMesh(data, radii, { sides: 4, subdiv: 0, cap: "round", symmetry: false }).cageFaces);
   });
 });

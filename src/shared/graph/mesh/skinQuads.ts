@@ -1,0 +1,452 @@
+import * as THREE from "three";
+import { createQuadSphere, type PolyMesh } from "../quadMesh";
+import { convexHull } from "./modelingAlgos";
+
+/*
+ * Skin Graph, phase 2 of docs/skin-graph-plan.md: the quad cage of a skeleton
+ * whose joints carry radii, the way Blender's Skin modifier and Dust3D build
+ * it. Catmull-Clark of the cage is the smooth body.
+ *
+ *  - The tree is cut into chains: runs of degree-2 joints between "node"
+ *    joints (an end, degree 1, or a junction, degree 3+).
+ *  - A chain is a tube of rings, `sides` vertices each, oriented by parallel
+ *    transport (no twist of its own); when both of its ends are fixed by
+ *    junctions, the twist between them is spread evenly along the rings.
+ *  - An end is closed by a cap (a quad, a quad fan or an n-gon), round caps
+ *    with one smaller ring past the joint so subdivision makes a dome.
+ *  - A junction places one ring on each of its bones a little way out, takes
+ *    the convex hull of all those rings, drops the hull faces lying on a
+ *    single ring (they are the openings the chains join through) and pairs
+ *    the remaining triangles into quads. The rings' vertices are the chains'
+ *    first rings — shared indices, nothing to weld afterwards.
+ */
+
+export type SkinCap = "round" | "flat";
+
+export interface SkinQuadOptions {
+  /** Vertices per ring, 3..16. */
+  sides: number;
+  cap: SkinCap;
+  /**
+   * Grow the cage so its Catmull-Clark limit, not the cage itself, has the
+   * joints' radii (a subdivided square ring is about 0.7 times its corners).
+   */
+  fitLimit: boolean;
+}
+
+export interface SkinQuadResult {
+  mesh: PolyMesh;
+  /** Junctions the hull could not open cleanly, for the node's status. */
+  warnings: string[];
+}
+
+type V3 = THREE.Vector3;
+
+/** How far out, relative to the corner radius, Catmull-Clark's limit of a regular ring lies (mean of corner and edge). */
+export function ringLimitFactor(sides: number): number {
+  // Uniform cubic B-spline of a regular polygon: at a corner (1, 4, 1) / 6, mid-edge (1, 23, 23, 1) / 48.
+  const corner = (2 * Math.cos((2 * Math.PI) / sides) + 4) / 6;
+  const edge = (46 * Math.cos(Math.PI / sides) + 2 * Math.cos((3 * Math.PI) / sides)) / 48;
+  return (corner + edge) / 2;
+}
+
+/**
+ * The skeleton made symmetric across X = 0, as the SDF output does it: every
+ * joint folded onto +X, then each joint off the plane gets a mirrored twin
+ * (its bone to a twin parent, or to the shared parent if that one is on the plane).
+ */
+export function mirrorSkeletonX(
+  points: readonly V3[],
+  parents: readonly number[],
+  radii: readonly number[],
+  eps = 1e-5,
+): { points: V3[]; parents: number[]; radii: number[] } {
+  const outPoints = points.map((p) => new THREE.Vector3(Math.abs(p.x), p.y, p.z));
+  const outParents = [...parents];
+  const outRadii = [...radii];
+  const twin = new Map<number, number>();
+  outPoints.forEach((p, i) => {
+    if (p.x <= eps) {
+      p.x = 0;
+      return;
+    }
+    twin.set(i, outPoints.length + twin.size);
+  });
+  const extra: V3[] = [];
+  twin.forEach((_t, i) => {
+    extra.push(new THREE.Vector3(-outPoints[i].x, outPoints[i].y, outPoints[i].z));
+    const parent = parents[i];
+    outParents.push(parent < 0 ? -1 : (twin.get(parent) ?? parent));
+    outRadii.push(radii[i]);
+  });
+  return { points: [...outPoints, ...extra], parents: outParents, radii: outRadii };
+}
+
+/** A unit vector perpendicular to `t`, chosen the same way every time. */
+function anyPerpendicular(t: V3): V3 {
+  const ref = Math.abs(t.z) < 0.9 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0);
+  return ref.sub(t.clone().multiplyScalar(ref.dot(t))).normalize();
+}
+
+/** `v` with its component along unit `t` removed, normalised; null if nothing is left. */
+function perpendicularPart(v: V3, t: V3): V3 | null {
+  const p = v.clone().sub(t.clone().multiplyScalar(v.dot(t)));
+  return p.lengthSq() > 1e-12 ? p.normalize() : null;
+}
+
+/** Ring points: `sides` around `t` (counter-clockwise seen from +t), the first half a step past `n`. */
+function ringPoints(center: V3, t: V3, n: V3, radius: number, sides: number): V3[] {
+  const b = t.clone().cross(n);
+  const out: V3[] = [];
+  for (let k = 0; k < sides; k++) {
+    const a = ((2 * k + 1) * Math.PI) / sides;
+    out.push(center.clone().addScaledVector(n, Math.cos(a) * radius).addScaledVector(b, Math.sin(a) * radius));
+  }
+  return out;
+}
+
+class Builder {
+  positions: [number, number, number][] = [];
+  faces: number[][] = [];
+  add(p: V3): number {
+    this.positions.push([p.x, p.y, p.z]);
+    return this.positions.length - 1;
+  }
+  at(i: number): V3 {
+    const p = this.positions[i];
+    return new THREE.Vector3(p[0], p[1], p[2]);
+  }
+}
+
+// ------------------------------------------------------------- junctions
+
+interface JunctionRing {
+  /** Global vertex ids, counter-clockwise around `t` (pointing away from the junction). */
+  ids: number[];
+  center: V3;
+  t: V3;
+  n: V3;
+}
+
+interface LocalRing {
+  nb: number;
+  dir: V3;
+  length: number;
+  /** Distance of the ring from the joint, and the farthest it may go. */
+  d: number;
+  maxD: number;
+  n: V3;
+}
+
+/**
+ * The hull of the rings with their own caps removed, checked to be a surface
+ * whose only border is the rings. `bad` lists the rings that fail it.
+ */
+function junctionHull(points: V3[], ringOf: number[], ringCount: number, sides: number): { faces: number[][]; bad: Set<number> } {
+  const tris = convexHull(points.map((p) => [p.x, p.y, p.z]), false);
+  const kept = tris.filter((f) => !(ringOf[f[0]] === ringOf[f[1]] && ringOf[f[1]] === ringOf[f[2]]));
+  const bad = new Set<number>();
+  const used = new Set<number>();
+  const edgeUse = new Map<string, number>();
+  const key = (a: number, b: number) => (a < b ? `${a}_${b}` : `${b}_${a}`);
+  for (const f of kept) {
+    for (let k = 0; k < 3; k++) {
+      used.add(f[k]);
+      const e = key(f[k], f[(k + 1) % 3]);
+      edgeUse.set(e, (edgeUse.get(e) ?? 0) + 1);
+    }
+  }
+  for (let r = 0; r < ringCount; r++) {
+    for (let k = 0; k < sides; k++) {
+      const a = r * sides + k;
+      const b = r * sides + ((k + 1) % sides);
+      if (!used.has(a) || edgeUse.get(key(a, b)) !== 1) bad.add(r);
+    }
+  }
+  // Any other edge must join exactly two faces; a stray one is blamed on its rings.
+  edgeUse.forEach((count, e) => {
+    const [a, b] = e.split("_").map(Number);
+    const ringEdge = ringOf[a] === ringOf[b] && ((a + 1 - b) % sides === 0 || (b + 1 - a) % sides === 0);
+    if (!ringEdge && count !== 2) {
+      bad.add(ringOf[a]);
+      bad.add(ringOf[b]);
+    }
+  });
+  return { faces: kept, bad };
+}
+
+function triNormal(points: V3[], f: number[]): V3 {
+  const a = points[f[0]], b = points[f[1]], c = points[f[2]];
+  return b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+}
+
+function convexQuad(points: V3[], q: number[], normal: V3): boolean {
+  for (let k = 0; k < 4; k++) {
+    const a = points[q[k]], b = points[q[(k + 1) % 4]], c = points[q[(k + 2) % 4]];
+    if (b.clone().sub(a).cross(c.clone().sub(b)).dot(normal) <= 0) return false;
+  }
+  return true;
+}
+
+/**
+ * Greedy pairing of hull triangles into quads: flattest pairs first, never
+ * across a ring edge (those are borders here anyway), only convex results.
+ */
+export function pairTriangles(points: V3[], tris: number[][], minDot = Math.cos((40 * Math.PI) / 180)): number[][] {
+  const normals = tris.map((f) => triNormal(points, f));
+  const byEdge = new Map<string, number>();
+  tris.forEach((f, i) => {
+    for (let k = 0; k < 3; k++) byEdge.set(`${f[k]}_${f[(k + 1) % 3]}`, i);
+  });
+  const candidates: { a: number; b: number; quad: number[]; score: number }[] = [];
+  tris.forEach((f, i) => {
+    for (let k = 0; k < 3; k++) {
+      const x = f[k], y = f[(k + 1) % 3], z = f[(k + 2) % 3];
+      const j = byEdge.get(`${y}_${x}`);
+      if (j === undefined || j <= i) continue;
+      const dot = normals[i].dot(normals[j]);
+      if (dot < minDot) continue;
+      const w = tris[j].find((v) => v !== x && v !== y)!;
+      const quad = [y, z, x, w];
+      const normal = normals[i].clone().add(normals[j]).normalize();
+      if (!convexQuad(points, quad, normal)) continue;
+      // Flat and square: favour normals that agree and diagonals of like length.
+      const d1 = points[quad[0]].distanceTo(points[quad[2]]);
+      const d2 = points[quad[1]].distanceTo(points[quad[3]]);
+      const squareness = Math.min(d1, d2) / Math.max(d1, d2, 1e-12);
+      candidates.push({ a: i, b: j, quad, score: dot + 0.5 * squareness });
+    }
+  });
+  candidates.sort((p, q) => q.score - p.score);
+  const taken = new Set<number>();
+  const out: number[][] = [];
+  for (const c of candidates) {
+    if (taken.has(c.a) || taken.has(c.b)) continue;
+    taken.add(c.a).add(c.b);
+    out.push(c.quad);
+  }
+  tris.forEach((f, i) => {
+    if (!taken.has(i)) out.push(f);
+  });
+  return out;
+}
+
+// ------------------------------------------------------------------ main
+
+/**
+ * The quad cage of a skeleton with radii. `parents[i]` is joint i's parent
+ * (-1 for a root); bones are child-to-parent links.
+ */
+export function skinQuadCage(points: readonly V3[], parents: readonly number[], radii: readonly number[], options: SkinQuadOptions): SkinQuadResult {
+  const sides = Math.max(3, Math.min(16, Math.round(options.sides)));
+  const grow = options.fitLimit ? 1 / ringLimitFactor(sides) : 1;
+  const warnings: string[] = [];
+  const out = new Builder();
+  const count = points.length;
+  const radius = (i: number) => Math.max(1e-4, radii[i] ?? 0.1);
+
+  const adj: number[][] = points.map(() => []);
+  parents.forEach((p, i) => {
+    if (p < 0 || p >= count || p === i) return;
+    if (points[p].distanceToSquared(points[i]) < 1e-12) return;
+    adj[i].push(p);
+    adj[p].push(i);
+  });
+  const deg = (i: number) => adj[i].length;
+  const dirTo = (a: number, b: number) => points[b].clone().sub(points[a]).normalize();
+
+  // ---- lone joints: a ball each
+  for (let i = 0; i < count; i++) {
+    if (deg(i) !== 0) continue;
+    const ball = createQuadSphere(radius(i) * (options.fitLimit ? 1.1 : 1), 2, "even_area");
+    const base = out.positions.length;
+    for (const p of ball.positions) out.positions.push([p[0] + points[i].x, p[1] + points[i].y, p[2] + points[i].z]);
+    for (const f of ball.faces) out.faces.push(f.map((v) => v + base));
+  }
+
+  // ---- junctions
+  const junctionRings = new Map<string, JunctionRing>();
+  for (let j = 0; j < count; j++) {
+    if (deg(j) < 3) continue;
+    const rings: LocalRing[] = adj[j].map((nb) => {
+      const length = points[j].distanceTo(points[nb]);
+      // A ring may go most of the way to an end or a degree-2 joint, but only
+      // half way to another junction, which places its own ring on the bone.
+      const maxD = length * (deg(nb) >= 3 ? 0.45 : 0.8);
+      return { nb, dir: dirTo(j, nb), length, d: Math.min(radius(j), maxD), maxD, n: new THREE.Vector3() };
+    });
+    // Each ring's first axis leans toward the other bones, which lines its
+    // edges up with the hull's and leaves fewer triangles to pair.
+    rings.forEach((r) => {
+      const others = new THREE.Vector3();
+      rings.forEach((o) => {
+        if (o !== r) others.add(o.dir);
+      });
+      r.n = perpendicularPart(others, r.dir) ?? anyPerpendicular(r.dir);
+    });
+    const ringRadius = (r: LocalRing) => {
+      const t = Math.min(1, r.d / r.length);
+      return (radius(j) * (1 - t) + radius(r.nb) * t) * grow;
+    };
+    let points3: V3[] = [];
+    let hull: { faces: number[][]; bad: Set<number> } = { faces: [], bad: new Set() };
+    const ringOf: number[] = [];
+    rings.forEach((_r, ri) => {
+      for (let k = 0; k < sides; k++) ringOf.push(ri);
+    });
+    for (let attempt = 0; attempt < 10; attempt++) {
+      points3 = rings.flatMap((r) => ringPoints(points[j].clone().addScaledVector(r.dir, r.d), r.dir, r.n, ringRadius(r), sides));
+      hull = junctionHull(points3, ringOf, rings.length, sides);
+      if (hull.bad.size === 0) break;
+      // A ring swallowed by the hull: slide it (and only it) further out along its bone.
+      let moved = false;
+      hull.bad.forEach((ri) => {
+        const r = rings[ri];
+        if (r.d < r.maxD) {
+          r.d = Math.min(r.maxD, r.d * 1.3 + 1e-4);
+          moved = true;
+        }
+      });
+      if (!moved) break;
+    }
+    if (hull.bad.size > 0) warnings.push(`Junction at joint ${j + 1}: bones too close together for a clean quad junction`);
+    const base = out.positions.length;
+    points3.forEach((p) => out.add(p));
+    rings.forEach((r, ri) => {
+      junctionRings.set(`${j}>${r.nb}`, {
+        ids: Array.from({ length: sides }, (_v, k) => base + ri * sides + k),
+        center: points[j].clone().addScaledVector(r.dir, r.d),
+        t: r.dir.clone(),
+        n: r.n.clone(),
+      });
+    });
+    for (const f of pairTriangles(points3, hull.faces)) out.faces.push(f.map((v) => v + base));
+  }
+
+  // ---- chains
+  const walked = new Set<string>();
+  for (let start = 0; start < count; start++) {
+    if (deg(start) === 0 || deg(start) === 2) continue;
+    for (const first of adj[start]) {
+      if (walked.has(`${start}>${first}`)) continue;
+      const chain = [start, first];
+      // (The bound only guards against a parents list that loops.)
+      while (deg(chain[chain.length - 1]) === 2 && chain.length <= count) {
+        const here = chain[chain.length - 1];
+        const prev = chain[chain.length - 2];
+        chain.push(adj[here][0] === prev ? adj[here][1] : adj[here][0]);
+      }
+      walked.add(`${start}>${first}`);
+      walked.add(`${chain[chain.length - 1]}>${chain[chain.length - 2]}`);
+      buildChain(chain);
+    }
+  }
+
+  function buildChain(chain: number[]): void {
+    const m = chain.length - 1;
+    const first = chain[0];
+    const last = chain[m];
+    const startRing = deg(first) >= 3 ? junctionRings.get(`${first}>${chain[1]}`) : undefined;
+    const endRing = deg(last) >= 3 ? junctionRings.get(`${last}>${chain[m - 1]}`) : undefined;
+
+    interface Station {
+      center: V3;
+      t: V3;
+      r: number;
+      ids?: number[];
+    }
+    const stations: Station[] = [];
+    const jointStation = (k: number): Station => {
+      const j = chain[k];
+      const tIn = k > 0 ? dirTo(chain[k - 1], j) : null;
+      const tOut = k < m ? dirTo(j, chain[k + 1]) : null;
+      let t = tIn && tOut ? tIn.clone().add(tOut) : (tIn ?? tOut)!.clone();
+      if (t.lengthSq() < 1e-10) t = (tIn ?? tOut)!.clone();
+      return { center: points[j].clone(), t: t.normalize(), r: radius(j) * grow };
+    };
+    stations.push(startRing ? { center: startRing.center, t: startRing.t, r: 0, ids: startRing.ids } : jointStation(0));
+    for (let k = 1; k <= m; k++) {
+      const next: Station = k === m && endRing
+        ? { center: endRing.center, t: endRing.t.clone().negate(), r: 0, ids: [...endRing.ids].reverse() }
+        : jointStation(k);
+      // Rings between stations on a long bone, so the tube keeps its shape through subdivision.
+      const prev = stations[stations.length - 1];
+      const from = prev.center;
+      const span = next.center.distanceTo(from);
+      const rFrom = prev.ids ? radius(chain[k - 1]) * grow : prev.r;
+      const rTo = next.ids ? radius(chain[k]) * grow : next.r;
+      const extra = Math.min(16, Math.max(0, Math.ceil(span / (rFrom + rTo)) - 1));
+      const along = next.center.clone().sub(from).normalize();
+      for (let e = 1; e <= extra; e++) {
+        const f = e / (extra + 1);
+        stations.push({ center: from.clone().lerp(next.center, f), t: along.clone(), r: rFrom + (rTo - rFrom) * f });
+      }
+      stations.push(next);
+    }
+
+    // Frames: parallel transport from the start, any twist the end imposes spread by arc length.
+    const normals: V3[] = [startRing ? startRing.n.clone() : anyPerpendicular(stations[0].t)];
+    for (let s = 1; s < stations.length; s++) {
+      const q = new THREE.Quaternion().setFromUnitVectors(stations[s - 1].t, stations[s].t);
+      normals.push(perpendicularPart(normals[s - 1].clone().applyQuaternion(q), stations[s].t) ?? anyPerpendicular(stations[s].t));
+    }
+    if (endRing) {
+      const s = stations.length - 1;
+      const t = stations[s].t;
+      const want = endRing.n;
+      const twist = Math.atan2(normals[s].clone().cross(want).dot(t), normals[s].dot(want));
+      const arc = [0];
+      for (let i = 1; i < stations.length; i++) arc.push(arc[i - 1] + stations[i].center.distanceTo(stations[i - 1].center));
+      const total = arc[arc.length - 1] || 1;
+      normals.forEach((n, i) => n.applyAxisAngle(stations[i].t, (twist * arc[i]) / total));
+    }
+
+    const ringIds = stations.map((st, i) => st.ids ?? ringPoints(st.center, st.t, normals[i], st.r, sides).map((p) => out.add(p)));
+    for (let i = 0; i + 1 < ringIds.length; i++) bridge(ringIds[i], ringIds[i + 1]);
+
+    if (!startRing) cap(ringIds[0], stations[0], normals[0], true);
+    if (!endRing) cap(ringIds[ringIds.length - 1], stations[stations.length - 1], normals[normals.length - 1], false);
+  }
+
+  /** Quads between two rings ordered the same way round, at the cyclic shift that pairs them closest. */
+  function bridge(a: number[], b: number[]): void {
+    let best = 0;
+    let bestCost = Infinity;
+    for (let o = 0; o < sides; o++) {
+      let cost = 0;
+      for (let i = 0; i < sides; i++) cost += out.at(a[i]).distanceToSquared(out.at(b[(i + o) % sides]));
+      if (cost < bestCost) {
+        bestCost = cost;
+        best = o;
+      }
+    }
+    for (let i = 0; i < sides; i++) {
+      const i1 = (i + 1) % sides;
+      out.faces.push([a[i], a[i1], b[(i1 + best) % sides], b[(i + best) % sides]]);
+    }
+  }
+
+  /** Close an end ring; `atStart` means the outside is against the chain's direction. */
+  function cap(ring: number[], st: { center: V3; t: V3; r: number }, n: V3, atStart: boolean): void {
+    const outward = atStart ? st.t.clone().negate() : st.t.clone();
+    let rim = ring;
+    let center = st.center.clone();
+    if (options.cap === "round") {
+      center = st.center.clone().addScaledVector(outward, st.r * 0.6 / grow);
+      const tip = ringPoints(center, st.t, n, st.r * 0.7, sides).map((p) => out.add(p));
+      if (atStart) bridge(tip, ring);
+      else bridge(ring, tip);
+      rim = tip;
+    }
+    // Seen from outside the ring must run counter-clockwise.
+    const loop = atStart ? [...rim].reverse() : rim;
+    if (sides === 4 || sides % 2 === 1) {
+      out.faces.push(loop);
+      return;
+    }
+    const pole = out.add(center.addScaledVector(outward, options.cap === "round" ? st.r * 0.2 : 0));
+    for (let k = 0; k < sides; k += 2) out.faces.push([loop[k], loop[k + 1], loop[(k + 2) % sides], pole]);
+  }
+
+  return { mesh: { positions: out.positions, faces: out.faces, shading: "smooth" }, warnings };
+}

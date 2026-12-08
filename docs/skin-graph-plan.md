@@ -175,6 +175,20 @@ triangles possibles aux jonctions), avant subdivision.
   mis à disposition (sortie `Cage`) pour Edit Mesh / low-poly.
 - Shading smooth.
 
+### 3.8 Fait (phase 2) — écarts au plan
+- Code : `mesh/skinQuads.ts` (cage), sortie `Output: Mesh | SDF` du nœud
+  (Mesh par défaut), champs `Sides` (4), `Subdivisions` (2), `Ends`.
+- Pas de sortie `Cage` séparée : `Subdivisions = 0` donne la cage.
+- Rings agrandis de 1 / facteur limite CC (≈ 0,66 pour 4 côtés) quand on
+  subdivise, pour que la surface lisse ait le rayon des joints (≈ SDF).
+- §3.6 : seul le remède 1 (anneaux repoussés, ×1,3 par essai, au plus
+  0,45 de l'os vers une jonction / 0,8 sinon) ; pas de pôles (les anneaux
+  perpendiculaires suffisent à rendre le hull non dégénéré).
+- Pont entre anneaux : décalage cyclique de moindre distance, en plus du
+  twist réparti — robuste aux écarts résiduels.
+- Pas encore : roll / scale elliptique par joint, UV cylindriques, mise à
+  l'échelle des anneaux inclinés aux coudes.
+
 ---
 
 ## 4. Phase 3 — Rig et poids exacts
