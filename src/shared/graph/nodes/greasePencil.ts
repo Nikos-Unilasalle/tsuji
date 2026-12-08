@@ -58,11 +58,19 @@ export interface GreaseStroke {
    * What the stroke does when Strokes to SDF turns it into clay
    * (docs/claypencil-plan.md): absent = add.
    */
-  clay?: { op?: ClayOp };
+  clay?: {
+    op?: ClayOp;
+    /** Absent: Fill when the stroke is closed or filled, else Tube. */
+    mode?: ClayMode;
+    /** Multiplies the node's Fill Depth for this stroke. */
+    depth?: number;
+  };
 }
 
 export const CLAY_OPS = ["add", "subtract"] as const;
 export type ClayOp = (typeof CLAY_OPS)[number];
+export const CLAY_MODES = ["tube", "fill"] as const;
+export type ClayMode = (typeof CLAY_MODES)[number];
 
 export interface KeyframeDrawing {
   frame: number;
@@ -758,6 +766,7 @@ export const GREASE_PENCIL_NODE: NodeDefinition = {
     pressureMin: 0.05,
     pressureMax: 1,
     clayOp: "add",
+    clayMode: "auto",
     onionSkin: true,
     onionSkinBefore: 1,
     onionSkinAfter: 1,
@@ -814,6 +823,14 @@ export const GREASE_PENCIL_NODE: NodeDefinition = {
       kind: "select",
       options: [...CLAY_OPS],
       optionLabels: ["Add", "Carve"],
+      group: "Clay",
+    },
+    {
+      id: "clayMode",
+      label: "Clay Shape (new strokes)",
+      kind: "select",
+      options: ["auto", ...CLAY_MODES],
+      optionLabels: ["Auto (closed or filled → Fill)", "Tube", "Fill (solid)"],
       group: "Clay",
     },
     { id: "onionSkin", label: "Onion Skin", kind: "boolean" },

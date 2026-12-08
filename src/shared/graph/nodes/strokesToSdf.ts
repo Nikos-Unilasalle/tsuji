@@ -3,7 +3,7 @@ import type { NodeDefinition, NodeInstance } from "../types";
 import { createNodeCache } from "../nodeCaches";
 import { sdfTreeSignature, type SdfTree } from "../mesh/sdfTree";
 import { strokesToSdfTree } from "../mesh/strokeSdf";
-import { MAX_RAYMARCH_RECORDS } from "../../three/sdfRaymarch";
+import { MAX_RAYMARCH_GRIDS, MAX_RAYMARCH_RECORDS } from "../../three/sdfRaymarch";
 import type { GreaseStroke } from "./greasePencil";
 import { createModifierMesh, primitiveOutputs } from "./object";
 import { asRgb } from "./blobElements";
@@ -95,6 +95,7 @@ export const STROKES_TO_SDF_NODE: NodeDefinition = {
     blend: 0.04,
     carveBlend: 0.02,
     radiusScale: 1,
+    fillDepth: 0.8,
     quality: QUALITY_DEFAULT,
     useStrokeColor: true,
     color: "#d9d4cc",
@@ -108,7 +109,8 @@ export const STROKES_TO_SDF_NODE: NodeDefinition = {
   dynamicParamFields: (instance: NodeInstance) => [
     { id: "blend", label: "Blend", kind: "number", step: 0.005 },
     { id: "carveBlend", label: "Carve Blend", kind: "number", step: 0.005 },
-    { id: "radiusScale", label: "Thickness", kind: "number", step: 0.05 },
+    { id: "radiusScale", label: "Thickness (tubes)", kind: "number", step: 0.05 },
+    { id: "fillDepth", label: "Fill Depth (1 = round)", kind: "number", step: 0.05 },
     { id: "quality", label: "Simplify (× radius)", kind: "number", step: 0.05 },
     { id: "useStrokeColor", label: "Stroke Colors", kind: "boolean", group: "Surface" },
     { id: "color", label: "Color", kind: "color", group: "Surface" },
@@ -128,6 +130,7 @@ export const STROKES_TO_SDF_NODE: NodeDefinition = {
       radiusScale: Math.max(0.01, num(params.radiusScale, 1)),
       tolerance: Math.max(0, num(params.quality, QUALITY_DEFAULT)),
       budget: MAX_RAYMARCH_RECORDS,
+      fillDepth: Math.max(0.05, num(params.fillDepth, 0.8)),
       useStrokeColor: params.useStrokeColor !== false,
       color: asRgb(colorRaw) ?? [0.85, 0.83, 0.8],
     });
@@ -138,7 +141,8 @@ export const STROKES_TO_SDF_NODE: NodeDefinition = {
       statuses.set(ctx.nodeId, [...notes, { text: "Draw in the Grease Pencil node: each stroke becomes clay", warn: false }]);
       return { geometry: null, matrix: new THREE.Matrix4() };
     }
-    notes.push({ text: `${result.records} / ${MAX_RAYMARCH_RECORDS} records · ${result.samples} points kept`, warn: false });
+    notes.push({ text: `${result.records} / ${MAX_RAYMARCH_RECORDS} records · ${result.samples} points kept${result.fills ? ` · ${result.fills} fill${result.fills === 1 ? "" : "s"}` : ""}`, warn: false });
+    if (result.fills > MAX_RAYMARCH_GRIDS && wantsRaymarch(params, ctx)) notes.push({ text: `More than ${MAX_RAYMARCH_GRIDS} fills can't be raymarched: shown as a mesh`, warn: true });
     const shapes = (result.records + 1) / 2;
     if (wantsRaymarch(params, ctx) && shapes > RAYMARCH_SHAPES_WARN) notes.push({ text: "Raymarching this many strokes is slow: set Display to Mesh", warn: true });
     if (result.overBudget) notes.push({ text: "Too many strokes to raymarch: shown as a mesh", warn: true });

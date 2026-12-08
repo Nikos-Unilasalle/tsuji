@@ -582,9 +582,12 @@ function resolvePointerPoint(
   return worldPos ? { pos: worldPos } : null;
 }
 
-/** The Clay Role a new Grease Pencil stroke takes from its node (nothing for the default, add). */
+/** The Clay Role and Shape a new Grease Pencil stroke takes from its node (nothing for the defaults: add, auto). */
 function clayRoleOf(params: Record<string, unknown>): Pick<GreaseStroke, "clay"> {
-  return params.clayOp === "subtract" ? { clay: { op: "subtract" } } : {};
+  const clay: NonNullable<GreaseStroke["clay"]> = {};
+  if (params.clayOp === "subtract") clay.op = "subtract";
+  if (params.clayMode === "tube" || params.clayMode === "fill") clay.mode = params.clayMode;
+  return Object.keys(clay).length > 0 ? { clay } : {};
 }
 
 function getGpInverseMatrix(

@@ -186,7 +186,10 @@ respecté, subtract creuse sans colorer, signature stable entre frames identique
 Curseur 3D, projection Surface sur SDF (sphere trace CPU + offset), Stroke
 snap. Tests purs sur `projectScreenToSdf` (rayon qui touche / rate, offset).
 
-### Phase 3 — Fill (M)
+### Phase 3 — Fill (M) — livrée (2026-12-08)
+
+> Écarts au plan : pas d'oreiller `h(u,v)` combiné par `max` (pente infinie au bord) mais `f = (√((R + d₂)² + (w/λ)²) − R) / max(1, 1/λ)` : sphère exacte pour un disque à λ = 1, bord rond quelle que soit la forme, 1-Lipschitz (× 1,1 de marge pour l'interpolation trilinéaire). d₂ est lissé (flou boîte, rayon 0,15 R) pour arrondir l'arête du dos ; R est pris sur d₂ brut pour ne pas abaisser le sommet. Une grille par Fill (64 cellules sur le grand côté), cachée par trait — pas de regroupement par `op` : au-delà de 4 Fill, le raymarch n'est plus possible et le statut le dit (le mode Mesh, par défaut, n'a pas de limite). `clay.mode` absent = Fill si le trait est `closed` ou `fill`. Code : `mesh/strokeFill.ts`.
+
 Polygone → grille d'oreiller, regroupement par `op`, cache par trait.
 Tests : volume d'un disque ≈ ellipsoïde attendu, trous respectés, ≤ 4 grilles.
 

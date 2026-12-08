@@ -2,7 +2,8 @@ import * as THREE from "three";
 import type { SdfTree } from "./sdfTree";
 import type { Vec3 } from "./sdfGrid";
 import { ballShape, boneShape } from "./sdfBones";
-import type { GreaseStroke } from "../nodes/greasePencil";
+import type { ClayMode, GreaseStroke } from "../nodes/greasePencil";
+import { fillLeaf } from "./strokeFill";
 
 /*
  * Strokes to SDF — phase 1 of docs/claypencil-plan.md (ClayPencil style).
@@ -29,6 +30,8 @@ const DEFAULT_WIDTH = 4;
 /** Tolerance loosening rounds before the drawing is declared too big. */
 const MAX_LOOSEN = 12;
 const LOOSEN = 1.6;
+/** Fill height over inradius when the node does not say (a little flatter than a ball). */
+const DEFAULT_FILL_DEPTH = 0.8;
 /** Cones per guarded run of a tube (see tubeTree). */
 const TUBE_CHUNK = 4;
 
@@ -51,6 +54,8 @@ export interface StrokeSdfOptions {
   /** Stroke colours (true) or `color` for all. */
   useStrokeColor: boolean;
   color: Vec3 | null;
+  /** Fill strokes' height at their deepest, relative to the distance to their edge (default 0.8). */
+  fillDepth?: number;
 }
 
 export interface StrokeSdfResult {
@@ -65,6 +70,8 @@ export interface StrokeSdfResult {
   samples: number;
   /** Carve strokes drawn before anything to carve (left out). */
   idleCarves: number;
+  /** Strokes filled as solids (each a grid leaf). */
+  fills: number;
 }
 
 /** A stroke's points with their radii, repeated points dropped, closed strokes looped back. */
@@ -162,22 +169,43 @@ function strokeColor(stroke: GreaseStroke, opts: StrokeSdfOptions): Vec3 | null 
   return [c.r, c.g, c.b];
 }
 
+/** A fill paints with the stroke's fill colour, as the Grease Pencil node draws it. */
+function fillColor(stroke: GreaseStroke, opts: StrokeSdfOptions): Vec3 | null {
+  if (!opts.useStrokeColor || !(stroke.fillColor || stroke.color)) return opts.color;
+  const c = new THREE.Color(stroke.fillColor || stroke.color);
+  return [c.r, c.g, c.b];
+}
+
+/** Tube or Fill: the stroke's own choice, else Fill for a closed or filled stroke (it outlines an area). */
+export function strokeMode(stroke: GreaseStroke): ClayMode {
+  return stroke.clay?.mode ?? (stroke.fill || stroke.closed ? "fill" : "tube");
+}
+
+interface Part {
+  /** A tube's samples, simplified anew at each tolerance. */
+  samples?: TubeSample[];
+  /** A fill's grid leaf, built once. */
+  fill?: SdfTree;
+  carve: boolean;
+  color: Vec3 | null;
+}
+
 interface Built {
   tree: SdfTree | null;
   samples: number;
   idleCarves: number;
 }
 
-function build(tubes: readonly { samples: TubeSample[]; carve: boolean; color: Vec3 | null }[], tolerance: number, opts: StrokeSdfOptions): Built {
+function build(parts: readonly Part[], tolerance: number, opts: StrokeSdfOptions): Built {
   let tree: SdfTree | null = null;
   let samples = 0;
   let idleCarves = 0;
-  for (const tube of tubes) {
-    const kept = simplifyTube(tube.samples, tolerance);
-    const part = tubeTree(kept, tube.carve ? null : tube.color);
+  for (const p of parts) {
+    const kept = p.samples ? simplifyTube(p.samples, tolerance) : [];
+    const part = p.fill ?? tubeTree(kept, p.carve ? null : p.color);
     if (!part) continue;
     if (!tree) {
-      if (tube.carve) {
+      if (p.carve) {
         idleCarves++;
         continue;
       }
@@ -186,8 +214,8 @@ function build(tubes: readonly { samples: TubeSample[]; carve: boolean; color: V
       continue;
     }
     samples += kept.length;
-    const op = tube.carve ? "subtract" : "union";
-    const blend = Math.max(0, tube.carve ? opts.carveBlend : opts.blend);
+    const op = p.carve ? "subtract" : "union";
+    const blend = Math.max(0, p.carve ? opts.carveBlend : opts.blend);
     // Consecutive strokes of one kind share a node: (acc ∘ s1 ∘ s2 …), keeping
     // the tree shallow. The fold is left to right either way, so joining the
     // first stroke's own cone union (same op, same blend) changes nothing.
@@ -200,18 +228,49 @@ function build(tubes: readonly { samples: TubeSample[]; carve: boolean; color: V
   return { tree, samples, idleCarves };
 }
 
+/**
+ * Fill leaves by stroke: rebuilding one samples a grid, so a stroke that has
+ * not changed (same points and holes arrays, same depth and colour) keeps
+ * its leaf — and the very grid object, which keeps the tree's signature and
+ * the GPU upload cached too.
+ */
+const fillCache = new WeakMap<GreaseStroke, { points: unknown; holes: unknown; key: string; leaf: SdfTree | null }>();
+
+function cachedFill(stroke: GreaseStroke, depth: number, color: Vec3 | null): SdfTree | null {
+  const key = `${depth}|${color ? color.join(",") : "-"}`;
+  const hit = fillCache.get(stroke);
+  if (hit && hit.points === stroke.points && hit.holes === stroke.holes && hit.key === key) return hit.leaf;
+  const leaf = fillLeaf(stroke, { depth }, color)?.node ?? null;
+  fillCache.set(stroke, { points: stroke.points, holes: stroke.holes, key, leaf });
+  return leaf;
+}
+
 /** The drawing as one SDF tree in the strokes' frame, simplified to fit `opts.budget` records. */
 export function strokesToSdfTree(strokes: readonly GreaseStroke[], opts: StrokeSdfOptions): StrokeSdfResult {
-  const tubes = strokes
-    .map((s) => ({ samples: tubeSamples(s, opts.radiusScale), carve: s.clay?.op === "subtract", color: strokeColor(s, opts) }))
-    .filter((t) => t.samples.length > 0);
+  let fills = 0;
+  const parts: Part[] = [];
+  for (const s of strokes) {
+    const carve = s.clay?.op === "subtract";
+    if (strokeMode(s) === "fill") {
+      const color = carve ? null : fillColor(s, opts);
+      const fill = cachedFill(s, (opts.fillDepth ?? DEFAULT_FILL_DEPTH) * (s.clay?.depth ?? 1), color);
+      if (fill) {
+        fills++;
+        parts.push({ fill, carve, color });
+        continue;
+      }
+      // Nothing to fill (an open scribble, a sliver): it is still a tube.
+    }
+    const samples = tubeSamples(s, opts.radiusScale);
+    if (samples.length > 0) parts.push({ samples, carve, color: strokeColor(s, opts) });
+  }
   let tolerance = Math.max(0, opts.tolerance);
-  let built = build(tubes, tolerance, opts);
+  let built = build(parts, tolerance, opts);
   let records = built.tree ? countRecords(built.tree) : 0;
   for (let i = 0; i < MAX_LOOSEN && records > opts.budget; i++) {
     tolerance = tolerance > 0 ? tolerance * LOOSEN : 0.05;
-    built = build(tubes, tolerance, opts);
+    built = build(parts, tolerance, opts);
     records = built.tree ? countRecords(built.tree) : 0;
   }
-  return { tree: built.tree, records, tolerance, overBudget: records > opts.budget, samples: built.samples, idleCarves: built.idleCarves };
+  return { tree: built.tree, records, tolerance, overBudget: records > opts.budget, samples: built.samples, idleCarves: built.idleCarves, fills };
 }
