@@ -205,6 +205,25 @@ triangles possibles aux jonctions), avant subdivision.
 - Les poids suivent la subdivision (moyennes Catmull-Clark appliquées aux
   poids comme aux positions).
 
+### 4.1 Fait (phase 3) — écarts au plan
+- Sortie `Rig` séparée (Group vide portant `userData.rig`) plutôt que le rig
+  publié sur le mesh : pas de double affichage dans Skin. Câblage :
+  Mesh → Skin.Geometry, Rig → Skin.Rig.
+- Mode Edit / Pose repris du Skeleton (HUD, `restPoints`) ; le corps est
+  toujours construit au repos.
+- Poids : anneau sur un os = cet os ; anneau à un joint = ½ / ½ entre les
+  deux os ; anneau de jonction sur un os enfant = ½ enfant / ½ os porté par
+  la jonction. Subdivision : CC est linéaire → les poids passent dans
+  `catmullClarkQuadMesh` comme des positions, 3 os à la fois.
+- Portés par `geometry.userData.skinWeights` (+ `parents`) ; Skin les prend
+  en `Automatic` si le rig correspond (option `By distance` pour forcer).
+- Symétrie : le rig publie le squelette miroir (`MirrorLayout` rejoue le
+  miroir sur la pose).
+- Robustesse §3.6 : un os trop fin pour rester sur le hull d'une grosse
+  jonction (bras de T-rex) est **détaché** : sa chaîne part de l'intérieur
+  du corps avec un bout rond. Plus de jonctions cassées sur ces cas.
+- Template `Cute T-rex` (champ Template, presets).
+
 ---
 
 ## 5. Phase 4 — UX viewport

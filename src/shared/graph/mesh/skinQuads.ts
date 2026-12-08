@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { createQuadSphere, type PolyMesh } from "../quadMesh";
 import { convexHull } from "./modelingAlgos";
+import { catmullClarkQuadMesh } from "./subdivide";
+import type { SkinWeights } from "../ik/skinning";
 
 /*
  * Skin Graph, phase 2 of docs/skin-graph-plan.md: the quad cage of a skeleton
@@ -19,6 +21,12 @@ import { convexHull } from "./modelingAlgos";
  *    single ring (they are the openings the chains join through) and pairs
  *    the remaining triangles into quads. The rings' vertices are the chains'
  *    first rings — shared indices, nothing to weld afterwards.
+ *
+ * Skin weights come with the cage, by construction (phase 3): bone i is the
+ * segment parents[i] -> i, as in ik/skinning.ts. A ring on a bone belongs to
+ * it; a ring at a joint between two bones is shared half and half, and so is
+ * a junction's ring on a child bone, with the bone the junction rides. Caps
+ * follow their end ring. Subdividing the cage blends these linearly.
  */
 
 export type SkinCap = "round" | "flat";
@@ -34,8 +42,13 @@ export interface SkinQuadOptions {
   fitLimit: boolean;
 }
 
+/** Bone and weight pairs of one vertex, summing to 1. */
+export type BoneWeights = [number, number][];
+
 export interface SkinQuadResult {
   mesh: PolyMesh;
+  /** Per cage vertex. */
+  weights: BoneWeights[];
   /** Junctions the hull could not open cleanly, for the node's status. */
   warnings: string[];
 }
@@ -50,36 +63,54 @@ export function ringLimitFactor(sides: number): number {
   return (corner + edge) / 2;
 }
 
+/** Where each joint of a mirrored skeleton comes from: an original joint, reflected across X = 0 or not. */
+export interface MirrorLayout {
+  source: number[];
+  flip: boolean[];
+}
+
+const reflectX = (p: V3) => new THREE.Vector3(-p.x, p.y, p.z);
+
 /**
  * The skeleton made symmetric across X = 0, as the SDF output does it: every
  * joint folded onto +X, then each joint off the plane gets a mirrored twin
- * (its bone to a twin parent, or to the shared parent if that one is on the plane).
+ * (its bone to a twin parent, or to the shared parent if that one is on the
+ * plane). `layout` replays the same mirroring on a pose of the same joints
+ * (mirrorPoseX), so a posed joint keeps the twin its rest gave it.
  */
 export function mirrorSkeletonX(
   points: readonly V3[],
   parents: readonly number[],
   radii: readonly number[],
   eps = 1e-5,
-): { points: V3[]; parents: number[]; radii: number[] } {
+): { points: V3[]; parents: number[]; radii: number[]; layout: MirrorLayout } {
+  const n = points.length;
   const outPoints = points.map((p) => new THREE.Vector3(Math.abs(p.x), p.y, p.z));
   const outParents = [...parents];
   const outRadii = [...radii];
+  const layout: MirrorLayout = { source: points.map((_p, i) => i), flip: points.map((p) => p.x < -eps) };
   const twin = new Map<number, number>();
   outPoints.forEach((p, i) => {
     if (p.x <= eps) {
       p.x = 0;
       return;
     }
-    twin.set(i, outPoints.length + twin.size);
+    twin.set(i, n + twin.size);
   });
-  const extra: V3[] = [];
   twin.forEach((_t, i) => {
-    extra.push(new THREE.Vector3(-outPoints[i].x, outPoints[i].y, outPoints[i].z));
+    outPoints.push(reflectX(outPoints[i]));
     const parent = parents[i];
     outParents.push(parent < 0 ? -1 : (twin.get(parent) ?? parent));
     outRadii.push(radii[i]);
+    layout.source.push(i);
+    layout.flip.push(!layout.flip[i]);
   });
-  return { points: [...outPoints, ...extra], parents: outParents, radii: outRadii };
+  return { points: outPoints, parents: outParents, radii: outRadii, layout };
+}
+
+/** The joints `pose` of the original skeleton, laid out as mirrorSkeletonX laid out its rest. */
+export function mirrorPoseX(pose: readonly V3[], layout: MirrorLayout): V3[] {
+  return layout.source.map((i, k) => (layout.flip[k] ? reflectX(pose[i]) : pose[i].clone()));
 }
 
 /** A unit vector perpendicular to `t`, chosen the same way every time. */
@@ -108,8 +139,10 @@ function ringPoints(center: V3, t: V3, n: V3, radius: number, sides: number): V3
 class Builder {
   positions: [number, number, number][] = [];
   faces: number[][] = [];
-  add(p: V3): number {
+  weights: BoneWeights[] = [];
+  add(p: V3, w: BoneWeights): number {
     this.positions.push([p.x, p.y, p.z]);
+    this.weights.push(w);
     return this.positions.length - 1;
   }
   at(i: number): V3 {
@@ -253,6 +286,10 @@ export function skinQuadCage(points: readonly V3[], parents: readonly number[], 
     adj[p].push(i);
   });
   const deg = (i: number) => adj[i].length;
+  /** The bone joining joints a and b: the child's index. */
+  const boneOf = (a: number, b: number) => (parents[a] === b ? a : b);
+  /** Half and half between two bones, or all of one. */
+  const shared = (a: number, b: number): BoneWeights => (a === b ? [[a, 1]] : [[a, 0.5], [b, 0.5]]);
   const dirTo = (a: number, b: number) => points[b].clone().sub(points[a]).normalize();
 
   // ---- lone joints: a ball each
@@ -260,7 +297,7 @@ export function skinQuadCage(points: readonly V3[], parents: readonly number[], 
     if (deg(i) !== 0) continue;
     const ball = createQuadSphere(radius(i) * (options.fitLimit ? 1.1 : 1), 2, "even_area");
     const base = out.positions.length;
-    for (const p of ball.positions) out.positions.push([p[0] + points[i].x, p[1] + points[i].y, p[2] + points[i].z]);
+    for (const p of ball.positions) out.add(new THREE.Vector3(p[0], p[1], p[2]).add(points[i]), [[i, 1]]);
     for (const f of ball.faces) out.faces.push(f.map((v) => v + base));
   }
 
@@ -288,31 +325,43 @@ export function skinQuadCage(points: readonly V3[], parents: readonly number[], 
       const t = Math.min(1, r.d / r.length);
       return (radius(j) * (1 - t) + radius(r.nb) * t) * grow;
     };
+    // Rings in the junction; a bone too thin to stay on the hull of the others
+    // (a T-rex arm on its chest) is let go of: its chain then starts inside the
+    // body as a part of its own, capped (see buildChain).
+    let active = [...rings];
     let points3: V3[] = [];
     let hull: { faces: number[][]; bad: Set<number> } = { faces: [], bad: new Set() };
-    const ringOf: number[] = [];
-    rings.forEach((_r, ri) => {
-      for (let k = 0; k < sides; k++) ringOf.push(ri);
-    });
-    for (let attempt = 0; attempt < 10; attempt++) {
-      points3 = rings.flatMap((r) => ringPoints(points[j].clone().addScaledVector(r.dir, r.d), r.dir, r.n, ringRadius(r), sides));
-      hull = junctionHull(points3, ringOf, rings.length, sides);
+    let ringOf: number[] = [];
+    for (let round = 0; round <= rings.length && active.length >= 2; round++) {
+      ringOf = active.flatMap((_r, ri) => Array.from({ length: sides }, () => ri));
+      for (let attempt = 0; attempt < 10; attempt++) {
+        points3 = active.flatMap((r) => ringPoints(points[j].clone().addScaledVector(r.dir, r.d), r.dir, r.n, ringRadius(r), sides));
+        hull = junctionHull(points3, ringOf, active.length, sides);
+        if (hull.bad.size === 0) break;
+        // A ring swallowed by the hull: slide it (and only it) further out along its bone.
+        let moved = false;
+        hull.bad.forEach((ri) => {
+          const r = active[ri];
+          if (r.d < r.maxD) {
+            r.d = Math.min(r.maxD, r.d * 1.3 + 1e-4);
+            moved = true;
+          }
+        });
+        if (!moved) break;
+      }
       if (hull.bad.size === 0) break;
-      // A ring swallowed by the hull: slide it (and only it) further out along its bone.
-      let moved = false;
-      hull.bad.forEach((ri) => {
-        const r = rings[ri];
-        if (r.d < r.maxD) {
-          r.d = Math.min(r.maxD, r.d * 1.3 + 1e-4);
-          moved = true;
-        }
-      });
-      if (!moved) break;
+      // Still swallowed at the end of its bone: drop the thinnest failing ring and try again.
+      const thinnest = [...hull.bad].sort((x, y) => radius(active[x].nb) - radius(active[y].nb))[0];
+      active = active.filter((_r, ri) => ri !== thinnest);
+    }
+    if (active.length < 2) {
+      // Nothing left to join: every bone leaves the joint as a part of its own.
+      continue;
     }
     if (hull.bad.size > 0) warnings.push(`Junction at joint ${j + 1}: bones too close together for a clean quad junction`);
     const base = out.positions.length;
-    points3.forEach((p) => out.add(p));
-    rings.forEach((r, ri) => {
+    points3.forEach((p, k) => out.add(p, shared(boneOf(j, active[ringOf[k]].nb), j)));
+    active.forEach((r, ri) => {
       junctionRings.set(`${j}>${r.nb}`, {
         ids: Array.from({ length: sides }, (_v, k) => base + ri * sides + k),
         center: points[j].clone().addScaledVector(r.dir, r.d),
@@ -354,6 +403,7 @@ export function skinQuadCage(points: readonly V3[], parents: readonly number[], 
       t: V3;
       r: number;
       ids?: number[];
+      w: BoneWeights;
     }
     const stations: Station[] = [];
     const jointStation = (k: number): Station => {
@@ -362,12 +412,18 @@ export function skinQuadCage(points: readonly V3[], parents: readonly number[], 
       const tOut = k < m ? dirTo(j, chain[k + 1]) : null;
       let t = tIn && tOut ? tIn.clone().add(tOut) : (tIn ?? tOut)!.clone();
       if (t.lengthSq() < 1e-10) t = (tIn ?? tOut)!.clone();
-      return { center: points[j].clone(), t: t.normalize(), r: radius(j) * grow };
+      if (deg(j) >= 3) {
+        // A junction this chain was let go of: start (or end) inside it at the bone's own thickness.
+        const other = k === 0 ? chain[1] : chain[k - 1];
+        return { center: points[j].clone(), t: t.normalize(), r: Math.min(radius(j), radius(other)) * grow, w: shared(boneOf(j, other), j) };
+      }
+      const w = shared(k > 0 ? boneOf(chain[k - 1], j) : boneOf(j, chain[1]), k < m ? boneOf(j, chain[k + 1]) : boneOf(chain[k - 1], j));
+      return { center: points[j].clone(), t: t.normalize(), r: radius(j) * grow, w };
     };
-    stations.push(startRing ? { center: startRing.center, t: startRing.t, r: 0, ids: startRing.ids } : jointStation(0));
+    stations.push(startRing ? { center: startRing.center, t: startRing.t, r: 0, ids: startRing.ids, w: [] } : jointStation(0));
     for (let k = 1; k <= m; k++) {
       const next: Station = k === m && endRing
-        ? { center: endRing.center, t: endRing.t.clone().negate(), r: 0, ids: [...endRing.ids].reverse() }
+        ? { center: endRing.center, t: endRing.t.clone().negate(), r: 0, ids: [...endRing.ids].reverse(), w: [] }
         : jointStation(k);
       // Rings between stations on a long bone, so the tube keeps its shape through subdivision.
       const prev = stations[stations.length - 1];
@@ -377,9 +433,10 @@ export function skinQuadCage(points: readonly V3[], parents: readonly number[], 
       const rTo = next.ids ? radius(chain[k]) * grow : next.r;
       const extra = Math.min(16, Math.max(0, Math.ceil(span / (rFrom + rTo)) - 1));
       const along = next.center.clone().sub(from).normalize();
+      const bone: BoneWeights = [[boneOf(chain[k - 1], chain[k]), 1]];
       for (let e = 1; e <= extra; e++) {
         const f = e / (extra + 1);
-        stations.push({ center: from.clone().lerp(next.center, f), t: along.clone(), r: rFrom + (rTo - rFrom) * f });
+        stations.push({ center: from.clone().lerp(next.center, f), t: along.clone(), r: rFrom + (rTo - rFrom) * f, w: bone });
       }
       stations.push(next);
     }
@@ -401,7 +458,7 @@ export function skinQuadCage(points: readonly V3[], parents: readonly number[], 
       normals.forEach((n, i) => n.applyAxisAngle(stations[i].t, (twist * arc[i]) / total));
     }
 
-    const ringIds = stations.map((st, i) => st.ids ?? ringPoints(st.center, st.t, normals[i], st.r, sides).map((p) => out.add(p)));
+    const ringIds = stations.map((st, i) => st.ids ?? ringPoints(st.center, st.t, normals[i], st.r, sides).map((p) => out.add(p, st.w)));
     for (let i = 0; i + 1 < ringIds.length; i++) bridge(ringIds[i], ringIds[i + 1]);
 
     if (!startRing) cap(ringIds[0], stations[0], normals[0], true);
@@ -427,13 +484,13 @@ export function skinQuadCage(points: readonly V3[], parents: readonly number[], 
   }
 
   /** Close an end ring; `atStart` means the outside is against the chain's direction. */
-  function cap(ring: number[], st: { center: V3; t: V3; r: number }, n: V3, atStart: boolean): void {
+  function cap(ring: number[], st: { center: V3; t: V3; r: number; w: BoneWeights }, n: V3, atStart: boolean): void {
     const outward = atStart ? st.t.clone().negate() : st.t.clone();
     let rim = ring;
     let center = st.center.clone();
     if (options.cap === "round") {
       center = st.center.clone().addScaledVector(outward, st.r * 0.6 / grow);
-      const tip = ringPoints(center, st.t, n, st.r * 0.7, sides).map((p) => out.add(p));
+      const tip = ringPoints(center, st.t, n, st.r * 0.7, sides).map((p) => out.add(p, st.w));
       if (atStart) bridge(tip, ring);
       else bridge(ring, tip);
       rim = tip;
@@ -444,9 +501,59 @@ export function skinQuadCage(points: readonly V3[], parents: readonly number[], 
       out.faces.push(loop);
       return;
     }
-    const pole = out.add(center.addScaledVector(outward, options.cap === "round" ? st.r * 0.2 : 0));
+    const pole = out.add(center.addScaledVector(outward, options.cap === "round" ? st.r * 0.2 : 0), st.w);
     for (let k = 0; k < sides; k += 2) out.faces.push([loop[k], loop[k + 1], loop[(k + 2) % sides], pole]);
   }
 
-  return { mesh: { positions: out.positions, faces: out.faces, shading: "smooth" }, warnings };
+  return { mesh: { positions: out.positions, faces: out.faces, shading: "smooth" }, weights: out.weights, warnings };
+}
+
+// ---------------------------------------------------------------- weights
+
+/**
+ * Cage weights carried through `levels` of Catmull-Clark. Its rules are
+ * linear in what the vertices hold and its output order depends on the faces
+ * alone, so the weights are subdivided as positions three bones at a time.
+ */
+export function subdivideWeights(cage: PolyMesh, weights: readonly BoneWeights[], levels: number): BoneWeights[] {
+  if (levels <= 0) return weights.map((w) => w.map(([b, x]) => [b, x] as [number, number]));
+  const bones = [...new Set(weights.flatMap((w) => w.map(([b]) => b)))].sort((a, b) => a - b);
+  const column = new Map(bones.map((b, c) => [b, c]));
+  const V = cage.positions.length;
+  const dense = new Float64Array(V * bones.length);
+  weights.forEach((w, v) => w.forEach(([b, x]) => (dense[v * bones.length + column.get(b)!] += x)));
+  let out: BoneWeights[] | null = null;
+  for (let c0 = 0; c0 < bones.length; c0 += 3) {
+    const value = (v: number, c: number) => (c < bones.length ? dense[v * bones.length + c] : 0);
+    const proxy: PolyMesh = {
+      positions: cage.positions.map((_p, v) => [value(v, c0), value(v, c0 + 1), value(v, c0 + 2)]),
+      faces: cage.faces,
+    };
+    const smooth = catmullClarkQuadMesh(proxy, levels).positions;
+    out ??= smooth.map(() => []);
+    smooth.forEach((p, v) => {
+      for (let k = 0; k < 3 && c0 + k < bones.length; k++) if (p[k] > 1e-6) out![v].push([bones[c0 + k], p[k]]);
+    });
+  }
+  return out ?? [];
+}
+
+/**
+ * Per-vertex SkinWeights for a geometry made from the mesh the weights belong
+ * to: `vertexOf[i]` is the mesh vertex of geometry vertex i (polyVertexOf).
+ * The heaviest `influences` bones are kept and renormalised.
+ */
+export function packSkinWeights(weights: readonly BoneWeights[], vertexOf: ArrayLike<number>, influences: number): SkinWeights {
+  const count = vertexOf.length;
+  const indices = new Uint16Array(count * influences);
+  const values = new Float32Array(count * influences);
+  for (let i = 0; i < count; i++) {
+    const w = [...(weights[vertexOf[i]] ?? [])].sort((a, b) => b[1] - a[1]).slice(0, influences);
+    const total = w.reduce((sum, [, x]) => sum + x, 0);
+    w.forEach(([b, x], k) => {
+      indices[i * influences + k] = b;
+      values[i * influences + k] = total > 0 ? x / total : 0;
+    });
+  }
+  return { influences, indices, weights: values };
 }

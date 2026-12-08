@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import type { PolyMesh } from "../quadMesh";
 import { catmullClarkQuadMesh } from "./subdivide";
-import { mirrorSkeletonX, ringLimitFactor, skinQuadCage, type SkinQuadOptions } from "./skinQuads";
+import { mirrorPoseX, mirrorSkeletonX, packSkinWeights, ringLimitFactor, skinQuadCage, subdivideWeights, type SkinQuadOptions } from "./skinQuads";
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const OPTS: SkinQuadOptions = { sides: 4, cap: "round", fitLimit: true };
@@ -103,6 +103,16 @@ describe("skinQuadCage", () => {
     expectSolid(mesh);
   });
 
+  it("a thin short limb on a fat junction becomes a part of its own instead of a broken junction", () => {
+    // Fat chest, neck, belly, and two tiny arms that cannot stay on the hull.
+    const pts = [v(0, 0, 0), v(0, 0.6, 0.2), v(0, -0.6, 0), v(0.3, 0.05, 0.25), v(0.32, -0.05, 0.42)];
+    const m = mirrorSkeletonX(pts, [-1, 0, 0, 0, 3], [0.35, 0.2, 0.3, 0.06, 0.045]);
+    const { mesh, warnings, weights } = skinQuadCage(m.points, m.parents, m.radii, OPTS);
+    expect(warnings).toEqual([]);
+    expectSolid(mesh);
+    expect(weights.every((w) => w.reduce((s, [, x]) => s + x, 0) > 0.999)).toBe(true);
+  });
+
   it("a lone joint is a ball; disconnected parts each close", () => {
     const { mesh } = skinQuadCage([v(0, 0, 0), v(3, 0, 0), v(3, 1, 0)], [-1, -1, 1], [0.3, 0.1, 0.1], OPTS);
     expectSolid(mesh);
@@ -135,5 +145,72 @@ describe("skinQuadCage", () => {
     const pts = [v(0, 0, 0), v(0, 1, 0), v(-0.8, 1.7, 0), v(0.8, 1.7, 0)];
     const { mesh } = skinQuadCage(pts, [-1, 0, 1, 1], [0.2, 0.22, 0.12, 0.12], OPTS);
     expectSolid(catmullClarkQuadMesh(mesh, 2));
+  });
+});
+
+describe("skin weights by construction", () => {
+  const sum = (w: [number, number][]) => w.reduce((s, [, x]) => s + x, 0);
+
+  it("every cage vertex is fully weighted, to bones of the skeleton", () => {
+    const pts = [v(0, 0, 0), v(0, 1, 0), v(-0.8, 1.7, 0), v(0.8, 1.7, 0), v(0, 2, 0)];
+    const parents = [-1, 0, 1, 1, 1];
+    const { mesh, weights } = skinQuadCage(pts, parents, [0.2, 0.22, 0.12, 0.12, 0.1], OPTS);
+    expect(weights).toHaveLength(mesh.positions.length);
+    for (const w of weights) {
+      expect(sum(w)).toBeCloseTo(1, 9);
+      for (const [b] of w) expect(b >= 0 && b < pts.length).toBe(true);
+    }
+  });
+
+  it("a tube follows its bone mid-way and shares the joint between two bones", () => {
+    // Root 0 -> 1 -> 2, a straight chain: bone 1 is 0->1, bone 2 is 1->2.
+    const { mesh, weights } = skinQuadCage([v(0, 0, 0), v(0, 1, 0), v(0, 2, 0)], [-1, 0, 1], [0.1, 0.1, 0.1], OPTS);
+    mesh.positions.forEach((p, i) => {
+      const w = new Map(weights[i]);
+      if (Math.abs(p[1] - 1) < 1e-9) expect([w.get(1), w.get(2)]).toEqual([0.5, 0.5]);
+      else if (p[1] < 1) expect(w.get(1)).toBe(1);
+      else expect(w.get(2)).toBe(1);
+    });
+  });
+
+  it("junction rings share a child bone with the bone the junction rides", () => {
+    const pts = [v(0, 0, 0), v(0, 1, 0), v(-0.8, 1.7, 0), v(0.8, 1.7, 0)];
+    const { mesh, weights } = skinQuadCage(pts, [-1, 0, 1, 1], [0.2, 0.22, 0.12, 0.12], OPTS);
+    const bones = new Set(weights.flatMap((w) => w.map(([b]) => b)));
+    expect([...bones].sort()).toEqual([1, 2, 3]);
+    // A vertex just off the junction toward the left arm: half arm (2), half spine (1).
+    const near = mesh.positions.findIndex((p, i) => p[0] < -0.25 && p[1] > 0.9 && p[1] < 1.1 && weights[i].length === 2);
+    expect(near).toBeGreaterThanOrEqual(0);
+    expect(new Map(weights[near])).toEqual(new Map([[2, 0.5], [1, 0.5]]));
+  });
+
+  it("subdivided weights: Catmull-Clark is linear, so positions subdivide the same way", () => {
+    const { mesh } = skinQuadCage([v(0, 0, 0), v(0, 1, 0), v(0.6, 1.5, 0), v(-0.6, 1.5, 0)], [-1, 0, 1, 1], [0.2, 0.2, 0.1, 0.1], OPTS);
+    // Positions shifted to be positive, carried as three "bones".
+    const asWeights = mesh.positions.map((p) => [[0, p[0] + 5], [1, p[1] + 5], [2, p[2] + 5]] as [number, number][]);
+    const smooth = catmullClarkQuadMesh(mesh, 2).positions;
+    const carried = subdivideWeights(mesh, asWeights, 2);
+    expect(carried).toHaveLength(smooth.length);
+    smooth.forEach((p, i) => {
+      const w = new Map(carried[i]);
+      expect(w.get(0)! - 5).toBeCloseTo(p[0], 9);
+      expect(w.get(1)! - 5).toBeCloseTo(p[1], 9);
+      expect(w.get(2)! - 5).toBeCloseTo(p[2], 9);
+    });
+  });
+
+  it("packs the heaviest bones per geometry vertex, renormalised", () => {
+    const packed = packSkinWeights([[[3, 0.6], [1, 0.3], [2, 0.1]], [[0, 1]]], [1, 0, 0], 2);
+    expect(Array.from(packed.indices)).toEqual([0, 0, 3, 1, 3, 1]);
+    expect(packed.weights[2]).toBeCloseTo(2 / 3, 6);
+    expect(packed.weights[3]).toBeCloseTo(1 / 3, 6);
+  });
+
+  it("a pose is mirrored the way its rest was", () => {
+    const rest = [v(0, 0, 0), v(-0.5, 1, 0)];
+    const m = mirrorSkeletonX(rest, [-1, 0], [0.1, 0.1]);
+    expect(m.layout).toEqual({ source: [0, 1, 1], flip: [false, true, false] });
+    const pose = mirrorPoseX([v(0, 0, 0), v(-0.2, 1.3, 0.1)], m.layout);
+    expect(pose.map((p) => p.toArray())).toEqual([[0, 0, 0], [0.2, 1.3, 0.1], [-0.2, 1.3, 0.1]]);
   });
 });

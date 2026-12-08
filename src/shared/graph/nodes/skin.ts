@@ -8,6 +8,7 @@ import { asVector3 } from "./transform";
 import {
   boneRotations,
   buildBones,
+  carriedSkinWeights,
   computeSkinWeights,
   PosedBones,
   poseBones,
@@ -47,6 +48,9 @@ import { disposeGeometryBvh, getBoundsTree, initBvhRaycast } from "../../three/b
  * its bones: Linear (their matrices) or Dual Quaternion (their rigid motions,
  * which keeps the volume at bent joints and shoulders; see dualQuat.ts) —
  * on the CPU only for now, so Dual Quaternion skins there whatever Skinning says.
+ *
+ * Automatic weights are the mesh's own when it carries some made for this
+ * rig (a Skin Graph's, by construction); By distance always weighs it afresh.
  *
  * Weights From the model file takes, instead of the automatic weights, the
  * ones a skinned file (an FBX from Mixamo, Tripo…) carries: each of its bones
@@ -553,8 +557,8 @@ export const SKIN_NODE: NodeDefinition = {
       id: "weightsFrom",
       label: "Weights",
       kind: "select",
-      options: ["automatic", "file"],
-      optionLabels: ["Automatic", "From the model file (its own rig)"],
+      options: ["automatic", "file", "distance"],
+      optionLabels: ["Automatic (the mesh's own if it has them)", "From the model file (its own rig)", "By distance"],
       group: "Weights",
     },
     { id: "showWeights", label: "Show Weights of Joint", kind: "boolean", group: "Weights" },
@@ -659,7 +663,7 @@ export const SKIN_NODE: NodeDefinition = {
       rig.parents.join(","),
       keyOf(bind),
       `${rigSpace}|${mode}|${influences}|${falloff}|${smooth}|${toBoolean(params.rebind)}`,
-      JSON.stringify([strength, radius, weightOptions.prune, weightOptions.smoothStrength, weightOptions.boneHops, mirrorWeights, params.reweigh ?? 0, fromFile]),
+      JSON.stringify([strength, radius, weightOptions.prune, weightOptions.smoothStrength, weightOptions.boneHops, mirrorWeights, params.reweigh ?? 0, fromFile, params.weightsFrom === "distance"]),
     ].join("#");
 
     if (state.key !== key || !state.meshes || !state.bones) {
@@ -678,7 +682,8 @@ export const SKIN_NODE: NodeDefinition = {
         const imported = fromFile ? fileWeights(source, frames[i], restInSpace, rig, influences, bones) : null;
         // One rig for every mesh: the first file skeleton sets where the bones turn.
         if (imported && !state!.pivots) state!.pivots = imported.pivots;
-        const auto = imported?.weights ?? computeSkinWeights(position.array, source.geometry.getIndex()?.array ?? null, frames[i], bones, weightOptions);
+        const carried = !fromFile && params.weightsFrom !== "distance" ? carriedSkinWeights(source.geometry, rig.parents, influences) : null;
+        const auto = imported?.weights ?? carried ?? computeSkinWeights(position.array, source.geometry.getIndex()?.array ?? null, frames[i], bones, weightOptions);
         // The paint goes on below; until then the automatic weights.
         const skin = cloneSkin(auto);
         // Material and shadow flags are taken from the source every frame, below.

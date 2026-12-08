@@ -148,7 +148,7 @@ export const NODE_DESCRIPTIONS: Record<string, string> = {
   "volume/offset": "Grows or shrinks a volume's surface by a distance.",
   "volume/points-to-sdf": "Turns points into a volume of spheres, to mesh them as one blobby shape.",
   "volume/sdf-to-mesh": "Turns a volume back into a mesh.",
-  "volume/skin-graph": "Model by skeleton, Dust3D style: joints with a radius each, the surface swept between them. A adds a joint, D deletes; it outputs an SDF.",
+  "volume/skin-graph": "Model by skeleton, Dust3D style: joints with a radius each, the surface swept between them, as a subdivided quad mesh or an SDF. E extrudes a joint that follows the mouse, D deletes. It is also a rig: wire Mesh and Rig into a Skin, then pose the joints (Pose mode) — the weights come built in. Template starts from a ready-made body (a cute T-rex).",
   "volume/sdf-shape": "An exact primitive (sphere, box, capsule, torus…) for sculpting with smooth booleans — wire it into SDF Combine.",
   "volume/sdf-mirror": "Mirrors an SDF across a plane through its centre, optionally smoothing the seam — exact, no remeshing artefacts.",
   "volume/sdf-repeat": "Repeats an SDF along x, y and z: a set number of copies at a set spacing, as one shape you can still blend.",

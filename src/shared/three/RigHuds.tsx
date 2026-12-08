@@ -25,7 +25,7 @@ const icon = (children: ReactNode) => (
 const TOOLS: { op: SkeletonOp; title: string; edits: boolean; glyph: ReactNode }[] = [
   {
     op: "add",
-    title: "Add a joint under the selected one (A)",
+    title: "Add a joint under the selected one (E: it follows the mouse until you click)",
     edits: true,
     glyph: (
       <>
@@ -127,9 +127,9 @@ export function SkeletonHud({
   onParams: OnParams;
 }) {
   const data = readSkeleton(node.params);
-  // Skin Graph edits joints the same way, but has no pose: its joints carry radii instead.
+  // Skin Graph edits and poses joints the same way; its joints also carry radii (Edit mode).
   const skinGraph = node.type === SKIN_GRAPH_NODE_TYPE;
-  const editing = skinGraph || String(node.params.mode ?? "Edit") !== "Pose";
+  const editing = String(node.params.mode ?? "Edit") !== "Pose";
   const active = selection.length ? selection[selection.length - 1] : -1;
   const inRange = active >= 0 && active < data.points.length;
   const radii = skinGraph ? readRadii(node.params.radii, data.points.length) : [];
@@ -157,8 +157,6 @@ export function SkeletonHud({
         ))}
       </HudToolColumn>
       <HudBar>
-        {!skinGraph && (
-        <>
         <button
           type="button"
           className={`viewport-hud-button ${editing ? "viewport-hud-button-active" : ""}`}
@@ -178,12 +176,10 @@ export function SkeletonHud({
           Pose
         </button>
         <HudSeparator />
-        </>
-        )}
         <span style={{ fontSize: 11, color: "#94a3b8" }}>
           {data.points.length} joint{data.points.length === 1 ? "" : "s"}
         </span>
-        {skinGraph && inRange && (
+        {skinGraph && editing && inRange && (
           <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: "#cbd5e1" }} title={selection.length > 1 ? `Radius of the ${selection.length} picked joints` : "Radius of the selected joint"}>
             Radius
             <input

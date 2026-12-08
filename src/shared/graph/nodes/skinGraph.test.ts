@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { compileSdfTree, sdfEvaluator, type SdfTree } from "../mesh/sdfTree";
 import { readSkeleton } from "../ik/skeletonEdit";
-import { readRadii, skinGraphMesh, skinGraphTree, SKIN_GRAPH_NODE } from "./skinGraph";
+import { readRadii, skinGraphMesh, skinGraphTree, SKIN_GRAPH_NODE, SKIN_TEMPLATES } from "./skinGraph";
 import { skeletonOp } from "../../three/skeletonEditor";
+import { carriedSkinWeights } from "../ik/skinning";
+import { SKIN_NODE } from "./skin";
 
 const v = (x: number, y: number, z = 0) => new THREE.Vector3(x, y, z);
 const opts = { blend: 0, symmetry: false, color: null };
@@ -100,5 +102,61 @@ describe("skin graph mesh output", () => {
     const xs = m.mesh.positions.map((p) => p[0]);
     expect(Math.min(...xs)).toBeCloseTo(-Math.max(...xs), 6);
     expect(m.cageFaces).toBeGreaterThan(skinGraphMesh(data, radii, { sides: 4, subdiv: 0, cap: "round", symmetry: false }).cageFaces);
+  });
+});
+
+describe("skin graph rig", () => {
+  const ctx = (nodeId: string) => ({ time: 0, step: 0, nodeId });
+  const arm = { pointsList: [v(0, 0), v(0, 1), v(0, 2)], parents: [-1, 0, 1], names: ["Root", "Mid", "Tip"], radii: [0.15, 0.12, 0.1] };
+  const graph = (extra: Record<string, unknown>, id: string) => SKIN_GRAPH_NODE.evaluate({}, { ...SKIN_GRAPH_NODE.defaultParams, ...arm, ...extra }, ctx(id));
+
+  it("publishes its joints as a rig and its weights on the mesh", () => {
+    const out = graph({}, "sg-rig");
+    const rig = (out.rig as THREE.Object3D).userData.rig;
+    expect(rig.parents).toEqual([-1, 0, 1]);
+    expect(rig.pose.map((p: THREE.Vector3) => p.y)).toEqual([0, 1, 2]);
+    const geometry = (out.geometry as THREE.Mesh).geometry;
+    const carried = carriedSkinWeights(geometry, [-1, 0, 1], 4);
+    expect(carried).not.toBeNull();
+    // Another rig's weights are not taken.
+    expect(carriedSkinWeights(geometry, [-1, 0, 0], 4)).toBeNull();
+    // Rigid ends: the tip cap follows the last bone alone.
+    const pos = geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      if (pos.getY(i) > 1.6) expect([carried!.indices[i * 4], carried!.weights[i * 4]]).toEqual([2, 1]);
+    }
+  });
+
+  it("symmetry: the rig has the mirrored joints the body was built on", () => {
+    const out = graph({ pointsList: [v(0, 0), v(0.5, 0.5), v(1, 0.5)], symmetry: true }, "sg-sym");
+    const rig = (out.rig as THREE.Object3D).userData.rig;
+    expect(rig.parents).toEqual([-1, 0, 1, 0, 3]);
+    expect(rig.names.slice(3)).toEqual(["Mid (mirror)", "Tip (mirror)"]);
+    expect(carriedSkinWeights((out.geometry as THREE.Mesh).geometry, rig.parents, 4)).not.toBeNull();
+  });
+
+  it("Pose mode keeps the body at rest and a Skin bends it with the built-in weights", () => {
+    const rest = arm.pointsList.map((p) => p.clone());
+    const posed = graph({ mode: "Pose", restPoints: rest, pointsList: [v(0, 0), v(0, 1), v(-1, 1)] }, "sg-pose");
+    const body = posed.geometry as THREE.Mesh;
+    const ys = Array.from(body.geometry.attributes.position.array as Float32Array).filter((_, i) => i % 3 === 1);
+    expect(Math.max(...ys)).toBeGreaterThan(2); // still the straight rest arm
+    const skinned = SKIN_NODE.evaluate({ geometry: body, rig: posed.rig }, { ...SKIN_NODE.defaultParams, mode: "CPU" }, ctx("sg-skin")).geometry as THREE.Mesh;
+    const xs = Array.from(skinned.geometry.attributes.position.array as Float32Array).filter((_, i) => i % 3 === 0);
+    expect(Math.min(...xs)).toBeLessThan(-0.9);
+  });
+});
+
+describe("skin graph templates", () => {
+  const field = SKIN_GRAPH_NODE.dynamicParamFields!({ id: "t", type: SKIN_GRAPH_NODE.type, position: { x: 0, y: 0 }, params: SKIN_GRAPH_NODE.defaultParams } as never).find((f) => f.id === "template") as { presets: Record<string, Record<string, unknown>> };
+
+  it.each(Object.keys(SKIN_TEMPLATES))("%s builds a clean body and rig", (id) => {
+    const params = { ...SKIN_GRAPH_NODE.defaultParams, ...field.presets[id] };
+    const data = readSkeleton(params);
+    const built = skinGraphMesh(data, readRadii(params.radii, data.points.length), { sides: 4, subdiv: 2, cap: "round", symmetry: Boolean(params.symmetry) });
+    expect(built.warnings).toEqual([]);
+    expect(built.weights).toHaveLength(built.mesh.positions.length);
+    const out = SKIN_GRAPH_NODE.evaluate({}, params, { time: 0, step: 0, nodeId: `tpl-${id}` });
+    expect((out.rig as THREE.Object3D).userData.rig.parents.length).toBe(built.parents.length);
   });
 });
