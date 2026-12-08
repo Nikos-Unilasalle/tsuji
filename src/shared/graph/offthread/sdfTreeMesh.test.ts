@@ -160,5 +160,9 @@ describe("SDF tree kernel", () => {
     expectIdentical(wasm.sdfTree(domains), polygonizeSdfTree(sdfTreeJobFor(domainTree, 72, UV_DENSITY)));
     const plain = sdfTreeJobFor(shape("torus", [1, 0.3, 0], rotZ(0.3)), 64, UV_DENSITY);
     expectIdentical(wasm.sdfTree(plain), polygonizeSdfTree(plain));
+    // Round cones: a tapering one, and one whose big ball swallows the small one.
+    const cones: SdfTree = { kind: "op", op: "union", blend: 0.05, children: [shape("roundCone", [0.4, 0.5, 0.15], rotZ(0.7)), shape("roundCone", [0.5, 0.1, 0.2], translate(1.2, 0, 0))] };
+    const coneJob = sdfTreeJobFor(cones, 64, UV_DENSITY);
+    expectIdentical(wasm.sdfTree(coneJob), polygonizeSdfTree(sdfTreeJobFor(cones, 64, UV_DENSITY)));
   });
 });

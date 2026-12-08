@@ -89,6 +89,25 @@ fn sd_shape(id: f64, x: f64, y: f64, z: f64, a: f64, b: f64, c: f64, round: f64)
             let k1 = len3(x / (rx * rx), y / (ry * ry), z / (rz * rz));
             if k1 > 1e-12 { (k0 * (k0 - 1.0)) / k1 } else { -jmin(jmin(rx, ry), rz) }
         }
+        7 => {
+            let qx = len2(x, z);
+            let qy = y + b;
+            let h = 2.0 * b;
+            let d = a - c;
+            if h <= d.abs() {
+                return jmin(len2(qx, qy) - a, len2(qx, qy - h) - c);
+            }
+            let sb = d / h;
+            let sa = (1.0 - sb * sb).sqrt();
+            let k = -sb * qx + sa * qy;
+            if k < 0.0 {
+                return len2(qx, qy) - a;
+            }
+            if k > sa * h {
+                return len2(qx, qy - h) - c;
+            }
+            qx * sa + qy * sb - a
+        }
         _ => f64::INFINITY,
     }
 }

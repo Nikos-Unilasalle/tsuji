@@ -28,6 +28,7 @@ const SHAPE_LABELS: Record<SdfShapeKind, string> = {
   torus: "Torus",
   cone: "Cone",
   ellipsoid: "Ellipsoid",
+  roundCone: "Round Cone",
 };
 
 const OP_LABELS: Record<SdfTreeOp, string> = { union: "Add", subtract: "Carve", intersect: "Intersect" };
@@ -188,11 +189,11 @@ export function SdfLayersEditor({ params, onChange }: SdfLayersEditorProps) {
             </select>
           </div>
           <NumberRow label="Blend" value={layer.blend} step={0.01} min={0} onChange={(v) => edit({ blend: v })} />
-          {["sphere", "cylinder", "capsule", "torus", "cone"].includes(layer.shape) && <NumberRow label="Radius" value={layer.radius} step={0.01} min={0} onChange={(v) => edit({ radius: v })} />}
-          {["torus", "cone"].includes(layer.shape) && (
+          {["sphere", "cylinder", "capsule", "torus", "cone", "roundCone"].includes(layer.shape) && <NumberRow label="Radius" value={layer.radius} step={0.01} min={0} onChange={(v) => edit({ radius: v })} />}
+          {["torus", "cone", "roundCone"].includes(layer.shape) && (
             <NumberRow label={layer.shape === "torus" ? "Tube Radius" : "Top Radius"} value={layer.radius2} step={0.01} min={0} onChange={(v) => edit({ radius2: v })} />
           )}
-          {["cylinder", "capsule", "cone"].includes(layer.shape) && <NumberRow label="Height" value={layer.height} step={0.01} min={0} onChange={(v) => edit({ height: v })} />}
+          {["cylinder", "capsule", "cone", "roundCone"].includes(layer.shape) && <NumberRow label="Height" value={layer.height} step={0.01} min={0} onChange={(v) => edit({ height: v })} />}
           {["box", "ellipsoid"].includes(layer.shape) && <VectorRow label="Size" value={layer.size} step={0.01} onChange={(v) => edit({ size: v })} />}
           {["box", "cylinder", "cone"].includes(layer.shape) && <NumberRow label="Rounding" value={layer.round} step={0.005} min={0} onChange={(v) => edit({ round: v })} />}
           <div className="sdf-layers-field">

@@ -371,6 +371,7 @@ export const SHAPE_LABELS: Record<SdfShapeKind, string> = {
   torus: "Torus",
   cone: "Cone",
   ellipsoid: "Ellipsoid",
+  roundCone: "Round Cone",
 };
 
 /** The shape's tree node from the node's resolved parameters (full sizes in, half-extents out). */
@@ -392,6 +393,9 @@ export function shapeTree(shape: SdfShapeKind, p: { radius: number; radius2: num
       case "torus":
         return [r, Math.max(0, p.radius2), 0];
       case "cone":
+        return [r, half, Math.max(0, p.radius2)];
+      case "roundCone":
+        // Height runs centre to centre of the two end spheres.
         return [r, half, Math.max(0, p.radius2)];
     }
   })();
@@ -433,9 +437,9 @@ export const SDF_SHAPE_NODE: NodeDefinition = {
   paramFields: [],
   dynamicParamFields: (instance: NodeInstance) => [
     { id: "shape", label: "Shape", kind: "select", options: [...SDF_SHAPES], optionLabels: SDF_SHAPES.map((s) => SHAPE_LABELS[s]) },
-    { id: "radius", label: "Radius", kind: "number", step: 0.01, showIf: { shape: ["sphere", "cylinder", "capsule", "torus", "cone"] } },
-    { id: "radius2", label: "Tube / Top Radius", kind: "number", step: 0.01, showIf: { shape: ["torus", "cone"] } },
-    { id: "height", label: "Height", kind: "number", step: 0.01, showIf: { shape: ["cylinder", "capsule", "cone"] } },
+    { id: "radius", label: "Radius", kind: "number", step: 0.01, showIf: { shape: ["sphere", "cylinder", "capsule", "torus", "cone", "roundCone"] } },
+    { id: "radius2", label: "Tube / Top Radius", kind: "number", step: 0.01, showIf: { shape: ["torus", "cone", "roundCone"] } },
+    { id: "height", label: "Height", kind: "number", step: 0.01, showIf: { shape: ["cylinder", "capsule", "cone", "roundCone"] } },
     { id: "size", label: "Size", kind: "vector", step: 0.01, showIf: { shape: ["box", "ellipsoid"] } },
     { id: "round", label: "Rounding", kind: "number", step: 0.005, showIf: { shape: ["box", "cylinder", "cone"] } },
     { id: "color", label: "Color", kind: "color", group: "Surface" },

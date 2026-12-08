@@ -7,6 +7,13 @@ import {
   skeletonParams,
   subdivideBone,
 } from "../graph/ik/skeletonEdit";
+import { SKELETON_NODE_TYPE } from "../graph/nodes/skeleton";
+import { SKIN_GRAPH_NODE_TYPE } from "../graph/nodes/skinGraph";
+
+/** Nodes whose joints the viewport edits with the Skeleton palette (A adds, D deletes, the HUD). */
+export function isJointEditorNodeType(type: string | undefined): boolean {
+  return type === SKELETON_NODE_TYPE || type === SKIN_GRAPH_NODE_TYPE;
+}
 
 /**
  * What the Skeleton node's viewport palette and keys do, as plain functions:
@@ -29,6 +36,35 @@ export type SkeletonOp =
 export interface SkeletonOpResult {
   params?: Record<string, unknown>;
   selection: number[];
+}
+
+/**
+ * Per-joint number lists a node may keep alongside its joints (Skin Graph's
+ * radii). They are not part of the skeleton itself, so every edit that adds,
+ * removes or reorders joints carries them along here: `sources[i]` lists the
+ * old joints new joint i takes its value from (their mean), empty for none.
+ */
+export const JOINT_LISTS = ["radii"] as const;
+
+function carryJointLists(params: Record<string, unknown>, oldCount: number, sources: number[][]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const key of JOINT_LISTS) {
+    const raw = params[key];
+    if (!Array.isArray(raw)) continue;
+    const old = Array.from({ length: oldCount }, (_, i) => Number(raw[i]));
+    const known = old.filter((v) => Number.isFinite(v));
+    const fallback = known.length ? known[known.length - 1] : 0;
+    out[key] = sources.map((from) => {
+      const vals = from.map((i) => old[i]).filter((v) => Number.isFinite(v));
+      return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : fallback;
+    });
+  }
+  return out;
+}
+
+/** Identity sources for the first `n` joints, then `extra` appended. */
+function keepAll(n: number, extra: number[][]): number[][] {
+  return [...Array.from({ length: n }, (_, i) => [i]), ...extra];
 }
 
 export function skeletonOp(op: SkeletonOp, params: Record<string, unknown>, picked: number[]): SkeletonOpResult | null {
@@ -65,22 +101,27 @@ export function skeletonOp(op: SkeletonOp, params: Record<string, unknown>, pick
   if (op === "add") {
     const parent = active >= 0 ? active : n - 1;
     const added = addJoint(data, parent);
-    return { params: skeletonParams(added.data), selection: [added.index] };
+    return { params: { ...skeletonParams(added.data), ...carryJointLists(params, n, keepAll(n, [[parent]])) }, selection: [added.index] };
   }
   if (op === "subdivide") {
     const split = subdivideBone(data, active);
-    return split ? { params: skeletonParams(split.data), selection: [split.index] } : null;
+    if (!split) return null;
+    return { params: { ...skeletonParams(split.data), ...carryJointLists(params, n, keepAll(n, [[active, data.parents[active]]])) }, selection: [split.index] };
   }
   if (op === "delete") {
     const removed = removeJoints(data, selection);
     if (!removed) return null;
+    const sources: number[][] = Array.from({ length: removed.data.points.length }, () => []);
+    removed.remap.forEach((to, from) => to >= 0 && sources[to].push(from));
     // Keep something picked: the joint that took the first deleted one's place, or the last.
     const next = Math.min(removed.data.points.length - 1, Math.max(0, Math.min(...selection)));
-    return { params: skeletonParams(removed.data), selection: [next] };
+    return { params: { ...skeletonParams(removed.data), ...carryJointLists(params, n, sources) }, selection: [next] };
   }
   if (op === "mirror") {
     const mirrored = mirrorJoints(data, selection, 0, 0);
-    return mirrored ? { params: skeletonParams(mirrored.data), selection: mirrored.added } : null;
+    if (!mirrored) return null;
+    const copied = [...new Set(selection)].sort((a, b) => a - b).map((j) => [j]);
+    return { params: { ...skeletonParams(mirrored.data), ...carryJointLists(params, n, keepAll(n, copied)) }, selection: mirrored.added };
   }
   return null;
 }

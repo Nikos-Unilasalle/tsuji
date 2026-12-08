@@ -26,7 +26,6 @@ import { DECAL_NODE } from "../graph/nodes/decal";
 import { POSE_PROXY_NODES } from "./poseProxyNodes";
 import { createCurvePointHandles } from "./curveHandles";
 import { createPointCloudHandles } from "./pointCloudHandles";
-import { SKELETON_NODE_TYPE } from "../graph/nodes/skeleton";
 import { mirrorSkinWeightMaps, SKIN_COMPUTE_ACTION, SKIN_NODE, skinPaintMeshes, skinPaintTargets, skinWeightMap, skinWeightMapsParams } from "../graph/nodes/skin";
 import { SkeletonHud, SkinHud } from "./RigHuds";
 import { BipedHud } from "./BipedHud";
@@ -49,7 +48,7 @@ import { RIG_HUMAN_NODE } from "../graph/nodes/rig";
 import { RIG_BIPED_MOTION_NODE, type BipedGaitInfo } from "../graph/nodes/bipedMotion";
 import { PointsInfluenceHud } from "./PointsInfluenceHud";
 import { isRigNodeType, setInFront } from "./inFront";
-import { skeletonOp, SkeletonOp } from "./skeletonEditor";
+import { isJointEditorNodeType, skeletonOp, SkeletonOp } from "./skeletonEditor";
 import { createSceneMembership, isSelfOrDescendantOf } from "./sceneMembership";
 import {
   LATTICE_DEFORM_NODE,
@@ -2481,7 +2480,7 @@ export function Viewport({
     /** A Skeleton palette operation (or its A / D key) on the joints picked now. One result, one undo step. */
     function runSkeletonOp(op: SkeletonOp): boolean {
       const node = graphRef.current.nodes.find((n) => n.id === curvePointsNodeId);
-      if (!node || node.type !== SKELETON_NODE_TYPE || !onTransformChangeRef.current) return false;
+      if (!node || !isJointEditorNodeType(node.type) || !onTransformChangeRef.current) return false;
       const result = skeletonOp(op, node.params, Array.from(selectedPointIndices));
       if (!result) return false;
       if (result.params) {
@@ -2520,7 +2519,7 @@ export function Viewport({
       const node = graphRef.current.nodes.find((n) => n.id === curvePointsNodeId);
       if (!node || !onTransformChangeRef.current) return false;
       // A skeleton keeps parents with its joints: A adds a child, D deletes.
-      if (node.type === SKELETON_NODE_TYPE) return runSkeletonOp(operation === "insert" ? "add" : "delete");
+      if (isJointEditorNodeType(node.type)) return runSkeletonOp(operation === "insert" ? "add" : "delete");
       // Fixed topology: every pointsList entry has to keep lining up with the
       // source mesh's own vertex index for writePointsToMesh's write-back to
       // mean anything — unlike a curve, there is no legal insert/remove here.
@@ -6435,7 +6434,7 @@ export function Viewport({
         );
       }
 
-      const isSkeletonNode = curveNode?.type === SKELETON_NODE_TYPE;
+      const isSkeletonNode = isJointEditorNodeType(curveNode?.type);
       if (curveTarget && curveNode && curveNode.type !== EDIT_MESH_POINTS_NODE.type && curvePoints.length >= (isSkeletonNode ? 1 : 2) && !overMeshPointsCap) {
         if (curvePointsNodeId !== curveNode.id) {
           curvePointsNodeId = curveNode.id;
@@ -9396,7 +9395,7 @@ export function Viewport({
           const rigNode = graph.nodes.find(
             (n) =>
               n.id === selectedNodeId &&
-              (n.type === SKELETON_NODE_TYPE ||
+              (isJointEditorNodeType(n.type) ||
                 n.type === SKIN_NODE.type ||
                 n.type === RIG_BIPED_MOTION_NODE.type ||
                 n.type === RIG_BIPED_POSE_NODE.type ||
@@ -9451,7 +9450,7 @@ export function Viewport({
               />
             );
           }
-          if (rigNode.type === SKELETON_NODE_TYPE) {
+          if (isJointEditorNodeType(rigNode.type)) {
             return (
               <SkeletonHud
                 node={rigNode}
