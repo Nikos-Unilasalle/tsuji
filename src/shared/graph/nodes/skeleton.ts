@@ -59,14 +59,14 @@ export const RIG_SKELETON_NODE: NodeDefinition = {
     names: ["Joint 1"],
     mode: "Edit",
     restPoints: [],
-    boneThickness: 0.02,
-    boneColor: new THREE.Color(0x9a5b2e),
-    jointSize: 0.035,
+    boneThickness: 0.005,
+    boneColor: new THREE.Color(0xec4899),
+    jointSize: 0.014,
   },
   paramFields: [
     ...NATIVE_TRANSFORM_PARAM_FIELDS,
     { id: "mode", label: "Mode", kind: "select", options: ["Edit", "Pose"], group: "Rig" },
-    { id: "jointSize", label: "Joint Size", kind: "number", step: 0.005, group: "Display" },
+    { id: "jointSize", label: "Joint Size", kind: "number", step: 0.001, group: "Display" },
     ...DISPLAY_FIELDS,
     { id: "pointsKeyframeButton", label: "Keyframe joints at frame", kind: "button", action: TOGGLE_POINTS_KEYFRAME_ACTION, group: "Animation" },
   ],
@@ -90,13 +90,13 @@ export const RIG_SKELETON_NODE: NodeDefinition = {
     const view = viewFor(ctx.nodeId);
     const group = view.group;
     placeGroup(group, inputs, params, ctx.nodeId, ctx.liveEditNodeId);
-    const thickness = Math.max(0, numberInput(undefined, params.boneThickness, 0.02));
+    const thickness = Math.max(0, numberInput(undefined, params.boneThickness, 0.005));
     view.update({
       positions: pose,
       bones: data.parents.flatMap((p, i) => (p >= 0 ? [[p, i] as [number, number]] : [])),
       thickness,
-      color: params.boneColor instanceof THREE.Color ? params.boneColor : new THREE.Color(String(params.boneColor ?? "#9a5b2e")),
-      jointRadius: Math.max(0, numberInput(undefined, params.jointSize, 0.035)),
+      color: params.boneColor instanceof THREE.Color ? params.boneColor : new THREE.Color(String(params.boneColor ?? "#ec4899")),
+      jointRadius: Math.max(0, numberInput(undefined, params.jointSize, 0.014)),
     });
 
     publishRig(group, data.parents, rest, pose, group.matrix, data.names);

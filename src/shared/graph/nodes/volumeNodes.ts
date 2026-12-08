@@ -3,9 +3,10 @@ import type { NodeDefinition, NodeInstance, ParamFieldDef, EvalContext } from ".
 import type { SocketDef } from "../sockets";
 import { createNodeCache, disposeObject3D } from "../nodeCaches";
 import { worldMatrixOf } from "../objectPosition";
-import { findFirstMesh } from "../meshRequired";
+import { collectMeshes, findFirstMesh } from "../meshRequired";
 import { quadMeshSignature, type PolyMesh } from "../quadMesh";
-import { polyMeshToGeometry, readPolyMesh, transferByNearest } from "../mesh/polyIO";
+import { polyMeshFromGeometry, polyMeshToGeometry, readPolyMesh, transferByNearest } from "../mesh/polyIO";
+import { joinMeshes } from "../mesh/join";
 import { evaluateGroup, maskIndices } from "../mesh/groupExpr";
 import { readAttribute } from "../mesh/polyAttributes";
 import {
@@ -86,11 +87,38 @@ interface VolumeInput {
   world: THREE.Matrix4;
 }
 
+/**
+ * Every mesh under `root` (a Merge, an Array, an imported model) as one
+ * PolyMesh in `first`'s frame, so a node reading "the mesh" sees all of it
+ * rather than only its first part. Null when there is only the one mesh.
+ */
+function joinedPartsIn(root: THREE.Object3D, first: THREE.Mesh): PolyMesh | null {
+  const meshes = collectMeshes(root);
+  if (meshes.length < 2) return null;
+  const toFirst = worldMatrixOf(first).invert();
+  const parts: PolyMesh[] = [];
+  const m = new THREE.Matrix4();
+  const v = new THREE.Vector3();
+  for (const mesh of meshes) {
+    const poly = polyMeshFromGeometry(mesh.geometry);
+    if (!poly) continue;
+    if (mesh === first) {
+      parts.push(poly);
+      continue;
+    }
+    m.multiplyMatrices(toFirst, worldMatrixOf(mesh));
+    parts.push({ ...poly, positions: poly.positions.map((p) => v.set(p[0], p[1], p[2]).applyMatrix4(m).toArray() as [number, number, number]) });
+  }
+  return parts.length > 1 ? joinMeshes(parts) : null;
+}
+
 function readVolumeInput(value: unknown, resolution: number, needGrid: boolean): VolumeInput | null {
   if (!(value instanceof THREE.Object3D)) return null;
   const read = readPolyMesh(value);
   if (!read) return null;
   const carried = readSdfGrid(value);
+  // A grid or tree belongs to the object that carries it; otherwise read every part of a multi-mesh input.
+  if (!carried && !readSdfTree(value)) read.mesh = joinedPartsIn(value, read.srcMesh) ?? read.mesh;
   let grid = carried;
   let converted = false;
   let fromTree = false;

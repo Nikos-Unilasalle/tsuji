@@ -179,6 +179,7 @@ const SHAPE_FN: Record<(typeof SDF_SHAPES)[number], string> = {
   torus: "sdfTorus",
   cone: "sdfCone",
   ellipsoid: "sdfEllipsoid",
+  roundCone: "sdfRoundCone",
 };
 
 /** The primitives — mesh/sdfTree.ts's sdShape, one function each. `s` is the size, `rd` the rounding. */
@@ -217,6 +218,18 @@ float sdfEllipsoid( vec3 p, vec3 s, float rd ) {
 	float k0 = length( p / r );
 	float k1 = length( p / ( r * r ) );
 	return k1 > 1e-12 ? k0 * ( k0 - 1.0 ) / k1 : - min( r.x, min( r.y, r.z ) );
+}
+float sdfRoundCone( vec3 p, vec3 s, float rd ) {
+	vec2 q = vec2( length( p.xz ), p.y + s.y );
+	float h = 2.0 * s.y;
+	float d = s.x - s.z;
+	if ( h <= abs( d ) ) return min( length( q ) - s.x, length( q - vec2( 0.0, h ) ) - s.z );
+	float sb = d / h;
+	float sa = sqrt( 1.0 - sb * sb );
+	float k = dot( q, vec2( - sb, sa ) );
+	if ( k < 0.0 ) return length( q ) - s.x;
+	if ( k > sa * h ) return length( q - vec2( 0.0, h ) ) - s.z;
+	return dot( q, vec2( sa, sb ) ) - s.x;
 }
 `;
 

@@ -75,6 +75,7 @@ const SHAPE_NAMES: Record<SdfShapeKind, string> = {
   torus: "Torus",
   cone: "Cone",
   ellipsoid: "Ellipsoid",
+  roundCone: "Round Cone",
 };
 
 /** A fresh id for a layer (React keys, nothing else depends on it). */

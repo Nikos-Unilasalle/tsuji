@@ -176,6 +176,7 @@ describe("raymarched display", () => {
   it("new nodes start raymarched, saved ones keep the mesh", () => {
     expect(SDF_SHAPE_NODE.newNodeParams?.display).toBe("raymarch");
     expect(SDF_CSG_NODE.newNodeParams?.display).toBe("raymarch");
+    expect(SDF_CSG_NODE.newNodeParams?.resolution).toBe(192);
     expect((SDF_SHAPE_NODE.defaultParams as Record<string, unknown>).display).toBe("mesh");
   });
 });

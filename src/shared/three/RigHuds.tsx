@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { HudBar, HudSeparator, HudToolColumn } from "./HudToolbars";
 import { readSkeleton } from "../graph/ik/skeletonEdit";
+import { readRadii, SKIN_GRAPH_NODE_TYPE } from "../graph/nodes/skinGraph";
 import { clearJointMap, readJointInfluence, skinReweighParams, withJointInfluence } from "../graph/nodes/skin";
 import { PointsInfluenceHud } from "./PointsInfluenceHud";
 import type { SkeletonOp } from "./skeletonEditor";
@@ -24,7 +25,7 @@ const icon = (children: ReactNode) => (
 const TOOLS: { op: SkeletonOp; title: string; edits: boolean; glyph: ReactNode }[] = [
   {
     op: "add",
-    title: "Add a joint under the selected one (A)",
+    title: "Add a joint under the selected one (E: it follows the mouse until you click)",
     edits: true,
     glyph: (
       <>
@@ -126,9 +127,18 @@ export function SkeletonHud({
   onParams: OnParams;
 }) {
   const data = readSkeleton(node.params);
+  // Skin Graph edits and poses joints the same way; its joints also carry radii (Edit mode).
+  const skinGraph = node.type === SKIN_GRAPH_NODE_TYPE;
   const editing = String(node.params.mode ?? "Edit") !== "Pose";
   const active = selection.length ? selection[selection.length - 1] : -1;
   const inRange = active >= 0 && active < data.points.length;
+  const radii = skinGraph ? readRadii(node.params.radii, data.points.length) : [];
+  /** Sets the radius of every picked joint (the HUD shows the active one's). */
+  const setRadius = (r: number) => {
+    if (!Number.isFinite(r)) return;
+    const picked = new Set(selection.filter((i) => i >= 0 && i < radii.length));
+    onParams({ radii: radii.map((old, i) => (picked.has(i) ? Math.max(0.001, r) : old)) }, node.id);
+  };
 
   return (
     <>
@@ -169,6 +179,28 @@ export function SkeletonHud({
         <span style={{ fontSize: 11, color: "#94a3b8" }}>
           {data.points.length} joint{data.points.length === 1 ? "" : "s"}
         </span>
+        {skinGraph && editing && inRange && (
+          <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: "#cbd5e1" }} title={selection.length > 1 ? `Radius of the ${selection.length} picked joints` : "Radius of the selected joint"}>
+            Radius
+            <input
+              type="range"
+              min={0.005}
+              max={Math.max(1, Math.ceil(radii[active]))}
+              step={0.005}
+              value={radii[active]}
+              onChange={(e) => setRadius(Number(e.target.value))}
+              style={{ width: 110 }}
+            />
+            <input
+              type="number"
+              min={0.001}
+              step={0.01}
+              value={Number(radii[active].toFixed(3))}
+              onChange={(e) => setRadius(Number(e.target.value))}
+              style={{ width: 58, background: "rgba(0,0,0,0.3)", color: "#fff", border: "1px solid rgba(255,255,255,0.2)", borderRadius: 4, padding: "2px 4px", fontSize: 12 }}
+            />
+          </label>
+        )}
         {inRange ? (
           <input
             type="text"

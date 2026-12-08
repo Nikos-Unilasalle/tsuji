@@ -229,6 +229,7 @@ describe("GIZMO_SELECTABLE_TYPES", () => {
       "object/metaballs",
       "volume/sdf-shape",
       "volume/sdf-stack",
+      "volume/skin-graph",
       "modifier/contour-scan",
       "simulation/fire-fluid-volume",
       "object/laser-beam",

@@ -137,15 +137,15 @@ export function statusFields(nodeId: string): ParamFieldDef[] {
   }));
 }
 
-const DISPLAYS = ["raymarch", "mesh"] as const;
+const DISPLAYS = ["raymarch", "raymarchAlways", "mesh"] as const;
 
 export const PREVIEW_FIELDS: ParamFieldDef[] = [
-  { id: "display", label: "Display", kind: "select", options: [...DISPLAYS], optionLabels: ["Raymarched while editing, mesh once settled", "Mesh"], group: "Preview" },
+  { id: "display", label: "Display", kind: "select", options: [...DISPLAYS], optionLabels: ["Raymarched while editing, mesh once settled", "Raymarched (always)", "Mesh"], group: "Preview" },
   { id: "resolution", label: "Mesh Resolution", kind: "number", step: 1, group: "Preview" },
 ];
 export const PREVIEW_DEFAULTS = { display: "mesh", resolution: 64 };
-/** What a node made in the editor starts with (saved scenes keep their mesh). */
-export const NEW_NODE_PARAMS = { display: "raymarch" };
+/** What a node made in the editor starts with (saved scenes keep their mesh and its resolution). */
+export const NEW_NODE_PARAMS = { display: "raymarch", resolution: 192 };
 
 /** Cells along the longest side; the brick-pruned mesher makes high values affordable (offthread/sdfTreeMesh.ts). */
 export function previewResolution(raw: unknown): number {
@@ -171,9 +171,15 @@ function meshLines(tree: SdfTree, resolution: number, mesh: MeshBuffers): Line[]
   ];
 }
 
-/** Raymarch only when asked and when nothing downstream needs triangles. */
-export function wantsRaymarch(params: Record<string, unknown>, ctx: { connectedOutputs?: ReadonlySet<string> }): boolean {
-  return params.display === "raymarch" && !ctx.connectedOutputs?.has("geometry");
+/**
+ * How the tree is raymarched: "settle" while edited (the mesh replaces it once
+ * the tree holds still), "always" (never meshed for display), false not at
+ * all. Only when asked and when nothing downstream needs triangles.
+ */
+export type RaymarchMode = false | "settle" | "always";
+export function wantsRaymarch(params: Record<string, unknown>, ctx: { connectedOutputs?: ReadonlySet<string> }): RaymarchMode {
+  if (ctx.connectedOutputs?.has("geometry")) return false;
+  return params.display === "raymarch" ? "settle" : params.display === "raymarchAlways" ? "always" : false;
 }
 
 /**
@@ -210,7 +216,7 @@ export function disposeDisplay(d: Display): void {
 export const SETTLE_MS = 400;
 
 interface ShowOptions {
-  raymarch: boolean;
+  raymarch: RaymarchMode;
   resolution: number;
   nodeId: string;
   /** Export capture: mesh synchronously so the frame is exact. */
@@ -263,7 +269,7 @@ export function showTree(d: Display, tree: SdfTree, opts: ShowOptions): Shown {
         d.proxy ??= new THREE.BufferGeometry();
         const box = uploadSdfTree(d.rm, tree);
         writeProxyBox(d.proxy, box);
-        d.rmLines = [{ text: `${shapes} shape${shapes === 1 ? "" : "s"} · raymarched on the GPU while edited`, warn: false }];
+        d.rmLines = [{ text: `${shapes} shape${shapes === 1 ? "" : "s"} · raymarched on the GPU`, warn: false }];
         if (!box) d.rmLines.push({ text: "The shape is empty", warn: true });
       } else {
         d.rmLines = [{ text: `Too many shapes to raymarch (${shapes}): showing the mesh`, warn: true }];
@@ -278,13 +284,16 @@ export function showTree(d: Display, tree: SdfTree, opts: ShowOptions): Shown {
         invalidateNode(nodeId);
       }, SETTLE_MS);
     }
-    settled = !d.rmOk || performance.now() - (d.changedAt ?? 0) >= SETTLE_MS;
+    // "always" never hands over to the mesh (unless the tree is too big to raymarch).
+    settled = !d.rmOk || (raymarch === "settle" && performance.now() - (d.changedAt ?? 0) >= SETTLE_MS);
     if (!settled) return { geometry: d.proxy!, raymarched: true, standIn: true, lines: d.rmLines! };
   }
   const signature = `${treeKey}|r${resolution}`;
   // While raymarching, the worker computes the first mesh too: the raymarch stays on screen meanwhile.
   const job = requestJob(opts.nodeId, "sdfTree", signature, () => sdfTreeJobFor(tree, resolution, UV_DENSITY), { sync: opts.capturing, defer: raymarch && d.rmOk === true });
-  if (raymarch && d.rmOk && !job.fresh) return { geometry: d.proxy!, raymarched: true, standIn: true, lines: [...d.rmLines!, { text: "Meshing…", warn: false }] };
+  // A new resolution for the same tree (the slider being dragged) keeps the mesh it had until the new one lands, so the drag shows meshes, not the raymarch.
+  const sameTreeMesh = d.meshKey !== undefined && d.meshKey.startsWith(`${treeKey}|`);
+  if (raymarch && d.rmOk && !job.fresh && !sameTreeMesh) return { geometry: d.proxy!, raymarched: true, standIn: true, lines: [...d.rmLines!, { text: "Meshing…", warn: false }] };
   d.meshGeometry ??= emptyMeshBuffersGeometry();
   if (job.result && d.meshKey !== job.signature) {
     applyMeshBuffers(d.meshGeometry, job.result);
@@ -362,6 +371,7 @@ export const SHAPE_LABELS: Record<SdfShapeKind, string> = {
   torus: "Torus",
   cone: "Cone",
   ellipsoid: "Ellipsoid",
+  roundCone: "Round Cone",
 };
 
 /** The shape's tree node from the node's resolved parameters (full sizes in, half-extents out). */
@@ -383,6 +393,9 @@ export function shapeTree(shape: SdfShapeKind, p: { radius: number; radius2: num
       case "torus":
         return [r, Math.max(0, p.radius2), 0];
       case "cone":
+        return [r, half, Math.max(0, p.radius2)];
+      case "roundCone":
+        // Height runs centre to centre of the two end spheres.
         return [r, half, Math.max(0, p.radius2)];
     }
   })();
@@ -424,9 +437,9 @@ export const SDF_SHAPE_NODE: NodeDefinition = {
   paramFields: [],
   dynamicParamFields: (instance: NodeInstance) => [
     { id: "shape", label: "Shape", kind: "select", options: [...SDF_SHAPES], optionLabels: SDF_SHAPES.map((s) => SHAPE_LABELS[s]) },
-    { id: "radius", label: "Radius", kind: "number", step: 0.01, showIf: { shape: ["sphere", "cylinder", "capsule", "torus", "cone"] } },
-    { id: "radius2", label: "Tube / Top Radius", kind: "number", step: 0.01, showIf: { shape: ["torus", "cone"] } },
-    { id: "height", label: "Height", kind: "number", step: 0.01, showIf: { shape: ["cylinder", "capsule", "cone"] } },
+    { id: "radius", label: "Radius", kind: "number", step: 0.01, showIf: { shape: ["sphere", "cylinder", "capsule", "torus", "cone", "roundCone"] } },
+    { id: "radius2", label: "Tube / Top Radius", kind: "number", step: 0.01, showIf: { shape: ["torus", "cone", "roundCone"] } },
+    { id: "height", label: "Height", kind: "number", step: 0.01, showIf: { shape: ["cylinder", "capsule", "cone", "roundCone"] } },
     { id: "size", label: "Size", kind: "vector", step: 0.01, showIf: { shape: ["box", "ellipsoid"] } },
     { id: "round", label: "Rounding", kind: "number", step: 0.005, showIf: { shape: ["box", "cylinder", "cone"] } },
     { id: "color", label: "Color", kind: "color", group: "Surface" },

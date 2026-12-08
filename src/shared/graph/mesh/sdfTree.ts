@@ -24,7 +24,7 @@ import { valueNoise3 } from "../../math/valueNoise";
  * Everything here is plain numbers and typed arrays, free of THREE.
  */
 
-export const SDF_SHAPES = ["sphere", "box", "cylinder", "capsule", "torus", "cone", "ellipsoid"] as const;
+export const SDF_SHAPES = ["sphere", "box", "cylinder", "capsule", "torus", "cone", "ellipsoid", "roundCone"] as const;
 export type SdfShapeKind = (typeof SDF_SHAPES)[number];
 
 export const SDF_TREE_OPS = ["union", "subtract", "intersect"] as const;
@@ -40,6 +40,7 @@ export interface SdfShapeNode {
    * Shape dimensions, meaning per shape (all half-extents, centred on the origin, axis = +Y):
    *   sphere [r] · box [hx, hy, hz] · cylinder [r, halfHeight] · capsule [r, halfSegment]
    *   torus [R, r] · cone [bottomR, halfHeight, topR] · ellipsoid [rx, ry, rz]
+   *   roundCone [bottomR, halfSegment, topR] — two spheres on the Y axis and the cone tangent to both
    */
   size: Vec3;
   /** Edge rounding, eaten out of the size (box, cylinder) or added to it (cone). */
@@ -234,6 +235,10 @@ function shapeExtent(s: SdfShapeNode): Vec3 {
     }
     case "ellipsoid":
       return [a, b, c];
+    case "roundCone": {
+      const rr = Math.max(a, c);
+      return [rr, b + rr, rr];
+    }
   }
 }
 
@@ -693,6 +698,18 @@ export function sdShape(id: number, x: number, y: number, z: number, a: number, 
       const k0 = len(x / rx, y / ry, z / rz);
       const k1 = len(x / (rx * rx), y / (ry * ry), z / (rz * rz));
       return k1 > 1e-12 ? (k0 * (k0 - 1)) / k1 : -Math.min(rx, ry, rz);
+    }
+    case 7: {
+      // round cone along Y: sphere of radius a at -b, sphere of radius c at +b, and the cone tangent to both
+      const qx = len(x, z), qy = y + b;
+      const h = 2 * b, d = a - c;
+      // One sphere swallows the other (or the segment is empty): the bigger sphere is the shape.
+      if (h <= Math.abs(d)) return Math.min(len(qx, qy) - a, len(qx, qy - h) - c);
+      const sb = d / h, sa = Math.sqrt(1 - sb * sb);
+      const k = -sb * qx + sa * qy;
+      if (k < 0) return len(qx, qy) - a;
+      if (k > sa * h) return len(qx, qy - h) - c;
+      return qx * sa + qy * sb - a;
     }
   }
   return Infinity;

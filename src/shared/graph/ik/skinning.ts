@@ -275,6 +275,45 @@ export interface SkinWeights {
   weights: Float32Array;
 }
 
+/**
+ * Weights a mesh brings along, made with it for one rig (a Skin Graph's,
+ * by construction): `geometry.userData.skinWeights`, with the rig's parents.
+ */
+export interface CarriedSkinWeights extends SkinWeights {
+  parents: number[];
+}
+
+/**
+ * The weights `geometry` carries, if they were made for a rig with these
+ * parents and still match its vertices, repacked to `influences` bones per
+ * vertex (the heaviest kept, renormalised). Null otherwise.
+ */
+export function carriedSkinWeights(geometry: THREE.BufferGeometry, parents: readonly number[], influences: number): SkinWeights | null {
+  const carried = geometry.userData?.skinWeights as CarriedSkinWeights | undefined;
+  const count = geometry.attributes.position?.count ?? 0;
+  if (!carried || !Array.isArray(carried.parents) || carried.indices.length !== count * carried.influences) return null;
+  if (carried.parents.length !== parents.length || carried.parents.some((p, i) => p !== parents[i])) return null;
+  const k = Math.max(1, Math.round(influences));
+  const indices = new Uint16Array(count * k);
+  const weights = new Float32Array(count * k);
+  const pairs: [number, number][] = [];
+  for (let v = 0; v < count; v++) {
+    pairs.length = 0;
+    for (let j = 0; j < carried.influences; j++) {
+      const w = carried.weights[v * carried.influences + j];
+      if (w > 0) pairs.push([carried.indices[v * carried.influences + j], w]);
+    }
+    pairs.sort((a, b) => b[1] - a[1]);
+    const kept = pairs.slice(0, k);
+    const total = kept.reduce((sum, [, w]) => sum + w, 0);
+    kept.forEach(([b, w], j) => {
+      indices[v * k + j] = b;
+      weights[v * k + j] = total > 0 ? w / total : 0;
+    });
+  }
+  return { influences: k, indices, weights };
+}
+
 export interface WeightOptions {
   /** Most bones one vertex follows; 1 is rigid. */
   influences: number;

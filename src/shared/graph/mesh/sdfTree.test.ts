@@ -67,6 +67,31 @@ describe("sdf tree primitives", () => {
     expect(cone(0, 0, 0)).toBeLessThan(0);
   });
 
+  it("round cone: a ball at each end and the cone tangent to both", () => {
+    const d = ev(shape("roundCone", [0.4, 0.5, 0.15]));
+    expect(d(0, -0.9, 0)).toBeCloseTo(0, 6); // bottom pole: centre -0.5, radius 0.4
+    expect(d(0, 0.65, 0)).toBeCloseTo(0, 6); // top pole: centre 0.5, radius 0.15
+    expect(d(0, -0.5, 0)).toBeCloseTo(-0.4, 6);
+    // The side: the tangent line's distance at mid-height lies between the two radii.
+    const side = -d(0, 0, 0);
+    expect(side).toBeGreaterThan(0.15);
+    expect(side).toBeLessThan(0.4);
+    // A distance bound: never changes faster than the point moves.
+    const r = rng(7);
+    for (let i = 0; i < 200; i++) {
+      const p = [r(1.5), r(1.5), r(1.5)];
+      const q = [p[0] + r(0.05), p[1] + r(0.05), p[2] + r(0.05)];
+      const gap = Math.sqrt((p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2);
+      expect(Math.abs(d(p[0], p[1], p[2]) - d(q[0], q[1], q[2]))).toBeLessThanOrEqual(gap + 1e-6);
+    }
+  });
+
+  it("round cone whose big ball swallows the small one is that ball", () => {
+    const d = ev(shape("roundCone", [0.5, 0.1, 0.2]));
+    expect(d(0, -0.1, 0)).toBeCloseTo(-0.5, 6);
+    expect(d(1, -0.1, 0)).toBeCloseTo(0.5, 6);
+  });
+
   it("ellipsoid is zero on its radii", () => {
     const d = ev(shape("ellipsoid", [1, 0.5, 0.25]));
     expect(d(1, 0, 0)).toBeCloseTo(0, 6);
