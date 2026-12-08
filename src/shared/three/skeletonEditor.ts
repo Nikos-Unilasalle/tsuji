@@ -10,7 +10,7 @@ import {
 import { SKELETON_NODE_TYPE } from "../graph/nodes/skeleton";
 import { SKIN_GRAPH_NODE_TYPE } from "../graph/nodes/skinGraph";
 
-/** Nodes whose joints the viewport edits with the Skeleton palette (A adds, D deletes, the HUD). */
+/** Nodes whose joints the viewport edits with the Skeleton palette (E extrudes, D deletes, the HUD). */
 export function isJointEditorNodeType(type: string | undefined): boolean {
   return type === SKELETON_NODE_TYPE || type === SKIN_GRAPH_NODE_TYPE;
 }

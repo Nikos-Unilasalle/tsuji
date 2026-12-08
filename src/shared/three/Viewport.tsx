@@ -49,6 +49,7 @@ import { RIG_BIPED_MOTION_NODE, type BipedGaitInfo } from "../graph/nodes/bipedM
 import { PointsInfluenceHud } from "./PointsInfluenceHud";
 import { isRigNodeType, setInFront } from "./inFront";
 import { isJointEditorNodeType, skeletonOp, SkeletonOp } from "./skeletonEditor";
+import { readSkeleton } from "../graph/ik/skeletonEdit";
 import { createSceneMembership, isSelfOrDescendantOf } from "./sceneMembership";
 import {
   LATTICE_DEFORM_NODE,
@@ -2477,7 +2478,7 @@ export function Viewport({
       return tagName === "input" || tagName === "textarea" || (el as HTMLElement).isContentEditable;
     }
 
-    /** A Skeleton palette operation (or its A / D key) on the joints picked now. One result, one undo step. */
+    /** A Skeleton palette operation (or its D key) on the joints picked now. One result, one undo step. */
     function runSkeletonOp(op: SkeletonOp): boolean {
       const node = graphRef.current.nodes.find((n) => n.id === curvePointsNodeId);
       if (!node || !isJointEditorNodeType(node.type) || !onTransformChangeRef.current) return false;
@@ -2492,6 +2493,119 @@ export function Viewport({
       return true;
     }
     skeletonCommandsRef.current = { run: runSkeletonOp };
+
+    /** Where the pointer last was over this canvas: a key-started tool starts from it. */
+    let lastCanvasPointer: { clientX: number; clientY: number } | null = null;
+
+    /**
+     * E on a skeleton, as Blender extrudes a bone: a child of the picked joint
+     * appears and follows the mouse — in the plane through it facing the
+     * camera — until a click or Enter places it; Escape or a right click takes
+     * it back. One undo step for the lot.
+     */
+    let jointGrab: {
+      nodeId: string;
+      index: number;
+      restore: Record<string, unknown>;
+      restoreSelection: number[];
+      plane: THREE.Plane;
+      /** Joint world position minus where the mouse ray met the plane at the start. */
+      offset: THREE.Vector3;
+      toLocal: THREE.Matrix4;
+      cleanup: () => void;
+    } | null = null;
+
+    function rayHit(clientX: number, clientY: number, plane: THREE.Plane): THREE.Vector3 | null {
+      if (!raycaster) return null;
+      const rect = renderer.domElement.getBoundingClientRect();
+      const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+      raycaster.setFromCamera(ndc, camera);
+      return raycaster.ray.intersectPlane(plane, new THREE.Vector3());
+    }
+
+    function startJointGrab(): boolean {
+      if (jointGrab || !raycaster) return false;
+      const node = graphRef.current.nodes.find((n) => n.id === curvePointsNodeId);
+      if (!node || !isJointEditorNodeType(node.type) || !onTransformChangeRef.current || selectedPointIndices.size === 0) return false;
+      const handle = curveHandles.handleAt(Array.from(selectedPointIndices).pop() ?? 0);
+      const space = handle?.parent?.matrixWorld.clone() ?? new THREE.Matrix4();
+      const restoreSelection = Array.from(selectedPointIndices);
+      const result = skeletonOp("add", node.params, restoreSelection);
+      if (!result?.params) return false;
+      const index = result.selection[result.selection.length - 1];
+      const local = readSkeleton(result.params).points[index];
+      if (!local) return false;
+      const restore = Object.fromEntries(Object.keys(result.params).map((k) => [k, node.params[k]]));
+      onTransformStartRef.current?.();
+      onTransformChangeRef.current(node.id, result.params);
+      selectedPointIndices = new Set(result.selection);
+
+      const world = local.clone().applyMatrix4(space);
+      const facing = camera.getWorldDirection(new THREE.Vector3());
+      const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(facing, world);
+      const rect = renderer.domElement.getBoundingClientRect();
+      const start = lastCanvasPointer ?? { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 };
+      const hit = rayHit(start.clientX, start.clientY, plane);
+      // Captured on window, ahead of the canvas' own handlers: while the joint
+      // follows the mouse, clicks place it rather than select or orbit.
+      const onMove = (e: PointerEvent) => updateJointGrab(e.clientX, e.clientY);
+      const onDown = (e: PointerEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        endJointGrab(e.button === 0);
+      };
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === "Escape" || e.key === "Enter") {
+          e.preventDefault();
+          e.stopPropagation();
+          endJointGrab(e.key === "Enter");
+        }
+      };
+      const onContext = (e: Event) => e.preventDefault();
+      window.addEventListener("pointermove", onMove, true);
+      window.addEventListener("pointerdown", onDown, true);
+      window.addEventListener("keydown", onKey, true);
+      window.addEventListener("contextmenu", onContext, true);
+      jointGrab = {
+        nodeId: node.id,
+        index,
+        restore,
+        restoreSelection,
+        plane,
+        offset: hit ? world.clone().sub(hit) : new THREE.Vector3(),
+        toLocal: space.clone().invert(),
+        cleanup: () => {
+          window.removeEventListener("pointermove", onMove, true);
+          window.removeEventListener("pointerdown", onDown, true);
+          window.removeEventListener("keydown", onKey, true);
+          // The right click's own contextmenu comes after its pointerdown.
+          setTimeout(() => window.removeEventListener("contextmenu", onContext, true), 0);
+        },
+      };
+      return true;
+    }
+
+    function updateJointGrab(clientX: number, clientY: number) {
+      if (!jointGrab) return;
+      const node = graphRef.current.nodes.find((n) => n.id === jointGrab!.nodeId);
+      const hit = rayHit(clientX, clientY, jointGrab.plane);
+      if (!node || !hit) return;
+      const pointsList = readSkeleton(node.params).points;
+      if (jointGrab.index >= pointsList.length) return;
+      pointsList[jointGrab.index] = hit.add(jointGrab.offset).applyMatrix4(jointGrab.toLocal);
+      onTransformChangeRef.current?.(node.id, { pointsList });
+    }
+
+    function endJointGrab(confirm: boolean) {
+      if (!jointGrab) return;
+      const grab = jointGrab;
+      jointGrab = null;
+      grab.cleanup();
+      if (!confirm) {
+        onTransformChangeRef.current?.(grab.nodeId, grab.restore);
+        selectedPointIndices = new Set(grab.restoreSelection);
+      }
+    }
 
     /**
      * Add or remove a control point on the curve whose handles are showing —
@@ -2518,8 +2632,8 @@ export function Viewport({
       if (selectedPointIndices.size === 0 || !curvePointsNodeId) return false;
       const node = graphRef.current.nodes.find((n) => n.id === curvePointsNodeId);
       if (!node || !onTransformChangeRef.current) return false;
-      // A skeleton keeps parents with its joints: A adds a child, D deletes.
-      if (isJointEditorNodeType(node.type)) return runSkeletonOp(operation === "insert" ? "add" : "delete");
+      // A skeleton keeps parents with its joints: D deletes; E extrudes a child (startJointGrab).
+      if (isJointEditorNodeType(node.type)) return operation === "remove" && runSkeletonOp("delete");
       // Fixed topology: every pointsList entry has to keep lining up with the
       // source mesh's own vertex index for writePointsToMesh's write-back to
       // mean anything — unlike a curve, there is no legal insert/remove here.
@@ -2697,6 +2811,10 @@ export function Viewport({
 
       // Curve control point editing — checked before the gizmo/camera keys so
       // they only take over while a point is picked.
+      if (key === "e" && startJointGrab()) {
+        e.preventDefault();
+        return;
+      }
       if (key === "a" && editPickedCurvePoint("insert")) {
         e.preventDefault();
         return;
@@ -4338,6 +4456,7 @@ export function Viewport({
     }
 
     function onCanvasPointerMove(e: PointerEvent) {
+      if (e.target === renderer.domElement) lastCanvasPointer = { clientX: e.clientX, clientY: e.clientY };
       // A running Edit Mesh tool follows the mouse and nothing else does.
       if (editCtl.modalNodeId !== null) {
         updateEditModal(e.clientX, e.clientY, e);
@@ -7798,6 +7917,7 @@ export function Viewport({
         renderer.domElement.removeEventListener("pointerdown", onCanvasPointerDown, { capture: true });
         renderer.domElement.removeEventListener("wheel", onCanvasWheel, { capture: true });
         window.removeEventListener("pointermove", onCanvasPointerMove);
+        jointGrab?.cleanup();
         window.removeEventListener("pointerup", onCanvasPointerUp);
         window.removeEventListener("pointercancel", onCanvasPointerUp);
         controls.removeEventListener("start", handleOrbitStart);
