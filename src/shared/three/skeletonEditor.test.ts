@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import * as THREE from "three";
-import { skeletonOp } from "./skeletonEditor";
+import { boneAtScreen, extrudeJointAt, insertJointOnBone, scaleJointRadii, skeletonOp } from "./skeletonEditor";
 import { readSkeleton } from "../graph/ik/skeletonEdit";
 
 const v = (x: number, y: number, z = 0) => new THREE.Vector3(x, y, z);
@@ -61,5 +61,47 @@ describe("skeleton palette operations", () => {
     expect(skeletonOp("add", posed, [0])).toBeNull();
     expect(skeletonOp("delete", posed, [1])).toBeNull();
     expect(skeletonOp("selectAll", posed, [])).not.toBeNull();
+  });
+});
+
+describe("viewport joint gestures", () => {
+  it("Cmd-click extrudes a child of the active joint where clicked, with its radius", () => {
+    const out = extrudeJointAt(node({ radii: [0.3, 0.2, 0.1] }), [0, 1], v(1, 1, 0))!;
+    const data = readSkeleton(out.params!);
+    expect(data.parents[3]).toBe(1);
+    expect(data.points[3].toArray()).toEqual([1, 1, 0]);
+    expect(out.params!.radii).toEqual([0.3, 0.2, 0.1, 0.2]);
+    expect(out.selection).toEqual([3]);
+    expect(extrudeJointAt(node(), [], v(1, 1, 0))).toBeNull();
+    expect(extrudeJointAt(node({ mode: "Pose" }), [1], v(1, 1, 0))).toBeNull();
+  });
+
+  it("inserts a joint on a bone at t, blending the radius", () => {
+    const out = insertJointOnBone(node({ radii: [0.4, 0.2, 0.1] }), 1, 0.25)!;
+    const data = readSkeleton(out.params!);
+    expect(data.points[3].y).toBeCloseTo(0.25);
+    expect(data.parents[3]).toBe(0);
+    expect(data.parents[1]).toBe(3);
+    expect((out.params!.radii as number[])[3]).toBeCloseTo(0.35);
+    expect(out.selection).toEqual([3]);
+    expect(insertJointOnBone(node(), 0, 0.5)).toBeNull();
+  });
+
+  it("scales the picked radii from where they started", () => {
+    const params = node({ radii: [0.5, 0.5, 0.5] });
+    expect(scaleJointRadii(params, [0.2, 0.3, 0.4], [1, 2], 2)).toEqual([0.5, 0.6, 0.8]);
+    expect(scaleJointRadii(params, [0.2, 0.3, 0.4], [0], 0)[0]).toBe(0.2);
+    expect(scaleJointRadii(params, [0.2, 0.3, 0.4], [0], 1e-6)[0]).toBe(1e-3);
+  });
+
+  it("finds the bone under a screen point, away from its joints", () => {
+    const screen = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }];
+    const parents = [-1, 0, 1];
+    const hit = boneAtScreen(screen, parents, { x: 30, y: 4 })!;
+    expect(hit.joint).toBe(1);
+    expect(hit.t).toBeCloseTo(0.3);
+    expect(boneAtScreen(screen, parents, { x: 104, y: 60 })!.joint).toBe(2);
+    expect(boneAtScreen(screen, parents, { x: 30, y: 20 })).toBeNull();
+    expect(boneAtScreen(screen, parents, { x: 3, y: 0 })).toBeNull();
   });
 });

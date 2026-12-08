@@ -48,7 +48,18 @@ import { RIG_HUMAN_NODE } from "../graph/nodes/rig";
 import { RIG_BIPED_MOTION_NODE, type BipedGaitInfo } from "../graph/nodes/bipedMotion";
 import { PointsInfluenceHud } from "./PointsInfluenceHud";
 import { isRigNodeType, setInFront } from "./inFront";
-import { isJointEditorNodeType, skeletonOp, SkeletonOp } from "./skeletonEditor";
+import {
+  boneAtScreen,
+  extrudeJointAt,
+  hasJointRadii,
+  insertJointOnBone,
+  isJointEditorNodeType,
+  scaleJointRadii,
+  skeletonOp,
+  SkeletonOp,
+} from "./skeletonEditor";
+import { createJointRingOverlay, maxScaleOf } from "./jointRingOverlay";
+import { readRadii } from "../graph/nodes/skinGraph";
 import { readSkeleton } from "../graph/ik/skeletonEdit";
 import { createSceneMembership, isSelfOrDescendantOf } from "./sceneMembership";
 import {
@@ -2035,6 +2046,8 @@ export function Viewport({
     const groupOverlay = outputMode ? null : createGroupOverlay();
     // The selected Skin node's joints: dots to click, one at a time, to edit how that joint pulls on the mesh.
     const skinJointHandles = createPointCloudHandles();
+    // The Skin Graph's radius rings, bones and mirror plane while its joints are edited.
+    const jointRings = createJointRingOverlay();
     // Rigs drawn in front of the scene right now (see setInFront).
     const rigsInFront = new Set<string>();
     let pointsSelectionNodeId: string | null = null;
@@ -2390,6 +2403,7 @@ export function Viewport({
       editorUiScene.add(curveHandles.group);
       editorUiScene.add(pointsSelectionHandles.group);
       editorUiScene.add(skinJointHandles.group);
+      editorUiScene.add(jointRings.group);
       editorUiScene.add(pivotHandle.group);
       editorUiScene.add(sliceProxy);
       editorUiScene.add(clipBoxProxy);
@@ -2607,6 +2621,202 @@ export function Viewport({
       }
     }
 
+    /** The joint editor whose handles show, if any. */
+    function editedJointNode() {
+      const node = graphRef.current.nodes.find((n) => n.id === curvePointsNodeId);
+      return node && isJointEditorNodeType(node.type) ? node : null;
+    }
+
+    function isPosing(params: Record<string, unknown>): boolean {
+      return String(params.mode ?? "Edit") === "Pose";
+    }
+
+    /** The edited joints' frame (node → world) as the last frame drew them. */
+    let jointSpace: { nodeId: string; space: THREE.Matrix4 } | null = null;
+
+    /** A point of the edited node's frame, in client pixels. */
+    function toClient(local: THREE.Vector3, space: THREE.Matrix4): { x: number; y: number } {
+      const rect = renderer.domElement.getBoundingClientRect();
+      const ndc = local.clone().applyMatrix4(space).project(camera);
+      return { x: rect.left + ((ndc.x + 1) / 2) * rect.width, y: rect.top + ((1 - ndc.y) / 2) * rect.height };
+    }
+
+    /** No joint handle under this client point (a press there picks or drags the joint). */
+    function noHandleAt(clientX: number, clientY: number): boolean {
+      const rect = renderer.domElement.getBoundingClientRect();
+      const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+      return curveHandles.pick(ndc, camera, rect.width, rect.height) === null;
+    }
+
+    /**
+     * Resizing the picked joints' radii, Blender's S: the radius follows the
+     * mouse's distance to the joints' screen centre, relative to where it
+     * started. S runs it until a click (or Enter); dragging a picked joint's
+     * ring runs it until the release. Escape or a right click restores.
+     */
+    let radiusGrab: {
+      nodeId: string;
+      picked: number[];
+      start: number[];
+      restore: unknown;
+      center: { x: number; y: number };
+      startDist: number;
+      cleanup: () => void;
+    } | null = null;
+
+    function startRadiusGrab(clientX: number, clientY: number, endOnRelease: boolean): boolean {
+      if (radiusGrab || jointGrab) return false;
+      const node = editedJointNode();
+      if (!node || !hasJointRadii(node.type) || isPosing(node.params) || !onTransformChangeRef.current) return false;
+      if (!jointSpace || jointSpace.nodeId !== node.id || selectedPointIndices.size === 0) return false;
+      const points = readSkeleton(node.params).points;
+      const picked = Array.from(selectedPointIndices).filter((i) => i < points.length);
+      if (picked.length === 0) return false;
+      const space = jointSpace.space;
+      const centers = picked.map((i) => toClient(points[i], space));
+      const center = {
+        x: centers.reduce((sum, c) => sum + c.x, 0) / centers.length,
+        y: centers.reduce((sum, c) => sum + c.y, 0) / centers.length,
+      };
+      onTransformStartRef.current?.();
+      const onMove = (e: PointerEvent) => updateRadiusGrab(e.clientX, e.clientY);
+      const onDown = (e: PointerEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        endRadiusGrab(e.button === 0);
+      };
+      const onUp = (e: PointerEvent) => {
+        // Let the canvas see the release too: it clears the click the press suppressed.
+        if (endOnRelease) endRadiusGrab(e.button === 0);
+      };
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === "Escape" || e.key === "Enter") {
+          e.preventDefault();
+          e.stopPropagation();
+          endRadiusGrab(e.key === "Enter");
+        }
+      };
+      const onContext = (e: Event) => e.preventDefault();
+      window.addEventListener("pointermove", onMove, true);
+      if (!endOnRelease) window.addEventListener("pointerdown", onDown, true);
+      window.addEventListener("pointerup", onUp, true);
+      window.addEventListener("keydown", onKey, true);
+      window.addEventListener("contextmenu", onContext, true);
+      controls.enabled = false;
+      radiusGrab = {
+        nodeId: node.id,
+        picked,
+        start: readRadii(node.params.radii, points.length),
+        restore: node.params.radii,
+        center,
+        startDist: Math.max(8, Math.hypot(clientX - center.x, clientY - center.y)),
+        cleanup: () => {
+          window.removeEventListener("pointermove", onMove, true);
+          window.removeEventListener("pointerdown", onDown, true);
+          window.removeEventListener("pointerup", onUp, true);
+          window.removeEventListener("keydown", onKey, true);
+          setTimeout(() => window.removeEventListener("contextmenu", onContext, true), 0);
+          controls.enabled = true;
+        },
+      };
+      return true;
+    }
+
+    function updateRadiusGrab(clientX: number, clientY: number) {
+      if (!radiusGrab) return;
+      const node = graphRef.current.nodes.find((n) => n.id === radiusGrab!.nodeId);
+      if (!node) return;
+      const factor = Math.hypot(clientX - radiusGrab.center.x, clientY - radiusGrab.center.y) / radiusGrab.startDist;
+      onTransformChangeRef.current?.(node.id, { radii: scaleJointRadii(node.params, radiusGrab.start, radiusGrab.picked, factor) } as TransformPatch);
+    }
+
+    function endRadiusGrab(confirm: boolean) {
+      if (!radiusGrab) return;
+      const grab = radiusGrab;
+      radiusGrab = null;
+      grab.cleanup();
+      if (!confirm) onTransformChangeRef.current?.(grab.nodeId, { radii: grab.restore ?? grab.start } as TransformPatch);
+    }
+
+    /** A press on a picked joint's radius ring (within a few pixels of it). */
+    function onPickedRing(clientX: number, clientY: number): boolean {
+      const node = editedJointNode();
+      if (!node || !hasJointRadii(node.type) || isPosing(node.params) || !jointSpace || jointSpace.nodeId !== node.id) return false;
+      const points = readSkeleton(node.params).points;
+      const radii = readRadii(node.params.radii, points.length);
+      const space = jointSpace.space;
+      const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).normalize();
+      const scale = maxScaleOf(space);
+      const toLocal = space.clone().invert();
+      for (const i of selectedPointIndices) {
+        if (i >= points.length) continue;
+        const c = toClient(points[i], space);
+        const worldEdge = points[i].clone().applyMatrix4(space).addScaledVector(right, radii[i] * scale);
+        const e = toClient(worldEdge.applyMatrix4(toLocal), space);
+        const ring = Math.hypot(e.x - c.x, e.y - c.y);
+        if (ring > 10 && Math.abs(Math.hypot(clientX - c.x, clientY - c.y) - ring) <= 6) return true;
+      }
+      return false;
+    }
+
+    /** Alt + wheel over the viewport: the picked joints' radii grow or shrink. */
+    let radiusWheel: { nodeId: string; picked: string; radii: number[]; at: number } | null = null;
+    function wheelJointRadius(deltaY: number): boolean {
+      const node = editedJointNode();
+      if (!node || !hasJointRadii(node.type) || isPosing(node.params) || selectedPointIndices.size === 0 || !onTransformChangeRef.current) return false;
+      const n = readSkeleton(node.params).points.length;
+      const now = performance.now();
+      const picked = Array.from(selectedPointIndices);
+      const key = picked.join(",");
+      // A run of notches is one undo step, and builds on its own last result:
+      // notches can come faster than the graph hands the params back.
+      const running = radiusWheel && radiusWheel.nodeId === node.id && radiusWheel.picked === key && now - radiusWheel.at < 500 && radiusWheel.radii.length === n;
+      if (!running) onTransformStartRef.current?.();
+      const base = running ? radiusWheel!.radii : readRadii(node.params.radii, n);
+      const factor = Math.exp(-Math.max(-200, Math.min(200, deltaY)) * 0.0015);
+      const radii = scaleJointRadii(node.params, base, picked, factor);
+      radiusWheel = { nodeId: node.id, picked: key, radii, at: now };
+      onTransformChangeRef.current(node.id, { radii } as TransformPatch);
+      return true;
+    }
+
+    /** Cmd-click in empty space: a child of the active joint right there, in the view plane through that joint. */
+    function extrudeJointAtClick(clientX: number, clientY: number): boolean {
+      const node = editedJointNode();
+      if (!node || isPosing(node.params) || !jointSpace || jointSpace.nodeId !== node.id || !onTransformChangeRef.current) return false;
+      if (selectedPointIndices.size === 0 || !noHandleAt(clientX, clientY)) return false;
+      const picked = Array.from(selectedPointIndices);
+      const active = readSkeleton(node.params).points[picked[picked.length - 1]];
+      if (!active) return false;
+      const world = active.clone().applyMatrix4(jointSpace.space);
+      const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()), world);
+      const hit = rayHit(clientX, clientY, plane);
+      if (!hit) return false;
+      const result = extrudeJointAt(node.params, picked, hit.applyMatrix4(jointSpace.space.clone().invert()));
+      if (!result?.params) return false;
+      onTransformStartRef.current?.();
+      onTransformChangeRef.current(node.id, result.params);
+      selectedPointIndices = new Set(result.selection);
+      return true;
+    }
+
+    /** Double-click on a bone: a joint inserted there. */
+    function onCanvasDblClick(e: MouseEvent) {
+      const node = editedJointNode();
+      if (!node || isPosing(node.params) || !jointSpace || jointSpace.nodeId !== node.id || !onTransformChangeRef.current) return;
+      if (e.button !== 0 || !noHandleAt(e.clientX, e.clientY)) return;
+      const data = readSkeleton(node.params);
+      const space = jointSpace.space;
+      const hit = boneAtScreen(data.points.map((p) => toClient(p, space)), data.parents, { x: e.clientX, y: e.clientY });
+      if (!hit) return;
+      const result = insertJointOnBone(node.params, hit.joint, hit.t);
+      if (!result?.params) return;
+      e.preventDefault();
+      onTransformStartRef.current?.();
+      onTransformChangeRef.current(node.id, result.params);
+      selectedPointIndices = new Set(result.selection);
+    }
+
     /**
      * Add or remove a control point on the curve whose handles are showing —
      * the only way to change how many points a curve has, since `pointsList`
@@ -2814,6 +3024,15 @@ export function Viewport({
       if (key === "e" && startJointGrab()) {
         e.preventDefault();
         return;
+      }
+      // S on Skin Graph joints scales their radii (the gizmo's S stays for everything else).
+      if (key === "s" && !e.shiftKey) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        const at = lastCanvasPointer ?? { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 };
+        if (startRadiusGrab(at.clientX, at.clientY, false)) {
+          e.preventDefault();
+          return;
+        }
       }
       if (key === "a" && editPickedCurvePoint("insert")) {
         e.preventDefault();
@@ -3933,6 +4152,23 @@ export function Viewport({
         transformControls.axis !== null &&
         transformControls.getHelper().visible,
       );
+
+      // A press on a picked Skin Graph joint's ring drags its radius.
+      if (
+        e.button === 0 &&
+        !e.metaKey &&
+        !e.shiftKey &&
+        !e.altKey &&
+        !onGizmoHandle &&
+        noHandleAt(e.clientX, e.clientY) &&
+        onPickedRing(e.clientX, e.clientY) &&
+        startRadiusGrab(e.clientX, e.clientY, true)
+      ) {
+        suppressNextClick = true;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+      }
 
       // Alt(+Cmd/Ctrl)+click is a loop/ring select, handled on release like
       // any click — it must not start the brush or a marquee here.
@@ -5417,6 +5653,11 @@ export function Viewport({
             pointerDownAt = null;
             return;
           }
+          // A Cmd-click, not a drag: on a joint editor it extrudes a joint there.
+          if (extrudeJointAtClick(e.clientX, e.clientY)) {
+            pointerDownAt = null;
+            return;
+          }
         }
       }
 
@@ -5721,6 +5962,11 @@ export function Viewport({
     }
 
     const onCanvasWheel = (e: WheelEvent) => {
+      if (e.altKey && wheelJointRadius(e.deltaY)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+      }
       // Mid-drag with proportional editing: the wheel resizes the influence
       // (Blender's page up / down), updating the drag at once.
       if (
@@ -5795,6 +6041,7 @@ export function Viewport({
       renderer.domElement.addEventListener("pointerdown", claimKeyboard, { capture: true });
       renderer.domElement.addEventListener("pointerdown", onCanvasPointerDown, { capture: true });
       renderer.domElement.addEventListener("wheel", onCanvasWheel, { passive: false, capture: true });
+      renderer.domElement.addEventListener("dblclick", onCanvasDblClick);
       window.addEventListener("pointermove", onCanvasPointerMove);
       window.addEventListener("pointerup", onCanvasPointerUp);
       window.addEventListener("pointercancel", onCanvasPointerUp);
@@ -6554,6 +6801,7 @@ export function Viewport({
       }
 
       const isSkeletonNode = isJointEditorNodeType(curveNode?.type);
+      let ringsShown = false;
       if (curveTarget && curveNode && curveNode.type !== EDIT_MESH_POINTS_NODE.type && curvePoints.length >= (isSkeletonNode ? 1 : 2) && !overMeshPointsCap) {
         if (curvePointsNodeId !== curveNode.id) {
           curvePointsNodeId = curveNode.id;
@@ -6590,6 +6838,19 @@ export function Viewport({
         const guides = spaceObject instanceof THREE.Object3D ? spaceObject.userData.selectionGuides : undefined;
         if (isParamHandleNode && guides instanceof THREE.Object3D) guides.visible = true;
         if (isSkeletonNode) {
+          jointSpace = { nodeId: curveNode.id, space: spaceMatrix.clone() };
+          if (hasJointRadii(curveNode.type) && !isPosing(curveNode.params)) {
+            ringsShown = true;
+            jointRings.update({
+              points: curvePoints,
+              parents: readSkeleton(curveNode.params).parents,
+              radii: readRadii(curveNode.params.radii, curvePoints.length),
+              selected: selectedPointIndices,
+              space: spaceMatrix,
+              camera,
+              symmetry: Boolean(curveNode.params.symmetry),
+            });
+          }
           // The palette follows what is picked.
           const signature = Array.from(selectedPointIndices).join(",");
           if (signature !== lastSkeletonSelection) {
@@ -6602,6 +6863,8 @@ export function Viewport({
         curvePointsNodeId = null;
         selectedPointIndices.clear();
       }
+      if (!ringsShown) jointRings.update(null);
+      if (!isSkeletonNode) jointSpace = null;
       if (!isSkeletonNode && lastSkeletonSelection !== "") {
         lastSkeletonSelection = "";
         setSkeletonSelection([]);
@@ -7918,6 +8181,9 @@ export function Viewport({
         renderer.domElement.removeEventListener("wheel", onCanvasWheel, { capture: true });
         window.removeEventListener("pointermove", onCanvasPointerMove);
         jointGrab?.cleanup();
+        radiusGrab?.cleanup();
+        renderer.domElement.removeEventListener("dblclick", onCanvasDblClick);
+        jointRings.dispose();
         window.removeEventListener("pointerup", onCanvasPointerUp);
         window.removeEventListener("pointercancel", onCanvasPointerUp);
         controls.removeEventListener("start", handleOrbitStart);

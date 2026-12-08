@@ -7,12 +7,18 @@ import {
   skeletonParams,
   subdivideBone,
 } from "../graph/ik/skeletonEdit";
+import * as THREE from "three";
 import { SKELETON_NODE_TYPE } from "../graph/nodes/skeleton";
-import { SKIN_GRAPH_NODE_TYPE } from "../graph/nodes/skinGraph";
+import { readRadii, SKIN_GRAPH_NODE_TYPE } from "../graph/nodes/skinGraph";
 
 /** Nodes whose joints the viewport edits with the Skeleton palette (E extrudes, D deletes, the HUD). */
 export function isJointEditorNodeType(type: string | undefined): boolean {
   return type === SKELETON_NODE_TYPE || type === SKIN_GRAPH_NODE_TYPE;
+}
+
+/** Joint editors whose joints carry a radius (S, Alt-wheel and the ring handle resize it). */
+export function hasJointRadii(type: string | undefined): boolean {
+  return type === SKIN_GRAPH_NODE_TYPE;
 }
 
 /**
@@ -124,4 +130,91 @@ export function skeletonOp(op: SkeletonOp, params: Record<string, unknown>, pick
     return { params: { ...skeletonParams(mirrored.data), ...carryJointLists(params, n, keepAll(n, copied)) }, selection: mirrored.added };
   }
   return null;
+}
+
+function editing(params: Record<string, unknown>): boolean {
+  return String(params.mode ?? "Edit") !== "Pose";
+}
+
+/**
+ * Cmd-click in empty space (the Dust3D gesture): a new child of the active
+ * joint at `position` (the node's frame), taking its radius. It becomes the
+ * active joint, so clicks in a row draw a chain.
+ */
+export function extrudeJointAt(params: Record<string, unknown>, picked: number[], position: THREE.Vector3): SkeletonOpResult | null {
+  if (!editing(params)) return null;
+  const data = readSkeleton(params);
+  const n = data.points.length;
+  const valid = picked.filter((i) => i >= 0 && i < n);
+  if (valid.length === 0) return null;
+  const parent = valid[valid.length - 1];
+  const added = addJoint(data, parent, position);
+  return { params: { ...skeletonParams(added.data), ...carryJointLists(params, n, keepAll(n, [[parent]])) }, selection: [added.index] };
+}
+
+/**
+ * A joint inserted on the bone that ends at `joint`, `t` of the way from its
+ * parent (double-click on a bone). Per-joint values blend the same way.
+ */
+export function insertJointOnBone(params: Record<string, unknown>, joint: number, t: number): SkeletonOpResult | null {
+  if (!editing(params)) return null;
+  const data = readSkeleton(params);
+  const n = data.points.length;
+  const split = subdivideBone(data, joint, t);
+  if (!split) return null;
+  const parent = data.parents[joint];
+  const lists = carryJointLists(params, n, keepAll(n, [[joint, parent]]));
+  const k = Math.min(1, Math.max(0, t));
+  for (const key of JOINT_LISTS) {
+    const raw = params[key];
+    const list = lists[key];
+    if (!Array.isArray(raw) || !Array.isArray(list)) continue;
+    const a = Number(raw[parent]);
+    const b = Number(raw[joint]);
+    if (Number.isFinite(a) && Number.isFinite(b)) list[list.length - 1] = a + (b - a) * k;
+  }
+  return { params: { ...skeletonParams(split.data), ...lists }, selection: [split.index] };
+}
+
+/** `radii` with the picked joints set to their `start` radius times `factor` (S, Alt-wheel, ring drag). */
+export function scaleJointRadii(params: Record<string, unknown>, start: readonly number[], picked: number[], factor: number): number[] {
+  const n = readSkeleton(params).points.length;
+  const out = readRadii(params.radii, n);
+  const base = readRadii(start, n);
+  const f = Number.isFinite(factor) && factor > 0 ? factor : 1;
+  for (const i of new Set(picked)) if (i >= 0 && i < n) out[i] = Math.max(1e-3, base[i] * f);
+  return out;
+}
+
+/**
+ * The bone under a screen point: joints already projected to pixels, bone i
+ * runs parents[i] → i. Returns that bone's end joint and how far along it the
+ * point lies (0 at the parent), or null when no bone passes within `maxPx` —
+ * or only near its ends, where a joint handle sits.
+ */
+export function boneAtScreen(
+  screen: readonly { x: number; y: number }[],
+  parents: readonly number[],
+  at: { x: number; y: number },
+  maxPx = 8,
+): { joint: number; t: number } | null {
+  let best: { joint: number; t: number; d: number } | null = null;
+  for (let i = 0; i < screen.length; i++) {
+    const p = parents[i];
+    if (p === undefined || p < 0 || p >= screen.length) continue;
+    const a = screen[p];
+    const b = screen[i];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len2 = dx * dx + dy * dy;
+    if (len2 < 1) continue;
+    const t = ((at.x - a.x) * dx + (at.y - a.y) * dy) / len2;
+    const len = Math.sqrt(len2);
+    // Keep clear of the joints themselves: a click there is a pick, not an insert.
+    const margin = Math.min(0.45, maxPx / len);
+    if (t < margin || t > 1 - margin) continue;
+    const d = Math.hypot(a.x + dx * t - at.x, a.y + dy * t - at.y);
+    if (d <= maxPx && (!best || d < best.d)) best = { joint: i, t, d };
+  }
+  return best ? { joint: best.joint, t: best.t } : null;
 }
