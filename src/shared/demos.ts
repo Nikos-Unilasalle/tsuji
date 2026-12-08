@@ -345,6 +345,11 @@ export const DEMO_CATALOG: DemoCategory[] = [
         label: "Grease Pencil & Paint",
         description: "Hand-drawn strokes and painting directly onto 3D geometry.",
       },
+      {
+        file: "demo_claypencil.tsuji",
+        label: "Clay Pencil",
+        description: "Draw and it turns to clay: a Grease Pencil wired into Strokes to SDF. The body and head are closed outlines filled into solids (Clay Shape: Fill), the arms and nose are tubes as thick as the pen pressed, the eyes and mouth are Carve strokes digging into the head. Scrub to frame 24: the arm is redrawn, the clay follows.",
+      },
     ],
   },
   {

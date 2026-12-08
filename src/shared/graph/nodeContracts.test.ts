@@ -59,11 +59,11 @@ function geometryPipelineNodes(): NodeDefinition[] {
 /**
  * Nodes that take geometry in and emit geometry out but do not pass a mesh
  * along at all — they consume the shape to produce something else (particles
- * from an image, a decal projected onto a surface). None of the three
+ * from an image, a decal projected onto a surface, clay from Grease Pencil strokes). None of the three
  * contracts applies; they are asserted to be mesh-less rather than skipped
  * silently, so a node that stops emitting a mesh by accident is caught.
  */
-const NOT_A_MESH_PIPELINE = new Set(["texture/pixel-spawner", "object/decal", "vector/spring", "curve/mesh-edges-to-curves"]);
+const NOT_A_MESH_PIPELINE = new Set(["texture/pixel-spawner", "object/decal", "vector/spring", "curve/mesh-edges-to-curves", "volume/strokes-to-sdf"]);
 
 /**
  * Reads the incoming geometry but emits something else entirely, so none of

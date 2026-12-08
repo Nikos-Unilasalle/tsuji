@@ -149,6 +149,7 @@ export const NODE_DESCRIPTIONS: Record<string, string> = {
   "volume/points-to-sdf": "Turns points into a volume of spheres, to mesh them as one blobby shape.",
   "volume/sdf-to-mesh": "Turns a volume back into a mesh.",
   "volume/skin-graph": "Model by skeleton, Dust3D style: joints with a radius each, the surface swept between them, as a subdivided quad mesh or an SDF. E extrudes a joint that follows the mouse, Cmd-click drops one where clicked, double-click on a bone inserts one, D deletes; S, Alt + wheel or dragging a joint's ring sets its radius. It is also a rig: wire Mesh and Rig into a Skin, then pose the joints (Pose mode) — the weights come built in. Template starts from a ready-made body (a cute T-rex).",
+  "volume/strokes-to-sdf": "Model by drawing, ClayPencil style: wire a Grease Pencil node in and every stroke becomes clay — a tube as thick as the pen pressed, or, for a closed or filled outline (Clay Shape = Fill), a solid puffed up from it (Fill Depth 1 = round as a ball). Strokes drawn with Clay Role = Carve dig into what was drawn before them. Redraw on another keyframe and the clay follows.",
   "volume/sdf-shape": "An exact primitive (sphere, box, capsule, torus…) for sculpting with smooth booleans — wire it into SDF Combine.",
   "volume/sdf-mirror": "Mirrors an SDF across a plane through its centre, optionally smoothing the seam — exact, no remeshing artefacts.",
   "volume/sdf-repeat": "Repeats an SDF along x, y and z: a set number of copies at a set spacing, as one shape you can still blend.",

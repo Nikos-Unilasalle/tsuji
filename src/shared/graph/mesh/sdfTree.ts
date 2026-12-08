@@ -369,7 +369,7 @@ export function sdfTreeBounds(tree: SdfTree): SdfBounds | null {
  *   SHAPE:   [1] shape id · [2..13] frame → shape local, 3 rows of 4
  *            [14] distance scale · [15..17] size · [18] round
  *            [19..21] colour · [22] has colour (0/1)
- *   COMBINE: [1] op id · [2] blend
+ *   COMBINE: [1] op id · [2] blend · [3..11] guard (see writeGuard), read by the GPU only
  *   GRID:    [1] grid slot (program.grids) · [2..13] frame → grid local
  *            [14] distance scale · [19..21] colour · [22] has colour
  *   PUSH:    [1] domain id · [2..13] frame → domain frame · [14..19] params
@@ -519,6 +519,76 @@ function domainParams(t: SdfDomainNode): number[] {
 const programCache = new WeakMap<SdfTree, SdfProgram>();
 
 /** The tree as a flat post-order program. Memoised per tree object (trees are immutable). */
+/**
+ * Combine guards — the raymarcher's way to skip what is far (sdfRaymarch.ts).
+ *
+ * A union or subtract folds its right operand b into the left value x with
+ * a smooth min of radius k; once b ≥ x + k, that min is exactly x (h = 1).
+ * So where a lower bound of b already reaches x + k, b need not be
+ * evaluated at all and the result does not change by a single bit. The
+ * bound, outside b's box only, is the distance to that box minus `slack`
+ * (inside the box b may be anything): `slack` is what the smooth unions
+ * inside b may dip below their operands (k / 4 each, summed over b's
+ * combines). It holds when every shape in b returns its true distance
+ * (exact primitives, carried by rotations, translations and uniform
+ * scales) and b combines them by union and subtract only.
+ *
+ * Whether a combine is guarded follows from the program's shape alone (the
+ * opcodes and kinds the topology key hashes), so a compiled shader stays
+ * valid; the box, slack and an on/off flag are data, written into the
+ * COMBINE record:
+ *   [3] guarded (structure) · [4..6] box min · [7] slack · [8..10] box max · [11] enabled
+ */
+const GUARD_MIN_RECORDS = 3;
+/** Shapes whose function is the exact distance (the ellipsoid's is an approximation). */
+const EXACT_SHAPES: ReadonlySet<SdfShapeKind> = new Set(["sphere", "box", "cylinder", "capsule", "torus", "cone", "roundCone"]);
+
+/** Structure only: exact shape kinds under union / subtract. */
+function guardable(t: SdfTree): boolean {
+  if (t.kind === "shape") return EXACT_SHAPES.has(t.shape);
+  if (t.kind === "op") return t.op !== "intersect" && t.children.every(guardable);
+  return false;
+}
+
+/** Rotation × uniform scale × translation: distances scale by one factor, so the scaled field stays exact. */
+function isSimilarity(m: Mat4): boolean {
+  const c = [0, 1, 2].map((k) => [m[k * 4], m[k * 4 + 1], m[k * 4 + 2]]);
+  const l = c.map((v) => v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+  const tol = 1e-6 * Math.max(...l);
+  const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  return Math.abs(l[0] - l[1]) <= tol && Math.abs(l[0] - l[2]) <= tol && Math.abs(dot(c[0], c[1])) <= tol && Math.abs(dot(c[0], c[2])) <= tol && Math.abs(dot(c[1], c[2])) <= tol;
+}
+
+/** The values a guard needs, or null when this subtree's field is not a safe bound (a sheared or stretched shape). */
+function guardData(t: SdfTree): { slack: number } | null {
+  if (t.kind === "shape") return isSimilarity(t.matrix) ? { slack: 0 } : null;
+  if (t.kind !== "op") return null;
+  let slack = (t.children.length - 1) * Math.max(0, t.blend) * 0.25;
+  for (const c of t.children) {
+    const d = guardData(c);
+    if (!d) return null;
+    slack += d.slack;
+  }
+  return { slack };
+}
+
+function writeGuard(rec: number[], t: SdfTree): void {
+  rec[3] = 1;
+  const data = guardData(t);
+  const box = data && sdfTreeBounds(t);
+  if (!data || !box) return; // structure guarded, values not: the flag stays off
+  // Grown by a hair so float32 rounding can only loosen the bound, never tighten it.
+  const pad = 1e-5 * Math.max(...[0, 1, 2].map((k) => box.max[k] - box.min[k]), ...[0, 1, 2].map((k) => Math.abs(box.min[k]) + Math.abs(box.max[k]))) + 1e-6;
+  rec[4] = box.min[0] - pad;
+  rec[5] = box.min[1] - pad;
+  rec[6] = box.min[2] - pad;
+  rec[7] = data.slack + pad;
+  rec[8] = box.max[0] + pad;
+  rec[9] = box.max[1] + pad;
+  rec[10] = box.max[2] + pad;
+  rec[11] = 1;
+}
+
 export function compileSdfTree(tree: SdfTree): SdfProgram {
   const hit = programCache.get(tree);
   if (hit) return hit;
@@ -610,11 +680,13 @@ export function compileSdfTree(tree: SdfTree): SdfProgram {
     }
     walk(t.children[0]);
     for (let i = 1; i < t.children.length; i++) {
+      const first = recs.length;
       walk(t.children[i]);
       const rec = new Array<number>(SDF_RECORD).fill(0);
       rec[0] = OPC_COMBINE;
       rec[1] = SDF_TREE_OPS.indexOf(t.op);
       rec[2] = Math.max(0, t.blend);
+      if (t.op !== "intersect" && recs.length - first >= GUARD_MIN_RECORDS && guardable(t.children[i])) writeGuard(rec, t.children[i]);
       recs.push(rec);
       depth--;
     }
