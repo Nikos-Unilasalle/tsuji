@@ -582,6 +582,11 @@ function resolvePointerPoint(
   return worldPos ? { pos: worldPos } : null;
 }
 
+/** The Clay Role a new Grease Pencil stroke takes from its node (nothing for the default, add). */
+function clayRoleOf(params: Record<string, unknown>): Pick<GreaseStroke, "clay"> {
+  return params.clayOp === "subtract" ? { clay: { op: "subtract" } } : {};
+}
+
 function getGpInverseMatrix(
   node: NodeInstance,
   latestResults: Map<string, Record<string, unknown>> | null,
@@ -3809,6 +3814,7 @@ export function Viewport({
         fill,
         fillColor: fill ? fillColorVal : undefined,
         closed: opts.closed,
+        ...clayRoleOf(gpNode.params),
       };
 
       const currentFrames = (gpNode.params.frames as KeyframeDrawing[]) || [];
@@ -5610,6 +5616,7 @@ export function Viewport({
             brushType: gpBrushTypeRef.current,
             fill: gpSolidFillRef.current,
             fillColor: gpSolidFillRef.current ? fillColorVal : undefined,
+            ...clayRoleOf(gpNode.params),
           };
 
           const currentFrames = (gpNode.params.frames as KeyframeDrawing[]) || [];

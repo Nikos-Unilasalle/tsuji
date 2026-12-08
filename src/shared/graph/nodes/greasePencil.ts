@@ -54,7 +54,15 @@ export interface GreaseStroke {
   closed?: boolean;
   /** Regions subtracted from this stroke's fill by the Carver tool. */
   holes?: StrokePoint[][];
+  /**
+   * What the stroke does when Strokes to SDF turns it into clay
+   * (docs/claypencil-plan.md): absent = add.
+   */
+  clay?: { op?: ClayOp };
 }
+
+export const CLAY_OPS = ["add", "subtract"] as const;
+export type ClayOp = (typeof CLAY_OPS)[number];
 
 export interface KeyframeDrawing {
   frame: number;
@@ -749,6 +757,7 @@ export const GREASE_PENCIL_NODE: NodeDefinition = {
     pressureCurve: 1,
     pressureMin: 0.05,
     pressureMax: 1,
+    clayOp: "add",
     onionSkin: true,
     onionSkinBefore: 1,
     onionSkinAfter: 1,
@@ -799,6 +808,14 @@ export const GREASE_PENCIL_NODE: NodeDefinition = {
     { id: "pressureCurve", label: "Pressure Curve", kind: "number", step: 0.05 },
     { id: "pressureMin", label: "Pressure Min", kind: "number", step: 0.01 },
     { id: "pressureMax", label: "Pressure Max", kind: "number", step: 0.01 },
+    {
+      id: "clayOp",
+      label: "Clay Role (new strokes)",
+      kind: "select",
+      options: [...CLAY_OPS],
+      optionLabels: ["Add", "Carve"],
+      group: "Clay",
+    },
     { id: "onionSkin", label: "Onion Skin", kind: "boolean" },
     { id: "onionSkinBefore", label: "Ghost Before", kind: "number", step: 1 },
     { id: "onionSkinAfter", label: "Ghost After", kind: "number", step: 1 },
@@ -1121,6 +1138,9 @@ export const GREASE_PENCIL_NODE: NodeDefinition = {
     if (state.onionNextMesh && state.onionNextMesh.parent !== state.group) {
       state.group.add(state.onionNextMesh);
     }
+
+    // The current frame's strokes, pressure included, for Strokes to SDF.
+    state.group.userData.greaseStrokes = strokes;
 
     const curves = strokesToCurves(strokes);
 

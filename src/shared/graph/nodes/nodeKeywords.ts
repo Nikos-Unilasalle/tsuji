@@ -48,6 +48,7 @@ export const NODE_KEYWORDS: Record<string, readonly string[]> = {
   "volume/points-to-sdf": ["vdb from particles", "points to volume"],
   "volume/combine": ["vdb combine", "smooth union", "csg"],
   "volume/skin-graph": ["skin modifier", "dust3d", "skeleton mesh", "armature", "creature", "round cone", "quad", "rig", "weights", "dinosaur", "t-rex", "template"],
+  "volume/strokes-to-sdf": ["claypencil", "clay", "grease pencil", "draw to 3d", "tube", "inflate", "claymation", "stroke sdf"],
   "volume/sdf-shape": ["sdf primitive", "signed distance", "magicacsg", "implicit"],
   "volume/sdf-csg": ["sdf csg", "smooth union", "csg", "boolean", "magicacsg", "blend shapes"],
   "volume/sdf-mirror": ["symmetry", "mirror", "magicacsg", "domain"],

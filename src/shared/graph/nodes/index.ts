@@ -190,6 +190,7 @@ import { VOLUME_NODES } from "./volumeNodes";
 import { SDF_TREE_NODES } from "./sdfTreeNodes";
 import { SDF_STACK_NODE } from "./sdfStack";
 import { SKIN_GRAPH_NODE } from "./skinGraph";
+import { STROKES_TO_SDF_NODE } from "./strokesToSdf";
 import { SDF_DOMAIN_NODES } from "./sdfDomainNodes";
 import { PROCEDURAL_NODES } from "./proceduralNodes";
 import { EXTRUDE_MESH_NODE, DELETE_GEOMETRY_NODE, FACE_SELECTION_NODE } from "./meshEdit";
@@ -565,6 +566,7 @@ export const STARTER_NODES = [
   ...SDF_TREE_NODES,
   SDF_STACK_NODE,
   SKIN_GRAPH_NODE,
+  STROKES_TO_SDF_NODE,
   ...SDF_DOMAIN_NODES,
   ...PROCEDURAL_NODES,
   EXTRUDE_MESH_NODE,
