@@ -245,6 +245,37 @@ un stack dans une chaîne et inversement.
 
 ---
 
+### Perf raymarch — gardes et normale en boucle — livrée (2026-12-08)
+
+Constat (dessins de Strokes to SDF, ~80 cônes / 161 records, Chrome / Metal) :
+la compilation + le premier dessin prenaient ~4,3 s à chaque changement de
+topologie, et une frame plein écran ~530 ms. Des frames aussi longues ont
+déclenché le watchdog GPU de macOS (contexte WebGL perdu).
+
+- **Normale en boucle non déroulable** (`sdfTrace`) : `sdfMap`, le programme
+  déroulé, n'est plus inliné que 3 fois au lieu de 6. Mesuré avec glslc -O
+  (SPIR-V, proxy du coût de compilation) : 10 traits 11,4 s → 1,65 s,
+  1,2 Mo → 0,66 Mo ; 2 traits 0,66 s → 0,25 s.
+- **Gardes de combine** (`writeGuard` dans `sdfTree.ts`, `unrolled` dans
+  `sdfRaymarch.ts`) : l'opérande droit d'une union / soustraction, s'il ne
+  contient que des primitives exactes (pas d'ellipsoïde, pas d'intersect, pas
+  de domaine ni de grille, ≥ 3 records), porte sa boîte et une marge
+  (Σ blend / 4) dans des champs libres du record COMBINE. Hors de la boîte,
+  le shader le remplace par la distance à la boîte quand c'est exact
+  (b ≥ x + k ⇒ le combine rend x au bit près) ou, pour une union loin de tout
+  (x > 2 % de la diagonale + 2 blends), par cette borne inférieure — le champ
+  reste une borne, les impacts et normales près de la surface ne changent
+  pas. Les gardes ne dépendent que de la topologie (pas de recompilation en
+  drag). Le mailleur CPU / WASM ignore ces champs.
+- Strokes to SDF découpe ses tubes en paquets de 4 cônes (mêmes records) pour
+  que chaque paquet ait sa boîte.
+- Travail par pixel compté sur CPU (mêmes rayons, mêmes règles) : dessin
+  dense de 10 traits 1,9×, dessin réparti 4,7× (10 traits) à 6,1× (25 traits)
+  de formes évaluées en moins ; +13 à 20 % de pas ; impacts identiques.
+- Banc GPU réel : `src/shared/three/sdfRaymarchBench.ts` (console). Pas
+  encore lancé sur les nouvelles versions : le WebGL du pane de dev était
+  bloqué au moment des mesures.
+
 ## 5. Transverse
 
 - **Performance** : bytecode et valeurs en `Float32Array` ; aucune allocation par échantillon dans l'interpréteur ; jamais `pure` pour ces nodes (cf. `docs/offthread-geometry.md`).

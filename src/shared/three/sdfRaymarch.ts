@@ -184,6 +184,9 @@ const SHAPE_FN: Record<(typeof SDF_SHAPES)[number], string> = {
 
 /** The primitives — mesh/sdfTree.ts's sdShape, one function each. `s` is the size, `rd` the rounding. */
 const PRIMITIVES_GLSL = /* glsl */ `
+float sdfBoxDistance( vec3 q, vec3 lo, vec3 hi ) {
+	return length( max( max( lo - q, vec3( 0.0 ) ), q - hi ) );
+}
 float sdfSphere( vec3 p, vec3 s, float rd ) { return length( p ) - s.x; }
 float sdfBox( vec3 p, vec3 s, float rd ) {
 	float r = min( rd, min( s.x, min( s.y, s.z ) ) );
@@ -248,14 +251,74 @@ const FOLD: Record<(typeof SDF_DOMAINS)[number], string> = {
 };
 
 /** The body of the field function: the program unrolled onto named stack slots d0…, c0…, h0…, saved points pS0…. */
+/**
+ * Distance beyond which the field is far from everything (GLSL, per combine
+ * blend `gk.z`): 2 % of the tree's diagonal (uSdfEps is 2e-4 of it) plus two
+ * blends. Nearer than this, a guard only skips when that is exact. Far, the
+ * smooth unions of what is left can lower the field by a few blends at most,
+ * and with this margin that never reaches the hit tolerance near a surface.
+ */
+export const SDF_GUARD_FAR = "( uSdfEps * 100.0 + 2.0 * gk.z )";
+
+/**
+ * The combines whose right operand the field may skip (compileSdfTree's
+ * guards, record [3]), keyed by the record that operand starts at. Found by
+ * replaying the program's stack: each slot remembers the first record of
+ * the value it holds.
+ */
+export function guardedOperands(program: SdfProgram): Map<number, { combine: number; a: number; b: number }> {
+  const { records, count } = program;
+  const out = new Map<number, { combine: number; a: number; b: number }>();
+  const start: number[] = [];
+  const pushes: number[] = [];
+  let sp = 0;
+  for (let i = 0; i < count; i++) {
+    const o = i * SDF_RECORD;
+    const opc = records[o];
+    if (opc === OPC_SHAPE || opc === OPC_GRID) start[sp++] = i;
+    else if (opc === OPC_PUSH) pushes.push(i);
+    else if (opc === OPC_POP) start[sp - 1] = pushes.pop()!;
+    else if (opc === OPC_COMBINE) {
+      if (records[o + 3] > 0.5) out.set(start[sp - 1], { combine: i, a: sp - 2, b: sp - 1 });
+      sp--;
+    }
+  }
+  return out;
+}
+
 function unrolled(program: SdfProgram, colors: boolean): string {
   const lines: string[] = [];
   const { records, count } = program;
+  // Guards only in the plain field: the colour pass runs once per pixel, and
+  // its colour blend is not the identity where the left side is unpainted.
+  const guards = colors ? new Map<number, { combine: number; a: number; b: number }>() : guardedOperands(program);
+  const closing = new Set([...guards.values()].map((g) => g.combine));
   let sp = 0;
   let pp = 0;
   for (let i = 0; i < count; i++) {
     const o = i * SDF_RECORD;
     const opc = records[o];
+    const guard = guards.get(i);
+    if (guard) {
+      // b's stand-in is gd, a lower bound of it: outside b's box, b ≥ box
+      // distance − slack (inside it b may be anything, negative too: no skip).
+      //  - Exact: once gd ≥ x + k the combine returns x whatever b is, to the bit.
+      //  - Union only, far from everything (x > SDF_GUARD_FAR): once gd clears
+      //    that distance too, b is replaced by gd. The field is then a lower
+      //    bound — marching never overshoots, it only takes shorter steps — and
+      //    near the surface, where hits and normals are taken, the exact rule
+      //    alone applies. Not for subtract: a smaller b there would raise the
+      //    field and punch holes.
+      // Data: record [3..11].
+      const union = SDF_TREE_OPS[records[guard.combine * SDF_RECORD + 1]] === "union";
+      const reach = union ? `min( d${guard.a}, ${SDF_GUARD_FAR} )` : `- d${guard.a}`;
+      lines.push(
+        `	{ vec4 gk = sdfTx( ${guard.combine}, 0 ); vec4 g1 = sdfTx( ${guard.combine}, 1 ); vec4 g2 = sdfTx( ${guard.combine}, 2 );`,
+        `	  float gb = g2.w > 0.5 ? sdfBoxDistance( p, g1.xyz, g2.xyz ) : 0.0; float gd = gb > 0.0 ? gb - g1.w : - 1e30;`,
+        `	  if ( gd >= ${reach} + gk.z ) d${guard.b} = gd; else {`,
+      );
+    }
+    if (closing.has(i)) lines.push("	} }");
     if (opc === OPC_SHAPE || opc === OPC_GRID) {
       const s = sp++;
       const value =
@@ -320,9 +383,6 @@ float sdfRepeat( float q, float s, float n ) {
 	float half_ = ( n - 1.0 ) * 0.5;
 	float i = clamp( floor( q / s + half_ + 0.5 ), 0.0, n - 1.0 );
 	return q - s * ( i - half_ );
-}
-float sdfBoxDistance( vec3 q, vec3 lo, vec3 hi ) {
-	return length( max( max( lo - q, vec3( 0.0 ) ), q - hi ) );
 }
 // valueNoise3 (src/shared/math/valueNoise.ts): same lattice hash and weights.
 float sdfHash( uint hx, uint hy, uint hz ) {
@@ -442,12 +502,16 @@ bool sdfTrace( out vec3 hit, out vec3 normal, out vec3 rgb ) {
 	if ( ! found ) return false;
 	hit = ro + rd * t;
 #ifndef SDF_SHADOW_PASS
-	vec2 e = vec2( 1.0, - 1.0 ) * uSdfEps * 2.0;
-	normal = normalize(
-		e.xyy * sdfMap( hit + e.xyy ) +
-		e.yyx * sdfMap( hit + e.yyx ) +
-		e.yxy * sdfMap( hit + e.yxy ) +
-		e.xxx * sdfMap( hit + e.xxx ) );
+	// The same four tetrahedron taps as written out by hand, but in a loop the
+	// compiler cannot unroll (its start is only known at run time): sdfMap,
+	// the whole unrolled program, is then inlined once here instead of four
+	// times — the bulk of the shader's size and of its compile time.
+	vec3 nn = vec3( 0.0 );
+	for ( int i = int( min( uSdfEps, 0.0 ) ); i < 4; i ++ ) {
+		vec3 e = 2.0 * vec3( float( ( ( i + 3 ) >> 1 ) & 1 ), float( ( i >> 1 ) & 1 ), float( i & 1 ) ) - 1.0;
+		nn += e * sdfMap( hit + e * ( uSdfEps * 2.0 ) );
+	}
+	normal = normalize( nn );
 	sdfMapColor( hit, rgb );
 #endif
 	return true;
