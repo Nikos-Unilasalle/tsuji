@@ -4427,6 +4427,9 @@ export function Viewport({
       if (gpNode && gpNode.type === GREASE_PENCIL_NODE.type && !outputMode && !elevationView) {
         if (e.button === 2 && e.shiftKey) {
           placeGpCursor(gpNode, e.clientX, e.clientY);
+          // Not a click: its release must not select what is under the
+          // pointer (that deselected the drawing, hiding the cursor it set).
+          pointerDownAt = null;
           e.preventDefault();
           e.stopImmediatePropagation();
           return;
