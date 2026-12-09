@@ -210,8 +210,12 @@ Inbetween entre deux dessins ayant le même nombre de traits (appariement par
 ordre, rééchantillonnage au même nombre de points). C'est utile au GP en
 général, pas seulement ici.
 
+### Phase 6 — Loft (M) — livrée (2026-12-09)
+
+> Mode `loft` de `clay.mode` (jamais automatique ; Clay Shape « Loft » pour les nouveaux traits, bouton « Loft » de la barre Clay au lasso). Les traits Loft **consécutifs** et de même rôle (Add / Carve) forment une peau passant par eux dans l'ordre du dessin ; un Loft isolé redevient un tube. Anneaux (traits fermés ou remplis) → solide fermé par deux couvercles en éventail autour du centre de chaque anneau d'extrémité ; traits ouverts → feuille épaissie par le rayon moyen des traits (largeur × pression, comme un tube). Chaque section est rééchantillonnée au même nombre de points (8–48, longueur d'arc) puis inversée si besoin, et pour les anneaux tournée, pour suivre la précédente sans vriller. La peau passe par `meshToSdf` (solid ou shell) en une grille par loft (voxel : 1/64 du grand côté, plus fin pour une feuille mince, jusqu'à 1/128), en cache par suite de traits identiques. Les grilles des Fill et des Loft partagent la limite de 4 du raymarch (statut). Coût : environ 50 ms par loft reconstruit, donc par frame interpolée (une frame tenue ne refait rien). Démo : un chapeau conique fait de 3 anneaux. Code : `mesh/strokeLoft.ts`.
+
 ### Plus tard
-Loft (surface entre traits), sortie rig (§5), Fill « Teddy » (§2.3).
+Sortie rig (§5), Fill « Teddy » (§2.3), Loft plus rapide (grille réutilisée entre frames interpolées).
 
 ---
 

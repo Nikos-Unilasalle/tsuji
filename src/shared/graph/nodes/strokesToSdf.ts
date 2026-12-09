@@ -141,8 +141,11 @@ export const STROKES_TO_SDF_NODE: NodeDefinition = {
       statuses.set(ctx.nodeId, [...notes, { text: "Draw in the Grease Pencil node: each stroke becomes clay", warn: false }]);
       return { geometry: null, matrix: new THREE.Matrix4() };
     }
-    notes.push({ text: `${result.records} / ${MAX_RAYMARCH_RECORDS} records · ${result.samples} points kept${result.fills ? ` · ${result.fills} fill${result.fills === 1 ? "" : "s"}` : ""}`, warn: false });
-    if (result.fills > MAX_RAYMARCH_GRIDS && wantsRaymarch(params, ctx)) notes.push({ text: `More than ${MAX_RAYMARCH_GRIDS} fills can't be raymarched: shown as a mesh`, warn: true });
+    const plural = (n: number, word: string) => (n ? ` · ${n} ${word}${n === 1 ? "" : "s"}` : "");
+    notes.push({ text: `${result.records} / ${MAX_RAYMARCH_RECORDS} records · ${result.samples} points kept${plural(result.fills, "fill")}${plural(result.lofts, "loft")}`, warn: false });
+    if (result.fills + result.lofts > MAX_RAYMARCH_GRIDS && wantsRaymarch(params, ctx)) {
+      notes.push({ text: `More than ${MAX_RAYMARCH_GRIDS} fills and lofts can't be raymarched: shown as a mesh`, warn: true });
+    }
     const shapes = (result.records + 1) / 2;
     if (wantsRaymarch(params, ctx) && shapes > RAYMARCH_SHAPES_WARN) notes.push({ text: "Raymarching this many strokes is slow: set Display to Mesh", warn: true });
     if (result.overBudget) notes.push({ text: "Too many strokes to raymarch: shown as a mesh", warn: true });

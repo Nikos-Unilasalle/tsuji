@@ -4,6 +4,7 @@ import type { Vec3 } from "./sdfGrid";
 import { ballShape, boneShape } from "./sdfBones";
 import type { ClayMode, GreaseStroke } from "../nodes/greasePencil";
 import { fillLeaf } from "./strokeFill";
+import { loftLeaf } from "./strokeLoft";
 
 /*
  * Strokes to SDF — phase 1 of docs/claypencil-plan.md (ClayPencil style).
@@ -72,6 +73,8 @@ export interface StrokeSdfResult {
   idleCarves: number;
   /** Strokes filled as solids (each a grid leaf). */
   fills: number;
+  /** Lofts: runs of consecutive Loft strokes skinned together (each a grid leaf). */
+  lofts: number;
 }
 
 /** A stroke's points with their radii, repeated points dropped, closed strokes looped back. */
@@ -176,7 +179,7 @@ function fillColor(stroke: GreaseStroke, opts: StrokeSdfOptions): Vec3 | null {
   return [c.r, c.g, c.b];
 }
 
-/** Tube or Fill: the stroke's own choice, else Fill for a closed or filled stroke (it outlines an area). */
+/** Tube, Fill or Loft: the stroke's own choice, else Fill for a closed or filled stroke (it outlines an area). Loft is never automatic. */
 export function strokeMode(stroke: GreaseStroke): ClayMode {
   return stroke.clay?.mode ?? (stroke.fill || stroke.closed ? "fill" : "tube");
 }
@@ -245,12 +248,41 @@ function cachedFill(stroke: GreaseStroke, depth: number, color: Vec3 | null): Sd
   return leaf;
 }
 
+/** Loft leaves by run, keyed on the run's first stroke: same strokes (by identity), same scale and colour → same leaf. */
+const loftCache = new WeakMap<GreaseStroke, { run: readonly GreaseStroke[]; key: string; leaf: SdfTree | null }>();
+
+function cachedLoft(run: readonly GreaseStroke[], radiusScale: number, color: Vec3 | null): SdfTree | null {
+  const key = `${radiusScale}|${color ? color.join(",") : "-"}`;
+  const hit = loftCache.get(run[0]);
+  if (hit && hit.key === key && hit.run.length === run.length && hit.run.every((s, i) => s === run[i])) return hit.leaf;
+  const leaf = loftLeaf(run, radiusScale, color);
+  loftCache.set(run[0], { run: [...run], key, leaf });
+  return leaf;
+}
+
 /** The drawing as one SDF tree in the strokes' frame, simplified to fit `opts.budget` records. */
 export function strokesToSdfTree(strokes: readonly GreaseStroke[], opts: StrokeSdfOptions): StrokeSdfResult {
   let fills = 0;
+  let lofts = 0;
   const parts: Part[] = [];
-  for (const s of strokes) {
+  for (let i = 0; i < strokes.length; i++) {
+    const s = strokes[i];
     const carve = s.clay?.op === "subtract";
+    if (strokeMode(s) === "loft") {
+      // A run of consecutive Loft strokes in one role is one skin.
+      let end = i + 1;
+      while (end < strokes.length && strokeMode(strokes[end]) === "loft" && (strokes[end].clay?.op === "subtract") === carve) end++;
+      const run = strokes.slice(i, end);
+      const color = carve ? null : strokeColor(s, opts);
+      const loft = run.length >= 2 ? cachedLoft(run, opts.radiusScale, color) : null;
+      if (loft) {
+        lofts++;
+        parts.push({ fill: loft, carve, color });
+        i = end - 1;
+        continue;
+      }
+      // A lone section has nothing to skin to: it is a tube.
+    }
     if (strokeMode(s) === "fill") {
       const color = carve ? null : fillColor(s, opts);
       const fill = cachedFill(s, (opts.fillDepth ?? DEFAULT_FILL_DEPTH) * (s.clay?.depth ?? 1), color);
@@ -272,5 +304,5 @@ export function strokesToSdfTree(strokes: readonly GreaseStroke[], opts: StrokeS
     built = build(parts, tolerance, opts);
     records = built.tree ? countRecords(built.tree) : 0;
   }
-  return { tree: built.tree, records, tolerance, overBudget: records > opts.budget, samples: built.samples, idleCarves: built.idleCarves, fills };
+  return { tree: built.tree, records, tolerance, overBudget: records > opts.budget, samples: built.samples, idleCarves: built.idleCarves, fills, lofts };
 }
