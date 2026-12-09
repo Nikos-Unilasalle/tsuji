@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { displayedDrawing, inbetweenOptionsOf, INBETWEEN_EASINGS } from "./greasePencilInbetween";
 import { NodeDefinition } from "../types";
 import { createNodeCache, disposeObject3D } from "../nodeCaches";
 import { composeNativeMatrix } from "./transform";
@@ -768,6 +769,8 @@ export const GREASE_PENCIL_NODE: NodeDefinition = {
     clayOp: "add",
     clayMode: "auto",
     grabRadius: 80,
+    interpolate: false,
+    interpolateEasing: "linear",
     onionSkin: true,
     onionSkinBefore: 1,
     onionSkinAfter: 1,
@@ -835,6 +838,14 @@ export const GREASE_PENCIL_NODE: NodeDefinition = {
       group: "Clay",
     },
     { id: "grabRadius", label: "Grab Radius (px)", kind: "number", step: 5, group: "Clay" },
+    { id: "interpolate", label: "Interpolate Keyframes", kind: "boolean" },
+    {
+      id: "interpolateEasing",
+      label: "Interpolation",
+      kind: "select",
+      options: [...INBETWEEN_EASINGS],
+      optionLabels: ["Linear", "Ease in-out"],
+    },
     { id: "onionSkin", label: "Onion Skin", kind: "boolean" },
     { id: "onionSkinBefore", label: "Ghost Before", kind: "number", step: 1 },
     { id: "onionSkinAfter", label: "Ghost After", kind: "number", step: 1 },
@@ -869,7 +880,8 @@ export const GREASE_PENCIL_NODE: NodeDefinition = {
     const frames = (Array.isArray(params.frames) ? params.frames : []) as KeyframeDrawing[];
     const rawFrame = ctx.currentFrame ?? 0;
     const currentFrame = rawFrame >= 0 ? rawFrame : 0;
-    const activeDrawing = resolveActiveDrawing(frames, currentFrame);
+    // With Interpolate on, a frame between two matching keyframes shows their inbetween.
+    const activeDrawing = displayedDrawing(frames, currentFrame, inbetweenOptionsOf(params));
     const strokes = activeDrawing?.strokes ?? [];
 
     const activeColorHex = parseColorHex(params.activeColor, "#38bdf8");
@@ -889,10 +901,15 @@ export const GREASE_PENCIL_NODE: NodeDefinition = {
     for (let i = 0; i < strokes.length; i++) {
       const s = strokes[i];
       let pSum = 0;
+      // Positions too: moving points (lasso move, Grab) changes nothing else.
+      let xyz = 0;
       for (let k = 0; k < s.points.length; k++) {
-        pSum += s.points[k].pressure;
+        const p = s.points[k];
+        pSum += p.pressure;
+        xyz += (p.x * 1.31 + p.y * 1.73 + p.z * 2.17) * (1 + (k % 7) * 0.1);
       }
-      strokeFingerprint += `${s.id}:${s.color}:${s.fillColor || ""}:${s.brushType}:${s.fill ? 1 : 0}:${s.points.length}:${pSum.toFixed(2)};`;
+      for (const h of s.holes ?? []) for (const p of h) xyz += p.x * 0.71 + p.y * 0.37 + p.z * 0.53;
+      strokeFingerprint += `${s.id}:${s.color}:${s.fillColor || ""}:${s.brushType}:${s.fill ? 1 : 0}:${s.width ?? ""}:${s.points.length}:${pSum.toFixed(2)}:${xyz.toFixed(5)};`;
     }
 
     // Signature for caching and fast path

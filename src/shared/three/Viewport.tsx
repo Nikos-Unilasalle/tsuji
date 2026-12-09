@@ -170,6 +170,7 @@ import {
   parseColorHex,
   resolveActiveDrawing,
 } from "../graph/nodes/greasePencil";
+import { inbetweenOptionsOf, keyInbetween } from "../graph/nodes/greasePencilInbetween";
 import { PAINT_ON_GEOMETRY_NODE } from "../graph/nodes/paintOnGeometry";
 import {
   applyStrokeTaper,
@@ -582,6 +583,15 @@ function resolvePointerPoint(
   });
 
   return worldPos ? { pos: worldPos } : null;
+}
+
+/**
+ * A Grease Pencil node's frames, ready for an edit at `frame`: with
+ * Interpolate on, an inbetween shown there is keyed first (a breakdown), so
+ * the edit lands on what is on screen, not on the keyframe before it.
+ */
+function gpEditFrames(node: NodeInstance, frame: number): KeyframeDrawing[] {
+  return keyInbetween((node.params.frames as KeyframeDrawing[]) || [], frame, inbetweenOptionsOf(node.params));
 }
 
 /** The Clay Role and Shape a new Grease Pencil stroke takes from its node (nothing for the defaults: add, auto). */
@@ -3151,7 +3161,7 @@ export function Viewport({
           }
           if (e.key === "Delete" || e.key === "Backspace") {
             e.preventDefault();
-            const frames = (gpKeyNode.params.frames as KeyframeDrawing[]) || [];
+            const frames = gpEditFrames(gpKeyNode, targetFrame);
             const next = deleteStrokes(frames, targetFrame, gpSelectedStrokeIdsRef.current);
             if (next !== frames) onParamChangeRef.current?.("frames", next, gpKeyNode.id);
             gpSelectedStrokeIdsRef.current = new Set();
@@ -3840,8 +3850,8 @@ export function Viewport({
         ...clayRoleOf(gpNode.params),
       };
 
-      const currentFrames = (gpNode.params.frames as KeyframeDrawing[]) || [];
       const targetFrame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+      const currentFrames = gpEditFrames(gpNode, targetFrame);
       const nextFrames = addStrokeToFrames(currentFrames, targetFrame, newStroke);
       onParamChangeRef.current?.("frames", nextFrames, gpNode.id, { coalesce: false });
     }
@@ -3970,9 +3980,8 @@ export function Viewport({
      */
     function runGpFill(gpNode: NonNullable<ReturnType<typeof findGpNode>>, seed: { x: number; y: number }) {
       const rect = renderer.domElement.getBoundingClientRect();
-      const frames = (gpNode.params.frames as KeyframeDrawing[]) || [];
       const targetFrame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
-      const drawing = resolveActiveDrawing(frames, targetFrame);
+      const drawing = resolveActiveDrawing(gpEditFrames(gpNode, targetFrame), targetFrame);
       if (!drawing || drawing.strokes.length === 0) {
         setGpToolHint("Nothing to fill — draw a closed shape first");
         return;
@@ -4034,8 +4043,8 @@ export function Viewport({
         setGpSelectionOverlay([]);
         return;
       }
-      const frames = (gpNode.params.frames as KeyframeDrawing[]) || [];
-      const drawing = resolveActiveDrawing(frames, currentFrameRef.current >= 0 ? currentFrameRef.current : 0);
+      const frame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+      const drawing = resolveActiveDrawing(gpEditFrames(gpNode, frame), frame);
       const selected = (drawing?.strokes ?? []).filter((s) => ids.has(s.id));
       setGpSelectionOverlay(projectStrokes(gpNode, selected));
     }
@@ -4581,8 +4590,8 @@ export function Viewport({
         if (GP_LASSO_TOOLS.has(tool)) {
           controls.enabled = false;
           const projector = makeGpProjector(gpNode);
-          const frames = (gpNode.params.frames as KeyframeDrawing[]) || [];
           const targetFrame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+          const frames = gpEditFrames(gpNode, targetFrame);
           const drawing = resolveActiveDrawing(frames, targetFrame);
 
           // Pressing inside an existing selection moves it instead of
@@ -4615,8 +4624,8 @@ export function Viewport({
         if (tool === "grab") {
           // Grab: weigh the points under the brush once, then drag them in
           // the camera-facing plane through their weighted centre.
-          const frames = (gpNode.params.frames as KeyframeDrawing[]) || [];
           const targetFrame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+          const frames = gpEditFrames(gpNode, targetFrame);
           const strokes = resolveActiveDrawing(frames, targetFrame)?.strokes ?? [];
           const radius = Number(gpNode.params.grabRadius) || 80;
           const weights = grabWeights(strokes, { x: e.clientX, y: e.clientY }, radius, makeGpProjector(gpNode));
@@ -4691,7 +4700,7 @@ export function Viewport({
         );
         const worldPos = ptData?.pos ?? null;
 
-        gpWorkingFramesRef.current = (gpNode.params.frames as KeyframeDrawing[]) || [];
+        gpWorkingFramesRef.current = gpEditFrames(gpNode, currentFrameRef.current >= 0 ? currentFrameRef.current : 0);
         const bSize = Number(gpNode.params.brushSize) || 4;
         const toolRadius = Math.max(0.85, bSize * 0.1);
 
@@ -5568,8 +5577,8 @@ export function Viewport({
         setGpLassoPreview([]);
 
         if (polygon.length >= 3) {
-          const frames = (gpNode.params.frames as KeyframeDrawing[]) || [];
           const targetFrame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+          const frames = gpEditFrames(gpNode, targetFrame);
           const projector = makeGpProjector(gpNode);
 
           if (gpToolRef.current === "lasso") {
@@ -5711,8 +5720,8 @@ export function Viewport({
             ...clayRoleOf(gpNode.params),
           };
 
-          const currentFrames = (gpNode.params.frames as KeyframeDrawing[]) || [];
           const targetFrame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+          const currentFrames = gpEditFrames(gpNode, targetFrame);
           const nextFrames = addStrokeToFrames(currentFrames, targetFrame, newStroke);
           onParamChangeRef.current?.("frames", nextFrames, gpNode.id);
         }
@@ -9037,8 +9046,8 @@ export function Viewport({
         (() => {
           const node = graph.nodes.find((n) => n.id === selectedNodeId && isPaintOrGreaseNode(n));
           if (!node || node.type !== GREASE_PENCIL_NODE.type) return null;
-          const frames = (node.params.frames as KeyframeDrawing[]) || [];
           const frame = currentFrame >= 0 ? currentFrame : 0;
+          const frames = gpEditFrames(node, frame);
           const picked = (resolveActiveDrawing(frames, frame)?.strokes ?? []).filter((st) => gpSelectedStrokeIdsRef.current.has(st.id));
           const all = (f: (st: GreaseStroke) => boolean) => picked.length > 0 && picked.every(f);
           const set = (patch: Parameters<typeof setStrokesClay>[3]) => {
@@ -9627,11 +9636,12 @@ export function Viewport({
                       (gpNode.params.frames as KeyframeDrawing[]) || [];
                     const targetFrame =
                       currentFrame >= 0 ? currentFrame : 0;
-                    const updated = duplicateDrawing(
-                      currentFrames,
-                      targetFrame,
-                      targetFrame,
-                    );
+                    // An inbetween on screen is keyed as it is (a breakdown).
+                    const keyed = gpEditFrames(gpNode, targetFrame);
+                    const updated =
+                      keyed.length !== currentFrames.length
+                        ? keyed
+                        : duplicateDrawing(currentFrames, targetFrame, targetFrame);
                     onParamChange?.("frames", updated, gpNode.id);
                   }}
                   title="Insert keyframe at current frame"
