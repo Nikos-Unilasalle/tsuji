@@ -182,7 +182,10 @@ qu'après les phases 1–3, et seulement si le besoin se confirme.
 allocateur, ordre de dessin + subtract. Tests : rayon = pression, budget
 respecté, subtract creuse sans colorer, signature stable entre frames identiques.
 
-### Phase 2 — Placement (M)
+### Phase 2 — Placement (M) — livrée (2026-12-09)
+
+> Écarts au plan : pas de mode Stroke snap séparé ; l'ancrage au point de départ réunit tout. Paramètres du Grease Pencil (groupe Placement) : `Placement` (Auto par défaut, 3D Cursor, On Surface, Node Origin), `Drawing Plane` (View, Front, Side, Top), `Surface Offset` (0,02), `drawCursor` (espace du dessin). Au clic, le stylo et les formes (polyligne : son premier sommet) choisissent un ancrage : d'abord l'extrémité d'un trait ouvert à moins de 14 px (un bras part du bout de l'épaule, dans le tube, pas sur la peau du Clay), sinon la surface visée (+ offset), sinon le curseur 3D. Tout le trait va sur le plan passant par cet ancrage. On Surface pose en plus chaque point sur la surface, et le plan ne rattrape que les points qui la ratent. Surfaces : les objets affichés qui portent un `userData.sdfTree` sont sphere-tracés sur CPU (leur mesh peut n'être qu'une boîte de raymarch), les autres meshes sont raycastés, et le dessin lui-même est exclu. Shift + clic droit pose le curseur sur le point de trait sous la souris, sinon sur la surface, sinon le garde à sa profondeur. Une mire orange le montre. Les gommes, la teinte, le Fill, le lasso et le Grab restent sur le plan de repos (passant par le curseur). Un ancien fichier passe en Auto, ce qui équivaut à l'ancienne projection tant que rien n'est visé. Code : `three/strokePlacement.ts`.
+
 Curseur 3D, projection Surface sur SDF (sphere trace CPU + offset), Stroke
 snap. Tests purs sur `projectScreenToSdf` (rayon qui touche / rate, offset).
 
