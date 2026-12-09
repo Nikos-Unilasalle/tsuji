@@ -9258,6 +9258,12 @@ export function Viewport({
             { label: "Auto", title: "Clay shape: Fill if closed or filled, else Tube", active: all((st) => !st.clay?.mode), patch: { mode: null } },
             { label: "Tube", title: "Clay shape: a tube along the stroke", active: all((st) => st.clay?.mode === "tube"), patch: { mode: "tube" } },
             { label: "Fill", title: "Clay shape: the outline inflated into a solid", active: all((st) => st.clay?.mode === "fill"), patch: { mode: "fill" } },
+            {
+              label: "Loft",
+              title: "Clay shape: skin through consecutive Loft strokes (rings → a solid, open strokes → a sheet)",
+              active: all((st) => st.clay?.mode === "loft"),
+              patch: { mode: "loft" },
+            },
           ];
           return (
             <div

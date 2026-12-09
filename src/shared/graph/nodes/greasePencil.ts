@@ -70,7 +70,7 @@ export interface GreaseStroke {
 
 export const CLAY_OPS = ["add", "subtract"] as const;
 export type ClayOp = (typeof CLAY_OPS)[number];
-export const CLAY_MODES = ["tube", "fill"] as const;
+export const CLAY_MODES = ["tube", "fill", "loft"] as const;
 export type ClayMode = (typeof CLAY_MODES)[number];
 
 export interface KeyframeDrawing {
@@ -840,7 +840,7 @@ export const GREASE_PENCIL_NODE: NodeDefinition = {
       label: "Clay Shape (new strokes)",
       kind: "select",
       options: ["auto", ...CLAY_MODES],
-      optionLabels: ["Auto (closed or filled → Fill)", "Tube", "Fill (solid)"],
+      optionLabels: ["Auto (closed or filled → Fill)", "Tube", "Fill (solid)", "Loft (skin through consecutive strokes)"],
       group: "Clay",
     },
     { id: "grabRadius", label: "Grab Radius (px)", kind: "number", step: 5, group: "Clay" },
