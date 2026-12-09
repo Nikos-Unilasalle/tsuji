@@ -141,6 +141,23 @@ describe("skinQuadCage", () => {
     expectSolid(mesh);
   });
 
+  it("flat ends stay flat after subdivision, at about the joint radius", () => {
+    // Before, the end was one bare n-gon: Catmull-Clark melted it into a dome,
+    // and with 4 sides into a point below the joint.
+    const r = 0.2;
+    for (const sides of [4, 5, 8]) {
+      const { mesh } = skinQuadCage([v(0, 0, 0), v(0, 1, 0)], [-1, 0], [r, r], { sides, cap: "flat", fitLimit: true });
+      const smooth = catmullClarkQuadMesh(mesh, 2);
+      expectSolid(smooth);
+      const top = Math.max(...smooth.positions.map((p) => p[1]));
+      expect(top).toBeGreaterThanOrEqual(1);
+      expect(top).toBeLessThan(1 + 0.05);
+      // The face is one plane reaching most of the way to the radius.
+      const face = smooth.positions.filter((p) => top - p[1] < 1e-9).map((p) => Math.hypot(p[0], p[2]));
+      expect(Math.max(...face)).toBeGreaterThan(0.75 * r);
+    }
+  });
+
   it("subdivides into a closed smooth body", () => {
     const pts = [v(0, 0, 0), v(0, 1, 0), v(-0.8, 1.7, 0), v(0.8, 1.7, 0)];
     const { mesh } = skinQuadCage(pts, [-1, 0, 1, 1], [0.2, 0.22, 0.12, 0.12], OPTS);

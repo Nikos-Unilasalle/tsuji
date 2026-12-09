@@ -55,6 +55,10 @@ export interface SkinQuadResult {
 
 type V3 = THREE.Vector3;
 
+/** Flat ends under subdivision: how far past the joint the face sits, and how far its holding loop is inset, both relative to the radius. */
+const FLAT_LIP = 0.12;
+const FLAT_INSET = 0.12;
+
 /** How far out, relative to the corner radius, Catmull-Clark's limit of a regular ring lies (mean of corner and edge). */
 export function ringLimitFactor(sides: number): number {
   // Uniform cubic B-spline of a regular polygon: at a corner (1, 4, 1) / 6, mid-edge (1, 23, 23, 1) / 48.
@@ -494,6 +498,22 @@ export function skinQuadCage(points: readonly V3[], parents: readonly number[], 
       if (atStart) bridge(tip, ring);
       else bridge(ring, tip);
       rim = tip;
+    } else if (options.fitLimit) {
+      // Flat under subdivision: a bare n-gon on the end ring melts into a
+      // dome (or a point, with 4 sides). Two holding loops keep it flat: a
+      // ring a little past the joint at full radius, then an inset ring in
+      // the same plane; the cap closes the inset ring, so it is planar.
+      center = st.center.clone().addScaledVector(outward, (st.r * FLAT_LIP) / grow);
+      const edge = ringPoints(center, st.t, n, st.r, sides).map((p) => out.add(p, st.w));
+      const inset = ringPoints(center, st.t, n, st.r * (1 - FLAT_INSET), sides).map((p) => out.add(p, st.w));
+      if (atStart) {
+        bridge(edge, ring);
+        bridge(inset, edge);
+      } else {
+        bridge(ring, edge);
+        bridge(edge, inset);
+      }
+      rim = inset;
     }
     // Seen from outside the ring must run counter-clockwise.
     const loop = atStart ? [...rim].reverse() : rim;
