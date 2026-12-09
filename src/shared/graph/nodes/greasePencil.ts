@@ -769,6 +769,7 @@ export const GREASE_PENCIL_NODE: NodeDefinition = {
     clayOp: "add",
     clayMode: "auto",
     grabRadius: 80,
+    showStrokes: true,
     // Where strokes go in depth (three/strokePlacement.ts).
     placement: "auto",
     drawPlane: "view",
@@ -869,6 +870,7 @@ export const GREASE_PENCIL_NODE: NodeDefinition = {
       options: [...INBETWEEN_EASINGS],
       optionLabels: ["Linear", "Ease in-out"],
     },
+    { id: "showStrokes", label: "Show Strokes", kind: "boolean" },
     { id: "onionSkin", label: "Onion Skin", kind: "boolean" },
     { id: "onionSkinBefore", label: "Ghost Before", kind: "number", step: 1 },
     { id: "onionSkinAfter", label: "Ghost After", kind: "number", step: 1 },
@@ -1200,6 +1202,10 @@ export const GREASE_PENCIL_NODE: NodeDefinition = {
 
     // The current frame's strokes, pressure included, for Strokes to SDF.
     state.group.userData.greaseStrokes = strokes;
+    // Show Strokes off hides the drawing in the viewport only: unlike Visible,
+    // the node still hands its strokes (and transform) downstream, so the
+    // clay Strokes to SDF makes of them stays.
+    state.group.visible = params.showStrokes !== false;
 
     const curves = strokesToCurves(strokes);
 

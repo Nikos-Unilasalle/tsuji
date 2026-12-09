@@ -4,6 +4,7 @@ import { compileSdfTree, sdfEvaluator, sdfTreeSignature, type SdfTree } from "./
 import { countRecords, simplifyTube, strokesToSdfTree, STROKE_RADIUS_PER_WIDTH, tubeSamples, type StrokeSdfOptions } from "./strokeSdf";
 import type { GreaseStroke, StrokePoint } from "../nodes/greasePencil";
 import { STROKES_TO_SDF_NODE } from "../nodes/strokesToSdf";
+import { GREASE_PENCIL_NODE } from "../nodes/greasePencil";
 
 const opts: StrokeSdfOptions = { blend: 0, carveBlend: 0, radiusScale: 1, tolerance: 0, budget: 256, useStrokeColor: true, color: null };
 const ev = (t: SdfTree) => sdfEvaluator(compileSdfTree(t));
@@ -119,6 +120,16 @@ describe("Strokes to SDF node", () => {
     const mesh = out.geometry as THREE.Mesh;
     expect(mesh.userData.sdfTree).toBeTruthy();
     expect(mesh.matrix.elements[12]).toBe(2);
+  });
+
+  it("Show Strokes off hides the drawing, not the clay made from it", () => {
+    const gp = GREASE_PENCIL_NODE.evaluate(
+      {},
+      { ...GREASE_PENCIL_NODE.defaultParams, showStrokes: false, frames: [{ frame: 0, strokes: [line(0, 1, 5)] }] },
+      { nodeId: `gp${Math.random()}`, currentFrame: 0 } as never,
+    ) as { geometry: THREE.Group };
+    expect(gp.geometry.visible).toBe(false);
+    expect((run(gp.geometry).geometry as THREE.Mesh).userData.sdfTree).toBeTruthy();
   });
 
   it("outputs nothing without strokes", () => {

@@ -9329,6 +9329,7 @@ export function Viewport({
           const fillColor = parseColorHex(gpNode.params.fillColor, "");
           const brushSize = Number(gpNode.params.brushSize) || 4;
           const onionSkin = Boolean(gpNode.params.onionSkin ?? true);
+          const showStrokes = gpNode.params.showStrokes !== false;
           return (
             <>
               <HudToolColumn maxRows={hudToolMaxRows} left={hudToolColumnLeft}>
@@ -9953,6 +9954,33 @@ export function Viewport({
                 </button>
 
                 <HudSeparator />
+
+                {/* Show Strokes toggle: hide the drawing, keep what it feeds (the clay) */}
+                <button
+                  type="button"
+                  className={`viewport-hud-button ${showStrokes ? "viewport-hud-button-active" : ""}`}
+                  onClick={() => onParamChange?.("showStrokes", !showStrokes, gpNode.id)}
+                  title={
+                    showStrokes
+                      ? "Hide strokes (what they feed, e.g. Strokes to SDF clay, stays)"
+                      : "Show strokes"
+                  }
+                >
+                  <svg
+                    width="13"
+                    height="13"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+                    <circle cx="12" cy="12" r="3" />
+                    {!showStrokes && <path d="M3 3l18 18" />}
+                  </svg>
+                </button>
 
                 {/* Onion Skin toggle */}
                 <button
