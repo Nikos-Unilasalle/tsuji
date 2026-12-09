@@ -199,7 +199,10 @@ Tests : volume d'un disque ≈ ellipsoïde attendu, trous respectés, ≤ 4 gril
 
 Brosse Grab sur points GP, réglage Clay Role au lasso, démo.
 
-### Phase 5 — Interpolation de keyframes (M)
+### Phase 5 — Interpolation de keyframes (M) — livrée (2026-12-09)
+
+> Paramètre `Interpolate Keyframes` du Grease Pencil (off par défaut : rien ne change pour les fichiers existants) et `Interpolation` (Linear / Ease in-out). Entre deux keyframes de même nombre de traits, le trait i devient le trait i : points (rééchantillonnés à la longueur d'arc si leurs nombres diffèrent), pression, normales, inclinaison, largeur, couleur, trous de même nombre, `clay.depth`. Le reste (id, brosse, fill, rôle Clay) vient de la keyframe d'avant. Deux keyframes qui ne s'apparient pas tiennent, comme avant. Résultat mémoïsé par (frames, frame, easing) pour que les caches en aval gardent leurs clés. Éditer sur une frame intermédiaire (dessin, gommes, teinte, Fill, lasso, Carver, Grab, rôle Clay, ⌫) pose d'abord l'intermédiaire affiché en keyframe (breakdown) ; le bouton « Insert keyframe » fait de même. Au passage : l'empreinte de cache du nœud GP ignorait les positions des points, donc un déplacement (lasso, Grab) ne redessinait pas les rubans ; elle les inclut. La démo Clay Pencil interpole (Ease). Code : `nodes/greasePencilInbetween.ts`.
+
 Inbetween entre deux dessins ayant le même nombre de traits (appariement par
 ordre, rééchantillonnage au même nombre de points). C'est utile au GP en
 général, pas seulement ici.

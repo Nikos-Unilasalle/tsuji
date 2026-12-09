@@ -247,6 +247,8 @@
             "name": "Clay drawing",
             "clayMode": "auto",
             "grabRadius": 80,
+            "interpolate": true,
+            "interpolateEasing": "ease",
             "frames": [
               {
                 "frame": 0,
