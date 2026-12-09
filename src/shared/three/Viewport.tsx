@@ -186,6 +186,7 @@ import {
   tintStrokesAtPosition,
   smoothStrokePoints,
   trimStrokeDwellTail,
+  type ScreenProbe,
 } from "./greasePencilDrawing";
 import {
   buildPolylinePoints,
@@ -4020,6 +4021,28 @@ export function Viewport({
       if (local) onParamChangeRef.current?.("drawCursor", local, gpNode.id);
     }
 
+    /**
+     * The eraser / tint brush as a screen disc: strokes at any depth under it
+     * are hit. Its px radius is the drawing-space radius seen at the depth
+     * the pointer lands on, so the brush keeps its familiar size.
+     */
+    function gpBrushProbe(
+      gpNode: NonNullable<ReturnType<typeof findGpNode>>,
+      clientX: number,
+      clientY: number,
+      localPos: THREE.Vector3,
+      radius: number,
+    ): ScreenProbe {
+      const project = makeGpProjector(gpNode);
+      const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+      right.transformDirection(getGpInverseMatrix(gpNode, latestResultsRef.current));
+      const a = project({ x: localPos.x, y: localPos.y, z: localPos.z, pressure: 1 });
+      const edge = localPos.clone().addScaledVector(right, radius);
+      const b = project({ x: edge.x, y: edge.y, z: edge.z, pressure: 1 });
+      const px = a && b ? Math.hypot(b.x - a.x, b.y - a.y) : 0;
+      return { at: { x: clientX, y: clientY }, radius: Math.max(4, Math.min(400, px || 24)), project };
+    }
+
     /** A pointer position as a Grease Pencil point, under the gesture's placement (else the resting one). */
     function gpPoint(clientX: number, clientY: number, gpNode: NonNullable<ReturnType<typeof findGpNode>>) {
       return resolvePointerPoint(
@@ -4848,6 +4871,7 @@ export function Viewport({
           const localNormal = ptData?.normal ? ptData.normal.clone().transformDirection(invMatrix) : undefined;
           const currentFrames = gpWorkingFramesRef.current;
           const targetFrame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+          const brush = gpBrushProbe(gpNode, e.clientX, e.clientY, localPos, toolRadius);
           if (GP_SHAPE_TOOLS.has(gpToolRef.current)) {
             // Shapes only need their anchor on press; the outline is rebuilt
             // on every move until release.
@@ -4856,21 +4880,21 @@ export function Viewport({
             gpLivePreviewRef.current = [];
             flushGpLivePreview();
           } else if (gpToolRef.current === "eraser_hard") {
-            const erased = eraseStrokesCut(currentFrames, targetFrame, localPos, toolRadius);
+            const erased = eraseStrokesCut(currentFrames, targetFrame, brush, toolRadius);
             gpWorkingFramesRef.current = erased;
             onParamChangeRef.current?.("frames", erased, gpNode.id);
           } else if (gpToolRef.current === "eraser_stroke") {
             // Whole-stroke eraser: touching a line removes all of it.
-            const erased = eraseStrokesAtPosition(currentFrames, targetFrame, localPos, toolRadius);
+            const erased = eraseStrokesAtPosition(currentFrames, targetFrame, brush, toolRadius);
             gpWorkingFramesRef.current = erased;
             onParamChangeRef.current?.("frames", erased, gpNode.id);
           } else if (gpToolRef.current === "eraser_soft") {
-            const softErased = eraseStrokesSoft(currentFrames, targetFrame, localPos, toolRadius, 0.3);
+            const softErased = eraseStrokesSoft(currentFrames, targetFrame, brush, toolRadius, 0.3);
             gpWorkingFramesRef.current = softErased;
             onParamChangeRef.current?.("frames", softErased, gpNode.id);
           } else if (gpToolRef.current === "tint") {
             const activeColorHex = parseColorHex(gpNode.params.activeColor, "#38bdf8");
-            const tinted = tintStrokesAtPosition(currentFrames, targetFrame, localPos, activeColorHex, toolRadius, 0.4);
+            const tinted = tintStrokesAtPosition(currentFrames, targetFrame, brush, activeColorHex, toolRadius, 0.4);
             gpWorkingFramesRef.current = tinted;
             onParamChangeRef.current?.("frames", tinted, gpNode.id);
           } else {
@@ -5440,17 +5464,18 @@ export function Viewport({
           const targetFrame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
           const bSize = Number(gpNode.params.brushSize) || 4;
           const toolRadius = Math.max(0.85, bSize * 0.1);
+          const brush = gpBrushProbe(gpNode, e.clientX, e.clientY, localPos, toolRadius);
           if (gpToolRef.current === "eraser_hard") {
-            const erased = eraseStrokesCut(currentFrames, targetFrame, localPos, toolRadius);
+            const erased = eraseStrokesCut(currentFrames, targetFrame, brush, toolRadius);
             gpWorkingFramesRef.current = erased;
             onParamChangeRef.current?.("frames", erased, gpNode.id);
           } else if (gpToolRef.current === "eraser_soft") {
-            const softErased = eraseStrokesSoft(currentFrames, targetFrame, localPos, toolRadius, 0.25);
+            const softErased = eraseStrokesSoft(currentFrames, targetFrame, brush, toolRadius, 0.25);
             gpWorkingFramesRef.current = softErased;
             onParamChangeRef.current?.("frames", softErased, gpNode.id);
           } else if (gpToolRef.current === "tint") {
             const activeColorHex = parseColorHex(gpNode.params.activeColor, "#38bdf8");
-            const tinted = tintStrokesAtPosition(currentFrames, targetFrame, localPos, activeColorHex, toolRadius, 0.35);
+            const tinted = tintStrokesAtPosition(currentFrames, targetFrame, brush, activeColorHex, toolRadius, 0.35);
             gpWorkingFramesRef.current = tinted;
             onParamChangeRef.current?.("frames", tinted, gpNode.id);
           } else {
