@@ -375,16 +375,62 @@ function distToSegmentSq(
   return dx * dx + dy * dy + dz * dz;
 }
 
+/**
+ * Where an eraser / tint brush is: a point in drawing space with a radius in
+ * drawing units (the original, depth-bound test), or a point on screen with
+ * a radius in px and a projector — the probe the viewport uses, which
+ * reaches strokes at any depth, as every 2D eraser does.
+ */
+export interface ScreenProbe {
+  at: { x: number; y: number };
+  /** Radius in px. */
+  radius: number;
+  project: (p: StrokePoint) => { x: number; y: number } | null;
+}
+export type BrushProbe = THREE.Vector3 | ScreenProbe;
+
+/** Squared distances from the brush, in its own units, and its squared radius. */
+function brushMetric(where: BrushProbe, radius: number) {
+  if (where instanceof THREE.Vector3) {
+    return {
+      radius,
+      radSq: radius * radius,
+      distSq: (p: StrokePoint) => {
+        const dx = p.x - where.x, dy = p.y - where.y, dz = p.z - where.z;
+        return dx * dx + dy * dy + dz * dz;
+      },
+      segDistSq: (a: StrokePoint, b: StrokePoint) => distToSegmentSq(where.x, where.y, where.z, a.x, a.y, a.z, b.x, b.y, b.z),
+    };
+  }
+  const screen = new Map<StrokePoint, { x: number; y: number } | null>();
+  const at = (p: StrokePoint) => {
+    if (!screen.has(p)) screen.set(p, where.project(p));
+    return screen.get(p)!;
+  };
+  return {
+    radius: where.radius,
+    radSq: where.radius * where.radius,
+    distSq: (p: StrokePoint) => {
+      const s = at(p);
+      return s ? (s.x - where.at.x) ** 2 + (s.y - where.at.y) ** 2 : Infinity;
+    },
+    segDistSq: (a: StrokePoint, b: StrokePoint) => {
+      const sa = at(a), sb = at(b);
+      return sa && sb ? distToSegmentSq(where.at.x, where.at.y, 0, sa.x, sa.y, 0, sb.x, sb.y, 0) : Infinity;
+    },
+  };
+}
+
 export function eraseStrokesAtPosition(
   frames: KeyframeDrawing[],
   frameIndex: number,
-  worldPos: THREE.Vector3,
+  worldPos: BrushProbe,
   radius = 0.75,
 ): KeyframeDrawing[] {
   const targetDrawing = resolveActiveDrawing(frames, frameIndex);
   if (!targetDrawing) return frames;
   const activeFrame = targetDrawing.frame;
-  const radSq = radius * radius;
+  const { radSq, distSq, segDistSq } = brushMetric(worldPos, radius);
 
   const nextStrokes = targetDrawing.strokes.filter((stroke) => {
     const pts = stroke.points;
@@ -392,16 +438,13 @@ export function eraseStrokesAtPosition(
     // Check points
     for (let i = 0; i < pts.length; i++) {
       const p = pts[i];
-      const dx = p.x - worldPos.x;
-      const dy = p.y - worldPos.y;
-      const dz = p.z - worldPos.z;
-      if (dx * dx + dy * dy + dz * dz <= radSq) {
+      if (distSq(p) <= radSq) {
         return false;
       }
       // Check segment
       if (i < pts.length - 1) {
         const nextP = pts[i + 1];
-        if (distToSegmentSq(worldPos.x, worldPos.y, worldPos.z, p.x, p.y, p.z, nextP.x, nextP.y, nextP.z) <= radSq) {
+        if (segDistSq(p, nextP) <= radSq) {
           return false;
         }
       }
@@ -425,20 +468,13 @@ export function eraseStrokesAtPosition(
 export function eraseStrokesCut(
   frames: KeyframeDrawing[],
   frameIndex: number,
-  worldPos: THREE.Vector3,
+  worldPos: BrushProbe,
   radius = 0.75,
 ): KeyframeDrawing[] {
   const targetDrawing = resolveActiveDrawing(frames, frameIndex);
   if (!targetDrawing) return frames;
   const activeFrame = targetDrawing.frame;
-  const radSq = radius * radius;
-
-  const distSq = (p: StrokePoint) => {
-    const dx = p.x - worldPos.x;
-    const dy = p.y - worldPos.y;
-    const dz = p.z - worldPos.z;
-    return dx * dx + dy * dy + dz * dz;
-  };
+  const { radSq, distSq } = brushMetric(worldPos, radius);
 
   // Position on segment a->b at the eraser boundary, walking from `a` outward.
   const boundaryPoint = (a: StrokePoint, b: StrokePoint): StrokePoint => {
@@ -530,7 +566,7 @@ export function eraseStrokesCut(
 export function eraseStrokesSoft(
   frames: KeyframeDrawing[],
   frameIndex: number,
-  worldPos: THREE.Vector3,
+  worldPos: BrushProbe,
   radius = 0.85,
   strength = 0.3,
 ): KeyframeDrawing[] {
@@ -538,19 +574,16 @@ export function eraseStrokesSoft(
   if (!targetDrawing) return frames;
   const activeFrame = targetDrawing.frame;
 
-  const radSq = radius * radius;
+  const metric = brushMetric(worldPos, radius);
   const nextStrokes: GreaseStroke[] = [];
 
   for (const stroke of targetDrawing.strokes) {
     let anyHit = false;
     const newPoints = stroke.points.map((p) => {
-      const dx = p.x - worldPos.x;
-      const dy = p.y - worldPos.y;
-      const dz = p.z - worldPos.z;
-      const distSq = dx * dx + dy * dy + dz * dz;
-      if (distSq <= radSq) {
+      const distSq = metric.distSq(p);
+      if (distSq <= metric.radSq) {
         anyHit = true;
-        const falloff = 1.0 - Math.sqrt(distSq) / radius;
+        const falloff = 1.0 - Math.sqrt(distSq) / metric.radius;
         const nextPr = Math.max(0.01, (p.pressure ?? 0.6) - strength * falloff);
         return { ...p, pressure: nextPr };
       }
@@ -577,7 +610,7 @@ export function eraseStrokesSoft(
 export function tintStrokesAtPosition(
   frames: KeyframeDrawing[],
   frameIndex: number,
-  worldPos: THREE.Vector3,
+  worldPos: BrushProbe,
   targetColorHex: string,
   radius = 0.85,
   strength = 0.4,
@@ -586,7 +619,7 @@ export function tintStrokesAtPosition(
   if (!targetDrawing) return frames;
   const activeFrame = targetDrawing.frame;
 
-  const radSq = radius * radius;
+  const { radSq, distSq, segDistSq } = brushMetric(worldPos, radius);
   const targetCol = new THREE.Color(targetColorHex);
   const curCol = new THREE.Color();
 
@@ -595,16 +628,13 @@ export function tintStrokesAtPosition(
     const pts = stroke.points;
     for (let i = 0; i < pts.length; i++) {
       const p = pts[i];
-      const dx = p.x - worldPos.x;
-      const dy = p.y - worldPos.y;
-      const dz = p.z - worldPos.z;
-      if (dx * dx + dy * dy + dz * dz <= radSq) {
+      if (distSq(p) <= radSq) {
         hit = true;
         break;
       }
       if (i < pts.length - 1) {
         const nextP = pts[i + 1];
-        if (distToSegmentSq(worldPos.x, worldPos.y, worldPos.z, p.x, p.y, p.z, nextP.x, nextP.y, nextP.z) <= radSq) {
+        if (segDistSq(p, nextP) <= radSq) {
           hit = true;
           break;
         }
