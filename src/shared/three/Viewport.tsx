@@ -201,6 +201,15 @@ import {
   translateStrokes,
   type PointProjector,
 } from "./strokeLasso";
+import {
+  chooseAnchor,
+  drawingPlaneAt,
+  nearestStrokeEnd,
+  pickSurface,
+  placementSettingsOf,
+  rayOnPlane,
+  type SurfaceHit,
+} from "./strokePlacement";
 import { applyGrab, grabCentroid, grabWeights, setStrokesClay, type GrabWeights } from "./strokeGrab";
 import { computeFillRegion } from "./strokeFill";
 import {
@@ -552,6 +561,17 @@ function getTargetGeometryForNode(
   return null;
 }
 
+/**
+ * Where a Grease Pencil gesture puts its points (three/strokePlacement.ts):
+ * a plane through the stroke's anchor, and in Surface mode the surface under
+ * each point first.
+ */
+interface GpPlacement {
+  plane: THREE.Plane;
+  surface: ((ray: THREE.Ray) => SurfaceHit | null) | null;
+  offset: number;
+}
+
 function resolvePointerPoint(
   clientX: number,
   clientY: number,
@@ -561,6 +581,7 @@ function resolvePointerPoint(
   camera: THREE.Camera,
   domElement: HTMLElement,
   mode2D: boolean,
+  placement?: GpPlacement | null,
 ): { pos: THREE.Vector3; normal?: THREE.Vector3 } | null {
   if (node.type === PAINT_ON_GEOMETRY_NODE.type) {
     const targetObj = getTargetGeometryForNode(node, graph, latestResults);
@@ -572,6 +593,19 @@ function resolvePointerPoint(
       }
       return null;
     }
+  }
+
+  if (placement && !mode2D && node.type === GREASE_PENCIL_NODE.type) {
+    const rect = domElement.getBoundingClientRect();
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(
+      new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -(((clientY - rect.top) / rect.height) * 2 - 1)),
+      camera,
+    );
+    const hit = placement.surface?.(ray.ray);
+    if (hit) return { pos: hit.point.clone().addScaledVector(hit.normal, placement.offset), normal: hit.normal };
+    const onPlane = rayOnPlane(ray.ray, placement.plane);
+    return onPlane ? { pos: onPlane } : null;
   }
 
   const worldPos = projectScreenToDrawingPlane(clientX, clientY, {
@@ -1266,6 +1300,10 @@ export function Viewport({
   const [gpSelectionOverlay, setGpSelectionOverlay] = useState<{ screenX: number; screenY: number }[][]>([]);
   /** In-flight drag that moves the lasso selection. */
   const gpSelectionDragRef = useRef<{ lastX: number; lastY: number } | null>(null);
+  /** Placement of the Grease Pencil gesture in progress (set on press, cleared on release). */
+  const gpPlacementRef = useRef<GpPlacement | null>(null);
+  /** What the viewport shows, node id → object: the surfaces strokes can anchor on. */
+  const displayedContentsRef = useRef<Map<string, THREE.Object3D>>(new Map());
   /** In-flight Grab brush drag: the drawing and weights as of the press, and the camera-facing plane it drags in. */
   const gpGrabRef = useRef<{
     frames: KeyframeDrawing[];
@@ -3728,16 +3766,7 @@ export function Viewport({
         return;
       }
 
-      const ptData = resolvePointerPoint(
-        screenPos.x,
-        screenPos.y,
-        gpNode,
-        graphRef.current,
-        latestResultsRef.current,
-        camera,
-        renderer.domElement,
-        mode2D,
-      );
+      const ptData = gpPoint(screenPos.x, screenPos.y, gpNode);
       if (!ptData?.pos) return;
 
       const localPos = ptData.pos.clone().applyMatrix4(invMatrix);
@@ -3877,16 +3906,7 @@ export function Viewport({
       // or an angled plane still follows it.
       const dense = densifyShapePoints(screenPoints, 6);
       for (const sp of dense) {
-        const ptData = resolvePointerPoint(
-          sp.x,
-          sp.y,
-          gpNode,
-          graphRef.current,
-          latestResultsRef.current,
-          camera,
-          renderer.domElement,
-          mode2D,
-        );
+        const ptData = gpPoint(sp.x, sp.y, gpNode);
         if (!ptData?.pos) continue;
         const local = ptData.pos.clone().applyMatrix4(invMatrix);
         const normal = ptData.normal ? ptData.normal.clone().transformDirection(invMatrix) : undefined;
@@ -3902,6 +3922,117 @@ export function Viewport({
         gpLivePreviewRef.current.push({ screenX: sp.x - rect.left, screenY: sp.y - rect.top });
       }
       flushGpLivePreview();
+    }
+
+    /** The Grease Pencil group's world matrix (drawing space → world). */
+    function gpToWorld(gpNode: NonNullable<ReturnType<typeof findGpNode>>): THREE.Matrix4 {
+      return getGpInverseMatrix(gpNode, latestResultsRef.current).clone().invert();
+    }
+
+    /** The pointer's ray in world space. */
+    function pointerRay(clientX: number, clientY: number): THREE.Ray {
+      const rect = renderer.domElement.getBoundingClientRect();
+      const rc = new THREE.Raycaster();
+      rc.setFromCamera(new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1), camera);
+      return rc.ray;
+    }
+
+    /** The node's 3D cursor in world space (drawCursor is in drawing space). */
+    function gpCursorWorld(gpNode: NonNullable<ReturnType<typeof findGpNode>>): THREE.Vector3 {
+      const c = gpNode.params.drawCursor instanceof THREE.Vector3 ? gpNode.params.drawCursor : new THREE.Vector3();
+      return c.clone().applyMatrix4(gpToWorld(gpNode));
+    }
+
+    /** The surface under a ray among what the viewport shows, the drawing itself left out. */
+    function gpSurfaceHit(gpNode: NonNullable<ReturnType<typeof findGpNode>>, ray: THREE.Ray): SurfaceHit | null {
+      const own = latestResultsRef.current?.get(gpNode.id)?.geometry;
+      return pickSurface(displayedContentsRef.current.values(), ray, (o) => o === own);
+    }
+
+    /**
+     * The placement outside a gesture: the plane through the 3D cursor
+     * (Node Origin facing the view keeps the original projection).
+     */
+    function gpRestingPlacement(gpNode: NonNullable<ReturnType<typeof findGpNode>>): GpPlacement | null {
+      const s = placementSettingsOf(gpNode.params);
+      if (s.mode === "origin" && s.orientation === "view") return null;
+      const anchor = s.mode === "origin" ? new THREE.Vector3().setFromMatrixPosition(gpToWorld(gpNode)) : gpCursorWorld(gpNode);
+      return { plane: drawingPlaneAt(anchor, s.orientation, camera.getWorldDirection(new THREE.Vector3())), surface: null, offset: s.offset };
+    }
+
+    /**
+     * Picks the anchor of a new stroke under the pen (stroke end, surface,
+     * else 3D cursor) and holds the gesture's plane until release.
+     */
+    function beginGpPlacement(gpNode: NonNullable<ReturnType<typeof findGpNode>>, clientX: number, clientY: number) {
+      const s = placementSettingsOf(gpNode.params);
+      gpPlacementRef.current = null;
+      if (mode2D || s.mode === "origin" || s.mode === "cursor") {
+        gpPlacementRef.current = gpRestingPlacement(gpNode);
+        return;
+      }
+      const ray = pointerRay(clientX, clientY);
+      const frame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+      const strokes = resolveActiveDrawing(gpEditFrames(gpNode, frame), frame)?.strokes ?? [];
+      const end = nearestStrokeEnd(strokes, { x: clientX, y: clientY }, s.snapRadius, makeGpProjector(gpNode));
+      const anchor = chooseAnchor(
+        s.mode,
+        {
+          strokeEnd: end ? new THREE.Vector3(end.x, end.y, end.z).applyMatrix4(gpToWorld(gpNode)) : null,
+          surface: end ? null : gpSurfaceHit(gpNode, ray),
+          cursor: gpCursorWorld(gpNode),
+        },
+        s.offset,
+      );
+      gpPlacementRef.current = {
+        plane: drawingPlaneAt(anchor.point, s.orientation, camera.getWorldDirection(new THREE.Vector3())),
+        surface: s.mode === "surface" ? (r) => gpSurfaceHit(gpNode, r) : null,
+        offset: s.offset,
+      };
+    }
+
+    /** Shift + right-click: the 3D cursor goes to the stroke point, else the surface, under the pointer, else stays at its depth. */
+    function placeGpCursor(gpNode: NonNullable<ReturnType<typeof findGpNode>>, clientX: number, clientY: number) {
+      const ray = pointerRay(clientX, clientY);
+      const frame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+      const project = makeGpProjector(gpNode);
+      let best: StrokePoint | null = null;
+      let bestD = 14;
+      for (const st of resolveActiveDrawing(gpEditFrames(gpNode, frame), frame)?.strokes ?? []) {
+        for (const p of st.points) {
+          const sp = project(p);
+          const d = sp ? Math.hypot(sp.x - clientX, sp.y - clientY) : Infinity;
+          if (d < bestD) {
+            bestD = d;
+            best = p;
+          }
+        }
+      }
+      const toLocal = getGpInverseMatrix(gpNode, latestResultsRef.current);
+      let local: THREE.Vector3 | null = best ? new THREE.Vector3(best.x, best.y, best.z) : null;
+      if (!local) {
+        const hit = gpSurfaceHit(gpNode, ray);
+        const world =
+          hit?.point ??
+          rayOnPlane(ray, drawingPlaneAt(gpCursorWorld(gpNode), "view", camera.getWorldDirection(new THREE.Vector3())));
+        local = world ? world.clone().applyMatrix4(toLocal) : null;
+      }
+      if (local) onParamChangeRef.current?.("drawCursor", local, gpNode.id);
+    }
+
+    /** A pointer position as a Grease Pencil point, under the gesture's placement (else the resting one). */
+    function gpPoint(clientX: number, clientY: number, gpNode: NonNullable<ReturnType<typeof findGpNode>>) {
+      return resolvePointerPoint(
+        clientX,
+        clientY,
+        gpNode,
+        graphRef.current,
+        latestResultsRef.current,
+        camera,
+        renderer.domElement,
+        mode2D,
+        gpPlacementRef.current ?? gpRestingPlacement(gpNode),
+      );
     }
 
     /** Projects a drawing-local stroke point back to client space. */
@@ -3965,6 +4096,7 @@ export function Viewport({
       gpActivePointsRef.current = [];
       gpLivePreviewRef.current = [];
       setGpLivePreview([]);
+      gpPlacementRef.current = null;
     }
 
     // Let the keyboard handler (another effect) end the polyline in progress.
@@ -4019,9 +4151,7 @@ export function Viewport({
       const invMatrix = getGpInverseMatrix(gpNode, latestResultsRef.current);
       const points: StrokePoint[] = [];
       for (const sp of result.contour) {
-        const hit = resolvePointerPoint(
-          sp.x, sp.y, gpNode, graphRef.current, latestResultsRef.current, camera, renderer.domElement, mode2D,
-        );
+        const hit = gpPoint(sp.x, sp.y, gpNode);
         if (!hit?.pos) continue;
         const local = hit.pos.clone().applyMatrix4(invMatrix);
         points.push({ x: local.x, y: local.y, z: local.z, pressure: 0.5 });
@@ -4267,6 +4397,19 @@ export function Viewport({
       const gpNode = selectedNodeIdRef.current
         ? graphRef.current.nodes.find((n) => n.id === selectedNodeIdRef.current && isPaintOrGreaseNode(n))
         : null;
+
+      // Grease Pencil: Shift + right-click places the 3D cursor. Any other
+      // press starts a gesture with no placement yet (a polyline keeps the
+      // one its first vertex set).
+      if (gpNode && gpNode.type === GREASE_PENCIL_NODE.type && !outputMode && !elevationView) {
+        if (e.button === 2 && e.shiftKey) {
+          placeGpCursor(gpNode, e.clientX, e.clientY);
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          return;
+        }
+        if (!(gpToolRef.current === "polyline" && gpPolylineVerticesRef.current.length > 0)) gpPlacementRef.current = null;
+      }
 
       const terrainNode = selectedNodeIdRef.current
         ? graphRef.current.nodes.find((n) => n.id === selectedNodeIdRef.current && isTerrainNode(n))
@@ -4659,6 +4802,7 @@ export function Viewport({
           if (e.detail >= 2 && gpPolylineVerticesRef.current.length >= 2) {
             finishGpPolyline(gpNode, invMatrix);
           } else {
+            if (gpPolylineVerticesRef.current.length === 0) beginGpPlacement(gpNode, e.clientX, e.clientY);
             gpPolylineVerticesRef.current = [...gpPolylineVerticesRef.current, { x: e.clientX, y: e.clientY }];
             isGpDrawingRef.current = true;
             setIsGpDrawing(true);
@@ -4682,22 +4826,16 @@ export function Viewport({
         gpCtrlAtStartRef.current = Boolean(e.getModifierState && e.getModifierState("Control"));
         gpPressureModifierRef.current = gpShiftAtStartRef.current ? 0.45 : gpCtrlAtStartRef.current ? 1.75 : 1.0;
         controls.enabled = false;
+        // Pen and shapes anchor their depth under the pen (the erasers and
+        // tint work where the strokes are, on the resting plane).
+        if (gpToolRef.current === "pen" || GP_SHAPE_TOOLS.has(gpToolRef.current)) beginGpPlacement(gpNode, e.clientX, e.clientY);
         const rect = renderer.domElement.getBoundingClientRect();
         const screenX = e.clientX - rect.left;
         const screenY = e.clientY - rect.top;
         const now = performance.now();
         gpPrevPointerRef.current = { x: screenX, y: screenY, time: now };
 
-        const ptData = resolvePointerPoint(
-          e.clientX,
-          e.clientY,
-          gpNode,
-          graphRef.current,
-          latestResultsRef.current,
-          camera,
-          renderer.domElement,
-          mode2D,
-        );
+        const ptData = gpPoint(e.clientX, e.clientY, gpNode);
         const worldPos = ptData?.pos ?? null;
 
         gpWorkingFramesRef.current = gpEditFrames(gpNode, currentFrameRef.current >= 0 ? currentFrameRef.current : 0);
@@ -5229,12 +5367,8 @@ export function Viewport({
       if (gpSelectionDragRef.current && gpNode) {
         const drag = gpSelectionDragRef.current;
         const invMatrix = getGpInverseMatrix(gpNode, latestResultsRef.current);
-        const from = resolvePointerPoint(
-          drag.lastX, drag.lastY, gpNode, graphRef.current, latestResultsRef.current, camera, renderer.domElement, mode2D,
-        );
-        const to = resolvePointerPoint(
-          e.clientX, e.clientY, gpNode, graphRef.current, latestResultsRef.current, camera, renderer.domElement, mode2D,
-        );
+        const from = gpPoint(drag.lastX, drag.lastY, gpNode);
+        const to = gpPoint(e.clientX, e.clientY, gpNode);
         if (from?.pos && to?.pos) {
           const a = from.pos.clone().applyMatrix4(invMatrix);
           const b = to.pos.clone().applyMatrix4(invMatrix);
@@ -5296,16 +5430,7 @@ export function Viewport({
         const rect = renderer.domElement.getBoundingClientRect();
         const now = performance.now();
 
-        const ptData = resolvePointerPoint(
-          e.clientX,
-          e.clientY,
-          gpNode,
-          graphRef.current,
-          latestResultsRef.current,
-          camera,
-          renderer.domElement,
-          mode2D,
-        );
+        const ptData = gpPoint(e.clientX, e.clientY, gpNode);
         const worldPos = ptData?.pos ?? null;
 
         if (worldPos) {
@@ -5600,9 +5725,7 @@ export function Viewport({
             const invMatrix = getGpInverseMatrix(gpNode, latestResultsRef.current);
             const localPolygon: StrokePoint[] = [];
             for (const sp of polygon) {
-              const hit = resolvePointerPoint(
-                sp.x, sp.y, gpNode, graphRef.current, latestResultsRef.current, camera, renderer.domElement, mode2D,
-              );
+              const hit = gpPoint(sp.x, sp.y, gpNode);
               if (!hit?.pos) continue;
               const local = hit.pos.clone().applyMatrix4(invMatrix);
               localPolygon.push({ x: local.x, y: local.y, z: local.z, pressure: 0.6 });
@@ -6122,6 +6245,28 @@ export function Viewport({
     };
 
     let removeContextMenu: (() => void) | null = null;
+
+    // Grease Pencil 3D cursor mark: a ring with a cross, unit radius, drawn on top.
+    const gpCursorMark = (() => {
+      const mat = new THREE.LineBasicMaterial({ color: 0xff5a36, depthTest: false, transparent: true });
+      const ring: number[] = [];
+      for (let i = 0; i <= 48; i++) {
+        const a = (i / 48) * Math.PI * 2;
+        ring.push(Math.cos(a), Math.sin(a), 0);
+      }
+      const g = new THREE.Group();
+      g.add(new THREE.Line(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(ring, 3)), mat));
+      const cross = [-1.6, 0, 0, -0.5, 0, 0, 0.5, 0, 0, 1.6, 0, 0, 0, -1.6, 0, 0, -0.5, 0, 0, 0.5, 0, 0, 1.6, 0];
+      g.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(cross, 3)), mat));
+      g.traverse((o) => {
+        o.renderOrder = 999;
+        o.raycast = () => {};
+      });
+      g.visible = false;
+      g.name = "GreasePencil3DCursor";
+      scene.add(g);
+      return g;
+    })();
 
     // No browser context menu over the 3D view, ever. OrbitControls already
     // suppresses it — but only while `controls.enabled` is true, and tick()
@@ -6856,6 +7001,7 @@ export function Viewport({
         desiredContents.set(nodeId, outputMode ? object.clone(true) : object);
       }
       sceneContents.sync(desiredContents);
+      displayedContentsRef.current = desiredContents;
 
       // What post-processing outlines and what the passe-partout guide frames
       // is still the Render node's own subtree — "the output" is a narrower
@@ -8113,6 +8259,23 @@ export function Viewport({
 
       const effectivePostConfigs = [...modifierOutlineConfigs, ...postConfigs];
 
+      // The selected Grease Pencil's 3D cursor, kept the same size on screen.
+      {
+        const gpNode = outputMode ? null : findGpNode();
+        const placement = gpNode && gpNode.type === GREASE_PENCIL_NODE.type ? placementSettingsOf(gpNode.params) : null;
+        gpCursorMark.visible = Boolean(gpNode && placement && placement.mode !== "origin" && !mode2D);
+        if (gpNode && gpCursorMark.visible) {
+          gpCursorMark.position.copy(gpCursorWorld(gpNode));
+          gpCursorMark.quaternion.copy(camera.quaternion);
+          const dist = gpCursorMark.position.distanceTo(camera.position);
+          const persp = (camera as THREE.PerspectiveCamera).isPerspectiveCamera ? (camera as THREE.PerspectiveCamera) : null;
+          const worldPerPx = persp
+            ? (2 * dist * Math.tan(THREE.MathUtils.degToRad(persp.fov) / 2)) / Math.max(1, renderer.domElement.clientHeight)
+            : 0.01;
+          gpCursorMark.scale.setScalar(worldPerPx * 10);
+        }
+      }
+
       // Motion blur lives on the Render node itself rather than in the
       // postprocess chain (it's a property of the output, not an effect a
       // graph wires up), so it can switch the composer path on by itself
@@ -8280,6 +8443,13 @@ export function Viewport({
       unregisterPointerViewport();
       resizeObserver.disconnect();
       removeContextMenu?.();
+      scene.remove(gpCursorMark);
+      gpCursorMark.traverse((o) => {
+        if (o instanceof THREE.Line) {
+          o.geometry.dispose();
+          (o.material as THREE.Material).dispose();
+        }
+      });
       if (!outputMode) {
         liveKeyboardViewports.delete(keyboardToken);
         if (keyboardViewportOwner === keyboardToken) keyboardViewportOwner = null;
