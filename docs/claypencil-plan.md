@@ -193,7 +193,10 @@ snap. Tests purs sur `projectScreenToSdf` (rayon qui touche / rate, offset).
 Polygone → grille d'oreiller, regroupement par `op`, cache par trait.
 Tests : volume d'un disque ≈ ellipsoïde attendu, trous respectés, ≤ 4 grilles.
 
-### Phase 4 — Grab et démo (S)
+### Phase 4 — Grab et démo (S) — livrée (2026-12-09)
+
+> Outil **Grab** (icône main) du Grease Pencil : au clic, chaque point (contour et trous) dans un rayon écran (`grabRadius`, 80 px, `[` / `]`) prend un poids `(1 − t²)²` ; le drag le déplace de poids × déplacement, dans le plan face caméra passant par le centre pondéré des points saisis (le trait peut donc sortir de son plan de dessin). Le drag repart toujours des frames du clic (pas de dérive), et les traits non touchés gardent leur identité, donc le cache Fill ne rebake que ce qui bouge. Rôle Clay au lasso : une barre « Clay · Add / Carve · Auto / Tube / Fill » apparaît sur une sélection lasso. Démo : 12 traits (orbites creusées + pupilles, jambes), 3 keyframes (0, 12, 24). Code : `three/strokeGrab.ts`.
+
 Brosse Grab sur points GP, réglage Clay Role au lasso, démo.
 
 ### Phase 5 — Interpolation de keyframes (M)

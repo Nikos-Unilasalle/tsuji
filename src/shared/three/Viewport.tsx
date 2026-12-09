@@ -154,6 +154,7 @@ export type GpToolMode =
   | "tint"
   | "lasso"
   | "carve"
+  | "grab"
   | "select";
 
 /** Tools that build a stroke from an anchor-to-cursor drag. */
@@ -199,6 +200,7 @@ import {
   translateStrokes,
   type PointProjector,
 } from "./strokeLasso";
+import { applyGrab, grabCentroid, grabWeights, setStrokesClay, type GrabWeights } from "./strokeGrab";
 import { computeFillRegion } from "./strokeFill";
 import {
   collectPointerSamples,
@@ -1254,6 +1256,17 @@ export function Viewport({
   const [gpSelectionOverlay, setGpSelectionOverlay] = useState<{ screenX: number; screenY: number }[][]>([]);
   /** In-flight drag that moves the lasso selection. */
   const gpSelectionDragRef = useRef<{ lastX: number; lastY: number } | null>(null);
+  /** In-flight Grab brush drag: the drawing and weights as of the press, and the camera-facing plane it drags in. */
+  const gpGrabRef = useRef<{
+    frames: KeyframeDrawing[];
+    frame: number;
+    weights: GrabWeights;
+    plane: THREE.Plane;
+    start: THREE.Vector3;
+    toLocal: THREE.Matrix4;
+  } | null>(null);
+  /** The Grab brush's radius ring, moved straight on the DOM (no re-render per mouse move). */
+  const gpGrabCursorRef = useRef<HTMLDivElement>(null);
   /** Last warning raised by the fill tool ("leaked" and friends). */
   const [gpToolHint, setGpToolHint] = useState<string | null>(null);
   /**
@@ -3166,6 +3179,13 @@ export function Viewport({
                   isPaintOrGreaseNode(n)),
             )
           : null;
+        if (brushNode && isPaintOrGreaseNode(brushNode) && gpToolRef.current === "grab") {
+          e.preventDefault();
+          const cur = Number(brushNode.params.grabRadius) || 80;
+          const next = Math.max(8, Math.min(1024, Math.round(bigger ? cur * 1.15 + 1 : cur / 1.15 - 1)));
+          onParamChangeRef.current?.("grabRadius", next, brushNode.id);
+          return;
+        }
         if (brushNode) {
           e.preventDefault();
           // Terrain sizes are scene units and move in halves; sculpt sizes
@@ -4020,6 +4040,26 @@ export function Viewport({
       setGpSelectionOverlay(projectStrokes(gpNode, selected));
     }
 
+    /** Where the pointer's ray meets `plane` (world space). */
+    function gpRayOnPlane(clientX: number, clientY: number, plane: THREE.Plane): THREE.Vector3 | null {
+      const rect = renderer.domElement.getBoundingClientRect();
+      const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(ndc, camera);
+      return ray.ray.intersectPlane(plane, new THREE.Vector3());
+    }
+
+    /** Puts the Grab brush ring under the pointer. */
+    function moveGpGrabCursor(gpNode: NonNullable<ReturnType<typeof findGpNode>>, clientX: number, clientY: number) {
+      const ring = gpGrabCursorRef.current;
+      const host = hostRef.current?.getBoundingClientRect();
+      if (!ring || !host) return;
+      const r = Number(gpNode.params.grabRadius) || 80;
+      ring.style.display = "block";
+      ring.style.width = ring.style.height = `${2 * r}px`;
+      ring.style.transform = `translate(${clientX - host.left - r}px, ${clientY - host.top - r}px)`;
+    }
+
     function findGpNode() {
       return selectedNodeIdRef.current
         ? graphRef.current.nodes.find((n) => n.id === selectedNodeIdRef.current && isPaintOrGreaseNode(n)) ?? null
@@ -4530,6 +4570,7 @@ export function Viewport({
         gpToolRef.current !== "select" &&
         !GP_LASSO_TOOLS.has(gpToolRef.current) &&
         gpToolRef.current !== "fill" &&
+        gpToolRef.current !== "grab" &&
         gpToolRef.current !== "polyline";
 
       // Lasso-driven tools (select / carve) and the click-based tools (fill,
@@ -4567,6 +4608,32 @@ export function Viewport({
           setGpLassoPreview(gpLassoPointsRef.current);
           isGpDrawingRef.current = true;
           setIsGpDrawing(true);
+          e.stopImmediatePropagation();
+          return;
+        }
+
+        if (tool === "grab") {
+          // Grab: weigh the points under the brush once, then drag them in
+          // the camera-facing plane through their weighted centre.
+          const frames = (gpNode.params.frames as KeyframeDrawing[]) || [];
+          const targetFrame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+          const strokes = resolveActiveDrawing(frames, targetFrame)?.strokes ?? [];
+          const radius = Number(gpNode.params.grabRadius) || 80;
+          const weights = grabWeights(strokes, { x: e.clientX, y: e.clientY }, radius, makeGpProjector(gpNode));
+          const centre = grabCentroid(strokes, weights);
+          if (centre) {
+            const toLocal = getGpInverseMatrix(gpNode, latestResultsRef.current);
+            const anchor = new THREE.Vector3(centre.x, centre.y, centre.z).applyMatrix4(toLocal.clone().invert());
+            const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()), anchor);
+            const start = gpRayOnPlane(e.clientX, e.clientY, plane);
+            if (start) {
+              gpGrabRef.current = { frames, frame: targetFrame, weights, plane, start, toLocal };
+              controls.enabled = false;
+              setGpToolHint(null);
+            }
+          } else {
+            setGpToolHint("Nothing under the grab brush ([ ] resizes it)");
+          }
           e.stopImmediatePropagation();
           return;
         }
@@ -5135,6 +5202,20 @@ export function Viewport({
         ? graphRef.current.nodes.find((n) => n.id === selectedNodeIdRef.current && isPaintOrGreaseNode(n))
         : null;
 
+      // Grab brush: its ring follows the pointer; a drag pulls the weighted points.
+      if (gpNode && gpToolRef.current === "grab") moveGpGrabCursor(gpNode, e.clientX, e.clientY);
+      const grab = gpGrabRef.current;
+      if (grab && gpNode) {
+        const hit = gpRayOnPlane(e.clientX, e.clientY, grab.plane);
+        if (hit) {
+          const a = grab.start.clone().applyMatrix4(grab.toLocal);
+          const b = hit.applyMatrix4(grab.toLocal);
+          const next = applyGrab(grab.frames, grab.frame, grab.weights, { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z });
+          onParamChangeRef.current?.("frames", next, gpNode.id);
+        }
+        return;
+      }
+
       // Dragging a lasso selection around.
       if (gpSelectionDragRef.current && gpNode) {
         const drag = gpSelectionDragRef.current;
@@ -5458,6 +5539,14 @@ export function Viewport({
       const gpNode = selectedNodeIdRef.current
         ? graphRef.current.nodes.find((n) => n.id === selectedNodeIdRef.current && isPaintOrGreaseNode(n))
         : null;
+
+      // End of a Grab drag.
+      if (gpGrabRef.current) {
+        gpGrabRef.current = null;
+        controls.enabled = true;
+        refreshGpSelectionOverlay(gpNode ?? null);
+        return;
+      }
 
       // End of a lasso-selection drag.
       if (gpSelectionDragRef.current) {
@@ -8923,6 +9012,81 @@ export function Viewport({
             })()}
         </svg>
       )}
+      {/* Grab brush ring (positioned on pointer move, see moveGpGrabCursor) */}
+      {!outputMode && gpTool === "grab" && (
+        <div
+          ref={gpGrabCursorRef}
+          style={{
+            position: "absolute",
+            left: 0,
+            top: 0,
+            display: "none",
+            borderRadius: "50%",
+            border: "1.5px solid var(--accent-color, #38bdf8)",
+            boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.25)",
+            pointerEvents: "none",
+            zIndex: 43,
+          }}
+        />
+      )}
+      {/* Clay role of the lasso-selected strokes (what Strokes to SDF makes of them) */}
+      {!outputMode &&
+        gpTool === "lasso" &&
+        gpSelectionOverlay.length > 0 &&
+        selectedNodeId &&
+        (() => {
+          const node = graph.nodes.find((n) => n.id === selectedNodeId && isPaintOrGreaseNode(n));
+          if (!node || node.type !== GREASE_PENCIL_NODE.type) return null;
+          const frames = (node.params.frames as KeyframeDrawing[]) || [];
+          const frame = currentFrame >= 0 ? currentFrame : 0;
+          const picked = (resolveActiveDrawing(frames, frame)?.strokes ?? []).filter((st) => gpSelectedStrokeIdsRef.current.has(st.id));
+          const all = (f: (st: GreaseStroke) => boolean) => picked.length > 0 && picked.every(f);
+          const set = (patch: Parameters<typeof setStrokesClay>[3]) => {
+            const next = setStrokesClay(frames, frame, gpSelectedStrokeIdsRef.current, patch);
+            if (next !== frames) onParamChangeRef.current?.("frames", next, node.id);
+          };
+          const options: { label: string; title: string; active: boolean; patch: Parameters<typeof setStrokesClay>[3] }[] = [
+            { label: "Add", title: "Clay: these strokes add material", active: all((st) => st.clay?.op !== "subtract"), patch: { op: "add" } },
+            { label: "Carve", title: "Clay: these strokes dig into what was drawn before them", active: all((st) => st.clay?.op === "subtract"), patch: { op: "subtract" } },
+            { label: "Auto", title: "Clay shape: Fill if closed or filled, else Tube", active: all((st) => !st.clay?.mode), patch: { mode: null } },
+            { label: "Tube", title: "Clay shape: a tube along the stroke", active: all((st) => st.clay?.mode === "tube"), patch: { mode: "tube" } },
+            { label: "Fill", title: "Clay shape: the outline inflated into a solid", active: all((st) => st.clay?.mode === "fill"), patch: { mode: "fill" } },
+          ];
+          return (
+            <div
+              style={{
+                position: "absolute",
+                bottom: 92,
+                left: "50%",
+                transform: "translateX(-50%)",
+                display: "flex",
+                gap: 4,
+                alignItems: "center",
+                padding: 4,
+                borderRadius: 6,
+                background: "var(--chrome-surface, #3b434f)",
+                border: "1px solid var(--chrome-border, #5a6472)",
+                color: "var(--chrome-text, #eef2f6)",
+                fontSize: 11,
+                zIndex: 44,
+              }}
+            >
+              <span style={{ padding: "0 4px", opacity: 0.7 }}>Clay</span>
+              {options.map((o, i) => (
+                <button
+                  key={o.label}
+                  type="button"
+                  title={o.title}
+                  className={`viewport-hud-button ${o.active ? "viewport-hud-button-active" : ""}`}
+                  style={{ width: "auto", padding: "0 8px", marginLeft: i === 2 ? 8 : 0, fontSize: 11 }}
+                  onClick={() => set(o.patch)}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          );
+        })()}
       {/* Transient hint from the lasso / fill tools */}
       {!outputMode && gpToolHint && (
         <div
@@ -9160,6 +9324,30 @@ export function Viewport({
                     <circle cx="10" cy="12" r="7" strokeDasharray="3 2" />
                     <path d="M14 5h7v7" />
                     <path d="M21 5 13 13" />
+                  </svg>
+                </button>
+
+                {/* Tool: Grab — pull the points under a soft brush */}
+                <button
+                  type="button"
+                  className={`viewport-hud-button ${gpTool === "grab" ? "viewport-hud-button-active" : ""}`}
+                  onClick={() => setGpTool("grab")}
+                  title="Grab (drag to pull the stroke points under the brush, soft falloff · [ ] resize)"
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M18 11V6a2 2 0 0 0-4 0v0" />
+                    <path d="M14 10V4a2 2 0 0 0-4 0v2" />
+                    <path d="M10 10.5V6a2 2 0 0 0-4 0v8" />
+                    <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
                   </svg>
                 </button>
 
