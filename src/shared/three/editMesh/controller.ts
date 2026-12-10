@@ -45,7 +45,7 @@ import {
   dissolveVertices,
   duplicateFaces,
   extrudeEdges,
-  extrudeVertices,
+  extrudeVertexSelection,
   projectNewFaceUVs,
   extrudeFacesIndividual,
   fillVertices,
@@ -1009,12 +1009,19 @@ export function createEditMeshController(ctx: EditMeshControllerContext) {
   }
 
   /**
-   * E on vertices or edges, as in Blender: vertices sprout a copy joined by an
-   * edge, edges a quad each; the copies come back selected and follow the
-   * mouse. Cancelling leaves them where they started, still selected.
+   * E on vertices or edges, as in Blender: whole faces in the selection are
+   * extruded as a region (the face Extrude tool); otherwise every selected
+   * edge — in vertex mode, every edge whose two ends are selected — grows a
+   * quad, and only lone vertices sprout a loose edge. The copies come back
+   * selected and follow the mouse. Cancelling leaves them where they
+   * started, still selected.
    */
   function extrudeAndMove(target: EditMeshTarget, clientX: number, clientY: number): boolean {
     if (target.node.type !== EDIT_MESH_NODE.type || target.mode === "faces") return false;
+    const faces = convertSelection(target.quadMesh, target.mode, target.selection, "faces").faces;
+    if (faces.length > 0) {
+      return startEditModal("extrude", target, clientX, clientY, { mode: "faces", selection: { ...emptySelection(), faces } });
+    }
     const node = target.node;
     const restore = {
       meshData: node.params.meshData ?? null,
@@ -1025,10 +1032,17 @@ export function createEditMeshController(ctx: EditMeshControllerContext) {
     };
     if (target.mode === "points") {
       if (target.selection.points.length === 0) return false;
-      const r = extrudeVertices(target.quadMesh, target.selection.points);
+      const r = extrudeVertexSelection(target.quadMesh, target.selection.points);
       const selection = { ...emptySelection(), points: r.newVertices };
       onTransformChangeRef.current?.(node.id, { meshData: r.mesh, selectMode: "points", selectedPoints: r.newVertices });
-      return startEditModal("move", target, clientX, clientY, { base: r.mesh, selection, mode: "points", restore, keepOnCancel: true });
+      return startEditModal("move", target, clientX, clientY, {
+        base: r.mesh,
+        selection,
+        mode: "points",
+        restore,
+        newFaces: r.newFaces,
+        keepOnCancel: true,
+      });
     }
     if (target.selection.edges.length === 0) return false;
     const r = extrudeEdges(target.quadMesh, target.selection.edges);

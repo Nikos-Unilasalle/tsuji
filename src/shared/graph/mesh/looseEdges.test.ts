@@ -17,7 +17,7 @@ import {
 } from "../quadMesh";
 import { bevelEdges } from "./bevel";
 import { catmullClarkQuadMesh } from "./subdivide";
-import { duplicateFaces, extrudeEdges, extrudeFacesIndividual, extrudeVertices, flipFaces, insetRegion, mergeByDistance, subdivideFaces } from "./tools";
+import { duplicateFaces, extrudeEdges, extrudeFacesIndividual, extrudeVertexSelection, extrudeVertices, flipFaces, insetRegion, mergeByDistance, subdivideFaces } from "./tools";
 
 /** A unit box (faces 0..5) plus one loose edge well away from it. */
 function boxWithLooseEdge(): PolyMesh {
@@ -157,6 +157,24 @@ describe("extruding vertices and edges, Blender's way", () => {
     // The extruded edges are the wall's now, not loose.
     expect(r.mesh.edges).toEqual([]);
     expect(r.mesh.faceUVs).toHaveLength(6);
+  });
+
+  it("two neighbouring vertices extrude into a face, not two loose edges", () => {
+    // One quad in the XY plane; select its right edge's two corners.
+    const quad: PolyMesh = { positions: [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]], faces: [[0, 1, 2, 3]] };
+    const r = extrudeVertexSelection(quad, [1, 2]);
+    expect(r.newFaces).toHaveLength(1);
+    expect(r.mesh.faces).toHaveLength(2);
+    expect(r.newVertices).toEqual([4, 5]);
+    expect(r.mesh.edges ?? []).toEqual([]);
+  });
+
+  it("a lone vertex among them still sprouts a loose edge", () => {
+    const r = extrudeVertexSelection(hexagon(), [0, 1, 3]);
+    // 0–1 is an edge: one quad; 3 is alone: one loose edge.
+    expect(r.newFaces).toHaveLength(1);
+    expect(r.newVertices).toHaveLength(3);
+    expect(r.mesh.edges).toHaveLength(6 - 1 + 1);
   });
 
   it("a border edge's new quad faces the same way as the face it grows from", () => {

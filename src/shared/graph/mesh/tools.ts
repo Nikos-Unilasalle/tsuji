@@ -7,7 +7,7 @@ import {
   computeFaceNormal,
   withFaceUVs,
 } from "../quadMesh";
-import { buildTopology } from "./topology";
+import { buildTopology, getTopology } from "./topology";
 import { averageUV, fillNewFaceUVs, lerpUV, UV } from "./uv";
 import { mapEdgeAttributesInPlace, remapEdgeAttributes, splitEdgeAttributes } from "./attributes";
 
@@ -820,6 +820,31 @@ export function extrudeEdges(
   // A loose edge extruded is now a face's: it stops being loose.
   if (next.edges) next.edges = next.edges.filter(([a, b]) => !seen.has(a < b ? `${a}_${b}` : `${b}_${a}`));
   return { mesh: next, newEdges, newFaces };
+}
+
+/**
+ * Extrudes selected vertices the way Blender does in vertex mode: every edge
+ * whose two ends are selected grows a quad (as extrudeEdges), and only the
+ * vertices on no such edge sprout a loose edge (as extrudeVertices). So two
+ * neighbouring vertices make a face, not two dangling edges. The copies come
+ * back (to be moved), with the new faces. Whole faces in the selection are
+ * the caller's to extrude as a region (extrudeFaces) before getting here.
+ */
+export function extrudeVertexSelection(
+  mesh: PolyMesh,
+  vertices: number[],
+): { mesh: PolyMesh; newVertices: number[]; newFaces: number[] } {
+  const selected = new Set(vertices.filter((v) => mesh.positions[v]));
+  // Face edges and loose ones (the topology only knows the former).
+  const edges = [...getTopology(mesh).edges, ...(mesh.edges ?? [])]
+    .filter(([a, b]) => selected.has(a) && selected.has(b))
+    .map(([a, b]) => [a, b] as [number, number]);
+  const r = extrudeEdges(mesh, edges);
+  const onEdges = new Set(edges.flat());
+  const lone = [...selected].filter((v) => !onEdges.has(v));
+  const rv = extrudeVertices(r.mesh, lone);
+  const newVertices = [...new Set([...r.newEdges.flat(), ...rv.newVertices])].sort((a, b) => a - b);
+  return { mesh: rv.mesh, newVertices, newFaces: r.newFaces };
 }
 
 /**

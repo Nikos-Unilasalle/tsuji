@@ -10484,7 +10484,7 @@ export function Viewport({
                       title={
                         isFacesActive
                           ? "Extrude by Extrude Distance — or press E over the viewport to drag it (Alt+E: each face on its own)"
-                          : "Extrude the selected points or edges, then move them with the mouse (Shortcut: E)"
+                          : "Extrude the selected points or edges into faces (whole faces as a region), then move them with the mouse (Shortcut: E)"
                       }
                     >
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
