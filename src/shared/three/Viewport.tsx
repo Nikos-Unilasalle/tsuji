@@ -1,5 +1,6 @@
 import { MutableRefObject, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
+import { registerDepthSource } from "../ai/depthCapture";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 import { installScaleGizmoTweaks } from "./gizmoScale";
@@ -6419,6 +6420,9 @@ export function Viewport({
       simulationRunRef.current = false;
       resetSimulationRef.current();
     });
+
+    // AI Render: lets the panel render this pane's depth from its exact camera (depthCapture.ts).
+    registerDepthSource(renderer.domElement, () => (view2DNodeIdRef.current ? null : { renderer, scene, camera }));
 
     if (exportHandleRef) {
       exportHandleRef.current = {

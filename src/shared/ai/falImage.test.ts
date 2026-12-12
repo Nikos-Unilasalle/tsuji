@@ -1,29 +1,81 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildFalInput, extractImages, fitSize, frameCrop, runFal } from "./falImage";
+import { FAL_MODEL_PRESETS, buildFalInput, extractImages, falEndpoint, fitSize, frameCrop, generationSize, runFal } from "./falImage";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
 
+const ARGS = {
+  prompt: "p",
+  imageUrl: "data:img",
+  depthUrl: "data:depth" as string | null,
+  edgesUrl: "data:edges" as string | null,
+  strength: 1,
+  structure: 0.6,
+  width: 1280,
+  height: 720,
+};
+
+const DEPTH_LOCK = "fal-ai/flux-general/image-to-image#depth";
+
 describe("buildFalInput", () => {
-  it("uses image_urls for nano-banana edit", () => {
-    expect(buildFalInput("fal-ai/nano-banana/edit", "p", "data:x", 0.5)).toEqual({
+  it("locks FLUX to the scene depth and edges through the ControlNet Union, at the exact size", () => {
+    expect(buildFalInput(DEPTH_LOCK, ARGS)).toEqual({
       prompt: "p",
-      image_urls: ["data:x"],
+      image_url: "data:img",
+      strength: 1,
+      image_size: { width: 1280, height: 720 },
       num_images: 1,
+      controlnet_unions: [
+        {
+          path: "InstantX/FLUX.1-dev-Controlnet-Union",
+          controls: [
+            { control_image_url: "data:depth", control_mode: "depth", conditioning_scale: 0.6 },
+            { control_image_url: "data:edges", control_mode: "canny", conditioning_scale: 0.51 },
+          ],
+        },
+      ],
     });
   });
 
-  it("passes strength only to flux img2img", () => {
-    expect(buildFalInput("fal-ai/flux/dev/image-to-image", "p", "data:x", 0.7)).toMatchObject({
-      image_url: "data:x",
-      strength: 0.7,
-    });
-    expect(buildFalInput("fal-ai/flux-pro/kontext", "p", "data:x", 0.7)).not.toHaveProperty("strength");
+  it("drops the ControlNet when there is neither depth nor edges", () => {
+    expect(buildFalInput(DEPTH_LOCK, { ...ARGS, depthUrl: null, edgesUrl: null })).not.toHaveProperty("controlnet_unions");
   });
 
-  it("sends both image spellings to an unknown endpoint", () => {
-    expect(buildFalInput("someone/custom", "p", "u", 0.5)).toMatchObject({ image_url: "u", image_urls: ["u"] });
+  it("calls the endpoint without the #variant suffix", () => {
+    expect(falEndpoint(DEPTH_LOCK)).toBe("fal-ai/flux-general/image-to-image");
+    expect(falEndpoint("fal-ai/nano-banana/edit")).toBe("fal-ai/nano-banana/edit");
+  });
+
+  it("forces the exact size on every aligned preset", () => {
+    for (const p of FAL_MODEL_PRESETS.filter((m) => m.aligned)) {
+      expect(p.buildInput(ARGS).image_size).toEqual({ width: 1280, height: 720 });
+    }
+  });
+
+  it("plain img2img sends no control", () => {
+    const input = buildFalInput("fal-ai/flux-general/image-to-image", ARGS);
+    expect(input).toMatchObject({ image_url: "data:img", strength: 1 });
+    expect(input).not.toHaveProperty("controlnet_unions");
+  });
+
+  it("uses image_urls for nano-banana edit", () => {
+    expect(buildFalInput("fal-ai/nano-banana/edit", ARGS)).toEqual({ prompt: "p", image_urls: ["data:img"], num_images: 1 });
+  });
+
+  it("sends both image spellings and the size to an unknown endpoint", () => {
+    expect(buildFalInput("someone/custom", ARGS)).toMatchObject({
+      image_url: "data:img",
+      image_urls: ["data:img"],
+      image_size: { width: 1280, height: 720 },
+    });
+  });
+});
+
+describe("generationSize", () => {
+  it("fits and snaps both sides to multiples of 16", () => {
+    expect(generationSize(1078, 606, 1280)).toEqual({ width: 1072, height: 608 });
+    expect(generationSize(2560, 1440, 1280)).toEqual({ width: 1280, height: 720 });
   });
 });
 

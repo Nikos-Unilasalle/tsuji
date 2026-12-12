@@ -259,3 +259,48 @@
   object-fit: cover;
   display: block;
 }
+
+/* Result laid exactly over the captured view's frame (see ResultOverlay). */
+.ai-overlay {
+  position: fixed;
+  z-index: 8999;
+  pointer-events: none;
+  object-fit: fill;
+}
+
+.ai-panel-warn {
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid #f59e0b;
+  color: #fbbf24;
+  line-height: 1.4;
+}
+
+.ai-panel-segmented-small button {
+  padding: 3px 8px;
+  font-size: 11px;
+}
+
+.ai-panel-overlay-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ai-panel-overlay-row input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent-color, #38bdf8);
+}
+
+.ai-panel-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ai-panel-check input {
+  accent-color: var(--accent-color, #38bdf8);
+}

@@ -809,6 +809,9 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({ isOpen, onCl
                         <span className="prefs-ai-model-name">
                           {m.label}
                           {m.id === DEFAULT_FAL_MODEL ? " (default)" : ""}
+                          <span className={`prefs-ai-model-tag ${m.aligned ? "aligned" : ""}`}>
+                            {m.aligned ? "Superposable" : "Free framing"}
+                          </span>
                         </span>
                         <span className="prefs-option-hint">{m.hint}</span>
                         <code className="prefs-ai-model-id">{m.id}</code>
