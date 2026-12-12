@@ -131,6 +131,15 @@ import { UV_PANEL_WIDTH, UVPreviewPanel, type UVPanelData } from "./UVPreviewPan
 import { HudBar, HudSeparator, HudToolColumn, useHudToolMaxRows } from "./HudToolbars";
 import { MaskEditor } from "./maskEditor/MaskEditor";
 import { createPostProcessChain } from "./postProcessChain";
+import {
+  createStudioLightRig,
+  createWorkbenchPass,
+  loadWorkbenchSettings,
+  saveWorkbenchSettings,
+  workbenchPassActive,
+  type WorkbenchSettings,
+} from "./workbenchShading";
+import { WorkbenchShadingButton } from "./WorkbenchShadingButton";
 import { computeGizmoWriteback, TransformGizmoMode, TransformPatch } from "./gizmoWriteback";
 import { enableSmoothShadows } from "./smoothShadows";
 
@@ -1203,6 +1212,16 @@ export function Viewport({
   const showEnvInEditorRef = useRef(showEnvInEditor);
   showEnvInEditorRef.current = showEnvInEditor;
 
+  // Workbench shading (studio lights + cavity / AO) for the editor's normal
+  // mode — see workbenchShading.ts. Shared by every pane through localStorage.
+  const [workbenchSettings, setWorkbenchSettings] = useState<WorkbenchSettings>(loadWorkbenchSettings);
+  const workbenchSettingsRef = useRef(workbenchSettings);
+  workbenchSettingsRef.current = workbenchSettings;
+  const updateWorkbenchSettings = (next: WorkbenchSettings) => {
+    setWorkbenchSettings(next);
+    saveWorkbenchSettings(next);
+  };
+
   const [isCameraView, setIsCameraView] = useState(Boolean(cameraView));
   const isCameraViewRef = useRef(isCameraView);
   isCameraViewRef.current = isCameraView;
@@ -1782,6 +1801,12 @@ export function Viewport({
     const sunLight = new THREE.DirectionalLight(0xffffff, 1.2);
     sunLight.position.set(3, 5, 4);
     scene.add(sunLight);
+    // Editor-only studio rig, swapped in for ambient + sun when the viewport
+    // isn't previewing the render's lighting.
+    const studioRig = createStudioLightRig();
+    studioRig.setVisible(false);
+    scene.add(studioRig.group);
+    const workbenchPass = createWorkbenchPass(renderer);
 
     // Editor UI Overlay Scene — holds grid, transform controls, light helpers outside of main postprocess pipeline
     const editorUiScene = new THREE.Scene();
@@ -8005,6 +8030,16 @@ export function Viewport({
         host.clientWidth,
         host.clientHeight,
       );
+      // Normal (non-preview) editor mode: the studio rig lights the scene
+      // instead of the render's ambient + sun. The scene's own Light nodes
+      // keep shining either way.
+      const workbench = !applyEnv;
+      if (workbench) {
+        ambientLight.visible = false;
+        sunLight.visible = false;
+        studioRig.update(camera);
+      }
+      studioRig.setVisible(workbench);
 
       // Toggle helper visibility (AxesHelper / Empty crosshairs / camera
       // frustums / Light target helpers). Controlled by showUiOverlay (Tab),
@@ -8388,8 +8423,12 @@ export function Viewport({
           scene.fog = null;
           scene.background = bgScene.background;
           (scene as any).backgroundBlurriness = (bgScene as any).backgroundBlurriness ?? 0;
-          renderer.clear();
-          renderer.render(scene, camera);
+          if (workbench && workbenchPassActive(workbenchSettingsRef.current)) {
+            workbenchPass.render(scene, camera, workbenchSettingsRef.current);
+          } else {
+            renderer.clear();
+            renderer.render(scene, camera);
+          }
         }
       } finally {
         if (influenceSwapped && influenceOriginalMaterial) influenceSwapped.material = influenceOriginalMaterial;
@@ -8604,6 +8643,7 @@ export function Viewport({
       // postChain.dispose() ne libère que les passes qu'il a instanciées ;
       // celle-ci lui est fournie, elle est donc à libérer ici.
       volumetricPass.dispose();
+      workbenchPass.dispose();
       backgroundBlur.dispose();
       window.removeEventListener("tsuji-theme-colors-changed", handleThemeColorsChanged);
       stopListeningForReset();
@@ -11806,6 +11846,11 @@ export function Viewport({
                 <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
               </svg>
             </button>
+            <WorkbenchShadingButton
+              settings={workbenchSettings}
+              onChange={updateWorkbenchSettings}
+              inactive={showEnvInEditor}
+            />
             <div className="viewport-hud-legend">
               {(
                 [
