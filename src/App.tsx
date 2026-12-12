@@ -117,7 +117,7 @@ import { exportPngSequence, saveZipBlob } from "./shared/export/imageSequenceExp
 import { renderGraphToSvg, saveGraphSvg } from "./shared/export/graphSvg";
 import { TransformPatch, Viewport, ViewportExportHandle } from "./shared/three/Viewport";
 import { exportWornTextures, WORN_BAKE_ACTION } from "./shared/graph/nodes/materialWorn";
-import { AI_TEXTURE_CANCEL_ACTION, AI_TEXTURE_GENERATE_ACTION, cancelAiTexture, generateAiTexture } from "./shared/ai/aiTexture";
+import { AI_TEXTURE_CANCEL_ACTION, AI_TEXTURE_GENERATE_ACTION, AI_TEXTURE_SAVE_ACTION, cancelAiTexture, generateAiTexture, saveAiTexture } from "./shared/ai/aiTexture";
 import { NODE_APPLY_TRANSFORM_ACTION, NODE_FREEZE_ACTION, NODE_RESET_PARAMS_ACTION, nodeResetPatch } from "./shared/graph/nodeActions";
 import { applyRotationScalePatch } from "./shared/graph/poseSockets";
 import { SplitViewport } from "./shared/three/SplitViewport";
@@ -2029,6 +2029,11 @@ function MainEditor() {
           onStatus: () => setAiStatusTick((t) => t + 1),
         });
         setAiStatusTick((t) => t + 1);
+        return;
+      }
+      if (action === AI_TEXTURE_SAVE_ACTION) {
+        const node = findNodeDeep(graph, nodeId);
+        if (node) void saveAiTexture(nodeId, node.params, () => setAiStatusTick((t) => t + 1));
         return;
       }
       if (action === AI_TEXTURE_CANCEL_ACTION) {

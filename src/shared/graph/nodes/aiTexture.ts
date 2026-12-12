@@ -7,6 +7,7 @@ import {
   AI_TEXTURE_CANCEL_ACTION,
   AI_TEXTURE_GENERATE_ACTION,
   AI_TEXTURE_MODELS,
+  AI_TEXTURE_SAVE_ACTION,
   aiTextureStatus,
 } from "../../ai/aiTexture";
 
@@ -117,6 +118,9 @@ export const AI_TEXTURE_NODE: NodeDefinition = {
     },
     { id: "tileable", label: "Tileable (seamless)", kind: "boolean", group: "Generate" },
     { id: "generateButton", label: "Generate", kind: "button", action: AI_TEXTURE_GENERATE_ACTION, group: "Generate" },
+    ...(instance.params.imageData
+      ? [{ id: "saveButton", label: "Save Texture…", kind: "button" as const, action: AI_TEXTURE_SAVE_ACTION, group: "Generate" }]
+      : []),
     ...statusFields(instance.id),
     {
       id: "model",

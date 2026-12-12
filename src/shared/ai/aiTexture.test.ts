@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aspectSize, buildAiTextureRequest, makeSeamless } from "./aiTexture";
+import { aiTextureFileName, aspectSize, buildAiTextureRequest, makeSeamless } from "./aiTexture";
 import { TEXTURE_STYLES, buildTexturePrompt } from "./textureStyles";
 import { AI_TEXTURE_NODE } from "../graph/nodes/aiTexture";
 
@@ -116,5 +116,27 @@ describe("AI_TEXTURE_NODE", () => {
     const fields = AI_TEXTURE_NODE.dynamicParamFields!({ id: "x", type: "texture/ai", params: {}, position: { x: 0, y: 0 } } as never);
     const style = fields.find((f) => f.id === "style");
     expect(style && style.kind === "select" ? style.options.length : 0).toBe(TEXTURE_STYLES.length);
+  });
+});
+
+describe("aiTextureFileName", () => {
+  it("slugs the prompt", () => {
+    expect(aiTextureFileName("Mossy cobblestones, wet!")).toBe("ai_texture_mossy_cobblestones_wet");
+    expect(aiTextureFileName("Pavés éclatés")).toBe("ai_texture_paves_eclates");
+  });
+
+  it("falls back without a prompt and stays short", () => {
+    expect(aiTextureFileName("  ")).toBe("ai_texture");
+    expect(aiTextureFileName("a ".repeat(60)).length).toBeLessThanOrEqual(51);
+  });
+});
+
+describe("AI_TEXTURE_NODE save button", () => {
+  const fieldsFor = (params: Record<string, unknown>) =>
+    AI_TEXTURE_NODE.dynamicParamFields!({ id: "x", type: "texture/ai", params, position: { x: 0, y: 0 } } as never).map((f) => f.id);
+
+  it("appears only once there is an image", () => {
+    expect(fieldsFor({ imageData: "" })).not.toContain("saveButton");
+    expect(fieldsFor({ imageData: "data:image/jpeg;base64,AA" })).toContain("saveButton");
   });
 });

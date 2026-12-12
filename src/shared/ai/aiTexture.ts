@@ -10,11 +10,12 @@
  */
 import * as THREE from "three";
 import { copyTextureToCanvas } from "../graph/gpuTexture";
-import { getFalKey, runFal } from "./falImage";
+import { getFalKey, runFal, saveGeneratedImage } from "./falImage";
 import { buildTexturePrompt } from "./textureStyles";
 
 export const AI_TEXTURE_GENERATE_ACTION = "aiTextureGenerate";
 export const AI_TEXTURE_CANCEL_ACTION = "aiTextureCancel";
+export const AI_TEXTURE_SAVE_ACTION = "aiTextureSave";
 
 export interface AiTextureModel {
   id: string;
@@ -240,5 +241,37 @@ export async function generateAiTexture(opts: GenerateAiTextureOptions): Promise
     setStatus(err.name === "AbortError" ? { state: "done", message: "Cancelled." } : { state: "error", message: err.message || String(e) });
   } finally {
     running.delete(nodeId);
+  }
+}
+
+/** File name from the prompt: "Mossy cobblestones, wet!" → "ai_texture_mossy_cobblestones_wet". */
+export function aiTextureFileName(prompt: string): string {
+  const slug = prompt
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 40)
+    .replace(/_+$/, "");
+  return slug ? `ai_texture_${slug}` : "ai_texture";
+}
+
+/** Saves the node's current image (native save dialog in the app, a download in the browser). */
+export async function saveAiTexture(nodeId: string, params: Record<string, unknown>, onStatus?: () => void): Promise<void> {
+  const dataUrl = String(params.imageData ?? "");
+  const setStatus = (s: AiTextureStatus) => {
+    statuses.set(nodeId, s);
+    onStatus?.();
+  };
+  if (!dataUrl) {
+    setStatus({ state: "error", message: "Nothing to save yet — press Generate first." });
+    return;
+  }
+  try {
+    const name = await saveGeneratedImage(dataUrl, aiTextureFileName(String(params.prompt ?? "")));
+    if (name) setStatus({ state: "done", message: `Saved ${name}` });
+  } catch (e) {
+    setStatus({ state: "error", message: (e as Error).message || String(e) });
   }
 }
