@@ -84,6 +84,7 @@ export const NODE_KEYWORDS: Record<string, readonly string[]> = {
   "texture/film-grain": ["film grain", "noise"],
   "texture/transform": ["transform", "uv transform"],
   "texture/blur": ["blur"],
+  "texture/ai": ["ai", "generate", "generative", "text to image", "prompt", "stable diffusion", "flux", "nano banana", "fal", "material generator"],
   "texture/threshold": ["threshold"],
   "texture/invert": ["invert"],
   // Data

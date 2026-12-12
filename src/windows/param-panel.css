@@ -388,6 +388,15 @@
   border-color: var(--accent-color, #38bdf8);
 }
 
+/* Multi-line text (a prompt): full width under its label (the row is param-row-wide). */
+.param-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 64px;
+  resize: vertical;
+  line-height: 1.4;
+}
+
 /* Read-only message field (ParamFieldDef kind: "note"). Spans the row rather
    than sitting in the label column, so a long message wraps and stays
    readable instead of being clipped to the panel width. */

@@ -749,7 +749,7 @@ export function ParamPanel({
                   // An editor that is itself the control needs the whole row:
                   // squeezed beside a label column it loses half its width and
                   // the label ends up ellipsed to one letter.
-                  const isWideEditor = field.kind === "topography_bands" || field.kind === "sdf_layers";
+                  const isWideEditor = field.kind === "topography_bands" || field.kind === "sdf_layers" || (field.kind === "text" && !!field.multiline);
                   const axes = field.kind === "vector" ? vectorAxes(params[field.id]) : [];
                   const pinnedAxes = axes.filter((a) => exposedKeys?.has(`${field.id}.${a}`));
                   const isExposed = !!exposedKeys?.has(field.id) || pinnedAxes.length > 0;
@@ -875,7 +875,16 @@ export function ParamPanel({
                       {field.kind === "color" && (
                         <ColorPickerInput value={params[field.id]} onChange={(v) => onChange(field.id, v)} />
                       )}
-                      {field.kind === "text" && (
+                      {field.kind === "text" && field.multiline && (
+                        <textarea
+                          className="param-text-input param-textarea"
+                          rows={4}
+                          value={String(params[field.id] ?? "")}
+                          onChange={(e) => onChange(field.id, e.target.value)}
+                          onKeyDown={(e) => e.stopPropagation()}
+                        />
+                      )}
+                      {field.kind === "text" && !field.multiline && (
                         <input
                           type="text"
                           className="param-text-input"

@@ -287,6 +287,8 @@ type ParamFieldBase =
       label: string;
       kind: "text";
       group?: string;
+      /** A several-line box (a prompt, say) instead of a one-line input. */
+      multiline?: boolean;
       /**
        * A "?" beside the field opening a help panel: "group" for a group
        * expression, "expression" for an Attribute Expression formula.

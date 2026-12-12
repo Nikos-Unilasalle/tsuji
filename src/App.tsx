@@ -117,6 +117,7 @@ import { exportPngSequence, saveZipBlob } from "./shared/export/imageSequenceExp
 import { renderGraphToSvg, saveGraphSvg } from "./shared/export/graphSvg";
 import { TransformPatch, Viewport, ViewportExportHandle } from "./shared/three/Viewport";
 import { exportWornTextures, WORN_BAKE_ACTION } from "./shared/graph/nodes/materialWorn";
+import { AI_TEXTURE_CANCEL_ACTION, AI_TEXTURE_GENERATE_ACTION, cancelAiTexture, generateAiTexture } from "./shared/ai/aiTexture";
 import { NODE_APPLY_TRANSFORM_ACTION, NODE_FREEZE_ACTION, NODE_RESET_PARAMS_ACTION, nodeResetPatch } from "./shared/graph/nodeActions";
 import { applyRotationScalePatch } from "./shared/graph/poseSockets";
 import { SplitViewport } from "./shared/three/SplitViewport";
@@ -403,6 +404,8 @@ function MainEditor() {
   );
   const [activeCanvas, setActiveCanvas] = useState(recovered ? recovered.project.activeCanvas : 0);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  // Bumped by AI Texture jobs so the panel re-reads their status (generating / error / done).
+  const [, setAiStatusTick] = useState(0);
   const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([]);
   const selectedNodeIdRef = useRef<string | null>(null);
   selectedNodeIdRef.current = selectedNodeId;
@@ -2011,6 +2014,25 @@ function MainEditor() {
       }
       if (action === MIDI_KEY_LEARN_ACTION) {
         learnMidiNote((note) => onParamChange("note", noteName(note), nodeId));
+        return;
+      }
+      if (action === AI_TEXTURE_GENERATE_ACTION) {
+        const node = findNodeDeep(graph, nodeId);
+        if (!node) return;
+        const evaluatedInputs = evaluatedResults?.get(nodeId)?.__evaluatedInputs as Record<string, unknown> | undefined;
+        const reference = evaluatedInputs?.reference instanceof THREE.Texture ? evaluatedInputs.reference : null;
+        void generateAiTexture({
+          nodeId,
+          params: node.params,
+          reference,
+          onImage: (dataUrl) => onParamChange("imageData", dataUrl, nodeId),
+          onStatus: () => setAiStatusTick((t) => t + 1),
+        });
+        setAiStatusTick((t) => t + 1);
+        return;
+      }
+      if (action === AI_TEXTURE_CANCEL_ACTION) {
+        cancelAiTexture(nodeId);
         return;
       }
       if (action === WORN_BAKE_ACTION) {
