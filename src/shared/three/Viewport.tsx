@@ -1335,6 +1335,10 @@ export function Viewport({
   } | null>(null);
   /** The Grab brush's radius ring, moved straight on the DOM (no re-render per mouse move). */
   const gpGrabCursorRef = useRef<HTMLDivElement>(null);
+  /** The Grab radius slider a long press on the Grab icon opens, at the icon's right (client px). */
+  const [gpGrabSlider, setGpGrabSlider] = useState<{ left: number; top: number } | null>(null);
+  /** Pending long press on the Grab icon; `fired` once it opened the slider (the click that follows is swallowed). */
+  const gpGrabPressRef = useRef<{ timer: ReturnType<typeof setTimeout>; fired: boolean } | null>(null);
   /** Last warning raised by the fill tool ("leaked" and friends). */
   const [gpToolHint, setGpToolHint] = useState<string | null>(null);
   /**
@@ -9276,6 +9280,65 @@ export function Viewport({
           }}
         />
       )}
+      {/* Grab radius slider: a long press on the Grab icon opens it */}
+      {!outputMode &&
+        gpGrabSlider &&
+        selectedNodeId &&
+        (() => {
+          const node = graph.nodes.find((n) => n.id === selectedNodeId && n.type === GREASE_PENCIL_NODE.type);
+          if (!node) return null;
+          const radius = Math.round(Number(node.params.grabRadius) || 80);
+          const close = () => setGpGrabSlider(null);
+          return (
+            <>
+              {/* Click anywhere else to close */}
+              <div style={{ position: "absolute", inset: 0, zIndex: 59 }} onPointerDown={close} />
+              <div
+                onKeyDown={(e) => (e.key === "Escape" || e.key === "Enter") && close()}
+                style={{
+                  position: "absolute",
+                  left: gpGrabSlider.left,
+                  top: gpGrabSlider.top,
+                  transform: "translateY(-50%)",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
+                  padding: "6px 10px",
+                  borderRadius: 6,
+                  background: "var(--chrome-surface, #3b434f)",
+                  border: "1px solid var(--chrome-border, #5a6472)",
+                  color: "var(--chrome-text, #eef2f6)",
+                  fontSize: 11,
+                  zIndex: 60,
+                }}
+              >
+                <span style={{ opacity: 0.7 }}>Grab radius</span>
+                <input
+                  type="range"
+                  min={8}
+                  max={400}
+                  step={1}
+                  value={Math.min(400, radius)}
+                  autoFocus
+                  onChange={(e) => onParamChange?.("grabRadius", Number(e.target.value), node.id)}
+                  style={{ width: 140, accentColor: "var(--accent-color, #38bdf8)", cursor: "pointer" }}
+                  title="Grab brush radius, in screen pixels ([ ] also resize it)"
+                />
+                <span style={{ minWidth: 42, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{radius} px</span>
+                {/* The brush at its size, up to what fits */}
+                <span
+                  style={{
+                    width: Math.min(40, radius / 4),
+                    height: Math.min(40, radius / 4),
+                    borderRadius: "50%",
+                    border: "1.5px solid var(--accent-color, #38bdf8)",
+                    flex: "none",
+                  }}
+                />
+              </div>
+            </>
+          );
+        })()}
       {/* Clay role of the lasso-selected strokes (what Strokes to SDF makes of them) */}
       {!outputMode &&
         gpTool === "lasso" &&
@@ -9585,8 +9648,31 @@ export function Viewport({
                 <button
                   type="button"
                   className={`viewport-hud-button ${gpTool === "grab" ? "viewport-hud-button-active" : ""}`}
-                  onClick={() => setGpTool("grab")}
-                  title="Grab (drag to pull the stroke points under the brush, soft falloff · [ ] resize)"
+                  onPointerDown={(e) => {
+                    // Hold to open the radius slider beside the icon.
+                    const r = e.currentTarget.getBoundingClientRect();
+                    const host = hostRef.current?.getBoundingClientRect();
+                    if (gpGrabPressRef.current) clearTimeout(gpGrabPressRef.current.timer);
+                    const press = {
+                      fired: false,
+                      timer: setTimeout(() => {
+                        press.fired = true;
+                        setGpTool("grab");
+                        setGpGrabSlider({ left: r.right - (host?.left ?? 0) + 8, top: r.top - (host?.top ?? 0) + r.height / 2 });
+                      }, 400),
+                    };
+                    gpGrabPressRef.current = press;
+                  }}
+                  onPointerUp={() => gpGrabPressRef.current && clearTimeout(gpGrabPressRef.current.timer)}
+                  onPointerLeave={() => gpGrabPressRef.current && clearTimeout(gpGrabPressRef.current.timer)}
+                  onClick={() => {
+                    if (gpGrabPressRef.current?.fired) {
+                      gpGrabPressRef.current = null;
+                      return;
+                    }
+                    setGpTool("grab");
+                  }}
+                  title="Grab (drag to pull the stroke points under the brush, soft falloff · hold: radius · [ ] resize)"
                 >
                   <svg
                     width="14"
