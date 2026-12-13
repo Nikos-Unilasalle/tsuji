@@ -161,7 +161,10 @@ quelques µs par rayon, rien à optimiser.
 
 ---
 
-## 5. Pont vers le rig (optionnel)
+## 5. Pont vers le rig (optionnel) — livré (2026-12-13)
+
+> Module `mesh/strokeRig.ts` : un tube devient une chaîne d'articulations (simplifiée à 2 × le rayon, 5 au plus) ; un Fill, ou une suite de Loft, une seule articulation à son centre ; un trait Carve, ou trop court pour plier (moins de 3 rayons : un point, un reflet), aucune. Accroche : une chaîne dont une extrémité touche une forme dessinée avant (à 1,5 rayon près ; pour un Fill, distance réelle à son contour dans son plan, moins son épaisseur) en dépend, retournée si elle a été dessinée vers elle ; un Fill qui touche une forme (une tête sur un corps) en dépend aussi. Le nœud Strokes to SDF publie ce squelette au repos sur une sortie **Rig** (matrice identité : un Skin en espace Rig place l'argile par sa propre matrice). Le bouton **Make Skeleton** crée un Skeleton en mode Pose (les articulations, la matrice du Grease Pencil câblée) et un Skin en `Bind Space = World` (en espace Rig, la matrice du Grease Pencil s'appliquait deux fois : échelle au carré). La déformation ne vaut que pour l'affichage mesh. Code : `mesh/strokeRig.ts`, `nodes/strokesMakeSkeleton.ts`, action dans `App.tsx`.
+
 
 L'atout propre à tsuji : un trait Tube est déjà une chaîne de joints avec
 rayons. Une sortie `rig` peut publier ces chaînes (accroche Stroke snap

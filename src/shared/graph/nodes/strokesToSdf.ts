@@ -3,6 +3,8 @@ import type { NodeDefinition, NodeInstance } from "../types";
 import { createNodeCache } from "../nodeCaches";
 import { sdfTreeSignature, type SdfTree } from "../mesh/sdfTree";
 import { strokesToSdfTree } from "../mesh/strokeSdf";
+import { strokesRig } from "../mesh/strokeRig";
+import { publishRig } from "../ik/skinning";
 import { MAX_RAYMARCH_GRIDS, MAX_RAYMARCH_RECORDS } from "../../three/sdfRaymarch";
 import type { GreaseStroke } from "./greasePencil";
 import { createModifierMesh, primitiveOutputs } from "./object";
@@ -48,7 +50,12 @@ interface StrokesToSdfState {
   display: Display;
   signature?: string;
   tree?: SdfTree;
+  /** Rig output: draws nothing, carries userData.rig (the strokes' skeleton, at rest). */
+  rig: THREE.Group;
 }
+
+/** The action of the Make Skeleton button (handled in App: it adds a Skeleton and a Skin, wired). */
+export const STROKES_MAKE_SKELETON_ACTION = "strokes-to-sdf/make-skeleton";
 
 const states = createNodeCache<StrokesToSdfState>((s) => {
   s.material.dispose();
@@ -63,7 +70,9 @@ function stateFor(nodeId: string): StrokesToSdfState {
     mesh.geometry.dispose();
     mesh.material = material;
     mesh.matrixAutoUpdate = false;
-    state = { mesh, material, display: {} };
+    const rig = new THREE.Group();
+    rig.matrixAutoUpdate = false;
+    state = { mesh, material, display: {}, rig };
     states.set(nodeId, state);
   }
   return state;
@@ -90,6 +99,7 @@ export const STROKES_TO_SDF_NODE: NodeDefinition = {
   outputs: [
     { id: "geometry", label: "SDF", type: "geometry" },
     { id: "matrix", label: "Matrix", type: "matrix" },
+    { id: "rig", label: "Rig", type: "geometry" },
   ],
   defaultParams: {
     blend: 0.04,
@@ -114,6 +124,7 @@ export const STROKES_TO_SDF_NODE: NodeDefinition = {
     { id: "quality", label: "Simplify (× radius)", kind: "number", step: 0.05 },
     { id: "useStrokeColor", label: "Stroke Colors", kind: "boolean", group: "Surface" },
     { id: "color", label: "Color", kind: "color", group: "Surface" },
+    { id: "makeSkeleton", label: "Make Skeleton (pose with a Skin)", kind: "button", action: STROKES_MAKE_SKELETON_ACTION, group: "Rig" },
     ...PREVIEW_FIELDS,
     ...statusFields(instance.id),
   ],
@@ -178,6 +189,12 @@ export const STROKES_TO_SDF_NODE: NodeDefinition = {
     // Where the Grease Pencil object is: the strokes are in its frame.
     mesh.matrix.copy(source.frame.matrix);
     mesh.userData = { nodeId: ctx.nodeId, sdfTree: tree };
-    return primitiveOutputs(mesh);
+    // The strokes' skeleton, at rest, in the clay's own coordinates. Its
+    // matrix is the identity: a Skin in its default Rig space takes the
+    // clay's vertices as rig coordinates and places the result by the
+    // rig's matrix times the clay's, so the clay's alone must place it.
+    const skeleton = strokesRig(source.strokes, Math.max(0.01, num(params.radiusScale, 1)));
+    publishRig(state.rig, skeleton.parents, skeleton.points, skeleton.points.map((p) => p.clone()), new THREE.Matrix4(), skeleton.names);
+    return { ...primitiveOutputs(mesh), rig: state.rig };
   },
 };
