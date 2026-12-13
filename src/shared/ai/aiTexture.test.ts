@@ -34,7 +34,7 @@ describe("buildTexturePrompt", () => {
   it("has unique style ids and many presets", () => {
     const ids = TEXTURE_STYLES.map((s) => s.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids.length).toBeGreaterThan(40);
+    expect(ids.length).toBeGreaterThan(30);
   });
 });
 

@@ -1,88 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
-import { FAL_MODEL_PRESETS, buildFalInput, extractImages, falEndpoint, fitSize, frameCrop, generationSize, runFal } from "./falImage";
+import { extractImages, falEndpoint, runFal } from "./falImage";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
 
-const ARGS = {
-  prompt: "p",
-  imageUrl: "data:img",
-  depthUrl: "data:depth" as string | null,
-  edgesUrl: "data:edges" as string | null,
-  strength: 1,
-  structure: 0.6,
-  width: 1280,
-  height: 720,
-};
-
-const DEPTH_LOCK = "fal-ai/flux-general/image-to-image#depth";
-
-describe("buildFalInput", () => {
-  it("locks FLUX to the scene depth and edges through the ControlNet Union, at the exact size", () => {
-    expect(buildFalInput(DEPTH_LOCK, ARGS)).toEqual({
-      prompt: "p",
-      image_url: "data:img",
-      strength: 1,
-      image_size: { width: 1280, height: 720 },
-      num_images: 1,
-      controlnet_unions: [
-        {
-          path: "InstantX/FLUX.1-dev-Controlnet-Union",
-          controls: [
-            { control_image_url: "data:depth", control_mode: "depth", conditioning_scale: 0.6 },
-            { control_image_url: "data:edges", control_mode: "canny", conditioning_scale: 0.51 },
-          ],
-        },
-      ],
-    });
-  });
-
-  it("drops the ControlNet when there is neither depth nor edges", () => {
-    expect(buildFalInput(DEPTH_LOCK, { ...ARGS, depthUrl: null, edgesUrl: null })).not.toHaveProperty("controlnet_unions");
-  });
-
-  it("calls the endpoint without the #variant suffix", () => {
-    expect(falEndpoint(DEPTH_LOCK)).toBe("fal-ai/flux-general/image-to-image");
-    expect(falEndpoint("fal-ai/nano-banana/edit")).toBe("fal-ai/nano-banana/edit");
-  });
-
-  it("forces the exact size on every aligned preset", () => {
-    for (const p of FAL_MODEL_PRESETS.filter((m) => m.aligned)) {
-      expect(p.buildInput(ARGS).image_size).toEqual({ width: 1280, height: 720 });
-    }
-  });
-
-  it("plain img2img sends no control", () => {
-    const input = buildFalInput("fal-ai/flux-general/image-to-image", ARGS);
-    expect(input).toMatchObject({ image_url: "data:img", strength: 1 });
-    expect(input).not.toHaveProperty("controlnet_unions");
-  });
-
-  it("uses image_urls for nano-banana edit", () => {
-    expect(buildFalInput("fal-ai/nano-banana/edit", ARGS)).toEqual({ prompt: "p", image_urls: ["data:img"], num_images: 1 });
-  });
-
-  it("sends both image spellings and the size to an unknown endpoint", () => {
-    expect(buildFalInput("someone/custom", ARGS)).toMatchObject({
-      image_url: "data:img",
-      image_urls: ["data:img"],
-      image_size: { width: 1280, height: 720 },
-    });
-  });
-});
-
-describe("generationSize", () => {
-  it("fits and snaps both sides to multiples of 16", () => {
-    expect(generationSize(1078, 606, 1280)).toEqual({ width: 1072, height: 608 });
-    expect(generationSize(2560, 1440, 1280)).toEqual({ width: 1280, height: 720 });
-  });
-});
-
-describe("fitSize", () => {
-  it("downscales the long side and never upscales", () => {
-    expect(fitSize(2560, 1440, 1280)).toEqual({ width: 1280, height: 720 });
-    expect(fitSize(800, 600, 1280)).toEqual({ width: 800, height: 600 });
+describe("falEndpoint", () => {
+  it("drops a local #variant suffix", () => {
+    expect(falEndpoint("fal-ai/flux-general/image-to-image#depth")).toBe("fal-ai/flux-general/image-to-image");
+    expect(falEndpoint("fal-ai/nano-banana")).toBe("fal-ai/nano-banana");
   });
 });
 
@@ -131,17 +57,5 @@ describe("runFal", () => {
 
   it("refuses to run without a key", async () => {
     await expect(runFal({ apiKey: "", modelId: "m/x", input: {} })).rejects.toThrow(/Preferences/);
-  });
-});
-
-describe("frameCrop", () => {
-  it("flips the GL bottom-left rect to canvas pixels", () => {
-    // 400x300 pane at 2x, 16:9 frame letterboxed vertically: 400x225 at y=37.5 from the bottom.
-    expect(frameCrop("0,37.5,400,225,400,300", 800, 600)).toEqual({ sx: 0, sy: 75, sw: 800, sh: 450 });
-  });
-
-  it("falls back to the whole canvas", () => {
-    expect(frameCrop("", 800, 600)).toEqual({ sx: 0, sy: 0, sw: 800, sh: 600 });
-    expect(frameCrop("1,2,3", 800, 600)).toEqual({ sx: 0, sy: 0, sw: 800, sh: 600 });
   });
 });

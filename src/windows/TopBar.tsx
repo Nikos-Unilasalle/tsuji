@@ -23,8 +23,7 @@ import logoUrl from "../assets/logo.png";
 import { DemosMenu } from "./DemosMenu";
 import { ExportSource, ShareMenu } from "./ShareMenu";
 import { DownloadMenu } from "./DownloadMenu";
-import { PreferencesModal, PreferencesTab } from "./PreferencesModal";
-import { AiRenderPanel } from "./AiRenderPanel";
+import { PreferencesModal } from "./PreferencesModal";
 import { AboutModal } from "./AboutModal";
 import { createStarterProject } from "../shared/graph/starterGraph";
 import "./top-bar.css";
@@ -109,10 +108,6 @@ export const TopBar: React.FC<TopBarProps> = ({
   const [isOutputOpen, setIsOutputOpen] = useState(false);
   const [isView2DOpen, setIsView2DOpen] = useState(false);
   const [isPreferencesOpen, setIsPreferencesOpen] = useState(false);
-  const [preferencesTab, setPreferencesTab] = useState<PreferencesTab | undefined>(undefined);
-  const [isAiOpen, setIsAiOpen] = useState(false);
-  // Mounted from the first opening on, so a running generation and the session's results survive closing the panel.
-  const [aiEverOpened, setAiEverOpened] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
@@ -645,29 +640,10 @@ export const TopBar: React.FC<TopBarProps> = ({
         )}
 
 
-        {/* AI RENDER — image-to-image of the current view through fal.ai */}
-        <button
-          className={`top-bar-button${isAiOpen ? " active" : ""}`}
-          onClick={() => {
-            setAiEverOpened(true);
-            setIsAiOpen((o) => !o);
-          }}
-          title="AI Render — reimagine the current view with a prompt (fal.ai)"
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
-            <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" />
-          </svg>
-          AI Render
-        </button>
-
         {/* PREFERENCES — tablet expresskeys and app configuration modal */}
         <button
           className="top-bar-button top-bar-button-prefs"
-          onClick={() => {
-            setPreferencesTab(undefined);
-            setIsPreferencesOpen(true);
-          }}
+          onClick={() => setIsPreferencesOpen(true)}
           title="Preferences & Tablet Setup"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -737,24 +713,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         </button>
       </div>
       <AboutModal isOpen={isAboutOpen} onClose={() => setIsAboutOpen(false)} />
-      <PreferencesModal
-        isOpen={isPreferencesOpen}
-        initialTab={preferencesTab}
-        onClose={() => {
-          setIsPreferencesOpen(false);
-          setPreferencesTab(undefined);
-        }}
-      />
-      {aiEverOpened && (
-        <AiRenderPanel
-          isOpen={isAiOpen && !isPreferencesOpen}
-          onClose={() => setIsAiOpen(false)}
-          onOpenSettings={() => {
-            setPreferencesTab("ai");
-            setIsPreferencesOpen(true);
-          }}
-        />
-      )}
+      <PreferencesModal isOpen={isPreferencesOpen} onClose={() => setIsPreferencesOpen(false)} />
     </header>
   );
 };

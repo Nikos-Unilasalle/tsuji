@@ -15,15 +15,7 @@ import {
   applyThemeColors,
 } from "../shared/theme/themeStore";
 import { extractThemeFromFile } from "../shared/theme/themeFromImage";
-import {
-  DEFAULT_FAL_MODEL,
-  FAL_MODEL_PRESETS,
-  findFalPreset,
-  getFalKey,
-  getFalModel,
-  setFalKey,
-  setFalModel,
-} from "../shared/ai/falImage";
+import { getFalKey, setFalKey } from "../shared/ai/falImage";
 import "./preferences-modal.css";
 
 export type PreferencesTab = "tablet" | "themes" | "ergonomics" | "ai";
@@ -145,12 +137,9 @@ const COLOR_CATEGORIES: ColorCategory[] = [
 export const PreferencesModal: React.FC<PreferencesModalProps> = ({ isOpen, onClose, initialTab }) => {
   const [activeTab, setActiveTab] = useState<PreferencesTab>(initialTab ?? "themes");
 
-  // AI (fal.ai) — key and model, persisted on edit
+  // AI (fal.ai) — key, persisted on edit
   const [falKey, setFalKeyState] = useState(() => getFalKey());
   const [falKeyVisible, setFalKeyVisible] = useState(false);
-  const [falModel, setFalModelState] = useState(() => getFalModel());
-  const [falCustom, setFalCustom] = useState(() => !findFalPreset(getFalModel()));
-  const [falCustomId, setFalCustomId] = useState(() => (findFalPreset(getFalModel()) ? "" : getFalModel()));
 
   // Themes state
   const [themesList, setThemesList] = useState<ThemeDefinition[]>([]);
@@ -186,9 +175,7 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({ isOpen, onCl
   useEffect(() => {
     if (isOpen) {
       if (initialTab) setActiveTab(initialTab);
-      // The AI Render panel may have been used since mount — re-read the key/model.
       setFalKeyState(getFalKey());
-      setFalModelState(getFalModel());
       const all = getAllThemes();
       const current = getActiveTheme();
       const currentColors = getCurrentColors();
@@ -748,8 +735,8 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({ isOpen, onCl
           {activeTab === "ai" && (
             <>
               <div className="prefs-info-note">
-                AI Render (top bar) sends a snapshot of the 3D or Camera view with your prompt to fal.ai and shows the
-                reimagined image. Generations are billed to your fal.ai account.
+                The AI Texture node generates textures from a prompt through fal.ai. Generations are billed to your
+                fal.ai account.
               </div>
 
               <div className="prefs-ai-field">
@@ -786,77 +773,10 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({ isOpen, onCl
                   </button>
                 </div>
                 <span className={`prefs-ai-key-status ${falKey.trim() ? "ok" : ""}`}>
-                  {falKey.trim() ? "Key saved" : "No key — AI Render is disabled"}
+                  {falKey.trim() ? "Key saved" : "No key — AI Texture is disabled"}
                 </span>
               </div>
 
-              <div className="prefs-ai-field">
-                <span className="prefs-option-label">Image-to-image model</span>
-                <div className="prefs-ai-models">
-                  {FAL_MODEL_PRESETS.map((m) => (
-                    <label key={m.id} className={`prefs-ai-model ${!falCustom && falModel === m.id ? "active" : ""}`}>
-                      <input
-                        type="radio"
-                        name="fal-model"
-                        checked={!falCustom && falModel === m.id}
-                        onChange={() => {
-                          setFalCustom(false);
-                          setFalModelState(m.id);
-                          setFalModel(m.id);
-                        }}
-                      />
-                      <span className="prefs-ai-model-text">
-                        <span className="prefs-ai-model-name">
-                          {m.label}
-                          {m.id === DEFAULT_FAL_MODEL ? " (default)" : ""}
-                          <span className={`prefs-ai-model-tag ${m.aligned ? "aligned" : ""}`}>
-                            {m.aligned ? "Superposable" : "Free framing"}
-                          </span>
-                        </span>
-                        <span className="prefs-option-hint">{m.hint}</span>
-                        <code className="prefs-ai-model-id">{m.id}</code>
-                      </span>
-                    </label>
-                  ))}
-                  <label className={`prefs-ai-model ${falCustom ? "active" : ""}`}>
-                    <input
-                      type="radio"
-                      name="fal-model"
-                      checked={falCustom}
-                      onChange={() => {
-                        setFalCustom(true);
-                        if (falCustomId.trim()) {
-                          setFalModelState(falCustomId.trim());
-                          setFalModel(falCustomId);
-                        }
-                      }}
-                    />
-                    <span className="prefs-ai-model-text">
-                      <span className="prefs-ai-model-name">Custom endpoint</span>
-                      <span className="prefs-option-hint">
-                        Any fal.ai image-to-image endpoint id; receives prompt, image_url and image_urls.
-                      </span>
-                      <input
-                        type="text"
-                        className="prefs-text-input"
-                        placeholder="owner/model/path"
-                        spellCheck={false}
-                        value={falCustomId}
-                        onFocus={() => setFalCustom(true)}
-                        onChange={(e) => {
-                          setFalCustom(true);
-                          setFalCustomId(e.target.value);
-                          setFalModel(e.target.value);
-                          setFalModelState(getFalModel());
-                        }}
-                      />
-                      {falCustom && !falCustomId.trim() && (
-                        <span className="prefs-option-hint">Empty — {DEFAULT_FAL_MODEL} is used until you enter one.</span>
-                      )}
-                    </span>
-                  </label>
-                </div>
-              </div>
             </>
           )}
 

@@ -1,6 +1,5 @@
 import { MutableRefObject, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
-import { registerDepthSource } from "../ai/depthCapture";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 import { installScaleGizmoTweaks } from "./gizmoScale";
@@ -1782,8 +1781,6 @@ export function Viewport({
     // on changed — see shadowUpdateTracker.ts and the render step in tick().
     renderer.shadowMap.autoUpdate = false;
     const shadowTracker = new ShadowUpdateTracker();
-    // Lets the AI Render modal find this pane's WebGL canvas (see captureView in falImage.ts).
-    renderer.domElement.dataset.tsujiViewportCanvas = "";
     host.appendChild(renderer.domElement);
 
     // Composite canvas for video export: the WebGL frame + the 2D HUD overlay,
@@ -6446,9 +6443,6 @@ export function Viewport({
       resetSimulationRef.current();
     });
 
-    // AI Render: lets the panel render this pane's depth from its exact camera (depthCapture.ts).
-    registerDepthSource(renderer.domElement, () => (view2DNodeIdRef.current ? null : { renderer, scene, camera }));
-
     if (exportHandleRef) {
       exportHandleRef.current = {
         getCanvas: () => exportCanvas,
@@ -8229,12 +8223,7 @@ export function Viewport({
 
       renderer.setViewport(viewX, viewY, viewWidth, viewHeight);
       renderer.setScissor(viewX, viewY, viewWidth, viewHeight);
-      const letterboxed = (outputMode || isCameraViewRef.current) && targetAspect !== null;
-      renderer.setScissorTest(letterboxed);
-      // The drawn frame inside the canvas (CSS px, GL bottom-left origin), so
-      // the AI Render capture can crop the letterbox bars off (falImage.ts).
-      const frameTag = letterboxed ? `${viewX},${viewY},${viewWidth},${viewHeight},${width},${height}` : "";
-      if (renderer.domElement.dataset.tsujiFrame !== frameTag) renderer.domElement.dataset.tsujiFrame = frameTag;
+      renderer.setScissorTest((outputMode || isCameraViewRef.current) && targetAspect !== null);
 
       // The HUD must map onto the actual rendered frame. When a render node
       // defines a target aspect, that region (possibly letterboxed) is the
@@ -8756,22 +8745,10 @@ export function Viewport({
   // The first Virtual Interface left shown, at the top level of the scene.
   const virtualInterfaceNode = graph.nodes.find((n) => n.type === VIRTUAL_INTERFACE_NODE.type && n.params.show !== false && n.params.show !== 0);
 
-  // Which view this pane shows, for the AI Render modal's capture (falImage.ts).
-  const tsujiView = exportHandleRef
-    ? "export"
-    : view2DNodeId
-    ? "2d"
-    : elevationView
-    ? "elevation"
-    : isCameraView || outputMode
-    ? "camera"
-    : "3d";
-
   return (
     <div
       className="viewport-container"
       ref={hostRef}
-      data-tsuji-view={tsujiView}
       onMouseEnter={outputMode ? undefined : () => setInputZone("viewport")}
       onMouseMove={outputMode ? undefined : handleViewportMouseMove}
       onMouseLeave={outputMode ? undefined : handleViewportMouseLeave}
