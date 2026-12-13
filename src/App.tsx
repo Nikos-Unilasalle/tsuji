@@ -56,6 +56,9 @@ import {
 } from "./shared/graph/nodes/frozenGeometry";
 import type { KeyframeDrawing } from "./shared/graph/nodes/greasePencil";
 import { randomId } from "./shared/randomId";
+import { STROKES_MAKE_SKELETON_ACTION } from "./shared/graph/nodes/strokesToSdf";
+import { makeSkeletonNodes } from "./shared/graph/nodes/strokesMakeSkeleton";
+import { readRig } from "./shared/graph/ik/skinning";
 import { buildDroppedNodes, DroppedImage, droppedKind, isDroppableMedia, projectDrop } from "./shared/graph/imageDrop";
 import { findRenderNode, findRenderNodeId } from "./shared/graph/nodes/render";
 import { findView2DNodeId } from "./shared/graph/nodes/view2d";
@@ -1829,6 +1832,36 @@ function MainEditor() {
           if (Array.isArray(derived)) points = derived.map((p) => (p as THREE.Vector3).clone());
         }
         onToggleKeyframe(nodeId, "pointsList", currentFrame, points);
+        return;
+      }
+      if (action === STROKES_MAKE_SKELETON_ACTION) {
+        // The clay's skeleton (the Rig output, at rest) into a Skeleton node,
+        // with a Skin wired to pose the clay, on the clay node's own level.
+        const rig = readRig(evaluatedResults?.get(nodeId)?.rig);
+        if (!rig || rig.rest.length === 0) {
+          console.warn("Strokes to SDF: draw some clay first, there are no joints to make a skeleton of.");
+          return;
+        }
+        // Built from the graph as it is now (the state updater may run later),
+        // so the new Skeleton can be selected straight away.
+        let made: ReturnType<typeof makeSkeletonNodes> = null;
+        updateGraphHolding(graphRef.current, nodeId, (holder) => {
+          const clay = holder.nodes.find((n) => n.id === nodeId);
+          made = clay ? makeSkeletonNodes(clay, holder.connections, rig, randomId) : null;
+          return holder;
+        });
+        const nodes = made as ReturnType<typeof makeSkeletonNodes>;
+        if (!nodes) return;
+        setGraphWithHistory(
+          (prevGraph) =>
+            updateGraphHolding(prevGraph, nodeId, (holder) => ({
+              ...holder,
+              nodes: [...holder.nodes, ...nodes.nodes],
+              connections: [...holder.connections, ...nodes.connections],
+            })),
+          `make-skeleton:${nodeId}`,
+        );
+        handleSelectNode(nodes.skeletonId);
         return;
       }
       if (action === RIG_HUMAN_FIT_ACTION) {
