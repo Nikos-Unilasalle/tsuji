@@ -52,6 +52,17 @@ describe("Grease Pencil inbetweens", () => {
     expect(s.points.map((p) => [p.x, p.y])).toEqual([[0, 1], [1, 1], [2, 1]]);
   });
 
+  it("a stroke that does not move between keyframes is passed through as is", () => {
+    const still = stroke("still", [pt(3, 3), pt(4, 3)]);
+    const frames: KeyframeDrawing[] = [
+      { frame: 0, strokes: [lift[0].strokes[0], still] },
+      { frame: 10, strokes: [lift[1].strokes[0], { ...still, points: still.points.map((p) => ({ ...p })) }] },
+    ];
+    const between = inbetweenAt(frames, 5, linear)!;
+    expect(between[1]).toBe(still); // equal by value: the very same object, caches downstream keep their entry
+    expect(between[0]).not.toBe(lift[0].strokes[0]);
+  });
+
   it("gives the same strokes for the same frame (downstream caches key on them)", () => {
     expect(inbetweenAt(lift, 3, linear)).toBe(inbetweenAt(lift, 3, linear));
   });

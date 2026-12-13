@@ -132,6 +132,22 @@ export function lerpStroke(a: GreaseStroke, b: GreaseStroke, t: number): GreaseS
   return out;
 }
 
+const samePoints = (a: readonly StrokePoint[], b: readonly StrokePoint[]) =>
+  a === b || (a.length === b.length && a.every((p, i) => p.x === b[i].x && p.y === b[i].y && p.z === b[i].z && p.pressure === b[i].pressure));
+
+/**
+ * Whether a stroke is the same on both keyframes (it does not move): the
+ * inbetween is then the stroke itself, so what downstream caches on it (a
+ * loft, a fill) is not rebuilt frame after frame.
+ */
+export function sameStroke(a: GreaseStroke, b: GreaseStroke): boolean {
+  if (a === b) return true;
+  if (a.width !== b.width || a.color !== b.color || a.fillColor !== b.fillColor || a.clay?.depth !== b.clay?.depth) return false;
+  if (!samePoints(a.points, b.points)) return false;
+  const ha = a.holes ?? [], hb = b.holes ?? [];
+  return ha.length === hb.length && ha.every((h, i) => samePoints(h, hb[i]));
+}
+
 /** Same frames, frame and easing → the same stroke objects (downstream caches key on them). */
 const memo = new WeakMap<KeyframeDrawing[], Map<string, GreaseStroke[] | null>>();
 
@@ -149,7 +165,7 @@ export function inbetweenAt(frames: KeyframeDrawing[], frame: number, opts: Inbe
   let strokes: GreaseStroke[] | null = null;
   if (a && b && frame > a.frame && drawingsMatch(a, b)) {
     const t = ease((frame - a.frame) / (b.frame - a.frame), opts.easing);
-    strokes = a.strokes.map((s, i) => lerpStroke(s, b.strokes[i], t));
+    strokes = a.strokes.map((s, i) => (sameStroke(s, b.strokes[i]) ? s : lerpStroke(s, b.strokes[i], t)));
   }
   if (cache.size > 512) cache.clear();
   cache.set(key, strokes);
