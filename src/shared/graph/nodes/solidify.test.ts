@@ -106,3 +106,86 @@ describe("Solidify rim UVs", () => {
     }
   });
 });
+
+describe("Solidify thickness material", () => {
+  const green = () => ({
+    color: new THREE.Color(0x00ff00),
+    emissive: new THREE.Color(0),
+    emissiveIntensity: 1,
+    shadeless: false,
+    roughness: 0.3,
+    metalness: 0.2,
+    wireframe: false,
+    opacity: 1,
+    transmission: 0,
+    thickness: 0.5,
+  });
+  const quadPlaneMesh = (material: THREE.Material | THREE.Material[] = new THREE.MeshStandardMaterial()) => {
+    const quad = createQuadPlane(2, 2);
+    const geom = new THREE.PlaneGeometry(2, 2);
+    geom.userData.quadMesh = quad;
+    return new THREE.Mesh(geom, material);
+  };
+  const params = { thickness: 0.2, offset: -1, rim: true, thicknessOnShell: false };
+
+  it("without a slot the PolyMesh has no material slots and the geometry no groups, as before", () => {
+    const out = solidifyQuadMesh(createQuadPlane(2, 2), { thickness: 0.2 });
+    expect(out.faceMaterials).toBeUndefined();
+    expect(solidifyGeometry(new THREE.PlaneGeometry(2, 2), { thickness: 0.2 }).groups).toHaveLength(0);
+  });
+
+  it("puts the rim in the thickness slot, front and back in the source's", () => {
+    const out = solidifyQuadMesh(createQuadPlane(2, 2), { thickness: 0.2, thicknessSlot: 1 });
+    expect(out.faceMaterials).toEqual([0, 0, 1, 1, 1, 1]);
+    const shell = solidifyQuadMesh(createQuadPlane(2, 2), { thickness: 0.2, thicknessSlot: 1, thicknessOnShell: true });
+    expect(shell.faceMaterials).toEqual([0, 1, 1, 1, 1, 1]);
+  });
+
+  it("groups a raw BufferGeometry the same way", () => {
+    const out = solidifyGeometry(new THREE.PlaneGeometry(2, 2), { thickness: 0.2, thicknessSlot: 1 });
+    // 2 front + 2 back tris in slot 0, 8 rim tris in slot 1.
+    expect(out.groups).toEqual([
+      { start: 0, count: 6, materialIndex: 0 },
+      { start: 6, count: 6, materialIndex: 0 },
+      { start: 12, count: 24, materialIndex: 1 },
+    ]);
+  });
+
+  it("the node hands out [surface, thickness] without the input, unchanged mesh material otherwise", () => {
+    const c: EvalContext = { time: 0, step: 0, nodeId: "solidify-mat" };
+    const src = quadPlaneMesh();
+    const plain = SOLIDIFY_NODE.evaluate({ geometry: src }, params, c).geometry as THREE.Mesh;
+    expect(plain.material).toBe(src.material);
+    expect(plain.geometry.groups).toHaveLength(0);
+
+    const wired = SOLIDIFY_NODE.evaluate({ geometry: src, material: green() }, params, c).geometry as THREE.Mesh;
+    const mats = wired.material as THREE.MeshStandardMaterial[];
+    expect(mats).toHaveLength(2);
+    expect(mats[0]).toBe(src.material);
+    expect(mats[1].color.getHex()).toBe(0x00ff00);
+    expect(new Set(wired.geometry.groups.map((g) => g.materialIndex))).toEqual(new Set([0, 1]));
+
+    // Same inputs again: same array, same geometry.
+    const geom = wired.geometry;
+    const again = SOLIDIFY_NODE.evaluate({ geometry: src, material: green() }, params, c).geometry as THREE.Mesh;
+    expect(again.material).toBe(mats);
+    expect(again.geometry).toBe(geom);
+
+    // Unwired again: back to the plain look.
+    const unwired = SOLIDIFY_NODE.evaluate({ geometry: src }, params, c).geometry as THREE.Mesh;
+    expect(unwired.material).toBe(src.material);
+    expect(unwired.geometry.groups).toHaveLength(0);
+  });
+
+  it("keeps a multi-material source's slots and adds the thickness after them", () => {
+    const c: EvalContext = { time: 0, step: 0, nodeId: "solidify-multi" };
+    const a = new THREE.MeshStandardMaterial();
+    const b = new THREE.MeshStandardMaterial();
+    const src = quadPlaneMesh([a, b]);
+    const out = SOLIDIFY_NODE.evaluate({ geometry: src, material: green() }, params, c).geometry as THREE.Mesh;
+    const mats = out.material as THREE.Material[];
+    expect(mats.slice(0, 2)).toEqual([a, b]);
+    expect((mats[2] as THREE.MeshStandardMaterial).color.getHex()).toBe(0x00ff00);
+    expect((out.geometry.userData.quadMesh as PolyMesh).faceMaterials).toEqual([0, 0, 2, 2, 2, 2]);
+  });
+});

@@ -3,7 +3,14 @@ import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { createNodeCache, disposeObject3D } from "../nodeCaches";
 import { NodeDefinition } from "../types";
 import { clearMeshWarning, findFirstMesh, warnMeshRequired } from "../meshRequired";
-import { createModifierMesh, emitModifiedMesh, numberInput, primitiveOutputs } from "./object";
+import {
+  applyMaterialParams,
+  createModifierMesh,
+  emitModifiedMesh,
+  materialParamsFromValue,
+  numberInput,
+  primitiveOutputs,
+} from "./object";
 import { cloneQuadMesh, computeFaceNormal, PolyMesh, quadMeshToBufferGeometry } from "../quadMesh";
 import { fillNewFaceUVs } from "../mesh/uv";
 
@@ -11,6 +18,13 @@ export interface SolidifyOptions {
   thickness: number;
   offset?: number; // -1 (inside) to +1 (outside), default -1
   rim?: boolean; // connect boundary edges, default true
+  /**
+   * Material slot for the faces solidifying adds (the rim, plus the inner
+   * shell with `thicknessOnShell`). Unset, the output carries no slots or
+   * groups at all, exactly as before the option existed.
+   */
+  thicknessSlot?: number;
+  thicknessOnShell?: boolean;
 }
 
 /**
@@ -69,10 +83,15 @@ export function solidifyQuadMesh(mesh: PolyMesh, options: SolidifyOptions): Poly
   const faces: number[][] = [];
   const faceUVs: [number, number][][] = [];
   const rimFaces: number[] = [];
+  const slotted = options.thicknessSlot !== undefined;
+  const thicknessSlot = options.thicknessSlot ?? 0;
+  const faceMaterials: number[] = [];
+  const sourceSlot = (f: number) => mesh.faceMaterials?.[f] ?? 0;
 
   // Front faces
   for (let f = 0; f < mesh.faces.length; f++) {
     faces.push([...mesh.faces[f]]);
+    faceMaterials.push(sourceSlot(f));
     if (mesh.faceUVs && mesh.faceUVs[f]) {
       faceUVs.push(mesh.faceUVs[f].map((uv) => [uv[0], uv[1]]));
     }
@@ -83,6 +102,7 @@ export function solidifyQuadMesh(mesh: PolyMesh, options: SolidifyOptions): Poly
     const origFace = mesh.faces[f];
     const reversed = origFace.slice().reverse().map((vi) => vi + V);
     faces.push(reversed);
+    faceMaterials.push(options.thicknessOnShell ? thicknessSlot : sourceSlot(f));
     if (mesh.faceUVs && mesh.faceUVs[f]) {
       faceUVs.push(mesh.faceUVs[f].slice().reverse().map((uv) => [uv[0], uv[1]]));
     }
@@ -115,6 +135,7 @@ export function solidifyQuadMesh(mesh: PolyMesh, options: SolidifyOptions): Poly
         // invisible under any single-sided material. Reversed, it faces out.
         faces.push([u + V, v + V, v, u]);
         rimFaces.push(faces.length - 1);
+        faceMaterials.push(thicknessSlot);
         faceUVs.push([]);
       }
     }
@@ -126,6 +147,7 @@ export function solidifyQuadMesh(mesh: PolyMesh, options: SolidifyOptions): Poly
     faces,
     faceUVs: hasUVs ? faceUVs : undefined,
     shading: mesh.shading ?? "auto",
+    faceMaterials: slotted ? faceMaterials : undefined,
   };
   // The rim continues the front face's UVs across their shared edge, at the
   // same scale — not the whole 0..1 texture squeezed onto each thin strip.
@@ -236,6 +258,20 @@ export function solidifyGeometry(geometry: THREE.BufferGeometry, options: Solidi
     indices.push(c, b, a);
   }
 
+  const slotted = options.thicknessSlot !== undefined;
+  const thicknessSlot = options.thicknessSlot ?? 0;
+  const groups: { start: number; count: number; materialIndex: number }[] = [];
+  if (slotted) {
+    // Front and back triangles keep the source's order, so its groups apply to both halves.
+    const sourceGroups = geometry.index && geometry.groups.length
+      ? geometry.groups
+      : [{ start: 0, count: triCount * 3, materialIndex: 0 }];
+    for (const g of sourceGroups) groups.push({ start: g.start, count: g.count, materialIndex: g.materialIndex ?? 0 });
+    for (const g of sourceGroups) {
+      groups.push({ start: triCount * 3 + g.start, count: g.count, materialIndex: options.thicknessOnShell ? thicknessSlot : (g.materialIndex ?? 0) });
+    }
+  }
+
   // Rim side walls
   if (rim) {
     const edgeMap = new Map<string, { u: number; v: number; count: number }>();
@@ -273,6 +309,11 @@ export function solidifyGeometry(geometry: THREE.BufferGeometry, options: Solidi
   const outGeom = new THREE.BufferGeometry();
   outGeom.setAttribute("position", new THREE.BufferAttribute(positions, 3));
   outGeom.setIndex(indices);
+  if (slotted) {
+    const rimStart = triCount * 6;
+    if (indices.length > rimStart) groups.push({ start: rimStart, count: indices.length - rimStart, materialIndex: thicknessSlot });
+    for (const g of groups) outGeom.addGroup(g.start, g.count, g.materialIndex);
+  }
 
   // UV coordinates if present
   const uvAttr = indexed.getAttribute("uv");
@@ -297,11 +338,43 @@ export function solidifyGeometry(geometry: THREE.BufferGeometry, options: Solidi
 interface SolidifyState {
   mesh?: THREE.Mesh;
   lastSignature?: string;
+  /** Holds the thickness material: applyMaterialParams manages `.material` on a mesh, not on a bare material. */
+  thicknessHolder?: THREE.Mesh;
+  /** The last material array handed out, reused while its entries are the same. */
+  materials?: THREE.Material[];
 }
 
 const solidifyCache = createNodeCache<SolidifyState>((s) => {
   if (s.mesh) disposeObject3D(s.mesh);
+  if (s.thicknessHolder) disposeObject3D(s.thicknessHolder);
 });
+
+/**
+ * The slot the thickness faces go in: one past every slot the source already
+ * uses, whether it counts them in its material array or its PolyMesh.
+ */
+function thicknessSlotFor(srcMesh: THREE.Mesh): number {
+  let slots = Array.isArray(srcMesh.material) ? srcMesh.material.length : 1;
+  const quad = srcMesh.geometry.userData?.quadMesh as PolyMesh | undefined;
+  for (const m of quad?.faceMaterials ?? []) slots = Math.max(slots, m + 1);
+  for (const g of srcMesh.geometry.groups) slots = Math.max(slots, (g.materialIndex ?? 0) + 1);
+  return slots;
+}
+
+/**
+ * The source's materials, padded with its first up to the thickness slot,
+ * then the thickness material. Same entries as last time → the same array,
+ * so the mesh's material keeps its identity frame to frame.
+ */
+function materialsWithThickness(state: SolidifyState, srcMesh: THREE.Mesh, slot: number, thickness: THREE.Material): THREE.Material[] {
+  const source = Array.isArray(srcMesh.material) ? srcMesh.material : [srcMesh.material];
+  const next = Array.from({ length: slot }, (_, i) => source[i] ?? source[0]);
+  next.push(thickness);
+  const prev = state.materials;
+  if (prev && prev.length === next.length && prev.every((m, i) => m === next[i])) return prev;
+  state.materials = next;
+  return next;
+}
 
 function getState(nodeId: string): SolidifyState {
   let state = solidifyCache.get(nodeId);
@@ -325,6 +398,7 @@ export const SOLIDIFY_NODE: NodeDefinition = {
     { id: "thickness", label: "Thickness", type: "value" },
     { id: "offset", label: "Offset", type: "value" },
     { id: "rim", label: "Fill Rim", type: "value" },
+    { id: "material", label: "Thickness Material", type: "material" },
   ],
   outputs: [
     { id: "geometry", label: "Geometry", type: "geometry" },
@@ -334,11 +408,13 @@ export const SOLIDIFY_NODE: NodeDefinition = {
     thickness: 0.1,
     offset: -1.0,
     rim: true,
+    thicknessOnShell: false,
   },
   paramFields: [
     { id: "thickness", label: "Thickness", kind: "number", step: 0.02 },
     { id: "offset", label: "Offset (-1 to 1)", kind: "number", step: 0.1 },
     { id: "rim", label: "Fill Rim", kind: "boolean" },
+    { id: "thicknessOnShell", label: "Thickness Material on Inner Shell", kind: "boolean" },
   ],
   evaluate: (inputs, params, ctx) => {
     const inputObj = inputs.geometry instanceof THREE.Object3D ? inputs.geometry : null;
@@ -358,16 +434,35 @@ export const SOLIDIFY_NODE: NodeDefinition = {
 
     const state = getState(ctx.nodeId);
 
-    const signature = `${thickness}:${offset}:${rim}:${srcGeom.attributes.position.count}:${srcGeom.index?.count ?? -1}`;
+    // At zero thickness the geometry is a plain copy with no slots, so a
+    // material array would leave it undrawn.
+    const thicknessParams = thickness > 0 ? materialParamsFromValue(inputs.material) : null;
+    const thicknessSlot = thicknessParams ? thicknessSlotFor(srcMesh) : undefined;
+    const thicknessOnShell = Boolean(params.thicknessOnShell);
+
+    let signature = `${thickness}:${offset}:${rim}:${srcGeom.attributes.position.count}:${srcGeom.index?.count ?? -1}`;
+    if (thicknessSlot !== undefined) signature += `:slot${thicknessSlot}:${thicknessOnShell}:${srcGeom.groups.length}`;
     const rebuild = !state.mesh || state.lastSignature !== signature;
     if (!state.mesh) state.mesh = createModifierMesh();
     if (rebuild) state.lastSignature = signature;
 
+    let material: THREE.Material[] | undefined;
+    if (thicknessParams && thicknessSlot !== undefined) {
+      state.thicknessHolder ??= new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial());
+      applyMaterialParams(state.thicknessHolder, thicknessParams, THREE.FrontSide);
+      material = materialsWithThickness(state, srcMesh, thicknessSlot, state.thicknessHolder.material as THREE.Material);
+    } else {
+      state.materials = undefined;
+    }
+
     return emitModifiedMesh(state.mesh, {
       inputObj,
       srcMesh,
-      geometry: rebuild ? solidifyGeometry(srcGeom, { thickness, offset, rim }) : undefined,
+      geometry: rebuild
+        ? solidifyGeometry(srcGeom, { thickness, offset, rim, thicknessSlot, thicknessOnShell: thicknessSlot !== undefined && thicknessOnShell })
+        : undefined,
       nodeId: ctx.nodeId,
+      material,
     });
   },
 };
