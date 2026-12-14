@@ -151,6 +151,8 @@ export const STROKES_TO_SDF_NODE: NodeDefinition = {
       budget: MAX_RAYMARCH_RECORDS,
       fillDepth: Math.max(0.05, num(params.fillDepth, 0.8)),
       fillMethod: params.fillMethod === "teddy" ? "teddy" : "pillow",
+      // Playing (not exporting): interpolated frames rebuild their lofts, so coarser.
+      draft: ctx.isPlaying === true && ctx.capturing !== true,
       useStrokeColor: params.useStrokeColor !== false,
       color: asRgb(colorRaw) ?? [0.85, 0.83, 0.8],
     });

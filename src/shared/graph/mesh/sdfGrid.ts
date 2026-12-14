@@ -344,11 +344,35 @@ export function meshToSdf(mesh: PolyMesh, opts: MeshToSdfOptions = {}): { grid: 
     const j1 = Math.min(ny - 1, Math.ceil((hi[1] + bandW - origin[1]) / voxel));
     const k0 = Math.max(0, Math.floor((lo[2] - bandW - origin[2]) / voxel));
     const k1 = Math.min(nz - 1, Math.ceil((hi[2] + bandW - origin[2]) / voxel));
+    // Only the slab within the band of the triangle's plane can be near it:
+    // along each row the plane distance is linear in x, so the row's samples
+    // in the slab are one interval. A long tilted triangle (a loft's skin)
+    // has a box far bigger than its slab.
+    const ex = bx - ax, ey = by - ay, ez = bz - az, fx = cx - ax, fy = cy - ay, fz = cz - az;
+    let nxp = ey * fz - ez * fy, nyp = ez * fx - ex * fz, nzp = ex * fy - ey * fx;
+    const nlen = Math.hypot(nxp, nyp, nzp);
+    const slab = nlen > 1e-20;
+    if (slab) {
+      nxp /= nlen;
+      nyp /= nlen;
+      nzp /= nlen;
+    }
+    const planeD = nxp * ax + nyp * ay + nzp * az;
     for (let k = k0; k <= k1; k++) {
       const pz = origin[2] + k * voxel;
       for (let j = j0; j <= j1; j++) {
         const py = origin[1] + j * voxel;
-        for (let i = i0; i <= i1; i++) {
+        let r0 = i0, r1 = i1;
+        if (slab) {
+          // |nx·x + rest| <= bandW, x = origin + i·voxel
+          const rest = nyp * py + nzp * pz - planeD;
+          if (Math.abs(nxp) > 1e-9) {
+            const xa = (-bandW - rest) / nxp, xb = (bandW - rest) / nxp;
+            r0 = Math.max(i0, Math.floor((Math.min(xa, xb) - origin[0]) / voxel));
+            r1 = Math.min(i1, Math.ceil((Math.max(xa, xb) - origin[0]) / voxel));
+          } else if (Math.abs(rest) > bandW) continue;
+        }
+        for (let i = r0; i <= r1; i++) {
           const px = origin[0] + i * voxel;
           const d2 = pointTriangleDistSq(px, py, pz, ax, ay, az, bx, by, bz, cx, cy, cz);
           if (d2 > bandW * bandW) continue;
@@ -372,7 +396,10 @@ export function meshToSdf(mesh: PolyMesh, opts: MeshToSdfOptions = {}): { grid: 
   // Settle the band samples the rays disagree on with the winding number,
   // when the bill (samples × triangles) is small enough to pay in one build.
   const ambiguous: number[] = [];
-  for (let i = 0; i < votes.length; i++) if ((votes[i] === 1 || votes[i] === 2) && mag[i] <= bandW) ambiguous.push(i);
+  // A sample on the surface (a cap drawn in a grid plane puts a whole disc
+  // of them there, and the ray along its normal can't tell) is 0 either way.
+  const onSurface = voxel * 1e-3;
+  for (let i = 0; i < votes.length; i++) if ((votes[i] === 1 || votes[i] === 2) && mag[i] <= bandW && mag[i] > onSurface) ambiguous.push(i);
   let winding: ((x: number, y: number, z: number) => number) | null = null;
   if (ambiguous.length && ambiguous.length * triCount <= 3e7) winding = windingNumber(coords);
   if (winding) {

@@ -60,6 +60,8 @@ export interface StrokeSdfOptions {
   fillDepth?: number;
   /** How Fill strokes become solids: a pillow grid (default), or Teddy's round cones along the outline's medial axis. */
   fillMethod?: "pillow" | "teddy";
+  /** Coarser loft grids, for playback: interpolated frames rebuild every loft. */
+  draft?: boolean;
 }
 
 export interface StrokeSdfResult {
@@ -275,11 +277,11 @@ export function cachedTeddy(stroke: GreaseStroke): TubeSample[][] | null {
 /** Loft leaves by run, keyed on the run's first stroke: same strokes (by identity), same scale and colour → same leaf. */
 const loftCache = new WeakMap<GreaseStroke, { run: readonly GreaseStroke[]; key: string; leaf: SdfTree | null }>();
 
-function cachedLoft(run: readonly GreaseStroke[], radiusScale: number, color: Vec3 | null): SdfTree | null {
-  const key = `${radiusScale}|${color ? color.join(",") : "-"}`;
+function cachedLoft(run: readonly GreaseStroke[], radiusScale: number, color: Vec3 | null, draft = false): SdfTree | null {
+  const key = `${radiusScale}|${color ? color.join(",") : "-"}|${draft ? "draft" : "full"}`;
   const hit = loftCache.get(run[0]);
   if (hit && hit.key === key && hit.run.length === run.length && hit.run.every((s, i) => s === run[i])) return hit.leaf;
-  const leaf = loftLeaf(run, radiusScale, color);
+  const leaf = loftLeaf(run, radiusScale, color, draft);
   loftCache.set(run[0], { run: [...run], key, leaf });
   return leaf;
 }
@@ -298,7 +300,7 @@ export function strokesToSdfTree(strokes: readonly GreaseStroke[], opts: StrokeS
       while (end < strokes.length && strokeMode(strokes[end]) === "loft" && (strokes[end].clay?.op === "subtract") === carve) end++;
       const run = strokes.slice(i, end);
       const color = carve ? null : strokeColor(s, opts);
-      const loft = run.length >= 2 ? cachedLoft(run, opts.radiusScale, color) : null;
+      const loft = run.length >= 2 ? cachedLoft(run, opts.radiusScale, color, opts.draft === true) : null;
       if (loft) {
         lofts++;
         parts.push({ fill: loft, carve, color });

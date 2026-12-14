@@ -114,18 +114,20 @@ export function loftSkin(strokes: readonly GreaseStroke[], radiusScale: number):
 }
 
 /** The loft as a grid leaf in the strokes' frame, or null when there is nothing to skin. */
-export function loftLeaf(strokes: readonly GreaseStroke[], radiusScale: number, color: Vec3 | null): SdfGridNode | null {
+export function loftLeaf(strokes: readonly GreaseStroke[], radiusScale: number, color: Vec3 | null, draft = false): SdfGridNode | null {
   const skin = loftSkin(strokes, radiusScale);
   if (!skin) return null;
   const box = new THREE.Box3();
   for (const p of skin.mesh.positions) box.expandByPoint(new THREE.Vector3(...p));
   const extent = Math.max(box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z, skin.thickness);
   // A sheet thinner than two voxels would fall between the mesher's samples.
-  const voxel = Math.max(extent / MAX_RESOLUTION, Math.min(extent / BASE_RESOLUTION, skin.solid ? Infinity : skin.thickness / 2));
+  // Draft (playback) halves the resolution: an eighth of the voxels.
+  const scale = draft ? 0.5 : 1;
+  const voxel = Math.max(extent / (MAX_RESOLUTION * scale), Math.min(extent / (BASE_RESOLUTION * scale), skin.solid ? Infinity : skin.thickness / 2));
   const out = meshToSdf(skin.mesh, {
     voxel,
     padding: 2 * voxel,
-    band: 3,
+    band: 2,
     sign: skin.solid ? "solid" : "shell",
     thickness: skin.solid ? 0 : skin.thickness / 2,
   });

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { compileSdfTree, sdfEvaluator, type SdfTree } from "./sdfTree";
-import { alignSection, loftSkin } from "./strokeLoft";
+import { alignSection, loftLeaf, loftSkin } from "./strokeLoft";
+import { evaluateGraph } from "../evaluate";
+import { DEFAULT_REGISTRY } from "../nodes/index";
+import { GREASE_PENCIL_NODE } from "../nodes/greasePencil";
+import { STROKES_TO_SDF_NODE } from "../nodes/strokesToSdf";
+import type { Graph } from "../types";
 import { strokesToSdfTree, type StrokeSdfOptions } from "./strokeSdf";
 import type { GreaseStroke, StrokePoint } from "../nodes/greasePencil";
 
@@ -63,5 +68,45 @@ describe("Loft strokes", () => {
   it("an unchanged run keeps its leaf (held frames recompile nothing)", () => {
     const strokes = [ring("a", 0, 0.5), ring("b", 1, 0.5)];
     expect(strokesToSdfTree(strokes, opts).tree).toBe(strokesToSdfTree(strokes, opts).tree);
+  });
+});
+
+describe("Loft speed", () => {
+  const hat = [ring("a", 0, 0.6, 0, 48), ring("b", 0.5, 0.4, 0, 48), ring("c", 1.2, 0.05, 0, 48)];
+  const dims = (t: SdfTree | null): number[] => {
+    const grids: number[][] = [];
+    const walk = (n: SdfTree | null): void => {
+      if (!n) return;
+      if (n.kind === "grid") grids.push([...n.grid.dims]);
+      if (n.kind === "op") n.children.forEach(walk);
+    };
+    walk(t);
+    return grids[0] ?? [];
+  };
+
+  it("a draft loft (playback) has an eighth of the voxels, much the same shape", () => {
+    const full = loftLeaf(hat, 1, null)!, draft = loftLeaf(hat, 1, null, true)!;
+    const count = (n: typeof full) => (n.kind === "grid" ? n.grid.dims.reduce((a, b) => a * b, 1) : 0);
+    expect(count(draft)).toBeLessThan(count(full) / 5);
+    const f = ev(full), d = ev(draft);
+    for (const [x, y, z] of [[0, 0.25, 0], [0.5, 0.1, 0], [0, 1.4, 0], [0.9, 0.3, 0]]) expect(Math.abs(f(x, y, z) - d(x, y, z))).toBeLessThan(0.05);
+  });
+
+  it("the node drafts while playing and goes back to full when stopped", () => {
+    const graph = {
+      nodes: [
+        { id: "gp", type: GREASE_PENCIL_NODE.type, position: { x: 0, y: 0 }, params: { ...GREASE_PENCIL_NODE.defaultParams, frames: [{ frame: 0, strokes: hat }] } },
+        { id: "clay", type: STROKES_TO_SDF_NODE.type, position: { x: 0, y: 0 }, params: { ...STROKES_TO_SDF_NODE.defaultParams } },
+      ],
+      connections: [{ id: "w", fromNode: "gp", fromSocket: "geometry", toNode: "clay", toSocket: "geometry" }],
+    } as unknown as Graph;
+    const at = (isPlaying: boolean) => {
+      const r = evaluateGraph(graph, DEFAULT_REGISTRY, { time: 0, step: 0, nodeId: "t", currentFrame: 0, fps: 30, isPlaying, sessionId: "loft-draft" } as never);
+      return dims(((r.get("clay")?.geometry as { userData?: { sdfTree?: SdfTree } }) ?? {}).userData?.sdfTree ?? null);
+    };
+    const stopped = at(false);
+    const playing = at(true);
+    expect(playing[0]).toBeLessThan(stopped[0]);
+    expect(at(false)).toEqual(stopped);
   });
 });
