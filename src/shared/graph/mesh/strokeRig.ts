@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { GreaseStroke } from "../nodes/greasePencil";
-import { simplifyTube, strokeMode, tubeSamples, type TubeSample } from "./strokeSdf";
+import { cachedTeddy, simplifyTube, strokeMode, tubeSamples, type TubeSample } from "./strokeSdf";
 
 /*
  * The clay's skeleton, from the strokes (docs/claypencil-plan.md §5): what
@@ -10,6 +10,8 @@ import { simplifyTube, strokeMode, tubeSamples, type TubeSample } from "./stroke
  * - A tube is a chain of joints along the stroke, simplified, at most
  *   MAX_CHAIN joints (an arm: shoulder, elbow, wrist; a short stroke: two).
  * - A fill, or a run of lofts, is one joint at its centre (a body, a head).
+ *   With Fill Method Teddy a fill follows its medial axis instead: the root
+ *   at the thickest ball, a chain per branch out to each tip (a wing, a tail).
  * - A stroke that starts on or in something drawn before it hangs from it:
  *   its first joint's parent is the nearest joint of that shape. Drawn the
  *   other way (towards the body), the chain is turned round so its root is
@@ -113,6 +115,111 @@ function outlineGap(outline: readonly THREE.Vector3[]): (p: THREE.Vector3) => nu
   };
 }
 
+export interface StrokeRigOptions {
+  /** Teddy: a fill is rigged along its medial axis (§2.3), not at its centre. */
+  fillMethod?: "pillow" | "teddy";
+}
+
+/**
+ * A fill's joints along its Teddy axis, in drawing order, with parents
+ * inside the list (-1 for the root). The axis chains meet at junctions;
+ * stubs dropped at a junction can leave an end a pixel or two short, so an
+ * end within its own ball of another chain is joined to it. The root is the
+ * thickest ball (the shape's core); from it, each branch out to a junction
+ * or a tip is simplified like a tube.
+ */
+export function axisJoints(chains: readonly TubeSample[][]): { joints: TubeSample[]; parents: number[] } {
+  // Nodes: samples, those at the same spot merged.
+  const nodes: TubeSample[] = [];
+  const adj: Set<number>[] = [];
+  const nodeAt = (s: TubeSample) => {
+    for (let k = 0; k < nodes.length; k++) if (nodes[k].p.distanceToSquared(s.p) < 1e-12) return k;
+    nodes.push(s);
+    adj.push(new Set());
+    return nodes.length - 1;
+  };
+  const link = (a: number, b: number) => {
+    if (a === b) return;
+    adj[a].add(b);
+    adj[b].add(a);
+  };
+  const ids = chains.map((c) => c.map(nodeAt));
+  for (const c of ids) for (let k = 1; k < c.length; k++) link(c[k - 1], c[k]);
+  ids.forEach((c, ci) => {
+    for (const end of c.length > 1 ? [c[0], c[c.length - 1]] : [c[0]]) {
+      let best = -1, bestD = Infinity;
+      ids.forEach((o, oi) => {
+        if (oi === ci) return;
+        for (const k of o) {
+          const d = nodes[k].p.distanceTo(nodes[end].p);
+          if (d < bestD) {
+            bestD = d;
+            best = k;
+          }
+        }
+      });
+      if (best >= 0 && bestD <= nodes[end].r) link(end, best);
+    }
+  });
+  if (nodes.length === 0) return { joints: [], parents: [] };
+
+  // Root: among the thickest balls (a capsule's are all alike), the most central.
+  const maxR = Math.max(...nodes.map((s) => s.r));
+  const reach = (k: number) => Math.max(...nodes.map((s) => s.p.distanceTo(nodes[k].p)));
+  let root = -1, rootReach = Infinity;
+  nodes.forEach((s, k) => {
+    if (s.r < maxR * 0.95) return;
+    const d = reach(k);
+    if (d < rootReach) {
+      rootReach = d;
+      root = k;
+    }
+  });
+  // Breadth-first tree from the root (a loop round a hole is cut somewhere).
+  const children: number[][] = nodes.map(() => []);
+  const seen = new Uint8Array(nodes.length);
+  seen[root] = 1;
+  for (const queue = [root]; queue.length; ) {
+    const k = queue.shift()!;
+    for (const n of adj[k]) {
+      if (seen[n]) continue;
+      seen[n] = 1;
+      children[k].push(n);
+      queue.push(n);
+    }
+  }
+
+  const joints: TubeSample[] = [nodes[root]];
+  const parents: number[] = [-1];
+  const branch = (from: number, joint: number) => {
+    for (const first of children[from]) {
+      const path = [from, first];
+      let cur = first;
+      while (children[cur].length === 1) {
+        cur = children[cur][0];
+        path.push(cur);
+      }
+      const samples = path.map((k) => nodes[k]);
+      const start = samples[0], end = samples[samples.length - 1];
+      let length = 0;
+      for (let k = 1; k < samples.length; k++) length += samples[k].p.distanceTo(samples[k - 1].p);
+      // A tip that stays inside the ball it grows from is no limb.
+      if (children[cur].length === 0 && length + end.r <= start.r * 1.05) continue;
+      let kept = simplifyTube(samples, 2.0);
+      if (kept.length > MAX_CHAIN) kept = resampleChain(samples, MAX_CHAIN);
+      let parent = joint;
+      for (const s of kept.slice(1)) {
+        joints.push(s);
+        parents.push(parent);
+        parent = joints.length - 1;
+      }
+      branch(cur, parent);
+    }
+  };
+  branch(root, 0);
+  return { joints, parents };
+}
+
 /** Distance from p to segment ab. */
 function segmentDistance(p: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3): number {
   const ab = b.clone().sub(a);
@@ -121,7 +228,7 @@ function segmentDistance(p: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3): 
   return p.distanceTo(a.clone().addScaledVector(ab, t));
 }
 
-export function strokesRig(strokes: readonly GreaseStroke[], radiusScale = 1): StrokeRig {
+export function strokesRig(strokes: readonly GreaseStroke[], radiusScale = 1, opts: StrokeRigOptions = {}): StrokeRig {
   const points: THREE.Vector3[] = [];
   const parents: number[] = [];
   const names: string[] = [];
@@ -171,7 +278,18 @@ export function strokesRig(strokes: readonly GreaseStroke[], radiusScale = 1): S
           if (hit && (!at || hit.gap < at.gap)) at = hit;
         }
         n++;
-        const joint = add(centre, at ? at.joint : -1, `Shape ${n}`);
+        const axis = mode === "fill" && opts.fillMethod === "teddy" ? cachedTeddy(s) : null;
+        const along = axis ? axisJoints(axis) : null;
+        if (along && along.joints.length > 1) {
+          const joints: number[] = [];
+          along.joints.forEach((j, k) => {
+            const parent = along.parents[k] < 0 ? (at ? at.joint : -1) : joints[along.parents[k]];
+            joints.push(add(j.p, parent, k === 0 ? `Shape ${n}` : `Shape ${n}.${k + 1}`));
+          });
+          bodies.push({ joints, gap });
+          continue;
+        }
+        const joint = add(along ? along.joints[0].p : centre, at ? at.joint : -1, `Shape ${n}`);
         bodies.push({ joints: [joint], gap });
         continue;
       }

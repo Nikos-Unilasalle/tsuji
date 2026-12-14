@@ -83,3 +83,51 @@ describe("Make Skeleton", () => {
     expect(rig.rest[0].y).toBeCloseTo(0, 6); // the body's centre, not moved by the group's translation
   });
 });
+
+describe("clay rig along the Teddy axis", () => {
+  const outline = (id: string, xy: [number, number][]): GreaseStroke => ({ id, closed: true, width: 4, points: xy.map(([x, y]) => pt(x, y)) });
+  const disc = outline("disc", Array.from({ length: 48 }, (_, i) => [Math.cos((i / 48) * 2 * Math.PI), Math.sin((i / 48) * 2 * Math.PI)]));
+  const rect = outline("rect", [[-2, -0.5], [2, -0.5], [2, 0.5], [-2, 0.5]]);
+  /** A T: a bar along x on top of a stem down -y. */
+  const teeShape = outline("T", [[-3, 0.5], [-0.5, 0.5], [-0.5, -3], [0.5, -3], [0.5, 0.5], [3, 0.5], [3, 1.5], [-3, 1.5]]);
+  const teddy = { fillMethod: "teddy" as const };
+
+  it("Pillow keeps one joint at the centre", () => {
+    expect(strokesRig([rect]).points).toHaveLength(1);
+  });
+
+  it("a disc is one joint at its centre", () => {
+    const r = strokesRig([disc], 1, teddy);
+    expect(r.points).toHaveLength(1);
+    expect(r.points[0].length()).toBeLessThan(0.1);
+  });
+
+  it("a capsule roots at its middle and reaches out to both ends", () => {
+    const r = strokesRig([rect], 1, teddy);
+    expect(r.parents.filter((p) => p < 0)).toHaveLength(1);
+    const xs = r.points.map((p) => p.x);
+    expect(Math.min(...xs)).toBeLessThan(-1.2);
+    expect(Math.max(...xs)).toBeGreaterThan(1.2);
+    expect(r.points.every((p) => Math.abs(p.y) < 0.1)).toBe(true);
+    // Both ends hang from the root, not one from the other.
+    const root = r.parents.indexOf(-1);
+    const depthOf = (k: number): number => (r.parents[k] < 0 ? 0 : 1 + depthOf(r.parents[k]));
+    expect(Math.abs(r.points[root].x)).toBeLessThan(1.5);
+    expect(Math.max(...r.points.map((_, k) => depthOf(k)))).toBeLessThan(r.points.length - 1);
+  });
+
+  it("a T gets a branch per arm, all one tree", () => {
+    const r = strokesRig([teeShape], 1, teddy);
+    expect(r.parents.filter((p) => p < 0)).toHaveLength(1);
+    const tips = [new THREE.Vector3(-2.5, 1, 0), new THREE.Vector3(2.5, 1, 0), new THREE.Vector3(0, -2.5, 0)];
+    for (const t of tips) expect(Math.min(...r.points.map((p) => p.distanceTo(t)))).toBeLessThan(0.8);
+    expect(r.names[0]).toBe("Shape 1");
+  });
+
+  it("a tube on a Teddy fill hangs from the axis joint nearest it", () => {
+    const r = strokesRig([rect, tube("arm", [1.6, 0.3], [1.6, 2.5])], 1, teddy);
+    const armRoot = r.names.findIndex((n) => n.startsWith("Stroke"));
+    const parent = r.points[r.parents[armRoot]];
+    expect(parent.x).toBeGreaterThan(0.8);
+  });
+});

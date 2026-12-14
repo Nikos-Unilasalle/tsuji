@@ -263,7 +263,8 @@ function cachedFill(stroke: GreaseStroke, depth: number, color: Vec3 | null): Sd
 /** Teddy axes by stroke (same points and holes arrays → same axis). */
 const teddyCache = new WeakMap<GreaseStroke, { points: unknown; holes: unknown; chains: TubeSample[][] | null }>();
 
-function cachedTeddy(stroke: GreaseStroke): TubeSample[][] | null {
+/** A fill's Teddy axis, computed once per outline (shared with the rig). */
+export function cachedTeddy(stroke: GreaseStroke): TubeSample[][] | null {
   const hit = teddyCache.get(stroke);
   if (hit && hit.points === stroke.points && hit.holes === stroke.holes) return hit.chains;
   const chains = teddyAxis(stroke)?.chains ?? null;

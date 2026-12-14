@@ -202,7 +202,7 @@ export const STROKES_TO_SDF_NODE: NodeDefinition = {
     // matrix is the identity: a Skin in its default Rig space takes the
     // clay's vertices as rig coordinates and places the result by the
     // rig's matrix times the clay's, so the clay's alone must place it.
-    const skeleton = strokesRig(source.strokes, Math.max(0.01, num(params.radiusScale, 1)));
+    const skeleton = strokesRig(source.strokes, Math.max(0.01, num(params.radiusScale, 1)), { fillMethod: params.fillMethod === "teddy" ? "teddy" : "pillow" });
     publishRig(state.rig, skeleton.parents, skeleton.points, skeleton.points.map((p) => p.clone()), new THREE.Matrix4(), skeleton.names);
     return { ...primitiveOutputs(mesh), rig: state.rig };
   },
