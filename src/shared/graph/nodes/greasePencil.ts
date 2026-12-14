@@ -952,6 +952,9 @@ export const GREASE_PENCIL_NODE: NodeDefinition = {
       nodeSolidFill,
       nodeFillColor,
       activeColorHex,
+      // Hiding sets the meshes' own visibility below, so showing them again
+      // has to run the pass that sets it back.
+      showStrokes: params.showStrokes !== false,
     });
 
     if (state.lastSignature !== signature) {
@@ -1204,8 +1207,12 @@ export const GREASE_PENCIL_NODE: NodeDefinition = {
     state.group.userData.greaseStrokes = strokes;
     // Show Strokes off hides the drawing in the viewport only: unlike Visible,
     // the node still hands its strokes (and transform) downstream, so the
-    // clay Strokes to SDF makes of them stays.
-    state.group.visible = params.showStrokes !== false;
+    // clay Strokes to SDF makes of them stays. The meshes are hidden, not the
+    // group: the evaluator sets the group's visibility from the Visible socket
+    // right after this returns, which would undo it.
+    if (params.showStrokes === false) {
+      for (const child of state.group.children) child.visible = false;
+    }
 
     const curves = strokesToCurves(strokes);
 

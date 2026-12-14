@@ -115,7 +115,10 @@ variable). On le rasterise donc en `SdfGridNode` (§2.2). Tous les Fill de même
 4. Résolution adaptée à l'emprise (64–96 dans le plan, 32 en épaisseur),
    cache par signature du trait. Seuls les traits modifiés sont rebakés.
 
-### 2.3 Variante Fill « Teddy » (option, §7.2)
+### 2.3 Variante Fill « Teddy » (option, §7.2) — livrée (2026-12-13)
+
+> Réglage **Fill Method** du nœud Strokes to SDF : Pillow (grille, par défaut) ou Teddy. Teddy : la distance 2D signée du contour (la même que le Fill, 48 cellules sur le grand côté) ; l'intérieur aminci en squelette d'un pixel (Zhang-Suen) ; élagage des branches dont toutes les boules tiennent dans 1,5 × la boule de leur jonction (coins, bosses) ; découpage en chaînes de nœud à nœud ; suppression des moignons de jonction déjà couverts ; chaque point de l'axe porte une boule de rayon égal à sa distance au bord, et chaque chaîne devient des cônes arrondis comme un tube (simplifiés à la même tolérance). Résultat : disque → sphère exacte, rectangle → gélule, L → deux bras. Pas de grille, donc pas de limite de 4 en raymarch ni de rebake ; section toujours ronde (Fill Depth ne s'applique pas) ; détails fins du contour arrondis. Code : `mesh/strokeTeddy.ts` (le plan et la distance 2D sortis de `strokeFill.ts` en `outlineField`).
+
 Axe médian du contour → chaîne de `roundCone` dont le rayon est la distance
 inscrite. Avantages : zéro grille, analytique, et cela donne aussi un
 squelette (§5). Inconvénients : section toujours ronde, donc `depth ≠ 1`
@@ -218,7 +221,7 @@ général, pas seulement ici.
 > Mode `loft` de `clay.mode` (jamais automatique ; Clay Shape « Loft » pour les nouveaux traits, bouton « Loft » de la barre Clay au lasso). Les traits Loft **consécutifs** et de même rôle (Add / Carve) forment une peau passant par eux dans l'ordre du dessin ; un Loft isolé redevient un tube. Anneaux (traits fermés ou remplis) → solide fermé par deux couvercles en éventail autour du centre de chaque anneau d'extrémité ; traits ouverts → feuille épaissie par le rayon moyen des traits (largeur × pression, comme un tube). Chaque section est rééchantillonnée au même nombre de points (8–48, longueur d'arc) puis inversée si besoin, et pour les anneaux tournée, pour suivre la précédente sans vriller. La peau passe par `meshToSdf` (solid ou shell) en une grille par loft (voxel : 1/64 du grand côté, plus fin pour une feuille mince, jusqu'à 1/128), en cache par suite de traits identiques. Les grilles des Fill et des Loft partagent la limite de 4 du raymarch (statut). Coût : environ 50 ms par loft reconstruit, donc par frame interpolée (une frame tenue ne refait rien). Démo : un chapeau conique fait de 3 anneaux. Code : `mesh/strokeLoft.ts`.
 
 ### Plus tard
-Sortie rig (§5), Fill « Teddy » (§2.3), Loft plus rapide (grille réutilisée entre frames interpolées).
+Loft plus rapide (grille réutilisée entre frames interpolées) ; rig le long de l'axe Teddy (une chaîne d'articulations par branche au lieu d'une seule au centre).
 
 ---
 

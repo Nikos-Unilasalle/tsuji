@@ -120,6 +120,37 @@ function blur2D(src: Float32Array, nu: number, nv: number, r: number): Float32Ar
  * or null when there is nothing to fill (fewer than 3 points, no area).
  */
 export function fillLeaf(stroke: GreaseStroke, opts: FillOptions, color: Vec3 | null): FillLeaf | null {
+  const field = outlineField(stroke);
+  if (!field) return null;
+  const { origin, u, v, w, u0, v0, step, nu, nv, raw } = field;
+  let rawDeep = 0;
+  for (const d of raw) rawDeep = Math.max(rawDeep, -d);
+  if (rawDeep < step) return null; // a sliver: no inside to inflate
+  // R from the raw distance: the blur only rounds the medial ridge, it must
+  // not lower the top. (The blurred d₂ never goes below −R, so R + d₂ ≥ 0.)
+  const d2 = blur2D(raw, nu, nv, Math.max(1, Math.round((0.15 * rawDeep) / step)));
+  const R = rawDeep;
+  return inflate(d2, R, { origin, u, v, w, u0, v0, step, nu, nv }, opts, color);
+}
+
+/** A closed outline's plane and its signed 2D distance (holes included), sampled on a grid in that plane. */
+export interface OutlineField {
+  origin: THREE.Vector3;
+  u: THREE.Vector3;
+  v: THREE.Vector3;
+  w: THREE.Vector3;
+  /** Grid sample (0, 0) in (u, v), the spacing, the sample counts. */
+  u0: number;
+  v0: number;
+  step: number;
+  nu: number;
+  nv: number;
+  /** Signed distance to the outline, negative inside, x fastest. */
+  raw: Float32Array;
+}
+
+/** The outline's plane and distance field, `cells` samples along its longest side (plus a margin), or null with no area. */
+export function outlineField(stroke: GreaseStroke, cells = CELLS): OutlineField | null {
   const outline = finite(stroke.points);
   if (outline.length < 3) return null;
   const { origin, u, v, w } = planeOf(outline);
@@ -143,19 +174,21 @@ export function fillLeaf(stroke: GreaseStroke, opts: FillOptions, color: Vec3 | 
   }
   const extent = Math.max(umax - umin, vmax - vmin);
   if (!(extent > 1e-6)) return null;
-  const step = extent / CELLS;
+  const step = extent / cells;
   const u0 = umin - MARGIN * step, v0 = vmin - MARGIN * step;
   const nu = Math.ceil((umax - umin) / step) + 2 * MARGIN + 1;
   const nv = Math.ceil((vmax - vmin) / step) + 2 * MARGIN + 1;
+  return { origin, u, v, w, u0, v0, step, nu, nv, raw: signedDistance2D(rings, u0, v0, step, nu, nv) };
+}
 
-  const raw = signedDistance2D(rings, u0, v0, step, nu, nv);
-  let rawDeep = 0;
-  for (const d of raw) rawDeep = Math.max(rawDeep, -d);
-  if (rawDeep < step) return null; // a sliver: no inside to inflate
-  // R from the raw distance: the blur only rounds the medial ridge, it must
-  // not lower the top. (The blurred d₂ never goes below −R, so R + d₂ ≥ 0.)
-  const d2 = blur2D(raw, nu, nv, Math.max(1, Math.round((0.15 * rawDeep) / step)));
-  const R = rawDeep;
+/** The pillow over smoothed d₂ with ridge height R, as a grid leaf in the outline's frame. */
+function inflate(
+  d2: Float32Array,
+  R: number,
+  { origin, u, v, w, u0, v0, step, nu, nv }: Omit<OutlineField, "raw">,
+  opts: FillOptions,
+  color: Vec3 | null,
+): FillLeaf {
 
   const depth = Math.min(MAX_DEPTH, Math.max(MIN_DEPTH, opts.depth));
   // The field's slope bound, and a margin for trilinear sampling between grid

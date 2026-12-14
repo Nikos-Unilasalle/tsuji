@@ -5,6 +5,7 @@ import { ballShape, boneShape } from "./sdfBones";
 import type { ClayMode, GreaseStroke } from "../nodes/greasePencil";
 import { fillLeaf } from "./strokeFill";
 import { loftLeaf } from "./strokeLoft";
+import { teddyAxis } from "./strokeTeddy";
 
 /*
  * Strokes to SDF — phase 1 of docs/claypencil-plan.md (ClayPencil style).
@@ -57,6 +58,8 @@ export interface StrokeSdfOptions {
   color: Vec3 | null;
   /** Fill strokes' height at their deepest, relative to the distance to their edge (default 0.8). */
   fillDepth?: number;
+  /** How Fill strokes become solids: a pillow grid (default), or Teddy's round cones along the outline's medial axis. */
+  fillMethod?: "pillow" | "teddy";
 }
 
 export interface StrokeSdfResult {
@@ -189,6 +192,8 @@ interface Part {
   samples?: TubeSample[];
   /** A fill's grid leaf, built once. */
   fill?: SdfTree;
+  /** A Teddy fill's medial axis: chains of balls, simplified anew at each tolerance like a tube. */
+  chains?: TubeSample[][];
   carve: boolean;
   color: Vec3 | null;
 }
@@ -204,8 +209,15 @@ function build(parts: readonly Part[], tolerance: number, opts: StrokeSdfOptions
   let samples = 0;
   let idleCarves = 0;
   for (const p of parts) {
-    const kept = p.samples ? simplifyTube(p.samples, tolerance) : [];
-    const part = p.fill ?? tubeTree(kept, p.carve ? null : p.color);
+    let kept = p.samples ? simplifyTube(p.samples, tolerance) : [];
+    let part = p.fill ?? tubeTree(kept, p.carve ? null : p.color);
+    if (p.chains) {
+      // The axis chains meet at junctions inside each other's balls: a hard union.
+      const simplified = p.chains.map((c) => simplifyTube(c, tolerance));
+      kept = simplified.flat();
+      const trees = simplified.map((c) => tubeTree(c, p.carve ? null : p.color)).filter((t): t is SdfTree => t !== null);
+      part = trees.length === 0 ? null : trees.length === 1 ? trees[0] : { kind: "op", op: "union", blend: 0, children: trees };
+    }
     if (!part) continue;
     if (!tree) {
       if (p.carve) {
@@ -248,6 +260,17 @@ function cachedFill(stroke: GreaseStroke, depth: number, color: Vec3 | null): Sd
   return leaf;
 }
 
+/** Teddy axes by stroke (same points and holes arrays → same axis). */
+const teddyCache = new WeakMap<GreaseStroke, { points: unknown; holes: unknown; chains: TubeSample[][] | null }>();
+
+function cachedTeddy(stroke: GreaseStroke): TubeSample[][] | null {
+  const hit = teddyCache.get(stroke);
+  if (hit && hit.points === stroke.points && hit.holes === stroke.holes) return hit.chains;
+  const chains = teddyAxis(stroke)?.chains ?? null;
+  teddyCache.set(stroke, { points: stroke.points, holes: stroke.holes, chains });
+  return chains;
+}
+
 /** Loft leaves by run, keyed on the run's first stroke: same strokes (by identity), same scale and colour → same leaf. */
 const loftCache = new WeakMap<GreaseStroke, { run: readonly GreaseStroke[]; key: string; leaf: SdfTree | null }>();
 
@@ -282,6 +305,13 @@ export function strokesToSdfTree(strokes: readonly GreaseStroke[], opts: StrokeS
         continue;
       }
       // A lone section has nothing to skin to: it is a tube.
+    }
+    if (strokeMode(s) === "fill" && opts.fillMethod === "teddy") {
+      const chains = cachedTeddy(s);
+      if (chains) {
+        parts.push({ chains, carve, color: carve ? null : fillColor(s, opts) });
+        continue;
+      }
     }
     if (strokeMode(s) === "fill") {
       const color = carve ? null : fillColor(s, opts);
