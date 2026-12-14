@@ -178,6 +178,7 @@ import {
   StrokePoint,
   parseColorHex,
   resolveActiveDrawing,
+  showsStrokes,
 } from "../graph/nodes/greasePencil";
 import { inbetweenOptionsOf, keyInbetween } from "../graph/nodes/greasePencilInbetween";
 import { PAINT_ON_GEOMETRY_NODE } from "../graph/nodes/paintOnGeometry";
@@ -9441,7 +9442,7 @@ export function Viewport({
           const fillColor = parseColorHex(gpNode.params.fillColor, "");
           const brushSize = Number(gpNode.params.brushSize) || 4;
           const onionSkin = Boolean(gpNode.params.onionSkin ?? true);
-          const showStrokes = gpNode.params.showStrokes !== false;
+          const showStrokes = showsStrokes(gpNode.params);
           return (
             <>
               <HudToolColumn maxRows={hudToolMaxRows} left={hudToolColumnLeft}>

@@ -142,6 +142,9 @@ describe("Strokes to SDF node", () => {
       return any;
     };
     expect(shown(evalGp(true))).toBe(true);
+    // The panel's checkbox stores 0/1.
+    expect(shown(evalGp(0 as never))).toBe(false);
+    expect(shown(evalGp(1 as never))).toBe(true);
     const hidden = evalGp(false);
     expect(shown(hidden)).toBe(false);
     expect((run(hidden).geometry as THREE.Mesh).userData.sdfTree).toBeTruthy();

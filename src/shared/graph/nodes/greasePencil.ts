@@ -736,6 +736,15 @@ export function parseColorHex(v: unknown, fallback = "#38bdf8"): string {
   return fallback;
 }
 
+/**
+ * Whether the drawing shows in the viewport. The panel's checkbox stores 0/1,
+ * not false/true, so a strict `=== false` missed it.
+ */
+export function showsStrokes(params: Record<string, unknown>): boolean {
+  const v = params.showStrokes;
+  return v === undefined || v === null ? true : Boolean(Number(v));
+}
+
 export const GREASE_PENCIL_NODE: NodeDefinition = {
   type: "curve/grease-pencil",
   label: "Grease Pencil",
@@ -954,7 +963,7 @@ export const GREASE_PENCIL_NODE: NodeDefinition = {
       activeColorHex,
       // Hiding sets the meshes' own visibility below, so showing them again
       // has to run the pass that sets it back.
-      showStrokes: params.showStrokes !== false,
+      showStrokes: showsStrokes(params),
     });
 
     if (state.lastSignature !== signature) {
@@ -1210,7 +1219,7 @@ export const GREASE_PENCIL_NODE: NodeDefinition = {
     // clay Strokes to SDF makes of them stays. The meshes are hidden, not the
     // group: the evaluator sets the group's visibility from the Visible socket
     // right after this returns, which would undo it.
-    if (params.showStrokes === false) {
+    if (!showsStrokes(params)) {
       for (const child of state.group.children) child.visible = false;
     }
 
