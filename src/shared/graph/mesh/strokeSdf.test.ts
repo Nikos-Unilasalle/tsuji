@@ -123,13 +123,29 @@ describe("Strokes to SDF node", () => {
   });
 
   it("Show Strokes off hides the drawing, not the clay made from it", () => {
-    const gp = GREASE_PENCIL_NODE.evaluate(
-      {},
-      { ...GREASE_PENCIL_NODE.defaultParams, showStrokes: false, frames: [{ frame: 0, strokes: [line(0, 1, 5)] }] },
-      { nodeId: `gp${Math.random()}`, currentFrame: 0 } as never,
-    ) as { geometry: THREE.Group };
-    expect(gp.geometry.visible).toBe(false);
-    expect((run(gp.geometry).geometry as THREE.Mesh).userData.sdfTree).toBeTruthy();
+    const nodeId = `gp${Math.random()}`;
+    const evalGp = (showStrokes: boolean) => {
+      const gp = GREASE_PENCIL_NODE.evaluate(
+        {},
+        { ...GREASE_PENCIL_NODE.defaultParams, showStrokes, frames: [{ frame: 0, strokes: [line(0, 1, 5)] }] },
+        { nodeId, currentFrame: 0 } as never,
+      ) as { geometry: THREE.Group };
+      // What the evaluator does right after: the Visible socket sets the group.
+      gp.geometry.visible = true;
+      return gp.geometry;
+    };
+    const shown = (g: THREE.Object3D) => {
+      let any = false;
+      g.traverseVisible((o) => {
+        if (o instanceof THREE.Mesh) any = true;
+      });
+      return any;
+    };
+    expect(shown(evalGp(true))).toBe(true);
+    const hidden = evalGp(false);
+    expect(shown(hidden)).toBe(false);
+    expect((run(hidden).geometry as THREE.Mesh).userData.sdfTree).toBeTruthy();
+    expect(shown(evalGp(true))).toBe(true);
   });
 
   it("outputs nothing without strokes", () => {
