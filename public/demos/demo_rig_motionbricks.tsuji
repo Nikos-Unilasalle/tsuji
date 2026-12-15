@@ -1036,6 +1036,29 @@
             "run": 0,
             "reset": 0
           }
+        },
+        {
+          "id": "move",
+          "type": "io/move-input",
+          "position": {
+            "x": -1900,
+            "y": 400
+          },
+          "params": {
+            "layout": "wasd+arrows",
+            "forwardKey": "w",
+            "backKey": "s",
+            "leftKey": "a",
+            "rightKey": "d",
+            "jumpKey": "space",
+            "sprintKey": "shift",
+            "useGamepad": true,
+            "gamepadIndex": 0,
+            "deadzone": 0.15,
+            "smoothing": 0.08,
+            "speed": 1,
+            "enabled": 1
+          }
         }
       ],
       "connections": [
@@ -1353,6 +1376,20 @@
           "fromSocket": "geometry",
           "toNode": "skin",
           "toSocket": "rig"
+        },
+        {
+          "id": "c_move_move_motionbricks_drive",
+          "fromNode": "move",
+          "fromSocket": "move",
+          "toNode": "motionbricks",
+          "toSocket": "drive"
+        },
+        {
+          "id": "c_move_sprint_motionbricks_run",
+          "fromNode": "move",
+          "fromSocket": "sprint",
+          "toNode": "motionbricks",
+          "toSocket": "run"
         }
       ],
       "keyframes": {},
