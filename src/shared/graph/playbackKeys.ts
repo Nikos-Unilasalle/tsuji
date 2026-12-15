@@ -95,6 +95,15 @@ export function setGraphKeyBindings(keys: Iterable<string>): void {
   claimedKeys = normalized;
 }
 
+/**
+ * Shift + Space resets the simulations even while a scene has claimed Space, since a modified key is never reserved.
+ * A scene that claims both, though, uses them together: Move Input's sprint and jump, where running and jumping at
+ * once is the whole point. While such a scene runs the chord is its own, and Reset stays on its button.
+ */
+export function isResetChordClaimed(): boolean {
+  return playbackActive && claimedKeys.has("space") && claimedKeys.has("shift");
+}
+
 export function getGraphKeyBindings(): ReadonlySet<string> {
   return claimedKeys;
 }

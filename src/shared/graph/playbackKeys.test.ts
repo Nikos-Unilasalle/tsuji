@@ -4,6 +4,7 @@ import {
   getGraphKeyBindings,
   isKeyClaimedByGraph,
   isKeyReservedForPlayback,
+  isResetChordClaimed,
   normalizeKeyName,
   setGraphKeyBindings,
   setPlaybackActive,
@@ -265,5 +266,17 @@ describe("the shipped interactive demos actually claim their keys", () => {
     expect(isKeyReservedForPlayback(press("s", "KeyS"))).toBe(true);
     expect(isKeyReservedForPlayback(press("d", "KeyD"))).toBe(true);
     expect(isKeyReservedForPlayback(press(" ", "Space"))).toBe(true);
+  });
+});
+
+describe("isResetChordClaimed (Shift + Space)", () => {
+  test("is the scene's only while it runs and uses both Shift and Space, like Move Input's sprint and jump", () => {
+    setGraphKeyBindings(collectKeyboardBindings([node("m", "io/move-input", { layout: "wasd", jumpKey: "space", sprintKey: "shift" })]));
+    setPlaybackActive(false);
+    expect(isResetChordClaimed()).toBe(false);
+    setPlaybackActive(true);
+    expect(isResetChordClaimed()).toBe(true);
+    setGraphKeyBindings(["space"]);
+    expect(isResetChordClaimed()).toBe(false);
   });
 });

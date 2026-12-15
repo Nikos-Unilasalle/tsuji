@@ -733,7 +733,7 @@ export const DEMO_CATALOG: DemoCategory[] = [
       {
         file: "demo_rig_motionbricks.tsuji",
         label: "MotionBricks Walk",
-        description: "The same skinned body, walked by NVIDIA MotionBricks: press Play and click the ground, or steer with WASD / arrows (Shift runs, a gamepad stick works too), and the model generates every step in the browser, then breathes and shifts its weight while it waits. The SOMA human drives the Human Skeleton through its controls. First run: npm run pack:motionbricks-soma (once, ~190 MB, then cached).",
+        description: "The same skinned body, walked by NVIDIA MotionBricks: press Play and click the ground, or steer with WASD / arrows (Shift runs, Space jumps while moving, a gamepad stick works too), and the model generates every step in the browser, then breathes and shifts its weight while it waits. The SOMA human drives the Human Skeleton through its controls. First run: npm run pack:motionbricks-soma (once, ~190 MB, then cached).",
       },
     ],
   },

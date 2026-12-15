@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import type { MotionBricksCharacter } from "three-motionbricks";
+import type { MotionBricksCharacter, MotionBricksObstacle } from "three-motionbricks";
 import { NodeDefinition, ParamFieldDef } from "../types";
 import { createNodeCache } from "../nodeCaches";
 import { invalidateNode } from "../nodeInvalidation";
@@ -92,6 +92,13 @@ interface CharacterState {
   driving: boolean;
   resetHeld: boolean;
   setHeld: boolean;
+  jumpHeld: boolean;
+  /** NVIDIA's jump_0_5m Smart Primitive, loaded on the first jump (its clips come from NVIDIA's repository). */
+  jumpPrimitive?: Promise<MotionBricksObstacle["primitive"] | undefined>;
+  /** The jump's obstacle while it is down: where, which way the character was going, and a time limit. */
+  jumpObstacle?: { position: THREE.Vector3; forward: THREE.Vector3; until: number };
+  lastPosition?: THREE.Vector3;
+  speed: number;
   /** The SOMA pelvis height standing, unscaled: what Human Height scales against. */
   somaPelvisY?: number;
   /** Idle sway fade (0–1) and how long the character has stood still, in seconds of graph time. */
@@ -227,6 +234,83 @@ async function build(nodeId: string, state: CharacterState, params: Record<strin
   }
 }
 
+/**
+ * Jump: MotionBricks has no jump on its own. NVIDIA's jumps are Smart Primitives, target poses around an obstacle that
+ * the model generates its way over (running jumps, 2.4-3.5 m/s at the start). The controller only looks for one at a
+ * generation boundary, about once a second, and only takes it if the run-up's first target is just ahead then, so an
+ * obstacle merely put down ahead is usually met too late, and the character only plays the landing.
+ *
+ * So the jump is placed the way the controller would place it, from the frame its next generation starts at: NVIDIA's
+ * 0.5 m box is slid along the way the character goes until as much of the sequence as can be, run-up included, lies
+ * ahead of that frame, and the sequence is queued as perform() queues an action. The box stays down (the controller keeps its
+ * placement there) until the character is past it. Standing still there is nothing to jump from.
+ */
+interface JumpController {
+  pose: Float32Array;
+  gait: string;
+  rig: { ground(pose: ArrayLike<number>): [number, number]; heading(pose: ArrayLike<number>): number };
+  speedOf(gait: string): number;
+  _contextAt(now: boolean): { context: Float32Array[] };
+  _findJump(from: ArrayLike<number>, angle: number, speed: number, distance: number): { steps: unknown[]; next: number } | undefined;
+  _action: unknown;
+  _segment?: { sequence?: { next: number; steps: unknown[] } };
+  _request?: unknown;
+  _pending?: unknown;
+  _dirty?: boolean;
+  _generate(now: boolean): void;
+}
+
+function jumpAhead(nodeId: string, state: CharacterState, character: MotionBricksCharacter): void {
+  if (!character.moving || state.jumpObstacle) return;
+  state.jumpPrimitive ??= character.loadPrimitive("jump_0_5m").catch((e: unknown) => {
+    state.jumpPrimitive = undefined;
+    console.warn("[MotionBricks] Could not load the jump primitive:", e);
+    return undefined;
+  });
+  void state.jumpPrimitive.then((primitive) => {
+    if (!primitive || state.character !== character || !character.moving) return;
+    const heading = character.heading;
+    const forward = new THREE.Vector3(Math.cos(heading), 0, -Math.sin(heading));
+    // The box's depth (its Z) along the way the character goes: heading turns +X, so +Z turns by heading + 90°.
+    const rotation = heading + Math.PI / 2;
+    const here = character.getPosition(new THREE.Vector3());
+    const put = (ahead: number) => {
+      const position = here.clone().addScaledVector(forward, ahead);
+      character.setObstacles([{ primitive, position, rotation }]);
+      return position;
+    };
+
+    const c = character.controller as unknown as JumpController | undefined;
+    let position: THREE.Vector3 | undefined;
+    if (c && typeof c._findJump === "function" && typeof c._contextAt === "function") {
+      const from = c._contextAt(false).context[3];
+      const angle = c.rig.heading(from);
+      const speed = c.speedOf(c.gait);
+      // The earliest step that fits wins: the whole run-up walking, the run-up's second target running (its first is
+      // behind the next generation by then, and the controller itself starts a sequence midway in that case).
+      let best: { ahead: number; next: number } | undefined;
+      for (let ahead = 1; ahead <= 9 && best?.next !== 0; ahead += 0.25) {
+        put(ahead);
+        const jump = c._findJump(from, angle, speed, 1e3);
+        if (jump && (!best || jump.next < best.next)) best = { ahead, next: jump.next };
+      }
+      const at = best ? put(best.ahead) : undefined;
+      const jump = at ? c._findJump(from, angle, speed, 1e3) : undefined;
+      if (at && jump) {
+        position = at;
+        c._action = { name: "jump", steps: jump.steps, next: jump.next, hold: false };
+        const playing = c._segment?.sequence;
+        if (c._request || c._pending) c._dirty = true;
+        else if (!playing || playing.next >= playing.steps.length) c._generate(true);
+      }
+    }
+    // Without those internals (another version of the package), the box alone: jumped when the controller meets it.
+    position ??= put(1.5 + 0.6 * Math.min(6, state.speed));
+    state.jumpObstacle = { position, forward, until: (state.lastTime ?? 0) + 5 };
+    invalidateNode(nodeId);
+  });
+}
+
 export function signatureOf(params: Record<string, unknown>): string {
   const source = String(params.modelSource ?? "pack");
   return [
@@ -277,6 +361,8 @@ export const RIG_MOTIONBRICKS_NODE: NodeDefinition = {
     { id: "setTarget", label: "Set Target", type: "value" },
     { id: "drive", label: "Drive (XZ)", type: "vector" },
     { id: "run", label: "Run", type: "value" },
+    // Rising past 0.5 while moving: an invisible obstacle is put down ahead and the model jumps it (see jumpAhead).
+    { id: "jump", label: "Jump", type: "value" },
     { id: "time", label: "Time", type: "value" },
     { id: "reset", label: "Reset", type: "value" },
   ],
@@ -383,6 +469,8 @@ export const RIG_MOTIONBRICKS_NODE: NodeDefinition = {
         driving: false,
         resetHeld: false,
         setHeld: false,
+        jumpHeld: false,
+        speed: 0,
         idleWeight: 0,
         idleFor: 0,
         generation: 0,
@@ -453,10 +541,28 @@ export const RIG_MOTIONBRICKS_NODE: NodeDefinition = {
           }
         }
       }
+      const jumping = numberInput(inputs.jump, 0, 0) > 0.5;
+      if (jumping && !state.jumpHeld) jumpAhead(ctx.nodeId, state, character);
+      state.jumpHeld = jumping;
+      const obstacle = state.jumpObstacle;
+      if (obstacle) {
+        // Taken away once it is behind the character (jumped, or walked round), or after a few seconds regardless.
+        const past = character.getPosition(new THREE.Vector3()).sub(obstacle.position).dot(obstacle.forward) > 1;
+        if (past || time > obstacle.until) {
+          character.setObstacles([]);
+          state.jumpObstacle = undefined;
+        }
+      }
+
       character.update(dt);
     }
 
     const position = character ? character.getPosition(new THREE.Vector3()) : new THREE.Vector3();
+    if (dt > 0 && state.lastPosition) {
+      const instant = Math.hypot(position.x - state.lastPosition.x, position.z - state.lastPosition.z) / dt;
+      state.speed += (instant - state.speed) * Math.min(1, dt * 6);
+    }
+    state.lastPosition = position.clone();
     const heading = character?.ready ? character.heading : 0;
     // The package's heading turns +X about Y (forward = cos h, 0, -sin h).
     const forward = new THREE.Vector3(Math.cos(heading), 0, -Math.sin(heading));

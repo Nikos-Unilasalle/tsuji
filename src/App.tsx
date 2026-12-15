@@ -74,6 +74,7 @@ import { onSimulationReset, resetSimulations } from "./shared/graph/simulationEp
 import {
   collectKeyboardBindings,
   isKeyReservedForPlayback,
+  isResetChordClaimed,
   setGraphKeyBindings,
   setPlaybackActive,
 } from "./shared/graph/playbackKeys";
@@ -958,6 +959,8 @@ function MainEditor() {
       // see isKeyReservedForPlayback, which never reserves a modified key.
       if (!isInput && !isCmdOrCtrl && e.shiftKey && (code === "Space" || e.key === " ")) {
         e.preventDefault();
+        // …unless the running scene uses Shift and Space together (run + jump): then it is the scene's.
+        if (isResetChordClaimed()) return;
         handleResetSimulations();
         return;
       }
