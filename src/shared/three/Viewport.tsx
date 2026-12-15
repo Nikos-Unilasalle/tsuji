@@ -10,6 +10,7 @@ import { copyTextureToCanvas, textureSize } from "../graph/gpuTexture";
 import { CAMERA_FLY_TO_NODE, CAMERA_NODE } from "../graph/nodes/camera";
 import { TEXTURE_CAMERA_NODE } from "../graph/nodes/textureCamera";
 import { HubElement } from "../graph/nodes/hub";
+import { LOCKED_OBJECTS_KEY } from "../graph/nodes/lock";
 import { asVector3, composeNativeMatrixWithPivot, PIVOT_TRANSFORM_NODE } from "../graph/nodes/transform";
 import { quaternionToRotation, rotationToQuaternion } from "../graph/rotationMode";
 import { resetAllParticleSimulations } from "../graph/particleRuntime";
@@ -307,6 +308,17 @@ function isPaintOrGreaseNode(node: { type: string } | null | undefined): boolean
  * when nothing matches, so an object whose node has just been deleted behaves
  * as it did before.
  */
+/** Every object a Lock node holds this frame, at any group depth: clicks pass through them. */
+function lockedObjectsIn(results: EvalResult | null | undefined): Set<THREE.Object3D> {
+  const locked = new Set<THREE.Object3D>();
+  if (!results) return locked;
+  for (const [, res] of deepResultEntries(results)) {
+    const objects = res?.[LOCKED_OBJECTS_KEY];
+    if (Array.isArray(objects)) for (const o of objects) if (o instanceof THREE.Object3D) locked.add(o);
+  }
+  return locked;
+}
+
 function selectableNodeIdFor(object: THREE.Object3D, graph: Graph): string | null {
   let nearest: string | null = null;
   let curr: THREE.Object3D | null = object;
@@ -6226,12 +6238,14 @@ export function Viewport({
       // three's Raycaster hits invisible objects too — it only skips them if
       // you filter yourself — so a hidden object would otherwise still be
       // clickable, and would steal clicks from whatever is visible behind it.
+      // Objects held by a Lock node are skipped the same way.
+      const lockedObjects = lockedObjectsIn(latestResultsRef.current);
       const hit = raycaster
         ? raycaster.intersectObjects(scene.children, true).find((i) => {
             let curr: THREE.Object3D | null = i.object;
             let taggedNode = false;
             while (curr) {
-              if (curr.visible === false) return false;
+              if (curr.visible === false || lockedObjects.has(curr)) return false;
               if (curr.userData?.nodeId) taggedNode = true;
               curr = curr.parent;
             }

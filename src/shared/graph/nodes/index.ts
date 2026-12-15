@@ -11,6 +11,7 @@ import { ROOM_CORNER_NODE } from "./roomCorner";
 import { DECOMPOSE_MATRIX_NODE, LOOK_AT_NODE, MATRIX_DELAY_NODE, MATRIX_TRANSFORM_NODE, PARENT_NODE, PIVOT_TRANSFORM_NODE, TRANSFORM_NODE, TRANSFORM_VECTOR_NODE } from "./transform";
 import { CLAMP_NODE, MAP_RANGE_NODE, VALUE_CONSTANT_NODE, VALUE_MATH_NODE } from "./valueMath";
 import { MERGE_NODE } from "./merge";
+import { LOCK_NODE } from "./lock";
 import { OBJECT_BAR_GRAPH_NODE, OBJECT_BOX_NODE, OBJECT_CONE_NODE, OBJECT_CYLINDER_NODE, OBJECT_DISC_NODE, OBJECT_EMPTY_NODE, OBJECT_PLANE_NODE, OBJECT_POLYGON_NODE, OBJECT_SPHERE_NODE, OBJECT_TEXT_NODE } from "./object";
 import { TERRAIN_NODE } from "./terrain";
 import { SCULPT_NODE } from "./sculpt";
@@ -402,6 +403,7 @@ export const STARTER_NODES = [
   TEXTURE_HEIGHT_SLOPE_MIX_NODE,
   TEXTURE_PIXEL_SPAWNER_NODE,
   MERGE_NODE,
+  LOCK_NODE,
   ARRAY_NODE,
   INSTANCE_POSITIONS_NODE,
   SET_INSTANCE_COLOR_NODE,
@@ -718,6 +720,7 @@ export * from "./oscillator";
 export * from "./color";
 export * from "./converter";
 export * from "./merge";
+export * from "./lock";
 export * from "./csv";
 export * from "./list";
 export * from "./inspector";
