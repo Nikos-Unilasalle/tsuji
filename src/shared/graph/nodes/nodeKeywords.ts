@@ -8,6 +8,7 @@ import type { NodeDefinition } from "../types";
  */
 export const NODE_KEYWORDS: Record<string, readonly string[]> = {
   // Geometry
+  "rig/motionbricks": ["nvidia", "motion generation", "locomotion", "walk cycle", "neural animation", "onnx", "humanoid", "robot", "soma", "unitree"],
   "attribute/expression": ["wrangle", "vex", "attribute wrangle", "point wrangle", "formula"],
   "attribute/create": ["store named attribute", "add attribute"],
   "attribute/transfer": ["attribute transfer", "sample nearest", "copy attributes"],
