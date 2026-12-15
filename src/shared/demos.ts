@@ -730,6 +730,11 @@ export const DEMO_CATALOG: DemoCategory[] = [
         label: "Skinned Biped",
         description: "A procedural body bound to the walking skeleton by Skin: the mesh bends at elbows and knees as the rig moves (press Play).",
       },
+      {
+        file: "demo_rig_motionbricks.tsuji",
+        label: "MotionBricks Walk",
+        description: "The same skinned body, walked by NVIDIA MotionBricks: press Play and click the ground, and the model generates every step there in the browser, then breathes and shifts its weight while it waits. The SOMA human drives the Human Skeleton through its controls. First run: npm run pack:motionbricks-soma (once, ~190 MB, then cached).",
+      },
     ],
   },
   {

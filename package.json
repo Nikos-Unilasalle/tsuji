@@ -13,7 +13,8 @@
     "tauri": "tauri",
     "export:graph-svg": "node tools/run-export-graph-svg.mjs",
     "stress": "TSUJI_STRESS=1 NODE_OPTIONS=--expose-gc vitest run src/shared/graph/stress.bench.test.ts",
-    "build:wasm": "bash tools/build-wasm-kernels.sh"
+    "build:wasm": "bash tools/build-wasm-kernels.sh",
+    "pack:motionbricks-soma": "bash tools/pack-motionbricks-soma.sh"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.20.0",
@@ -25,6 +26,7 @@
     "@xyflow/react": "^12.11.2",
     "mathjax-full": "^3.2.2",
     "mediabunny": "^1.62.1",
+    "onnxruntime-web": "1.30.0",
     "p5.brush": "^2.2.3",
     "papaparse": "^5.5.4",
     "react": "^19.1.0",
@@ -32,6 +34,7 @@
     "three": "^0.185.1",
     "three-bvh-csg": "^0.0.18",
     "three-mesh-bvh": "^0.9.14",
+    "three-motionbricks": "github:repalash/three-motionbricks#0dfe1929dc513a636643422420fe53a0646e4a1f",
     "uuid": "^14.0.1",
     "zustand": "^5.0.14"
   },

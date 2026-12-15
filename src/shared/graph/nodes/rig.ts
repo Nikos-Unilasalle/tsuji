@@ -211,6 +211,8 @@ export const RIG_HUMAN_NODE: NodeDefinition = {
     ...HUMAN_CONTROL_SOCKETS.map((id, i) => ({ id, label: HUMAN_CONTROLS[i], type: "vector" as const })),
     // A rigged model (FBX from Mixamo, Tripo…): Fit to Skeleton takes its proportions from its bones.
     { id: "fitTo", label: "Fit To (rigged model)", type: "geometry" },
+    // Degrees, in place of the Hips Turn param: a generated walk (MotionBricks Character) twists the hips each stride.
+    { id: "hipsTurn", label: "Hips Turn (°)", type: "vector" },
   ],
   outputs: [
     { id: "geometry", label: "Geometry", type: "geometry" },
@@ -327,7 +329,11 @@ export const RIG_HUMAN_NODE: NodeDefinition = {
       { flex: numberInput(undefined, params.rightWristFlex, 0), side: numberInput(undefined, params.rightWristSide, 0) },
     ];
     const solver = { ...solverOptions(params), wrists };
-    const pelvisRotation = hipsTurnQuaternion(params.hipsTurn);
+    const pelvisRotation = hipsTurnQuaternion(
+      ctx.connectedInputs?.has("hipsTurn") && inputs.hipsTurn !== undefined
+        ? inputs.hipsTurn
+        : params.hipsTurn,
+    );
     const positions = solveHuman(skeleton, controls, { armPull: numberInput(undefined, params.armPull, 0.3), ...solver, pelvisRotation });
     humanPoseContexts.set(ctx.nodeId, { skeleton, joints: positions, controls });
 

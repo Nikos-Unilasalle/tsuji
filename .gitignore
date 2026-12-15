@@ -36,3 +36,6 @@ scratch/
 
 # Motion-design demo: the source font is large; the demo ships the converted subset instead.
 motion_demo/assets/fonts/*.otf
+
+# MotionBricks model packs (tools/pack-motionbricks-soma.sh): large, and under the NVIDIA Open Model Agreement.
+models/motionbricks/
