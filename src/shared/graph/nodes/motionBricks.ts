@@ -80,7 +80,11 @@ interface Status {
 interface CharacterState {
   /** Stable output: the character's object is swapped inside it when the settings change. */
   root: THREE.Group;
+  /** What a change of reloads the model: rig, backend, weights. */
   signature: string;
+  /** The body worn; a change of it only swaps the mesh (swapBody). */
+  bodyKey?: BodyId;
+  bodySwap: number;
   character?: MotionBricksCharacter;
   status: Status;
   lastTime?: number;
@@ -126,6 +130,36 @@ async function localSomaPack(): Promise<string | undefined> {
 
 function formatBytes(n: number): string {
   return n >= 1e6 ? `${Math.round(n / 1e6)} MB` : `${Math.round(n / 1e3)} kB`;
+}
+
+/** Puts a body on the character: the model, its worker and its walk are kept, only what is posed changes. */
+async function dressBody(character: MotionBricksCharacter, bodyId: BodyId): Promise<void> {
+  const body = MOTIONBRICKS_BODIES[bodyId];
+  if (bodyId === "mannequin") {
+    character.setMannequin();
+    return;
+  }
+  const [mb, scene] = await Promise.all([import("three-motionbricks"), loadBody(body.file)]);
+  if ("rig" in body) character.setCharacter(scene, mb.CHARACTER_RIGS[body.rig as keyof typeof mb.CHARACTER_RIGS]);
+  else character.setRobot(scene);
+}
+
+/** A Body change on a loaded character: swap the mesh, keep the model (reloading it took 15 s to minutes). */
+async function swapBody(nodeId: string, state: CharacterState, bodyId: BodyId): Promise<void> {
+  const character = state.character;
+  if (!character) return;
+  const generation = state.generation;
+  const swap = ++state.bodySwap;
+  const scene = bodyId === "mannequin" ? null : await loadBody(MOTIONBRICKS_BODIES[bodyId].file).catch(() => null);
+  if (state.generation !== generation || state.bodySwap !== swap || state.character !== character) return;
+  if (bodyId === "mannequin") character.setMannequin();
+  else if (scene) {
+    const body = MOTIONBRICKS_BODIES[bodyId];
+    const mb = await import("three-motionbricks");
+    if ("rig" in body) character.setCharacter(scene, mb.CHARACTER_RIGS[body.rig as keyof typeof mb.CHARACTER_RIGS]);
+    else character.setRobot(scene);
+  }
+  invalidateNode(nodeId);
 }
 
 async function build(nodeId: string, state: CharacterState, params: Record<string, unknown>): Promise<void> {
@@ -174,19 +208,10 @@ async function build(nodeId: string, state: CharacterState, params: Record<strin
     });
     character.onError = (e) => setStatus({ state: "error", message: `Generation failed: ${String(e)}` });
 
-    if (bodyId === "mannequin") {
-      character.setMannequin();
-    } else {
-      setStatus({ state: "loading", message: `Loading ${body.label}…` });
-      const scene = await loadBody(body.file);
-      if (!live()) return;
-      if ("rig" in body) {
-        const characterRig = mb.CHARACTER_RIGS[body.rig as keyof typeof mb.CHARACTER_RIGS];
-        character.setCharacter(scene, characterRig);
-      } else {
-        character.setRobot(scene);
-      }
-    }
+    setStatus({ state: "loading", message: `Loading ${body.label}…` });
+    await dressBody(character, bodyId);
+    if (!live()) return;
+    state.bodyKey = bodyId;
     state.character = character;
     state.root.add(character.object);
     invalidateNode(nodeId);
@@ -202,8 +227,14 @@ async function build(nodeId: string, state: CharacterState, params: Record<strin
   }
 }
 
-function signatureOf(params: Record<string, unknown>): string {
-  return [params.rig, params.body, params.backend, params.modelSource, params.modelUrl].map(String).join("|");
+export function signatureOf(params: Record<string, unknown>): string {
+  const source = String(params.modelSource ?? "pack");
+  return [
+    params.rig === "soma" ? "soma" : "g1",
+    params.backend === "wasm" || params.backend === "webgpu" ? params.backend : "auto",
+    source,
+    source === "custom" ? String(params.modelUrl ?? "").trim() : "",
+  ].join("|");
 }
 
 const REWIND_THRESHOLD = 0.5;
@@ -347,6 +378,7 @@ export const RIG_MOTIONBRICKS_NODE: NodeDefinition = {
       state = {
         root,
         signature: "",
+        bodySwap: 0,
         status: { state: "loading", message: "Starting…" },
         driving: false,
         resetHeld: false,
@@ -364,6 +396,11 @@ export const RIG_MOTIONBRICKS_NODE: NodeDefinition = {
 
     const signature = signatureOf(params);
     const canRun = typeof window !== "undefined" && typeof Worker !== "undefined";
+    const bodyId = resolveBody(params.rig === "soma" ? "soma" : "g1", String(params.body ?? "g1"));
+    if (canRun && !resetEdge && signature === state.signature && state.character && state.bodyKey !== bodyId) {
+      state.bodyKey = bodyId;
+      void swapBody(ctx.nodeId, state, bodyId);
+    }
     if (canRun && (signature !== state.signature || resetEdge)) {
       state.signature = signature;
       void build(ctx.nodeId, state, params);
