@@ -7,6 +7,10 @@ import { initTheme } from "./shared/theme/themeStore";
 import { initInstantTooltips } from "./shared/instantTooltips";
 import { installProfilerOverlay } from "./shared/graph/profilerOverlay";
 import { installGeometryWorker } from "./shared/graph/offthread/workerExecutor";
+import { installStaleDeployReload } from "./shared/staleDeployReload";
+
+// A tab older than the last deploy reloads when a lazy chunk is gone (see staleDeployReload.ts).
+installStaleDeployReload();
 
 // Initialize saved or default theme CSS variables
 initTheme();
