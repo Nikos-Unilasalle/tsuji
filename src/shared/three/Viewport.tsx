@@ -1369,6 +1369,22 @@ export function Viewport({
   /** Pending long press on the Proportional Editing icon; `fired` once it opened the slider. */
   const propPressRef = useRef<{ timer: ReturnType<typeof setTimeout>; fired: boolean } | null>(null);
   useEffect(() => setPropSlider(null), [selectedNodeId]);
+  /** The Edit Mesh options palette (bottom right) folded to its "+" icon; remembered across sessions. */
+  const [editOptionsCollapsed, setEditOptionsCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem("tsuji_edit_options_collapsed") === "true";
+    } catch {
+      return false;
+    }
+  });
+  const setEditOptionsCollapsedSaved = (value: boolean) => {
+    setEditOptionsCollapsed(value);
+    try {
+      localStorage.setItem("tsuji_edit_options_collapsed", String(value));
+    } catch {
+      // Private mode: collapsing still works, it just isn't remembered.
+    }
+  };
   /**
    * The selected Edit Mesh's size as the last frame drew it: the diameter
    * proportional editing starts from, and the influence slider's range.
@@ -8871,6 +8887,13 @@ export function Viewport({
     if (edgeZoomDraggingRef.current) return;
     const rect = hostRef.current?.getBoundingClientRect();
     if (!rect) return;
+    // Only over the scene itself (or the handle): a palette or button near
+    // the edge — the folded HUDs' "+" sit inside the zone — keeps its clicks.
+    const target = e.target as HTMLElement;
+    if (!(target instanceof HTMLCanvasElement) && target.dataset.edgeZoom === undefined) {
+      setEdgeZoomHandle(null);
+      return;
+    }
     const fromLeft = e.clientX - rect.left;
     const fromRight = rect.right - e.clientX;
     if (fromLeft <= EDGE_ZOOM_THRESHOLD_PX) {
@@ -8945,6 +8968,7 @@ export function Viewport({
       {/* Edge Zoom Handle — grab and drag vertically near the left/right edge to dolly the camera around the orbit target */}
       {!outputMode && edgeZoomHandle && (
         <div
+          data-edge-zoom=""
           onPointerDown={handleEdgeZoomPointerDown}
           title="Drag to zoom"
           style={{
@@ -9018,103 +9042,193 @@ export function Viewport({
             options: { id: T; label: string; title: string }[],
             set: (v: T) => void,
           ) => (
-            <div style={{ display: "flex", gap: 2 }}>
+            <div className="viewport-options-segmented">
               {options.map((o) => (
-                <button
-                  key={o.id}
-                  type="button"
-                  className={`viewport-hud-button ${value === o.id ? "viewport-hud-button-active" : ""}`}
-                  style={{ fontSize: 10, padding: "2px 6px", minWidth: 0, width: "auto" }}
-                  onClick={() => set(o.id)}
-                  title={o.title}
-                >
+                <button key={o.id} type="button" className={value === o.id ? "is-active" : ""} onClick={() => set(o.id)} title={o.title}>
                   {o.label}
                 </button>
               ))}
             </div>
           );
-          const row = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 } as const;
-          const label = { color: "#94a3b8", fontSize: 10 } as const;
+          if (editOptionsCollapsed) {
+            return (
+              <button
+                type="button"
+                className="viewport-hud-collapsed viewport-options-collapsed"
+                onClick={() => setEditOptionsCollapsedSaved(false)}
+                title="Show the Edit Mesh options"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="12" y1="5" x2="12" y2="19" />
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                </svg>
+              </button>
+            );
+          }
           return (
-            <div
-              className="viewport-gp-hud"
-              style={{
-                position: "absolute",
-                right: 12,
-                bottom: 64,
-                display: "flex",
-                flexDirection: "column",
-                gap: 6,
-                padding: "8px 10px",
-                background: "var(--chrome-surface-raised)",
-                border: "1px solid rgba(56, 189, 248, 0.3)",
-                borderRadius: 8,
-                color: "#fff",
-                fontSize: 11,
-                zIndex: 44,
-                pointerEvents: "auto",
-              }}
-            >
-              <div style={row}>
-                <span style={label}>Orientation</span>
-                {segmented(editOrientation, [
-                  { id: "global", label: "Global", title: "Gizmo along the world axes" },
-                  { id: "local", label: "Local", title: "Gizmo along the object's own axes" },
-                  { id: "normal", label: "Normal", title: "Gizmo along the selection: Z out of its surface" },
-                ], setEditOrientation)}
+            <div className="viewport-options">
+              <div className="viewport-options-header">
+                <span className="viewport-options-title">Edit options</span>
+                <button
+                  type="button"
+                  className="viewport-hud-button viewport-hud-hide"
+                  onClick={() => setEditOptionsCollapsedSaved(true)}
+                  title="Hide the Edit Mesh options"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                  </svg>
+                </button>
               </div>
-              <div style={row}>
-                <span style={label}>Pivot</span>
-                {segmented(editPivot, [
-                  { id: "median", label: "Median", title: "Rotate and scale about the selection's centre" },
-                  { id: "individual", label: "Individual", title: "Each separate piece of the selection rotates and scales about its own centre" },
-                  { id: "origin", label: "Origin", title: "Rotate and scale about the object's origin" },
-                ], setEditPivot)}
+
+              <div className="viewport-options-section">
+                <span className="viewport-options-heading">Transform</span>
+                <div className="viewport-options-row">
+                  <span className="viewport-options-label">Orientation</span>
+                  {segmented(editOrientation, [
+                    { id: "global", label: "Global", title: "Gizmo along the world axes" },
+                    { id: "local", label: "Local", title: "Gizmo along the object's own axes" },
+                    { id: "normal", label: "Normal", title: "Gizmo along the selection: Z out of its surface" },
+                  ], setEditOrientation)}
+                </div>
+                <div className="viewport-options-row">
+                  <span className="viewport-options-label">Pivot</span>
+                  {segmented(editPivot, [
+                    { id: "median", label: "Median", title: "Rotate and scale about the selection's centre" },
+                    { id: "individual", label: "Individual", title: "Each separate piece of the selection rotates and scales about its own centre" },
+                    { id: "origin", label: "Origin", title: "Rotate and scale about the object's origin" },
+                  ], setEditPivot)}
+                </div>
+                <div className="viewport-options-row">
+                  <span className="viewport-options-label">Snap</span>
+                  {segmented(editSnap, [
+                    { id: "off", label: "Off", title: "No snapping (hold Shift for steps)" },
+                    { id: "increment", label: "Step", title: `Moves in steps of Snap Increment along the gizmo's axes, rotation in 15° steps` },
+                    { id: "vertex", label: "Vertex", title: "A move snaps onto the vertex under the pointer" },
+                  ], setEditSnap)}
+                </div>
               </div>
-              <div style={row}>
-                <span style={label}>Snap</span>
-                {segmented(editSnap, [
-                  { id: "off", label: "Off", title: "No snapping (hold Shift for steps)" },
-                  { id: "increment", label: "Step", title: `Moves in steps of Snap Increment along the gizmo's axes, rotation in 15° steps` },
-                  { id: "vertex", label: "Vertex", title: "A move snaps onto the vertex under the pointer" },
-                ], setEditSnap)}
-              </div>
+
               {vertices.length > 0 && (
-                <div style={row}>
-                  <span style={label} title="Marks on the selected edges (the edges of the selection in points / faces mode). Clicking again clears them.">
-                    Mark
-                  </span>
-                  <div style={{ display: "flex", gap: 2 }}>
-                    {(
-                      [
-                        { op: "sharp", label: "Sharp", color: "#22d3ee", title: "Sharp: shading stays hard across these edges" },
-                        { op: "seam", label: "Seam", color: "#ef4444", title: "Seam: Unwrap and Smart UV Unwrap cut the layout here" },
-                        { op: "crease", label: "Crease", color: "#e879f9", title: "Crease (Crease Weight): Subdivide keeps these edges tight" },
-                      ] as const
-                    ).map((b) => (
-                      <button
-                        key={b.op}
-                        type="button"
-                        className="viewport-hud-button"
-                        style={{ fontSize: 10, padding: "2px 6px", minWidth: 0, width: "auto", color: b.color }}
-                        onClick={() => editMeshCommandsRef.current?.run(b.op)}
-                        title={b.title}
+                <div className="viewport-options-section">
+                  <span className="viewport-options-heading">Selection</span>
+                  <div className="viewport-options-row">
+                    <span
+                      className="viewport-options-label"
+                      title="Marks on the selected edges (the edges of the selection in points / faces mode). Clicking again clears them."
+                    >
+                      Mark
+                    </span>
+                    <div className="viewport-options-chips">
+                      {(
+                        [
+                          { op: "sharp", label: "Sharp", color: "#22d3ee", title: "Sharp: shading stays hard across these edges" },
+                          { op: "seam", label: "Seam", color: "#ef4444", title: "Seam: Unwrap and Smart UV Unwrap cut the layout here" },
+                          { op: "crease", label: "Crease", color: "#e879f9", title: "Crease (Crease Weight): Subdivide keeps these edges tight" },
+                        ] as const
+                      ).map((b) => (
+                        <button
+                          key={b.op}
+                          type="button"
+                          className="viewport-options-chip"
+                          onClick={() => editMeshCommandsRef.current?.run(b.op)}
+                          title={b.title}
+                        >
+                          <span className="viewport-options-chip-dot" style={{ background: b.color }} />
+                          {b.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="viewport-options-row">
+                    <span className="viewport-options-label">Material</span>
+                    <div className="viewport-options-chips">
+                      {/* Which material input the selected faces use */}
+                      <select
+                        className="viewport-options-field"
+                        value={Number(node.params.assignSlot ?? 1)}
+                        onChange={(e) => onParamChange?.("assignSlot", Number(e.target.value), node.id)}
+                        onKeyDown={(e) => e.stopPropagation()}
+                        title="Material input to assign"
+                        style={{ flex: 1 }}
                       >
-                        {b.label}
+                        {materialSlotOptions(node).map((o) => (
+                          <option key={o.slot} value={o.slot}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        className="viewport-options-chip"
+                        style={{ flex: "none", width: 58 }}
+                        onClick={() => editMeshCommandsRef.current?.run("assign")}
+                        title="Give the selected faces this material input"
+                      >
+                        Assign
                       </button>
-                    ))}
+                    </div>
+                  </div>
+                  <div className="viewport-options-row">
+                    <span className="viewport-options-label">Colour</span>
+                    <div className="viewport-options-chips" style={{ alignItems: "center" }}>
+                      {/* Vertex colour: pick it here, then paint the selection with it */}
+                      <div style={{ flex: 1, minWidth: 0 }} title="Paint Colour">
+                        <ColorPickerInput
+                          value={node.params.paintColor ?? 0xff6b6b}
+                          onChange={(color) => onParamChange?.("paintColor", color, node.id)}
+                          placement="above-right"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        className="viewport-options-chip"
+                        style={{ flex: "none", width: 58 }}
+                        onClick={() => editMeshCommandsRef.current?.run("paint")}
+                        title="Paint the selection with this colour (vertex colours)"
+                      >
+                        Paint
+                      </button>
+                    </div>
+                  </div>
+                  <div className="viewport-options-row">
+                    <span
+                      className="viewport-options-label"
+                      title="The selection's median position, in the object's own space — type a value to move it there"
+                    >
+                      Median
+                    </span>
+                    <div className="viewport-options-xyz">
+                      {(["x", "y", "z"] as const).map((axisName, axis) => (
+                        <input
+                          key={`${axisName}:${median.getComponent(axis).toFixed(4)}`}
+                          className="viewport-options-field"
+                          type="number"
+                          step={0.01}
+                          defaultValue={Number(median.getComponent(axis).toFixed(4))}
+                          title={axisName.toUpperCase()}
+                          onKeyDown={(e) => {
+                            e.stopPropagation();
+                            if (e.key === "Enter") setMedian(axis as 0 | 1 | 2, (e.target as HTMLInputElement).value);
+                          }}
+                          onBlur={(e) => setMedian(axis as 0 | 1 | 2, e.target.value)}
+                          style={{ width: "100%", borderBottom: `2px solid ${["#f87171", "#4ade80", "#60a5fa"][axis]}` }}
+                        />
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}
+
               {node.type === EDIT_MESH_NODE.type && (
-                <div style={row}>
+                <div className="viewport-options-section">
                   <span
-                    style={label}
+                    className="viewport-options-heading"
                     title="UV tools, as in Blender's U menu: on the selected faces, or every face with nothing selected. Turn on the UV Checker and the UV view (top-left of the viewport) to see the result."
                   >
                     UV
                   </span>
-                  <div style={{ display: "flex", gap: 2, flexWrap: "wrap", justifyContent: "flex-end", maxWidth: 220 }}>
+                  <div className="viewport-options-grid">
                     {(
                       [
                         { op: "uv-unwrap", label: "Unwrap", title: "Unwrap (conformal): flattens each island cut by the seams, keeping angles, then packs them into 0..1" },
@@ -9129,106 +9243,12 @@ export function Viewport({
                       <button
                         key={b.op}
                         type="button"
-                        className="viewport-hud-button"
-                        style={{ fontSize: 10, padding: "2px 6px", minWidth: 0, width: "auto" }}
+                        className="viewport-options-chip"
                         onClick={() => editMeshCommandsRef.current?.run(b.op)}
                         title={b.title}
                       >
                         {b.label}
                       </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {vertices.length > 0 && (
-                <div style={row}>
-                  <span style={label}>Material</span>
-                  <div style={{ display: "flex", gap: 2 }}>
-                    {/* Which material input the selected faces use */}
-                    <select
-                      value={Number(node.params.assignSlot ?? 1)}
-                      onChange={(e) => onParamChange?.("assignSlot", Number(e.target.value), node.id)}
-                      onKeyDown={(e) => e.stopPropagation()}
-                      title="Material input to assign"
-                      style={{
-                        maxWidth: 110,
-                        background: "rgba(15, 23, 42, 0.9)",
-                        color: "#e2e8f0",
-                        border: "1px solid rgba(148, 163, 184, 0.3)",
-                        borderRadius: 4,
-                        fontSize: 10,
-                      }}
-                    >
-                      {materialSlotOptions(node).map((o) => (
-                        <option key={o.slot} value={o.slot}>
-                          {o.label}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      className="viewport-hud-button"
-                      style={{ fontSize: 10, padding: "2px 6px", minWidth: 0, width: "auto" }}
-                      onClick={() => editMeshCommandsRef.current?.run("assign")}
-                      title="Give the selected faces this material input"
-                    >
-                      Assign
-                    </button>
-                  </div>
-                </div>
-              )}
-              {vertices.length > 0 && (
-                <div style={row}>
-                  <span style={label}>Colour</span>
-                  <div style={{ display: "flex", gap: 2, alignItems: "center" }}>
-                    {/* Vertex colour: pick it here, then paint the selection with it */}
-                    <div style={{ width: 110 }} title="Paint Colour">
-                      <ColorPickerInput
-                        value={node.params.paintColor ?? 0xff6b6b}
-                        onChange={(color) => onParamChange?.("paintColor", color, node.id)}
-                        placement="above-right"
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      className="viewport-hud-button"
-                      style={{ fontSize: 10, padding: "2px 6px", minWidth: 0, width: "auto" }}
-                      onClick={() => editMeshCommandsRef.current?.run("paint")}
-                      title="Paint the selection with this colour (vertex colours)"
-                    >
-                      Paint
-                    </button>
-                  </div>
-                </div>
-              )}
-              {vertices.length > 0 && (
-                <div style={row}>
-                  <span style={label} title="The selection's median position, in the object's own space — type a value to move it there">
-                    Median
-                  </span>
-                  <div style={{ display: "flex", gap: 3 }}>
-                    {(["x", "y", "z"] as const).map((axisName, axis) => (
-                      <input
-                        key={`${axisName}:${median.getComponent(axis).toFixed(4)}`}
-                        type="number"
-                        step={0.01}
-                        defaultValue={Number(median.getComponent(axis).toFixed(4))}
-                        title={axisName.toUpperCase()}
-                        onKeyDown={(e) => {
-                          e.stopPropagation();
-                          if (e.key === "Enter") setMedian(axis as 0 | 1 | 2, (e.target as HTMLInputElement).value);
-                        }}
-                        onBlur={(e) => setMedian(axis as 0 | 1 | 2, e.target.value)}
-                        style={{
-                          width: 58,
-                          background: "rgba(15, 23, 42, 0.9)",
-                          color: ["#f87171", "#4ade80", "#60a5fa"][axis],
-                          border: "1px solid rgba(148, 163, 184, 0.3)",
-                          borderRadius: 4,
-                          fontSize: 11,
-                          padding: "2px 4px",
-                        }}
-                      />
                     ))}
                   </div>
                 </div>

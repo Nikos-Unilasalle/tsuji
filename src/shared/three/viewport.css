@@ -688,3 +688,216 @@
   font-size: 10.5px;
   color: var(--canvas-text-muted, #94a3b8);
 }
+
+/* Edit Mesh options palette (bottom right): the same surface as the view
+   controls, in titled sections, with segmented switches and even chips. */
+.viewport-options {
+  position: absolute;
+  right: 12px;
+  bottom: 64px;
+  z-index: 44;
+  width: 264px;
+  display: flex;
+  flex-direction: column;
+  background: var(--chrome-surface);
+  border: 1px solid var(--chrome-border);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  color: var(--chrome-text);
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  pointer-events: auto;
+}
+
+.viewport-options-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 3px 3px 10px;
+  border-bottom: 1px solid var(--chrome-border);
+}
+
+.viewport-options-title {
+  color: var(--chrome-text-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.viewport-options-header .viewport-hud-button {
+  width: 22px;
+  height: 22px;
+}
+
+.viewport-options-header .viewport-hud-button svg {
+  width: 14px;
+  height: 14px;
+}
+
+.viewport-options-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+}
+
+.viewport-options-section + .viewport-options-section {
+  border-top: 1px solid var(--chrome-border);
+}
+
+.viewport-options-heading {
+  color: var(--chrome-text-muted);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.viewport-options-row {
+  display: grid;
+  grid-template-columns: 58px 1fr;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+}
+
+.viewport-options-label {
+  color: var(--chrome-text-muted);
+  font-size: 10.5px;
+}
+
+/* One-of switch: a dark track, the chosen segment lit in the accent. */
+.viewport-options-segmented {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--chrome-border);
+  border-radius: 6px;
+  /* The parameter panel's field tint, not the darker pill colour. */
+  background: var(--chrome-bg);
+}
+
+.viewport-options-segmented button {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--chrome-text-muted);
+  font: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.viewport-options-segmented button:hover {
+  color: var(--chrome-text);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.viewport-options-segmented button.is-active {
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.45);
+}
+
+/* Actions: even chips, in a row or a grid. */
+.viewport-options-chips {
+  display: flex;
+  gap: 4px;
+}
+
+.viewport-options-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.viewport-options-chip {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--chrome-border);
+  border-radius: 5px;
+  background: var(--chrome-surface-raised);
+  color: var(--chrome-text);
+  font: inherit;
+  font-size: 10.5px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.12s ease, color 0.12s ease;
+}
+
+.viewport-options-chip:hover {
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+.viewport-options-chip-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.viewport-options-field {
+  min-width: 0;
+  height: 24px;
+  box-sizing: border-box;
+  padding: 0 6px;
+  border: 1px solid var(--chrome-border);
+  border-radius: 4px;
+  /* Same as the parameter panel's fields (.drag-number, its selects). */
+  background: var(--chrome-bg);
+  color: var(--chrome-text);
+  font: inherit;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  transition: border-color 0.12s ease;
+}
+
+.viewport-options-field:hover,
+.viewport-options-field:focus {
+  border-color: var(--accent-color, #38bdf8);
+}
+
+input.viewport-options-field {
+  text-align: center;
+}
+
+/* Typed values, not stepped: no spinner arrows (Median). */
+input.viewport-options-field[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+input.viewport-options-field[type="number"]::-webkit-inner-spin-button,
+input.viewport-options-field[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.viewport-options-xyz {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+/* Collapsed: a small icon in the palette's corner, like the view controls'. */
+.viewport-options-collapsed {
+  top: auto;
+  left: auto;
+  right: 12px;
+  bottom: 64px;
+  z-index: 44;
+}
