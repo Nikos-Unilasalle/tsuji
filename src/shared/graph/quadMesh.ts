@@ -1336,6 +1336,54 @@ export function transformVertexGroups(
   return next;
 }
 
+/**
+ * How much each unselected vertex in reach would follow the selection: its
+ * falloff weight in (0, 1], keyed by vertex. The same distances and curve
+ * as transformVertexGroups, so the overlay shows exactly what a drag moves.
+ */
+export function proportionalInfluence(
+  mesh: PolyMesh,
+  selected: Iterable<number>,
+  proportional: ProportionalOptions,
+): Map<number, number> {
+  const out = new Map<number, number>();
+  const sources = new Map<number, number>();
+  for (const v of selected) if (v >= 0 && v < mesh.positions.length) sources.set(v, 0);
+  if (sources.size === 0) return out;
+  const radius = Math.max(1e-4, Number(proportional.diameter) || 1.0) / 2;
+  const falloff = proportional.falloff ?? "smooth";
+  const reach = proportional.connected ? connectedDistances(mesh, sources, radius) : straightDistances(mesh, sources, radius);
+  for (const [v, { dist }] of reach) {
+    if (sources.has(v)) continue;
+    const w = proportionalWeight(dist / radius, falloff);
+    if (w > 0) out.set(v, w);
+  }
+  return out;
+}
+
+/** The diagonal of the mesh's bounding box (0 for an empty or flat-to-a-point mesh). */
+export function quadMeshDiagonal(mesh: PolyMesh): number {
+  if (mesh.positions.length === 0) return 0;
+  const min = [Infinity, Infinity, Infinity];
+  const max = [-Infinity, -Infinity, -Infinity];
+  for (const p of mesh.positions) {
+    for (let i = 0; i < 3; i++) {
+      if (p[i] < min[i]) min[i] = p[i];
+      if (p[i] > max[i]) max[i] = p[i];
+    }
+  }
+  return Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]);
+}
+
+/**
+ * A proportional diameter that suits the mesh: a third of its diagonal,
+ * rounded to two significant digits. 1 when the mesh has no size.
+ */
+export function autoProportionalDiameter(mesh: PolyMesh): number {
+  const diagonal = quadMeshDiagonal(mesh);
+  return diagonal > 1e-6 ? Number((diagonal / 3).toPrecision(2)) : 1.0;
+}
+
 type Reach = Map<number, { dist: number; source: number }>;
 
 function straightDistances(mesh: PolyMesh, selected: Map<number, number>, radius: number): Reach {

@@ -50,8 +50,11 @@ export interface TransformPatch {
   selectMode?: string;
   selectedPoints?: number[];
   selectedEdges?: [number, number][];
-  /** Edit Mesh's proportional radius, resized with the mouse wheel mid-drag. */
-  proportionalDiameter?: number;
+  /**
+   * Edit Mesh's proportional influence diameter, resized mid-drag (wheel,
+   * [ ]) or by dragging its ring; null restores "suits the mesh".
+   */
+  proportionalDiameter?: number | null;
 }
 
 export interface GizmoWritebackInput {

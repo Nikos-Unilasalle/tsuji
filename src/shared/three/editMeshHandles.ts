@@ -10,6 +10,8 @@ import {
   computeFaceNormal,
   computeFaceCentroid,
   quadMeshSignature,
+  proportionalInfluence,
+  type ProportionalFalloff,
 } from "../graph/quadMesh";
 import { triangulateFace } from "../graph/mesh/triangulate";
 import type { EdgeRef, SelectMode } from "../graph/mesh/selection";
@@ -21,6 +23,15 @@ const SELECTED_POINT_COLOR = "#ff7700"; // User requirement: selected points mus
 const SELECTED_EDGE_COLOR = 0xff7700;
 const HOVER_EDGE_COLOR = 0xfde68a;
 const LOOPCUT_PREVIEW_COLOR = 0xfacc15;
+/** Proportional editing: the influence ring, and the far end of the vertex heat ramp. */
+const PROPORTIONAL_COLOR = 0x38bdf8;
+/** The heat ramp's near end: full influence reads as the selection's own orange. */
+const PROPORTIONAL_HOT_COLOR = 0xff7700;
+/** Influence dot diameter, in px: a little over the point handle, so it rings it. */
+const PROPORTIONAL_DOT_SIZE = 10;
+/** Influence ring width, in px, at rest and under the pointer (it can be dragged to resize). */
+const PROPORTIONAL_RING_WIDTH = 1.5;
+const PROPORTIONAL_RING_HOVER_WIDTH = 3;
 
 const RENDER_ORDER = 998;
 
@@ -149,12 +160,16 @@ function createEdgeMaterial(color: number): LineMaterial {
 // Circular point textures & materials, shared by every viewport — built on
 // first use rather than at import, so nothing touches the DOM until a point
 // handle is actually drawn.
-let pointMaterials: { unselected: THREE.PointsMaterial; selected: THREE.PointsMaterial } | null = null;
+let pointMaterials: { unselected: THREE.PointsMaterial; selected: THREE.PointsMaterial; influence: THREE.PointsMaterial } | null = null;
 function getPointMaterials() {
   if (!pointMaterials) {
+    // Influence dots: a white disc tinted per vertex (colour and alpha) by its weight.
+    const influence = createPointMaterial(PROPORTIONAL_DOT_SIZE, createCircleTexture("#ffffff", "rgba(15,23,42,0.6)"));
+    influence.vertexColors = true;
     pointMaterials = {
       unselected: createPointMaterial(POINT_SIZE, createCircleTexture(POINT_COLOR, "rgba(15,23,42,0.8)")),
       selected: createPointMaterial(SELECTED_POINT_SIZE, createCircleTexture(SELECTED_POINT_COLOR, "rgba(124,45,18,0.9)")),
+      influence,
     };
   }
   return pointMaterials;
@@ -173,7 +188,8 @@ export interface EditMeshDisplayState {
   hoverFace?: number | null;
   hoverEdge?: EdgeRef | null;
   loopPreview?: Segment[] | null;
-  proportionalDiameter?: number | null;
+  /** Proportional editing, when it's on: the influence ring and how much each vertex follows. */
+  proportional?: { diameter: number; falloff: ProportionalFalloff; connected: boolean } | null;
 }
 
 /**
@@ -232,6 +248,13 @@ export interface EditMeshHandles {
    * painted, and hidden handles aren't drawn.
    */
   setXray(xray: boolean): void;
+  /**
+   * The proportional influence ring as last drawn, in world space (its
+   * centre and radius), or null when it isn't shown.
+   */
+  proportionalRing(): { center: THREE.Vector3; radius: number } | null;
+  /** Thickens the influence ring while the pointer is over it (a drag there resizes it). */
+  setProportionalRingHover(hover: boolean): void;
   /**
    * The face under the cursor: the nearest one drawn from this side, or a
    * face dot within reach in front of it. `viewport` (the canvas size, CSS
@@ -410,11 +433,13 @@ export function createEditMeshHandles(): EditMeshHandles {
     polygonOffsetFactor: -2,
   });
   const loopCutMat = new THREE.LineBasicMaterial({ color: LOOPCUT_PREVIEW_COLOR, depthTest: false });
-  const proportionalMat = new THREE.LineBasicMaterial({
-    color: 0x38bdf8,
+  const proportionalMat = new LineMaterial({
+    color: PROPORTIONAL_COLOR,
+    linewidth: PROPORTIONAL_RING_WIDTH,
     transparent: true,
-    opacity: 0.45,
+    opacity: 0.7,
     depthTest: false,
+    depthWrite: false,
   });
   const selectedEdgeMat = createEdgeMaterial(SELECTED_EDGE_COLOR);
   const hoverEdgeMat = createEdgeMaterial(HOVER_EDGE_COLOR);
@@ -444,8 +469,27 @@ export function createEditMeshHandles(): EditMeshHandles {
   markedEdgeLines.renderOrder = RENDER_ORDER + 1;
   const loopCutLines = new THREE.LineSegments(new THREE.BufferGeometry(), loopCutMat);
   loopCutLines.renderOrder = RENDER_ORDER + 4;
-  const proportionalCircleLines = new THREE.LineSegments(new THREE.BufferGeometry(), proportionalMat);
-  proportionalCircleLines.renderOrder = RENDER_ORDER + 2;
+  // The influence: one circle facing the camera, so its size on screen reads
+  // directly (and can be grabbed), plus every vertex in reach tinted by how
+  // much it follows the selection.
+  const proportionalRing = new LineSegments2(new LineSegmentsGeometry(), proportionalMat);
+  proportionalRing.renderOrder = RENDER_ORDER + 4;
+  {
+    const segments = 96;
+    const unit: number[] = [];
+    for (let i = 0; i < segments; i++) {
+      const a1 = (i / segments) * Math.PI * 2;
+      const a2 = ((i + 1) / segments) * Math.PI * 2;
+      unit.push(Math.cos(a1), Math.sin(a1), 0, Math.cos(a2), Math.sin(a2), 0);
+    }
+    (proportionalRing.geometry as LineSegmentsGeometry).setPositions(unit);
+  }
+  /** The ring in the mesh's local space, as last synced. */
+  const ringLocalCenter = new THREE.Vector3();
+  let ringLocalRadius = 0;
+  const ringScratch = { center: new THREE.Vector3(), quaternion: new THREE.Quaternion(), scale: new THREE.Vector3(), m: new THREE.Vector3() };
+  const influencePoints = new THREE.Points(new THREE.BufferGeometry());
+  influencePoints.renderOrder = RENDER_ORDER + 3;
   const faceDotMat = createFaceDotMaterial();
   const faceDots = new THREE.Points(new THREE.BufferGeometry(), faceDotMat);
   faceDots.renderOrder = RENDER_ORDER + 2;
@@ -462,6 +506,19 @@ export function createEditMeshHandles(): EditMeshHandles {
       (line.material as LineMaterial).resolution.copy(sizeScratch);
     };
   }
+  // The ring turns to face whichever camera draws it: its world matrix is
+  // rebuilt here, after the scene's matrices update and before the renderer
+  // reads it, from the centre and radius the last sync left in local space.
+  // (LineSegments2 types onBeforeRender with the renderer alone; three passes the camera too.)
+  (proportionalRing as THREE.Object3D).onBeforeRender = (renderer, _scene, camera) => {
+    renderer.getSize(sizeScratch);
+    proportionalMat.resolution.copy(sizeScratch);
+    const { center, quaternion, scale, m } = ringScratch;
+    center.copy(ringLocalCenter).applyMatrix4(group.matrixWorld);
+    camera.matrixWorld.decompose(m, quaternion, scale);
+    const r = ringLocalRadius * group.matrixWorld.getMaxScaleOnAxis();
+    proportionalRing.matrixWorld.compose(center, quaternion, scale.set(r, r, r));
+  };
 
   const overlays: THREE.Object3D[] = [
     wireframeLines,
@@ -472,7 +529,8 @@ export function createEditMeshHandles(): EditMeshHandles {
     selectedEdgeLines,
     hoverEdgeLines,
     loopCutLines,
-    proportionalCircleLines,
+    proportionalRing,
+    influencePoints,
     faceDots,
     hoverFaceLines,
   ];
@@ -539,6 +597,19 @@ export function createEditMeshHandles(): EditMeshHandles {
 
     setXray(next) {
       xray = next;
+    },
+
+    proportionalRing() {
+      if (!proportionalRing.visible || ringLocalRadius <= 0) return null;
+      return {
+        center: ringLocalCenter.clone().applyMatrix4(group.matrixWorld),
+        radius: ringLocalRadius * group.matrixWorld.getMaxScaleOnAxis(),
+      };
+    },
+
+    setProportionalRingHover(hover) {
+      proportionalMat.linewidth = hover ? PROPORTIONAL_RING_HOVER_WIDTH : PROPORTIONAL_RING_WIDTH;
+      proportionalMat.opacity = hover ? 1 : 0.7;
     },
 
     sync(state) {
@@ -727,47 +798,50 @@ export function createEditMeshHandles(): EditMeshHandles {
         setPositions(loopCutLines, linePositions);
       }
 
-      // 7. Proportional editing influence cage
-      const diameter = state.proportionalDiameter ?? null;
+      // 7. Proportional editing: the influence ring and the vertex heat map
+      const prop = state.proportional ?? null;
       const selVerts = new Set<number>();
       if (mode === "points") for (const p of state.points) selVerts.add(p);
       else if (mode === "edges") for (const [a, b] of state.edges) selVerts.add(a).add(b);
       else for (const f of state.faces) for (const v of quadMesh.faces[f] ?? []) selVerts.add(v);
       const nextPropKey =
-        diameter && diameter > 0 && selVerts.size > 0
-          ? `${meshKey}|${mode}|${selPointsKey}|${selEdgesKey}|${selFacesKey}|${diameter}`
+        prop && prop.diameter > 0 && selVerts.size > 0
+          ? `${meshKey}|${mode}|${selPointsKey}|${selEdgesKey}|${selFacesKey}|${prop.diameter}|${prop.falloff}|${prop.connected}`
           : "off";
+      if (pointMaterials) pointMaterials.influence.depthTest = !xray;
       if (proportionalKey !== nextPropKey) {
         proportionalKey = nextPropKey;
-        const circleVerts: number[] = [];
-        if (nextPropKey !== "off") {
-          const cx = new THREE.Vector3();
+        ringLocalRadius = 0;
+        const dots: number[] = [];
+        const colors: number[] = [];
+        if (prop && nextPropKey !== "off") {
+          ringLocalCenter.set(0, 0, 0);
           let count = 0;
           for (const v of selVerts) {
             const p = positions[v];
             if (p) {
-              cx.x += p[0]; cx.y += p[1]; cx.z += p[2];
+              ringLocalCenter.x += p[0]; ringLocalCenter.y += p[1]; ringLocalCenter.z += p[2];
               count++;
             }
           }
           if (count > 0) {
-            cx.divideScalar(count);
-            const r = diameter! / 2;
-            const segments = 48;
-            for (let i = 0; i < segments; i++) {
-              const a1 = (i / segments) * Math.PI * 2;
-              const a2 = ((i + 1) / segments) * Math.PI * 2;
-              const c1 = Math.cos(a1) * r;
-              const s1 = Math.sin(a1) * r;
-              const c2 = Math.cos(a2) * r;
-              const s2 = Math.sin(a2) * r;
-              circleVerts.push(cx.x + c1, cx.y + s1, cx.z, cx.x + c2, cx.y + s2, cx.z);
-              circleVerts.push(cx.x + c1, cx.y, cx.z + s1, cx.x + c2, cx.y, cx.z + s2);
-              circleVerts.push(cx.x, cx.y + c1, cx.z + s1, cx.x, cx.y + c2, cx.z + s2);
+            ringLocalCenter.divideScalar(count);
+            ringLocalRadius = prop.diameter / 2;
+            const cold = new THREE.Color(PROPORTIONAL_COLOR);
+            const hot = new THREE.Color(PROPORTIONAL_HOT_COLOR);
+            const c = new THREE.Color();
+            for (const [v, w] of proportionalInfluence(quadMesh, selVerts, { enabled: true, ...prop })) {
+              const p = positions[v];
+              dots.push(p[0], p[1], p[2]);
+              c.copy(cold).lerp(hot, w);
+              colors.push(c.r, c.g, c.b, 0.3 + 0.7 * w);
             }
           }
         }
-        setPositions(proportionalCircleLines, circleVerts);
+        proportionalRing.visible = ringLocalRadius > 0;
+        if (dots.length > 0) influencePoints.material = getPointMaterials().influence;
+        setPositions(influencePoints, dots);
+        if (dots.length > 0) influencePoints.geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 4));
       }
     },
 

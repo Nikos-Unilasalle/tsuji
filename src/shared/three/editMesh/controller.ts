@@ -24,6 +24,8 @@ import {
   transformSelectionByMatrix,
   transformVertexGroups,
   ProportionalFalloff,
+  ProportionalOptions,
+  autoProportionalDiameter,
   gizmoWorldDelta,
   worldDeltaToLocal,
 } from "../../graph/quadMesh";
@@ -121,6 +123,25 @@ export function findEditMeshNode<T extends { id: string; type: string; params: R
   const node = findNodeDeep(graph as never, id) as T | undefined;
   if (!node) return undefined;
   return node.type === EDIT_MESH_NODE.type || (points && node.type === EDIT_MESH_POINTS_NODE.type) ? node : undefined;
+}
+
+/**
+ * The node's proportional editing diameter, in object units: the one it
+ * stores, or (unset) one that suits the mesh — autoProportionalDiameter.
+ */
+export function proportionalDiameterOf(params: Record<string, unknown>, mesh: PolyMesh): number {
+  const stored = Number(params.proportionalDiameter);
+  return stored > 0 ? stored : autoProportionalDiameter(mesh);
+}
+
+/** The node's proportional editing settings, with the diameter resolved against `mesh`. */
+export function proportionalOptionsOf(params: Record<string, unknown>, mesh: PolyMesh): Required<ProportionalOptions> {
+  return {
+    enabled: Boolean(params.proportionalEditing),
+    diameter: proportionalDiameterOf(params, mesh),
+    falloff: (params.proportionalFalloff as ProportionalFalloff) || "smooth",
+    connected: params.proportionalConnected === true,
+  };
 }
 
 /** The Edit Mesh paint-select brush radius, in CSS px (the drawn circle matches). */
@@ -1233,12 +1254,9 @@ export function createEditMeshController(ctx: EditMeshControllerContext) {
       }));
     }
 
-    const updatedMesh = transformVertexGroups(dragStartMeshData, groups, {
-      enabled: Boolean(node.params.proportionalEditing),
-      diameter: dragDiameterOverride ?? (Number(node.params.proportionalDiameter) || 1.0),
-      falloff: (node.params.proportionalFalloff as ProportionalFalloff) || "smooth",
-      connected: node.params.proportionalConnected === true,
-    });
+    const proportional = proportionalOptionsOf(node.params, dragStartMeshData);
+    if (dragDiameterOverride !== null) proportional.diameter = dragDiameterOverride;
+    const updatedMesh = transformVertexGroups(dragStartMeshData, groups, proportional);
 
     // X-mirror: every vertex this drag moved has its counterpart across
     // local X = 0 follow it, mirrored (and one on the plane stays on it).
@@ -1320,10 +1338,19 @@ export function createEditMeshController(ctx: EditMeshControllerContext) {
    * Returns false when it doesn't apply.
    */
   function wheelDuringDrag(proxy: THREE.Object3D, deltaY: number): boolean {
+    return resizeDuringDrag(proxy, deltaY < 0 ? 1.15 : 1 / 1.15);
+  }
+
+  /**
+   * Scales the proportional influence of the drag in progress by `factor`
+   * (the wheel, or [ and ]), and updates the drag at once. False when no
+   * Edit Mesh drag with proportional editing is running.
+   */
+  function resizeDuringDrag(proxy: THREE.Object3D, factor: number): boolean {
     const node = findEditMeshNode(graphRef.current, selectedNodeIdRef.current, true);
-    if (!node?.params.proportionalEditing) return false;
-    const current = dragDiameterOverride ?? (Number(node.params.proportionalDiameter) || 1.0);
-    dragDiameterOverride = Math.max(1e-3, current * (deltaY < 0 ? 1.15 : 1 / 1.15));
+    if (!node?.params.proportionalEditing || !dragStartMeshData) return false;
+    const current = dragDiameterOverride ?? proportionalDiameterOf(node.params, dragStartMeshData);
+    dragDiameterOverride = Math.max(1e-3, Number((current * factor).toPrecision(3)));
     onTransformChangeRef.current?.(node.id, { proportionalDiameter: dragDiameterOverride });
     applyEditMeshDrag(proxy);
     return true;
@@ -1353,6 +1380,7 @@ export function createEditMeshController(ctx: EditMeshControllerContext) {
     beginDrag,
     endDrag,
     wheelDuringDrag,
+    resizeDuringDrag,
     /** Where the pointer last was over this canvas — L selects what's under it. */
     get pointer() {
       return editPointer;

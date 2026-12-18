@@ -106,6 +106,7 @@ import {
   createEditMeshController,
   findEditMeshNode,
   editMeshQuadMesh,
+  proportionalOptionsOf,
   EDIT_MESH_BRUSH_RADIUS_PX,
   mirrorTolerance,
   EditMeshOp,
@@ -126,7 +127,18 @@ import {
 import { mirrorMovesX, mirrorXMap } from "../graph/mesh/tools";
 import { layoutKey } from "./layoutKey";
 import { ColorPickerInput } from "../../windows/ColorPickerInput";
-import { PolyMesh, getLoopCutPreviewSegments, loopCut, quadMeshSignature, transformSelectionByMatrix, withFaceUVs } from "../graph/quadMesh";
+import {
+  PolyMesh,
+  type ProportionalFalloff,
+  autoProportionalDiameter,
+  proportionalWeight,
+  getLoopCutPreviewSegments,
+  loopCut,
+  quadMeshDiagonal,
+  quadMeshSignature,
+  transformSelectionByMatrix,
+  withFaceUVs,
+} from "../graph/quadMesh";
 import { swapInUVChecker } from "./uvChecker";
 import { UV_PANEL_WIDTH, UVPreviewPanel, type UVPanelData } from "./UVPreviewPanel";
 import { HudBar, HudSeparator, HudToolColumn, useHudToolMaxRows } from "./HudToolbars";
@@ -1352,6 +1364,31 @@ export function Viewport({
   const [gpGrabSlider, setGpGrabSlider] = useState<{ left: number; top: number } | null>(null);
   /** Pending long press on the Grab icon; `fired` once it opened the slider (the click that follows is swallowed). */
   const gpGrabPressRef = useRef<{ timer: ReturnType<typeof setTimeout>; fired: boolean } | null>(null);
+  /** The influence slider a long press on the Proportional Editing icon opens, above the icon (host px). */
+  const [propSlider, setPropSlider] = useState<{ left: number; top: number } | null>(null);
+  /** Pending long press on the Proportional Editing icon; `fired` once it opened the slider. */
+  const propPressRef = useRef<{ timer: ReturnType<typeof setTimeout>; fired: boolean } | null>(null);
+  useEffect(() => setPropSlider(null), [selectedNodeId]);
+  /**
+   * The selected Edit Mesh's size as the last frame drew it: the diameter
+   * proportional editing starts from, and the influence slider's range.
+   */
+  const editMeshSizeRef = useRef<{ nodeId: string; mesh: PolyMesh; diagonal: number; autoDiameter: number } | null>(null);
+  /**
+   * Proportional editing on or off for an Edit Mesh node (the palette
+   * button, its long press, O). Turned on with no diameter of its own yet,
+   * it gets one that suits the mesh, so a first drag neither drags the whole
+   * object nor nothing at all. Refs only: the keyboard handler keeps the
+   * first render's copy.
+   */
+  function setProportionalEditing(nodeId: string, params: Record<string, unknown>, on: boolean) {
+    const size = editMeshSizeRef.current;
+    if (on && !(Number(params.proportionalDiameter) > 0) && size?.nodeId === nodeId) {
+      onParamChangeRef.current?.({ proportionalEditing: true, proportionalDiameter: size.autoDiameter }, undefined, nodeId);
+    } else {
+      onParamChangeRef.current?.("proportionalEditing", on, nodeId);
+    }
+  }
   /** Last warning raised by the fill tool ("leaked" and friends). */
   const [gpToolHint, setGpToolHint] = useState<string | null>(null);
   /**
@@ -2871,6 +2908,100 @@ export function Viewport({
       return false;
     }
 
+    /**
+     * The selected Edit Mesh's proportional influence ring on screen: its
+     * centre and radius in client px, or null when it isn't drawn.
+     */
+    function proportionalRingOnScreen(): { center: { x: number; y: number }; radius: number } | null {
+      if (outputMode) return null;
+      const node = selectedNodeIdRef.current ? findEditMeshNode(graphRef.current, selectedNodeIdRef.current, false) : null;
+      if (!node?.params.proportionalEditing) return null;
+      const ring = editMeshHandles.proportionalRing();
+      if (!ring) return null;
+      const rect = renderer.domElement.getBoundingClientRect();
+      const toClient = (p: THREE.Vector3) => {
+        const ndc = p.clone().project(camera);
+        return { x: rect.left + ((ndc.x + 1) / 2) * rect.width, y: rect.top + ((1 - ndc.y) / 2) * rect.height };
+      };
+      const center = toClient(ring.center);
+      const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).normalize();
+      const edge = toClient(ring.center.clone().addScaledVector(right, ring.radius));
+      return { center, radius: Math.hypot(edge.x - center.x, edge.y - center.y) };
+    }
+
+    /** A point within a few pixels of the proportional influence ring (a press there resizes it). */
+    function onProportionalRing(clientX: number, clientY: number): boolean {
+      const ring = proportionalRingOnScreen();
+      return Boolean(
+        ring && ring.radius > 10 && Math.abs(Math.hypot(clientX - ring.center.x, clientY - ring.center.y) - ring.radius) <= 6,
+      );
+    }
+
+    /**
+     * Dragging the proportional ring: the influence follows the pointer's
+     * distance to the ring's centre, relative to where the press started,
+     * until the release. Escape restores it.
+     */
+    let proportionalRingGrab: { cleanup: () => void } | null = null;
+    function startProportionalRingGrab(clientX: number, clientY: number): boolean {
+      if (proportionalRingGrab || !onTransformChangeRef.current) return false;
+      const node = selectedNodeIdRef.current ? findEditMeshNode(graphRef.current, selectedNodeIdRef.current, false) : null;
+      const ring = proportionalRingOnScreen();
+      if (!node || !ring) return false;
+      const nodeId = node.id;
+      const stored = Number(node.params.proportionalDiameter);
+      const size = editMeshSizeRef.current;
+      const start = stored > 0 ? stored : size?.nodeId === nodeId ? size.autoDiameter : 1;
+      const restore = stored > 0 ? stored : null;
+      const startDist = Math.max(8, Math.hypot(clientX - ring.center.x, clientY - ring.center.y));
+      onTransformStartRef.current?.();
+      const write = (diameter: number | null) => onTransformChangeRef.current?.(nodeId, { proportionalDiameter: diameter });
+      const end = (confirm: boolean) => {
+        if (!proportionalRingGrab) return;
+        proportionalRingGrab.cleanup();
+        proportionalRingGrab = null;
+        if (!confirm) write(restore);
+      };
+      const onMove = (e: PointerEvent) => {
+        const factor = Math.hypot(e.clientX - ring.center.x, e.clientY - ring.center.y) / startDist;
+        write(Math.max(1e-3, Number((start * factor).toPrecision(3))));
+      };
+      // Let the canvas see the release too: it clears the click the press suppressed.
+      const onUp = () => end(true);
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === "Escape" || e.key === "Enter") {
+          e.preventDefault();
+          e.stopPropagation();
+          end(e.key === "Enter");
+        }
+      };
+      window.addEventListener("pointermove", onMove, true);
+      window.addEventListener("pointerup", onUp, true);
+      window.addEventListener("pointercancel", onUp, true);
+      window.addEventListener("keydown", onKey, true);
+      controls.enabled = false;
+      proportionalRingGrab = {
+        cleanup: () => {
+          window.removeEventListener("pointermove", onMove, true);
+          window.removeEventListener("pointerup", onUp, true);
+          window.removeEventListener("pointercancel", onUp, true);
+          window.removeEventListener("keydown", onKey, true);
+          controls.enabled = true;
+        },
+      };
+      return true;
+    }
+
+    /** The ring thickens, and the cursor says "resize", while the pointer is over it. */
+    let proportionalRingHovered = false;
+    function hoverProportionalRing(clientX: number, clientY: number, onCanvas: boolean) {
+      const over = proportionalRingGrab !== null || (onCanvas && !transformControls?.dragging && !transformControls?.axis && onProportionalRing(clientX, clientY));
+      if (over === proportionalRingHovered) return;
+      proportionalRingHovered = over;
+      editMeshHandles.setProportionalRingHover(over);
+      renderer.domElement.style.cursor = over ? "nwse-resize" : "";
+    }
+
     /** Alt + wheel over the viewport: the picked joints' radii grow or shrink. */
     let radiusWheel: { nodeId: string; picked: string; radii: number[]; at: number } | null = null;
     function wheelJointRadius(deltaY: number): boolean {
@@ -3169,11 +3300,22 @@ export function Viewport({
         // tools and one-shot operations.
         if (key === "o") {
           e.preventDefault();
-          onParamChangeRef.current?.(
-            "proportionalEditing",
-            !activeEditMeshNode.params.proportionalEditing,
-            activeEditMeshNode.id,
-          );
+          setProportionalEditing(activeEditMeshNode.id, activeEditMeshNode.params, !activeEditMeshNode.params.proportionalEditing);
+          return;
+        } else if ((e.key === "[" || e.key === "]" || e.key === "{" || e.key === "}") && activeEditMeshNode.params.proportionalEditing) {
+          // [ ] size the proportional influence, like every brush in the
+          // app — mid-drag too, where the drag follows at once.
+          e.preventDefault();
+          const factor = e.key === "]" || e.key === "}" ? 1.15 : 1 / 1.15;
+          if (transformControls?.dragging && transformControls.object === editMeshCentroidProxy) {
+            editCtl.resizeDuringDrag(editMeshCentroidProxy, factor);
+            return;
+          }
+          const size = editMeshSizeRef.current;
+          const stored = Number(activeEditMeshNode.params.proportionalDiameter);
+          const current = stored > 0 ? stored : size?.nodeId === activeEditMeshNode.id ? size.autoDiameter : 1;
+          const next = Math.max(1e-3, Number((current * factor).toPrecision(3)));
+          onParamChangeRef.current?.("proportionalDiameter", next, activeEditMeshNode.id);
           return;
         } else if (key === "p" && activeEditMeshNode.params.selectMode === "faces") {
           const faces = Array.isArray(activeEditMeshNode.params.selectedFaces) ? (activeEditMeshNode.params.selectedFaces as number[]) : [];
@@ -4406,6 +4548,24 @@ export function Viewport({
         transformControls.getHelper().visible,
       );
 
+      // A press on the proportional influence ring resizes it.
+      if (
+        e.button === 0 &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.shiftKey &&
+        !e.altKey &&
+        !onGizmoHandle &&
+        editMeshNodeOnDown &&
+        onProportionalRing(e.clientX, e.clientY) &&
+        startProportionalRingGrab(e.clientX, e.clientY)
+      ) {
+        suppressNextClick = true;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+      }
+
       // A press on a picked Skin Graph joint's ring drags its radius.
       if (
         e.button === 0 &&
@@ -4990,6 +5150,7 @@ export function Viewport({
         updateEditModal(e.clientX, e.clientY, e);
         return;
       }
+      hoverProportionalRing(e.clientX, e.clientY, e.target === renderer.domElement);
       if (influenceGradient) {
         const rect = renderer.domElement.getBoundingClientRect();
         const { start } = influenceGradient;
@@ -7434,10 +7595,19 @@ export function Viewport({
 
         const { mode: selectMode, selection } = readEditMeshSelection(editMeshNode);
 
-        const propDiameter =
-          editMeshNode.type === EDIT_MESH_NODE.type && editMeshNode.params.proportionalEditing
-            ? Number(editMeshNode.params.proportionalDiameter) || 1.0
-            : null;
+        let proportional: { diameter: number; falloff: ProportionalFalloff; connected: boolean } | null = null;
+        if (editMeshNode.type === EDIT_MESH_NODE.type) {
+          if (editMeshSizeRef.current?.nodeId !== editMeshNode.id || editMeshSizeRef.current.mesh !== quadMesh) {
+            editMeshSizeRef.current = {
+              nodeId: editMeshNode.id,
+              mesh: quadMesh,
+              diagonal: quadMeshDiagonal(quadMesh),
+              autoDiameter: autoProportionalDiameter(quadMesh),
+            };
+          }
+          const options = proportionalOptionsOf(editMeshNode.params, quadMesh);
+          if (options.enabled) proportional = options;
+        }
 
         editMeshHandles.setXray(editMeshNode.params.xray === true);
         if (editMeshNode.params.xray === true && srcMesh) xrayMesh = srcMesh;
@@ -7464,7 +7634,7 @@ export function Viewport({
           hoverFace: editMeshHoverFaceRef.current,
           hoverEdge: editMeshHoverEdgeRef.current,
           loopPreview: editMeshPreviewLoopRef.current,
-          proportionalDiameter: propDiameter,
+          proportional,
         });
 
         // Position editMeshCentroidProxy at selection centroid
@@ -9354,6 +9524,107 @@ export function Viewport({
             </>
           );
         })()}
+      {/* Proportional editing panel: a long press on the Proportional Editing icon opens it */}
+      {!outputMode &&
+        propSlider &&
+        (() => {
+          const node = findEditMeshNode(graph, selectedNodeId, false);
+          if (!node) return null;
+          const size = editMeshSizeRef.current?.nodeId === node.id ? editMeshSizeRef.current : null;
+          const stored = Number(node.params.proportionalDiameter);
+          const diameter = stored > 0 ? stored : size?.autoDiameter ?? 1.0;
+          const falloff = (node.params.proportionalFalloff as ProportionalFalloff) || "smooth";
+          const connected = node.params.proportionalConnected === true;
+          // Log scale over the object's own size, from a detail (1% of its
+          // diagonal) to past the whole of it (200%); without a size, units.
+          const diagonal = size && size.diagonal > 1e-6 ? size.diagonal : null;
+          const MIN = diagonal ? diagonal * 0.01 : 0.01;
+          const MAX = diagonal ? diagonal * 2 : 100;
+          const toSlider = (d: number) => Math.log(Math.min(MAX, Math.max(MIN, d)) / MIN) / Math.log(MAX / MIN);
+          const fromSlider = (t: number) => Number((MIN * Math.pow(MAX / MIN, t)).toPrecision(2));
+          const close = () => setPropSlider(null);
+          const set = (key: string, value: unknown) => onParamChange?.(key, value, node.id);
+          const curve = (f: ProportionalFalloff) => {
+            const pts: string[] = [];
+            for (let i = 0; i <= 24; i++) {
+              const t = i / 24;
+              pts.push(`${(2 + t * 20).toFixed(1)},${(20 - proportionalWeight(t, f) * 16).toFixed(1)}`);
+            }
+            return pts.join(" ");
+          };
+          const rowStyle = { display: "flex", alignItems: "center", gap: 8 } as const;
+          return (
+            <>
+              {/* Click anywhere else to close */}
+              <div style={{ position: "absolute", inset: 0, zIndex: 59 }} onPointerDown={close} />
+              <div
+                onKeyDown={(e) => (e.key === "Escape" || e.key === "Enter") && close()}
+                style={{
+                  position: "absolute",
+                  left: propSlider.left,
+                  top: propSlider.top,
+                  transform: "translate(-50%, -100%)",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 6,
+                  padding: "8px 10px",
+                  borderRadius: 6,
+                  background: "var(--chrome-surface, #3b434f)",
+                  border: "1px solid var(--chrome-border, #5a6472)",
+                  color: "var(--chrome-text, #eef2f6)",
+                  fontSize: 11,
+                  whiteSpace: "nowrap",
+                  zIndex: 60,
+                }}
+              >
+                <div style={rowStyle}>
+                  <span style={{ opacity: 0.7, width: 52 }}>Influence</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.001}
+                    value={toSlider(diameter)}
+                    autoFocus
+                    onChange={(e) => set("proportionalDiameter", fromSlider(Number(e.target.value)))}
+                    style={{ width: 150, accentColor: "var(--accent-color, #38bdf8)", cursor: "pointer" }}
+                    title="Diameter of the influence, in object units ([ ] resize it, so does dragging its ring in the view or the wheel mid-drag)"
+                  />
+                  <span style={{ minWidth: 40, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{diameter}</span>
+                </div>
+                <div style={rowStyle}>
+                  <span style={{ opacity: 0.7, width: 52 }}>Falloff</span>
+                  <div style={{ display: "flex", gap: 2 }}>
+                    {(["smooth", "sphere", "root", "linear", "sharp", "constant"] as ProportionalFalloff[]).map((f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        className={`viewport-hud-button ${falloff === f ? "viewport-hud-button-active" : ""}`}
+                        onClick={() => set("proportionalFalloff", f)}
+                        title={`Falloff: ${f[0].toUpperCase()}${f.slice(1)}`}
+                        style={falloff === f ? { background: "var(--chrome-surface-raised)" } : undefined}
+                      >
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+                          <polyline points={curve(f)} />
+                        </svg>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <label style={{ ...rowStyle, cursor: "pointer" }} title="Measure the influence along the mesh's edges: only geometry connected to the selection follows it">
+                  <span style={{ opacity: 0.7, width: 52 }}>Connected</span>
+                  <input
+                    type="checkbox"
+                    checked={connected}
+                    onChange={(e) => set("proportionalConnected", e.target.checked)}
+                    style={{ accentColor: "var(--accent-color, #38bdf8)", margin: 0, cursor: "pointer" }}
+                  />
+                  <span style={{ opacity: 0.7 }}>only what is linked to the selection</span>
+                </label>
+              </div>
+            </>
+          );
+        })()}
       {/* Clay role of the lasso-selected strokes (what Strokes to SDF makes of them) */}
       {!outputMode &&
         gpTool === "lasso" &&
@@ -10745,13 +11016,36 @@ export function Viewport({
                   <button
                     type="button"
                     className={`viewport-hud-button ${editMeshNode.params.proportionalEditing ? "viewport-hud-button-active" : ""}`}
+                    onPointerDown={(e) => {
+                      // Hold to open the proportional editing panel above
+                      // the icon (and turn proportional editing on).
+                      const r = e.currentTarget.getBoundingClientRect();
+                      const host = hostRef.current?.getBoundingClientRect();
+                      const { id: nodeId, params } = editMeshNode;
+                      if (propPressRef.current) clearTimeout(propPressRef.current.timer);
+                      const press = {
+                        fired: false,
+                        timer: setTimeout(() => {
+                          press.fired = true;
+                          if (!params.proportionalEditing) setProportionalEditing(nodeId, params, true);
+                          setPropSlider({ left: r.left - (host?.left ?? 0) + r.width / 2, top: r.top - (host?.top ?? 0) - 8 });
+                        }, 400),
+                      };
+                      propPressRef.current = press;
+                    }}
+                    onPointerUp={() => propPressRef.current && clearTimeout(propPressRef.current.timer)}
+                    onPointerLeave={() => propPressRef.current && clearTimeout(propPressRef.current.timer)}
                     onClick={() => {
-                      onParamChange?.("proportionalEditing", !editMeshNode.params.proportionalEditing, editMeshNode.id);
+                      if (propPressRef.current?.fired) {
+                        propPressRef.current = null;
+                        return;
+                      }
+                      setProportionalEditing(editMeshNode.id, editMeshNode.params, !editMeshNode.params.proportionalEditing);
                     }}
                     title={
                       editMeshNode.params.proportionalEditing
-                        ? `Proportional Editing ON (Influence Diameter: ${editMeshNode.params.proportionalDiameter ?? 1.0}; mouse wheel while dragging resizes it) — Click to turn OFF (Shortcut: O)`
-                        : "Proportional Editing OFF — Click to turn ON (Shortcut: O)"
+                        ? "Proportional Editing ON — click to turn off · hold: influence, falloff · [ ] or drag the ring to resize (Shortcut: O)"
+                        : "Proportional Editing OFF — click to turn on · hold: influence, falloff (Shortcut: O)"
                     }
                   >
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

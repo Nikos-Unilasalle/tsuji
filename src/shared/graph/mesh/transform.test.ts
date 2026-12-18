@@ -1,6 +1,15 @@
 import { describe, it, expect } from "vitest";
 import * as THREE from "three";
-import { createQuadBox, createQuadPlane, gizmoWorldDelta, proportionalWeight, PolyMesh, transformVertexGroups } from "../quadMesh";
+import {
+  autoProportionalDiameter,
+  createQuadBox,
+  createQuadPlane,
+  gizmoWorldDelta,
+  proportionalInfluence,
+  proportionalWeight,
+  PolyMesh,
+  transformVertexGroups,
+} from "../quadMesh";
 import { emptySelection, selectionIslands, selectionOrientation } from "./selection";
 
 describe("gizmoWorldDelta", () => {
@@ -50,6 +59,24 @@ describe("proportional editing", () => {
     expect(connected.positions[4][2]).toBe(0);
     // Its own neighbour still follows in connected mode.
     expect(connected.positions[0][2]).toBeGreaterThan(0);
+  });
+
+  it("reports the weights a drag would apply (the overlay's heat map)", () => {
+    const plane = createQuadPlane(3, 1, 3, 1); // 4×2 vertices, 1 apart along X
+    const options = { enabled: true, diameter: 5, falloff: "linear" as const };
+    const weights = proportionalInfluence(plane, [0], options);
+    const up = new THREE.Matrix4().makeTranslation(0, 0, 1);
+    const moved = transformVertexGroups(plane, [{ vertices: [0], matrix: up }], options);
+    // Selected vertices aren't listed; every other one moves by exactly its weight.
+    expect(weights.has(0)).toBe(false);
+    for (let v = 1; v < plane.positions.length; v++) expect(moved.positions[v][2]).toBeCloseTo(weights.get(v) ?? 0, 9);
+    expect(weights.get(1)).toBeCloseTo(0.6, 9); // 1 away, radius 2.5
+  });
+
+  it("sizes the influence to the mesh", () => {
+    // A 3×3×3 box: diagonal 3√3, a third of it rounded to two digits.
+    expect(autoProportionalDiameter(createQuadBox(3, 3, 3))).toBe(Number(Math.sqrt(3).toPrecision(2)));
+    expect(autoProportionalDiameter({ positions: [], faces: [] })).toBe(1);
   });
 
   it("applies one matrix per group (individual origins)", () => {

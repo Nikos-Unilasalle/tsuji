@@ -665,7 +665,9 @@ export const EDIT_MESH_NODE: NodeDefinition = {
     // Edits mirror across the object's local X axis.
     mirrorX: false,
     proportionalEditing: false,
-    proportionalDiameter: 1.0,
+    // Influence diameter, in object units. Unset (null), it suits the mesh:
+    // a third of its bounding-box diagonal (autoProportionalDiameter).
+    proportionalDiameter: null as number | null,
     // How influence fades with distance, and whether it only reaches
     // geometry connected to the selection (measured along edges).
     proportionalFalloff: "smooth",
