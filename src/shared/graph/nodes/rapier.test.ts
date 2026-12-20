@@ -1293,7 +1293,7 @@ describe("bodies through a Merge and an Array, as the demos wire them", () => {
         {
           id: "box2",
           type: "object/box",
-          params: { location: V(2, 3, 0), scale: V(1, 4, 1) },
+          params: { location: V(2, 3, 0), scale: V(1, 4, 1), pivot: V(0, 0, 0) },
           position: { x: 0, y: 0 },
         },
         { id: "m", type: "structure/merge", params: {}, position: { x: 0, y: 0 } },

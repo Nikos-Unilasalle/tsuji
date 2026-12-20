@@ -898,6 +898,7 @@ export function primitiveOutputs(object: THREE.Object3D, params?: Record<string,
     object.userData.pivot = asVector3(params.pivot, new THREE.Vector3());
   }
   if (object.matrixAutoUpdate) object.updateMatrix();
+  object.matrixWorldNeedsUpdate = true;
   return { geometry: object, matrix: object.matrix.clone() };
 }
 
@@ -1165,7 +1166,11 @@ export const OBJECT_BOX_NODE: NodeDefinition = {
   pure: true,
   inputs: [...COMMON_PRIMITIVE_INPUTS],
   outputs: [...COMMON_PRIMITIVE_OUTPUTS],
-  defaultParams: { ...COMMON_DEFAULT_PARAMS },
+  defaultParams: {
+    ...COMMON_DEFAULT_PARAMS,
+    location: new THREE.Vector3(0, 0.5, 0),
+    pivot: new THREE.Vector3(0, -0.5, 0),
+  },
   paramFields: buildPrimitiveDynamicParamFields()(),
   dynamicParamFields: buildPrimitiveDynamicParamFields(),
   evaluate: (inputs, params, ctx) => {
@@ -1843,7 +1848,11 @@ export const OBJECT_CONE_NODE: NodeDefinition = {
   pure: true,
   inputs: [...COMMON_PRIMITIVE_INPUTS],
   outputs: [...COMMON_PRIMITIVE_OUTPUTS],
-  defaultParams: { ...COMMON_DEFAULT_PARAMS },
+  defaultParams: {
+    ...COMMON_DEFAULT_PARAMS,
+    location: new THREE.Vector3(0, 0.5, 0),
+    pivot: new THREE.Vector3(0, -0.5, 0),
+  },
   paramFields: buildPrimitiveDynamicParamFields()(),
   dynamicParamFields: buildPrimitiveDynamicParamFields(),
   evaluate: (inputs, params, ctx) => {

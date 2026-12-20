@@ -68,12 +68,12 @@ export function resolveProjectPath(path: string): string {
 }
 
 /**
- * A path the app can fetch itself — an http(s) URL, or a file under the bundled `demos/` folder — as opposed to a file on
- * the user's disk. The browser build cannot read the disk, but it can load these, so a project that names its images this
- * way opens with them.
+ * A path the app can fetch itself — an http(s) URL, or a file under the bundled `demos/`, `hdri/`, or `img/` folders —
+ * as opposed to a file on the user's disk. The browser build cannot read the disk, and the desktop app fetches bundled
+ * assets from the app origin rather than the OS filesystem.
  */
 export function isFetchablePath(path: string): boolean {
-  return /^(https?:\/\/|\.?\/?demos\/)/.test(path);
+  return /^(https?:\/\/|\.?\/?(demos|hdri|img)\/)/.test(path);
 }
 
 async function fetchFile(path: string, binary: boolean): Promise<Uint8Array | string> {

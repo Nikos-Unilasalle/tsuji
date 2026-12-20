@@ -161,6 +161,7 @@ export function buildMainSceneGridAndAxes(gridColor?: string | number, gridMajor
   const minor = new THREE.Color(gridColor ?? GRID_LINE);
   const gridHelper = new THREE.GridHelper(20, 20, major, minor);
   gridHelper.position.y = -0.001; // Avoid z-fighting with objects at y=0
+  (gridHelper.material as THREE.Material).depthWrite = false;
   gridHelper.userData.isSceneryGridHelper = true;
   group.add(gridHelper);
 
@@ -178,9 +179,10 @@ export function buildMainSceneGridAndAxes(gridColor?: string | number, gridMajor
         axis.clone().multiplyScalar(-half),
         axis.clone().multiplyScalar(half),
       ]),
-      new THREE.LineBasicMaterial({ color }),
+      new THREE.LineBasicMaterial({ color, depthWrite: false }),
     );
-    line.position.y = 0.001;
+    // Above the grid (-0.001) to avoid z-fighting, but below ground-level objects (y=0).
+    line.position.y = -0.0005;
     group.add(line);
   }
 
@@ -213,6 +215,7 @@ export function updateGridColor(group: THREE.Group, gridColor: string | number, 
   const minor = new THREE.Color(gridColor ?? GRID_LINE);
   const newGridHelper = new THREE.GridHelper(20, 20, major, minor);
   newGridHelper.position.y = -0.001;
+  (newGridHelper.material as THREE.Material).depthWrite = false;
   newGridHelper.userData.isSceneryGridHelper = true;
   group.add(newGridHelper);
 }

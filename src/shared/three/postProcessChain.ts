@@ -18,6 +18,7 @@ import { HalftonePass } from "three/examples/jsm/postprocessing/HalftonePass.js"
 import { PostProcessConfig } from "../graph/nodes/postprocessing";
 import { DryBrushShader, DuotoneShader, FilmTextureShader, Super8Shader } from "./postShaders";
 import { createMotionBlur } from "./motionBlur";
+import { ComposerSsrPass, SsrSettings } from "./ssrPass";
 import { VolumetricPass, VolumetricSettings } from "./volumetricPass";
 
 const CustomPixelShader = {
@@ -344,6 +345,8 @@ export interface PostProcessFrame {
   time?: number;
   /** Réglages de la passe volumétrique, ou null si aucun volume ne la demande. */
   volumetric?: VolumetricSettings | null;
+  /** Half-resolution Screen-Space Reflections pass, or null when inactive. */
+  ssr?: { pass: ComposerSsrPass; settings: SsrSettings } | null;
 }
 
 /**
@@ -411,6 +414,13 @@ export function createPostProcessChain(deps: PostProcessChainDeps) {
       renderPass.clearAlpha = 1;
       renderPass.clear = true;
       renderPass.clearDepth = true;
+
+      // Screen-Space Reflections run right after scene render so downstream
+      // bloom/grading sees the reflected highlights too.
+      if (frame.ssr) {
+        frame.ssr.pass.configure(scene, camera, frame.ssr.settings);
+        composer.addPass(frame.ssr.pass);
+      }
 
       // Volume en résolution réduite : rendu à part puis composé, avant tout
       // effet, pour que le bloom s'applique bien aux flammes.

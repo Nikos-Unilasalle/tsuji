@@ -64,7 +64,7 @@ describe("pose sockets", () => {
         [
           node("loc", "vector/compose", { x: 1, y: 2, z: 3 }),
           node("scl", "vector/compose", { x: 2, y: 2, z: 2 }),
-          node("box", "object/box"),
+          node("box", "object/box", { pivot: new THREE.Vector3(0, 0, 0) }),
         ],
         [edge("loc", "out", "box", "location"), edge("scl", "out", "box", "scale")],
       ),

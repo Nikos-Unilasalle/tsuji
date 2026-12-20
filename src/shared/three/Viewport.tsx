@@ -692,6 +692,8 @@ function getGpInverseMatrix(
 }
 import { createBackgroundBlur } from "./backgroundBlur";
 import { applyEnvironment, resolveActiveEnvironment } from "./environmentSync";
+import { SceneReflectionProbe } from "./sceneReflections";
+import { ComposerSsrPass, SsrPass, SsrSettings } from "./ssrPass";
 import {
   buildMainSceneGridAndAxes,
   createGizmoScene,
@@ -1877,15 +1879,20 @@ export function Viewport({
     studioRig.setVisible(false);
     scene.add(studioRig.group);
     const workbenchPass = createWorkbenchPass(renderer);
+    const sceneReflectionProbe = new SceneReflectionProbe();
+    const ssrPass = new SsrPass();
 
-    // Editor UI Overlay Scene — holds grid, transform controls, light helpers outside of main postprocess pipeline
+    // Grid & Origin Axes live in their own scene so they depth-test against
+    // 3D objects instead of drawing over them (unlike editorUiScene gizmos).
+    const gridScene = !outputMode ? new THREE.Scene() : null;
+    // Editor UI Overlay Scene — holds transform controls, light helpers outside of main postprocess pipeline
     const editorUiScene = new THREE.Scene();
     let gridAndAxes: THREE.Group | null = null;
 
     // Grid & Origin Axes Helper — editor-only, never baked into the projected output
-    if (!outputMode) {
+    if (gridScene) {
       gridAndAxes = buildMainSceneGridAndAxes(currentColors.viewportGrid);
-      editorUiScene.add(gridAndAxes);
+      gridScene.add(gridAndAxes);
     }
     const elevationHUD = createElevationHUD();
     editorUiScene.add(elevationHUD.group);
@@ -1914,6 +1921,7 @@ export function Viewport({
     window.addEventListener("tsuji-theme-colors-changed", handleThemeColorsChanged);
 
     const perspectiveCamera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
+    const composerSsrPass = new ComposerSsrPass(ssrPass, scene, perspectiveCamera);
     perspectiveCamera.position.set(3, 3, 5);
     perspectiveCamera.lookAt(0, 0, 0);
 
@@ -8597,8 +8605,21 @@ export function Viewport({
         scene.add(influenceOverlay);
       }
       if (shadowTracker.check(scene, renderer)) renderer.shadowMap.needsUpdate = true;
+      const ssrSettings: SsrSettings | null =
+        applyEnv && activeEnv && activeEnv.sceneReflections === "ssr" && !view2DNodeIdRef.current
+          ? {
+              intensity: activeEnv.ssrIntensity,
+              maxDistance: activeEnv.ssrMaxDistance,
+              thickness: activeEnv.ssrThickness,
+              roughnessCutoff: activeEnv.ssrRoughnessCutoff,
+            }
+          : null;
+      if (applyEnv && activeEnv && !ssrSettings && !view2DNodeIdRef.current) {
+        scene.environment = sceneReflectionProbe.update(renderer, scene, activeEnv);
+      }
+      const postChainActive = postChain.isActive(effectivePostConfigs, motionBlur, volumetric);
       try {
-        if (postChain.isActive(effectivePostConfigs, motionBlur, volumetric)) {
+        if (postChainActive) {
           postChainWasActive = true;
           scene.background = bgScene.background;
           // Le volume est rendu par sa propre passe : l'exclure du rendu de scène
@@ -8614,6 +8635,7 @@ export function Viewport({
             outlineTarget: currentObject,
             time: clock.time,
             volumetric,
+            ssr: ssrSettings ? { pass: composerSsrPass, settings: ssrSettings } : null,
           });
           if (volumetric) camera.layers.enable(LAYER_VOLUMETRIC);
         } else {
@@ -8630,6 +8652,8 @@ export function Viewport({
           (scene as any).backgroundBlurriness = (bgScene as any).backgroundBlurriness ?? 0;
           if (workbench && workbenchPassActive(workbenchSettingsRef.current)) {
             workbenchPass.render(scene, camera, workbenchSettingsRef.current);
+          } else if (ssrSettings) {
+            ssrPass.render(renderer, scene, camera, ssrSettings);
           } else {
             renderer.clear();
             renderer.render(scene, camera);
@@ -8642,7 +8666,40 @@ export function Viewport({
         restoreUVChecker();
       }
 
-      // 1b. Render Editor UI Overlay (Grid, Transform Controls, Light Helpers) - isolated from Postprocess
+      // 1b. Render Ground Grid & Axes depth-tested against the 3D scene (before clearDepth for gizmos)
+      if (gridScene && !outputMode && showUiOverlayRef.current) {
+        if (postChainActive) {
+          // EffectComposer rendered offscreen, so prime the main depth buffer for the grid.
+          const prevBg = scene.background;
+          const prevFog = scene.fog;
+          const savedColorWrite = new Map<THREE.Material, boolean>();
+          scene.traverseVisible((obj) => {
+            const mat = (obj as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+            if (!mat) return;
+            for (const m of Array.isArray(mat) ? mat : [mat]) {
+              if (!savedColorWrite.has(m)) {
+                savedColorWrite.set(m, m.colorWrite);
+                m.colorWrite = false;
+              }
+            }
+          });
+          scene.background = null;
+          scene.fog = null;
+          if (volumetric) camera.layers.disable(LAYER_VOLUMETRIC);
+          renderer.clearDepth();
+          try {
+            renderer.render(scene, camera);
+          } finally {
+            if (volumetric) camera.layers.enable(LAYER_VOLUMETRIC);
+            for (const [m, cw] of savedColorWrite) m.colorWrite = cw;
+            scene.background = prevBg;
+            scene.fog = prevFog;
+          }
+        }
+        renderer.render(gridScene, camera);
+      }
+
+      // 1c. Render Editor UI Overlay (Transform Controls, Light Helpers) - isolated from Postprocess
       if (!outputMode && showUiOverlayRef.current) {
         elevationHUD.update(targetObject, Boolean(elevationView));
         renderer.clearDepth();
@@ -8849,6 +8906,8 @@ export function Viewport({
       // celle-ci lui est fournie, elle est donc à libérer ici.
       volumetricPass.dispose();
       workbenchPass.dispose();
+      sceneReflectionProbe.dispose();
+      ssrPass.dispose();
       backgroundBlur.dispose();
       window.removeEventListener("tsuji-theme-colors-changed", handleThemeColorsChanged);
       stopListeningForReset();

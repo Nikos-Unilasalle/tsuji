@@ -35,9 +35,6 @@ export function createStarterGraph(mode: "2d" | "3d" = "3d"): Graph {
     position: { x: 80, y: 340 },
     params: {
       ...ENVIRONMENT_NODE.defaultParams,
-      color: new THREE.Color(0x1e2430),
-      intensity: 1.0,
-      background: 1,
     },
   };
 

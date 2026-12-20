@@ -232,6 +232,9 @@ vec3 nAt(vec2 uv) {
 void main() {
   vec4 color = texture2D(tColor, vUv);
   float d = texture2D(tDepth, vUv).x;
+  // Preserve scene depth in the caller's framebuffer so subsequent depth-tested
+  // editor overlays (such as the ground grid) are occluded by 3D objects.
+  gl_FragDepth = d;
   if (d >= 1.0) {
     gl_FragColor = color;
     #include <tonemapping_fragment>
@@ -314,8 +317,9 @@ export function createWorkbenchPass(renderer: THREE.WebGLRenderer): WorkbenchPas
       radius: { value: 0.35 },
       maxRadiusUv: { value: 0.08 },
     },
-    depthTest: false,
-    depthWrite: false,
+    depthTest: true,
+    depthWrite: true,
+    depthFunc: THREE.AlwaysDepth,
   });
   const compositeMaterial = new THREE.ShaderMaterial({
     vertexShader: FULLSCREEN_VERT,
@@ -334,8 +338,9 @@ export function createWorkbenchPass(renderer: THREE.WebGLRenderer): WorkbenchPas
       aoOn: { value: 1 },
       aoStrength: { value: 0.75 },
     },
-    depthTest: false,
-    depthWrite: false,
+    depthTest: true,
+    depthWrite: true,
+    depthFunc: THREE.AlwaysDepth,
   });
 
   const quad = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(quadGeometry, compositeMaterial);

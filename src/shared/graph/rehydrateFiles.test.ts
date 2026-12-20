@@ -87,10 +87,13 @@ describe("resolveProjectPath", () => {
 });
 
 describe("isFetchablePath", () => {
-  test("URLs and bundled demo files can be fetched; disk paths cannot", () => {
+  test("URLs and bundled demo/hdri/img files can be fetched; disk paths cannot", () => {
     expect(isFetchablePath("https://example.com/a.png")).toBe(true);
     expect(isFetchablePath("demos/goodboy/a.png")).toBe(true);
     expect(isFetchablePath("/demos/goodboy/a.png")).toBe(true);
+    expect(isFetchablePath("/hdri/forest.hdr")).toBe(true);
+    expect(isFetchablePath("hdri/studio.hdr")).toBe(true);
+    expect(isFetchablePath("/img/decal_default.png")).toBe(true);
     expect(isFetchablePath("assets/a.png")).toBe(false);
     expect(isFetchablePath("/Users/me/a.png")).toBe(false);
   });

@@ -18,6 +18,14 @@ function env(overrides: Partial<EnvironmentData> = {}): EnvironmentData {
     backgroundRotation: 0,
     ambientIntensity: 0.65,
     sunIntensity: 1.2,
+    sceneReflections: "off",
+    reflectionResolution: 128,
+    reflectionInterval: 15,
+    reflectionPosition: new THREE.Vector3(0, 1, 0),
+    ssrIntensity: 1,
+    ssrMaxDistance: 8,
+    ssrThickness: 0.25,
+    ssrRoughnessCutoff: 0.5,
     ...overrides,
   } as EnvironmentData;
 }

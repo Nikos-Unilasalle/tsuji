@@ -380,6 +380,27 @@ describe("OBJECT_POLYGON_NODE", () => {
 });
 
 describe("primitive pivot", () => {
+  it("starts a default Box resting on the ground (y=0) with its pivot on its bottom face (y=-0.5)", () => {
+    const res = OBJECT_BOX_NODE.evaluate({}, { ...OBJECT_BOX_NODE.defaultParams }, { nodeId: "box-default-ground" } as EvalContext);
+    const mesh = res.geometry as THREE.Mesh;
+    expect(mesh.userData.pivot).toBeDefined();
+    expect(mesh.userData.pivot.y).toBe(-0.5);
+
+    const worldBox = new THREE.Box3().setFromObject(mesh);
+    expect(worldBox.min.y).toBeCloseTo(0, 5);
+    expect(worldBox.max.y).toBeCloseTo(1, 5);
+
+    // Scaling along Y grows upward from the ground rather than sinking below y=0.
+    const tall = OBJECT_BOX_NODE.evaluate(
+      {},
+      { ...OBJECT_BOX_NODE.defaultParams, scale: new THREE.Vector3(1, 2, 1) },
+      { nodeId: "box-default-tall" } as EvalContext,
+    );
+    const tallBox = new THREE.Box3().setFromObject(tall.geometry as THREE.Mesh);
+    expect(tallBox.min.y).toBeCloseTo(0, 5);
+    expect(tallBox.max.y).toBeCloseTo(2, 5);
+  });
+
   it("stores userData.pivot on the returned mesh", () => {
     const res = OBJECT_BOX_NODE.evaluate(
       {},
