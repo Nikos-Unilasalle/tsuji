@@ -16,6 +16,8 @@ export const HUD_PANEL_STYLE = {
 
 const TOOL_SIZE = 28;
 const TOOL_GAP = 2;
+/** Height of a `HudColumnSeparator`'s row. */
+const SEPARATOR_ROW = 5;
 /** Below the view controls (top-left). */
 const COLUMN_TOP = 60;
 /** Above the corner orientation gizmo (12px inset + 110px) plus a margin. */
@@ -61,7 +63,17 @@ export function HudToolColumn({ maxRows, left = 12, children }: { maxRows: numbe
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const count = Math.max(1, el.children.length);
+    const all = [...el.children] as HTMLElement[];
+    const isSeparator = (c: HTMLElement) => c.dataset.hudSeparator !== undefined;
+    // Separators only in a single column: once the tools wrap, a rule would
+    // land at the top or middle of some other column and split nothing.
+    const single = all.length <= maxRows;
+    for (const c of all) if (isSeparator(c)) c.style.display = single ? "" : "none";
+    if (single) {
+      el.style.gridTemplateRows = all.map((c) => `${isSeparator(c) ? SEPARATOR_ROW : TOOL_SIZE}px`).join(" ") || `${TOOL_SIZE}px`;
+      return;
+    }
+    const count = Math.max(1, all.filter((c) => !isSeparator(c)).length);
     const columns = Math.ceil(count / maxRows);
     el.style.gridTemplateRows = `repeat(${Math.ceil(count / columns)}, ${TOOL_SIZE}px)`;
   });
@@ -115,6 +127,17 @@ export function HudBar({ children, align = "center" }: { children: ReactNode; al
     >
       {children}
     </div>
+  );
+}
+
+/** Horizontal rule between groups in a `HudToolColumn`. */
+export function HudColumnSeparator() {
+  return (
+    <div
+      data-hud-separator=""
+      aria-hidden
+      style={{ alignSelf: "center", justifySelf: "center", width: 18, height: 1, background: "rgba(255, 255, 255, 0.15)" }}
+    />
   );
 }
 

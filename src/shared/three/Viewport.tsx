@@ -108,7 +108,6 @@ import {
   editMeshQuadMesh,
   proportionalOptionsOf,
   EDIT_MESH_BRUSH_RADIUS_PX,
-  mirrorTolerance,
   EditMeshOp,
 } from "./editMesh/controller";
 import {
@@ -124,7 +123,6 @@ import {
   SelectMode,
   shrinkSelection,
 } from "../graph/mesh/selection";
-import { mirrorMovesX, mirrorXMap } from "../graph/mesh/tools";
 import { layoutKey } from "./layoutKey";
 import { ColorPickerInput } from "../../windows/ColorPickerInput";
 import {
@@ -136,12 +134,11 @@ import {
   loopCut,
   quadMeshDiagonal,
   quadMeshSignature,
-  transformSelectionByMatrix,
   withFaceUVs,
 } from "../graph/quadMesh";
 import { swapInUVChecker } from "./uvChecker";
 import { UV_PANEL_WIDTH, UVPreviewPanel, type UVPanelData } from "./UVPreviewPanel";
-import { HudBar, HudSeparator, HudToolColumn, useHudToolMaxRows } from "./HudToolbars";
+import { HudBar, HudColumnSeparator, HudSeparator, HudToolColumn, useHudToolMaxRows } from "./HudToolbars";
 import { MaskEditor } from "./maskEditor/MaskEditor";
 import { createPostProcessChain } from "./postProcessChain";
 import {
@@ -9063,7 +9060,7 @@ export function Viewport({
         />
       )}
       {/* Edit Mesh panel: gizmo orientation, pivot, snapping, edge marks,
-          face material slot / colour, and the selection's median position.
+          face material slot / colour, UV tools.
           Not on the 2D mode's elevation view — it belongs to the edit pane. */}
       {!outputMode &&
         !elevationView &&
@@ -9077,25 +9074,6 @@ export function Viewport({
           const srcMesh = meshObj instanceof THREE.Object3D ? findFirstMesh(meshObj) : null;
           const quadMesh = srcMesh ? editMeshQuadMesh(node, latestResultsRef.current, srcMesh) : null;
           const vertices = quadMesh ? [...selectionVertices(quadMesh, mode, selection)] : [];
-          const median = new THREE.Vector3();
-          if (quadMesh && vertices.length > 0) {
-            for (const v of vertices) median.add(new THREE.Vector3(...quadMesh.positions[v]));
-            median.divideScalar(vertices.length);
-          }
-          const setMedian = (axis: 0 | 1 | 2, text: string) => {
-            const value = parseFloat(text);
-            if (!quadMesh || vertices.length === 0 || !Number.isFinite(value)) return;
-            const delta = new THREE.Vector3();
-            delta.setComponent(axis, value - median.getComponent(axis));
-            if (Math.abs(delta.getComponent(axis)) < 1e-9) return;
-            const moved = transformSelectionByMatrix(quadMesh, "points", vertices, new THREE.Matrix4().makeTranslation(delta.x, delta.y, delta.z));
-            if (node.params.mirrorX === true) {
-              const map = mirrorXMap(quadMesh, mirrorTolerance(quadMesh));
-              const changes = new Map<number, [number, number, number]>(vertices.map((v) => [v, moved.positions[v]]));
-              for (const [v, p] of mirrorMovesX(quadMesh, changes, map, mirrorTolerance(quadMesh))) moved.positions[v] = p;
-            }
-            onParamChange?.({ meshData: moved }, node.id, undefined, { coalesce: false });
-          };
           const segmented = <T extends string>(
             value: T,
             options: { id: T; label: string; title: string }[],
@@ -9248,32 +9226,6 @@ export function Viewport({
                       >
                         Paint
                       </button>
-                    </div>
-                  </div>
-                  <div className="viewport-options-row">
-                    <span
-                      className="viewport-options-label"
-                      title="The selection's median position, in the object's own space — type a value to move it there"
-                    >
-                      Median
-                    </span>
-                    <div className="viewport-options-xyz">
-                      {(["x", "y", "z"] as const).map((axisName, axis) => (
-                        <input
-                          key={`${axisName}:${median.getComponent(axis).toFixed(4)}`}
-                          className="viewport-options-field"
-                          type="number"
-                          step={0.01}
-                          defaultValue={Number(median.getComponent(axis).toFixed(4))}
-                          title={axisName.toUpperCase()}
-                          onKeyDown={(e) => {
-                            e.stopPropagation();
-                            if (e.key === "Enter") setMedian(axis as 0 | 1 | 2, (e.target as HTMLInputElement).value);
-                          }}
-                          onBlur={(e) => setMedian(axis as 0 | 1 | 2, e.target.value)}
-                          style={{ width: "100%", borderBottom: `2px solid ${["#f87171", "#4ade80", "#60a5fa"][axis]}` }}
-                        />
-                      ))}
                     </div>
                   </div>
                 </div>
@@ -10890,6 +10842,8 @@ export function Viewport({
                   </button>
                 )}
 
+                <HudColumnSeparator />
+
                 {/* Selection shape: what Shift+drag draws */}
                 <button
                   type="button"
@@ -10913,50 +10867,7 @@ export function Viewport({
                   )}
                 </button>
 
-                {/* Transform Mode: Loc */}
-                <button
-                  type="button"
-                  className={`viewport-hud-button ${transformMode === "translate" ? "viewport-hud-button-active" : ""}`}
-                  onClick={() => setTransformMode("translate")}
-                  title="Translate / Move (Shortcut: G / W)"
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="5 9 2 12 5 15" />
-                    <polyline points="9 5 12 2 15 5" />
-                    <polyline points="15 19 12 22 9 19" />
-                    <polyline points="19 9 22 12 19 15" />
-                    <line x1="2" y1="12" x2="22" y2="12" />
-                    <line x1="12" y1="2" x2="12" y2="22" />
-                  </svg>
-                </button>
-
-                {/* Transform Mode: Rot */}
-                <button
-                  type="button"
-                  className={`viewport-hud-button ${transformMode === "rotate" ? "viewport-hud-button-active" : ""}`}
-                  onClick={() => setTransformMode("rotate")}
-                  title="Rotate (Shortcut: R / E)"
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" />
-                    <polyline points="21 3 21 8 16 8" />
-                  </svg>
-                </button>
-
-                {/* Transform Mode: Scale */}
-                <button
-                  type="button"
-                  className={`viewport-hud-button ${transformMode === "scale" ? "viewport-hud-button-active" : ""}`}
-                  onClick={() => setTransformMode("scale")}
-                  title="Scale (Shortcut: S / R)"
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="15 3 21 3 21 9" />
-                    <polyline points="9 21 3 21 3 15" />
-                    <line x1="21" y1="3" x2="14" y2="10" />
-                    <line x1="3" y1="21" x2="10" y2="14" />
-                  </svg>
-                </button>
+                <HudColumnSeparator />
 
                 {/* Interactive tools — always listed so the column keeps its
                     shape; disabled until there is something to act on. */}

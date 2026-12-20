@@ -875,24 +875,6 @@ input.viewport-options-field {
   text-align: center;
 }
 
-/* Typed values, not stepped: no spinner arrows (Median). */
-input.viewport-options-field[type="number"] {
-  -moz-appearance: textfield;
-  appearance: textfield;
-}
-
-input.viewport-options-field[type="number"]::-webkit-inner-spin-button,
-input.viewport-options-field[type="number"]::-webkit-outer-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-
-.viewport-options-xyz {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-}
-
 /* Collapsed: a small icon in the palette's corner, like the view controls'. */
 .viewport-options-collapsed {
   top: auto;
