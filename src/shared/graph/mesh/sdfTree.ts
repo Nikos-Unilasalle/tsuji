@@ -1108,3 +1108,31 @@ export function sdfTreeToPolyMesh(tree: SdfTree, grid: SdfGrid, opts: { relax?: 
   mesh.faceColors = mesh.faces.map((f) => f.map((v) => perVertex[v]));
   return mesh;
 }
+
+// ---------------------------------------------------------------- colours
+
+const uncolored = new WeakMap<SdfTree, SdfTree>();
+
+/**
+ * The same shape with no colour anywhere: what a node draws when its wired
+ * material should show as it is, untinted by the shapes' own colours. Cached
+ * per tree, so an unchanged tree keeps handing out the same uncoloured one.
+ */
+export function withoutSdfColors(tree: SdfTree): SdfTree {
+  const cached = uncolored.get(tree);
+  if (cached) return cached;
+  const walk = (t: SdfTree): SdfTree => {
+    switch (t.kind) {
+      case "shape":
+      case "grid":
+        return t.color === null ? t : { ...t, color: null };
+      case "op":
+        return { ...t, children: t.children.map(walk) };
+      case "domain":
+        return { ...t, child: walk(t.child) };
+    }
+  };
+  const result = walk(tree);
+  uncolored.set(tree, result);
+  return result;
+}

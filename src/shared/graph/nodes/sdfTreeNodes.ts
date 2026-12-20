@@ -20,6 +20,7 @@ import {
   SDF_SHAPES,
   SDF_TREE_OPS,
   transformSdfTree,
+  withoutSdfColors,
   type SdfShapeKind,
   type SdfTree,
   type SdfTreeOp,
@@ -28,6 +29,7 @@ import { createModifierMesh, emitModifiedMesh, primitiveOutputs } from "./object
 import { asVector3, composeNativeMatrix } from "./transform";
 import { asRgb } from "./blobElements";
 import { bindRaymarch, writeProxyBox } from "../../three/raymarchMaterial";
+import { disposeSdfMaterialSlot, sdfMaterialTints, SDF_MATERIAL_DEFAULTS, SDF_MATERIAL_FIELDS, SDF_MATERIAL_INPUT, wiredSdfMaterial, type SdfMaterialSlot, type WiredSdfMaterial } from "./sdfMaterial";
 import { createSdfRaymarchState, disposeSdfRaymarchState, MAX_RAYMARCH_RECORDS, uploadSdfTree, type SdfRaymarchState } from "../../three/sdfRaymarch";
 
 /*
@@ -348,11 +350,34 @@ function setShadowMaterials(mesh: THREE.Mesh, d: Display, raymarched: boolean): 
   mesh.customDistanceMaterial = raymarched && d.rm ? d.rm.distanceMaterial : undefined;
 }
 
+/**
+ * What a node shows given its Material input: the material to draw with
+ * (null: the node's own), the tree to show (uncoloured when the material
+ * should not be tinted by the shapes), and whether it may raymarch at all.
+ */
+export function sdfLook(
+  slot: SdfMaterialSlot,
+  value: unknown,
+  params: Record<string, unknown>,
+  tree: SdfTree,
+): { material: THREE.Material | null; tree: SdfTree; raymarch: boolean; lines: Line[] } {
+  const wired: WiredSdfMaterial | null = wiredSdfMaterial(slot, value);
+  if (!wired) return { material: null, tree, raymarch: true, lines: [] };
+  return {
+    material: wired.material,
+    tree: sdfMaterialTints(params) ? tree : withoutSdfColors(tree),
+    raymarch: wired.raymarch,
+    lines: wired.raymarch ? [] : [{ text: "Shader material: shown as a mesh (it can't be raymarched)", warn: false }],
+  };
+}
+
 // ============================================================ SDF Shape
 
 interface ShapeState {
   mesh: THREE.Mesh;
   material: THREE.MeshStandardMaterial;
+  /** The node's copy of a wired Material, drawn instead of `material`. */
+  wired: SdfMaterialSlot;
   display: Display;
   signature?: string;
   tree?: SdfTree;
@@ -360,6 +385,7 @@ interface ShapeState {
 
 const shapeStates = createNodeCache<ShapeState>((s) => {
   s.material.dispose();
+  disposeSdfMaterialSlot(s.wired);
   disposeDisplay(s.display);
 });
 
@@ -414,12 +440,14 @@ export const SDF_SHAPE_NODE: NodeDefinition = {
     { id: "size", label: "Size", type: "vector" },
     { id: "round", label: "Rounding", type: "value" },
     { id: "color", label: "Color", type: "color" },
+    SDF_MATERIAL_INPUT,
   ],
   outputs: [
     { id: "geometry", label: "SDF", type: "geometry" },
     { id: "matrix", label: "Matrix", type: "matrix" },
   ],
   defaultParams: {
+    ...SDF_MATERIAL_DEFAULTS,
     shape: "sphere",
     radius: 0.5,
     radius2: 0.15,
@@ -444,6 +472,7 @@ export const SDF_SHAPE_NODE: NodeDefinition = {
     { id: "round", label: "Rounding", kind: "number", step: 0.005, showIf: { shape: ["box", "cylinder", "cone"] } },
     { id: "color", label: "Color", kind: "color", group: "Surface" },
     { id: "paint", label: "Paint (off: carve without colouring)", kind: "boolean", group: "Surface" },
+    ...SDF_MATERIAL_FIELDS,
     { id: "location", label: "Location", kind: "vector", group: "Transform" },
     { id: "rotation", label: "Rotation (°)", kind: "vector", step: 1, degrees: true, group: "Transform" },
     { id: "scale", label: "Scale", kind: "vector", group: "Transform" },
@@ -472,7 +501,7 @@ export const SDF_SHAPE_NODE: NodeDefinition = {
       const mesh = createModifierMesh();
       mesh.geometry.dispose();
       mesh.material = material;
-      state = { mesh, material, display: {} };
+      state = { mesh, material, wired: {}, display: {} };
       shapeStates.set(ctx.nodeId, state);
     }
     // Same content: keep handing out the tree downstream already holds.
@@ -484,12 +513,15 @@ export const SDF_SHAPE_NODE: NodeDefinition = {
     }
 
     // The transform lives on the object: moving the shape never re-meshes or re-uploads it.
-    const shown = showTree(state.display, tree, { raymarch: wantsRaymarch(params, ctx), resolution: previewResolution(params.resolution), nodeId: ctx.nodeId, capturing: ctx.capturing === true, treeOnly: treeOnly(ctx) });
-    statuses.set(ctx.nodeId, shown.lines);
+    const look = sdfLook(state.wired, inputs.material, params, tree);
+    const shown = showTree(state.display, look.tree, { raymarch: look.raymarch ? wantsRaymarch(params, ctx) : false, resolution: previewResolution(params.resolution), nodeId: ctx.nodeId, capturing: ctx.capturing === true, treeOnly: treeOnly(ctx) });
+    statuses.set(ctx.nodeId, [...look.lines, ...shown.lines]);
     const mesh = state.mesh;
     mesh.geometry = shown.geometry;
-    applyLook(mesh, state.material, state.display, shown.raymarched);
-    setTreeBakeSource(mesh, tree, previewResolution(params.resolution), shown.standIn);
+    const material = look.material ?? state.material;
+    mesh.material = material;
+    applyLook(mesh, material, state.display, shown.raymarched);
+    setTreeBakeSource(mesh, look.tree, previewResolution(params.resolution), shown.standIn);
     if (ctx.nodeId !== ctx.liveEditNodeId) {
       mesh.matrixAutoUpdate = false;
       mesh.matrix.copy(composeNativeMatrix(inputs.matrix, params.location, params.rotation, params.scale, params));
@@ -519,12 +551,15 @@ export interface CsgState {
    */
   colorMaterial?: THREE.Material;
   colorSource?: THREE.Material;
+  /** The node's copy of a wired Material (SDF Combine), drawn instead of A's. */
+  wired?: SdfMaterialSlot;
 }
 
 const csgStates = createNodeCache<CsgState>((s) => {
   disposeDisplay(s.display);
   s.rmMaterial?.dispose();
   s.colorMaterial?.dispose();
+  if (s.wired) disposeSdfMaterialSlot(s.wired);
 });
 
 const OTHER_INPUTS = ["b", "c", "d"] as const;
@@ -541,17 +576,19 @@ export const SDF_CSG_NODE: NodeDefinition = {
     { id: "c", label: "C", type: "geometry", owns: true, readsSdf: true },
     { id: "d", label: "D", type: "geometry", owns: true, readsSdf: true },
     { id: "blend", label: "Blend", type: "value" },
+    SDF_MATERIAL_INPUT,
   ],
   outputs: [
     { id: "geometry", label: "SDF", type: "geometry" },
     { id: "matrix", label: "Matrix", type: "matrix" },
   ],
-  defaultParams: { operation: "union", blend: 0.1, ...PREVIEW_DEFAULTS },
+  defaultParams: { operation: "union", blend: 0.1, ...SDF_MATERIAL_DEFAULTS, ...PREVIEW_DEFAULTS },
   newNodeParams: NEW_NODE_PARAMS,
   paramFields: [],
   dynamicParamFields: (instance: NodeInstance) => [
     { id: "operation", label: "Operation", kind: "select", options: [...SDF_TREE_OPS], optionLabels: ["Union (A + B + …)", "Subtract (A − B − …)", "Intersect (A ∩ B ∩ …)"] },
     { id: "blend", label: "Blend", kind: "number", step: 0.01 },
+    ...SDF_MATERIAL_FIELDS,
     ...PREVIEW_FIELDS,
     ...statusFields(instance.id),
   ],
@@ -591,7 +628,7 @@ export const SDF_CSG_NODE: NodeDefinition = {
     if (children.length === 1) notes.push({ text: "Connect B to combine: passing A through", warn: false });
 
     const tree: SdfTree = children.length > 1 ? { kind: "op", op, blend, children } : aTree;
-    return emitTree(csgStates, ctx, params, a, aMesh, tree, notes);
+    return emitTree(csgStates, ctx, params, a, aMesh, tree, notes, inputs.material);
   },
 };
 
@@ -609,6 +646,8 @@ export function emitTree(
   aMesh: THREE.Mesh,
   fresh: SdfTree,
   notes: Line[],
+  /** A Material wired into the node: drawn instead of A's (SDF Combine). */
+  materialInput?: unknown,
 ): Record<string, unknown> {
   let state = states.get(ctx.nodeId);
   if (!state) states.set(ctx.nodeId, (state = { display: {} }));
@@ -621,15 +660,18 @@ export function emitTree(
     state.tree = tree;
   }
 
-  const shown = showTree(state.display, tree, { raymarch: wantsRaymarch(params, ctx), resolution: previewResolution(params.resolution), nodeId: ctx.nodeId, capturing: ctx.capturing === true, treeOnly: treeOnly(ctx) });
-  statuses.set(ctx.nodeId, [...notes, ...shown.lines]);
+  const look = sdfLook((state.wired ??= {}), materialInput, params, tree);
+  const shown = showTree(state.display, look.tree, { raymarch: look.raymarch ? wantsRaymarch(params, ctx) : false, resolution: previewResolution(params.resolution), nodeId: ctx.nodeId, capturing: ctx.capturing === true, treeOnly: treeOnly(ctx) });
+  statuses.set(ctx.nodeId, [...notes, ...look.lines, ...shown.lines]);
   if (!state.mesh) state.mesh = createModifierMesh(shown.geometry);
 
-  // Our own material only when A's can't be passed on as it is: a raymarch
-  // patch, or vertex colours that disagree with our mesh.
+  // Our own material only when A's can't be passed on as it is: a wired
+  // Material, a raymarch patch, or vertex colours that disagree with our mesh.
   let material: THREE.Material | undefined;
   const source = Array.isArray(aMesh.material) ? aMesh.material[0] : aMesh.material;
-  if (shown.raymarched) {
+  if (look.material) {
+    material = look.material;
+  } else if (shown.raymarched) {
     if (!state.rmMaterial || state.rmSource !== source) {
       state.rmMaterial?.dispose();
       state.rmMaterial = source ? source.clone() : new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55 });
@@ -652,7 +694,7 @@ export function emitTree(
   // emitModifiedMesh copied A's userData, A's tree included: ours replaces it.
   state.mesh.userData.sdfTree = tree;
   delete state.mesh.userData.sdfGrid;
-  setTreeBakeSource(state.mesh, tree, previewResolution(params.resolution), shown.standIn);
+  setTreeBakeSource(state.mesh, look.tree, previewResolution(params.resolution), shown.standIn);
   return out;
 }
 
@@ -662,6 +704,7 @@ export function createTreeStates() {
     disposeDisplay(s.display);
     s.rmMaterial?.dispose();
     s.colorMaterial?.dispose();
+    if (s.wired) disposeSdfMaterialSlot(s.wired);
   });
 }
 

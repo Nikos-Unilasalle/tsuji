@@ -9,6 +9,7 @@ import { setBakeSource } from "../bakeGeometry";
 import { createModifierMesh, primitiveOutputs } from "./object";
 import { asVector3, composeNativeMatrix } from "./transform";
 import { asRgb } from "./blobElements";
+import { disposeSdfMaterialSlot, SDF_MATERIAL_DEFAULTS, SDF_MATERIAL_FIELDS, SDF_MATERIAL_INPUT, type SdfMaterialSlot } from "./sdfMaterial";
 import {
   applyLook,
   disposeDisplay,
@@ -17,6 +18,7 @@ import {
   PREVIEW_DEFAULTS,
   PREVIEW_FIELDS,
   previewResolution,
+  sdfLook,
   setTreeBakeSource,
   treeOnly,
   shapeCount,
@@ -271,6 +273,8 @@ export function layerAt(layers: SdfLayer[], solo: number, point: THREE.Vector3):
 interface StackState {
   mesh: THREE.Mesh;
   material: THREE.MeshStandardMaterial;
+  /** The node's copy of a wired Material, drawn instead of `material`. */
+  wired: SdfMaterialSlot;
   display: Display;
   empty: THREE.BufferGeometry;
   signature?: string;
@@ -281,6 +285,7 @@ interface StackState {
 
 const stackStates = createNodeCache<StackState>((s) => {
   s.material.dispose();
+  disposeSdfMaterialSlot(s.wired);
   s.empty.dispose();
   disposeDisplay(s.display);
   s.ghost?.geometry.dispose();
@@ -336,7 +341,7 @@ export const SDF_STACK_NODE: NodeDefinition = {
   category: "volume",
   pure: true,
   sdfSource: true,
-  inputs: [{ id: "matrix", label: "Matrix", type: "matrix" }],
+  inputs: [{ id: "matrix", label: "Matrix", type: "matrix" }, SDF_MATERIAL_INPUT],
   outputs: [
     { id: "geometry", label: "SDF", type: "geometry" },
     { id: "matrix", label: "Matrix", type: "matrix" },
@@ -348,12 +353,14 @@ export const SDF_STACK_NODE: NodeDefinition = {
     location: new THREE.Vector3(0, 0, 0),
     rotation: new THREE.Vector3(0, 0, 0),
     scale: new THREE.Vector3(1, 1, 1),
+    ...SDF_MATERIAL_DEFAULTS,
     ...PREVIEW_DEFAULTS,
   },
   newNodeParams: NEW_NODE_PARAMS,
   paramFields: [],
   dynamicParamFields: (instance: NodeInstance) => [
     { id: "layers", label: "Layers", kind: "sdf_layers" },
+    ...SDF_MATERIAL_FIELDS,
     { id: "location", label: "Location", kind: "vector", group: "Transform" },
     { id: "rotation", label: "Rotation (°)", kind: "vector", step: 1, degrees: true, group: "Transform" },
     { id: "scale", label: "Scale", kind: "vector", group: "Transform" },
@@ -399,7 +406,7 @@ export const SDF_STACK_NODE: NodeDefinition = {
       const mesh = createModifierMesh();
       const empty = mesh.geometry;
       mesh.material = material;
-      state = { mesh, material, display: {}, empty };
+      state = { mesh, material, wired: {}, display: {}, empty };
       stackStates.set(ctx.nodeId, state);
     }
     const mesh = state.mesh;
@@ -415,16 +422,20 @@ export const SDF_STACK_NODE: NodeDefinition = {
     const lines: Line[] = [];
     const resolution = previewResolution(params.resolution);
     if (tree) {
-      const shown = showTree(state.display, tree, { raymarch: wantsRaymarch(params, ctx), resolution, nodeId: ctx.nodeId, capturing: ctx.capturing === true, treeOnly: treeOnly(ctx) });
+      const look = sdfLook(state.wired, inputs.material, params, tree);
+      const shown = showTree(state.display, look.tree, { raymarch: look.raymarch ? wantsRaymarch(params, ctx) : false, resolution, nodeId: ctx.nodeId, capturing: ctx.capturing === true, treeOnly: treeOnly(ctx) });
       const count = shapeCount(tree);
       lines.push({ text: `${layers.length} layer${layers.length === 1 ? "" : "s"}, ${count} shown${solo >= 0 ? " (solo)" : ""}`, warn: false });
-      lines.push(...shown.lines);
+      lines.push(...look.lines, ...shown.lines);
       mesh.geometry = shown.geometry;
-      applyLook(mesh, state.material, state.display, shown.raymarched);
-      setTreeBakeSource(mesh, tree, resolution, shown.standIn);
+      const material = look.material ?? state.material;
+      mesh.material = material;
+      applyLook(mesh, material, state.display, shown.raymarched);
+      setTreeBakeSource(mesh, look.tree, resolution, shown.standIn);
     } else {
       lines.push({ text: layers.length ? "Nothing shown: every layer is hidden, or none adds to the shape" : "Add a layer", warn: layers.length > 0 });
       mesh.geometry = state.empty;
+      mesh.material = state.material;
       applyLook(mesh, state.material, state.display, false);
       setBakeSource(mesh, null);
     }
