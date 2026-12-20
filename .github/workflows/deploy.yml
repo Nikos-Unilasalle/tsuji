@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - main
+  # "Run workflow" on the Actions tab: a fresh run when Pages fails on its own side
+  # (re-running a failed run leaves two github-pages artifacts and fails again).
+  workflow_dispatch:
 
 permissions:
   contents: read
