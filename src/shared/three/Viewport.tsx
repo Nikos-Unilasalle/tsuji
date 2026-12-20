@@ -19,13 +19,24 @@ import { isIkControlNode, resolveCurveEditTarget } from "../graph/curveLookup";
 import { resolveSceneRoots } from "../graph/sceneRoots";
 import { findFirstMesh } from "../graph/meshRequired";
 import { getBoundsTree } from "./bvh";
-import { insertCurvePointAfter, offsetCurvePoints, offsetsForMovedPoints, removeCurvePoint } from "../graph/curvePoints";
+import {
+  deleteCurvePoints,
+  extrudeCurvePoint,
+  insertCurvePointAfter,
+  offsetCurvePoints,
+  offsetsForMovedPoints,
+  removeCurvePoint,
+  subdivideCurvePoints,
+  toPointVectors,
+  type CurvePointsEdit,
+} from "../graph/curvePoints";
 import { getCurveInputPoints } from "../graph/curvePoseStore";
 import { GizmoTarget, resolveGizmoTarget } from "../graph/transformLookup";
 import { CLIP_BOX_NODE, VISUAL_SLICE_NODE } from "../graph/nodes/visualSlice";
 import { DECAL_NODE } from "../graph/nodes/decal";
 import { POSE_PROXY_NODES } from "./poseProxyNodes";
 import { createCurvePointHandles } from "./curveHandles";
+import { CurveHud, type CurveEditInfo, type CurveOp } from "./CurveHud";
 import { createPointCloudHandles } from "./pointCloudHandles";
 import { mirrorSkinWeightMaps, SKIN_COMPUTE_ACTION, SKIN_NODE, skinPaintMeshes, skinPaintTargets, skinWeightMap, skinWeightMapsParams } from "../graph/nodes/skin";
 import { SkeletonHud, SkinHud } from "./RigHuds";
@@ -92,6 +103,7 @@ import {
   EDIT_MESH_NODE,
   EDIT_MESH_EXTRUDE_ACTION,
   EDIT_MESH_INSET_ACTION,
+  EDIT_MESH_INSET_INDIVIDUAL_ACTION,
   EDIT_MESH_RESEED_ACTION,
   EDIT_MESH_SEPARATE_FACES_ACTION,
   resolveEditMeshData,
@@ -1478,6 +1490,10 @@ export function Viewport({
   const skeletonCommandsRef = useRef<{ run(op: SkeletonOp): boolean } | null>(null);
   /** Joints picked on the selected Skeleton node, mirrored out of the effect for its palette. */
   const [skeletonSelection, setSkeletonSelection] = useState<number[]>([]);
+  /** The curve palette's operations, bound by the viewport effect (it owns the picked points). */
+  const curveCommandsRef = useRef<{ run(op: CurveOp): boolean } | null>(null);
+  /** The path whose points show (Curve from Points, or what it feeds), mirrored out of the effect for its palette. */
+  const [curveEdit, setCurveEdit] = useState<CurveEditInfo | null>(null);
   const editMeshPaintDragRef = useRef<boolean>(false);
   const [editMeshPaintCursor, setEditMeshPaintCursor] = useState<{ x: number; y: number } | null>(null);
   const [editMeshLoopCuts, setEditMeshLoopCuts] = useState<number>(1);
@@ -1726,6 +1742,13 @@ export function Viewport({
   registryRef.current = registry;
   /** Reads the ref, so the closures the effects keep from the first render stay current. */
   const hasParamHandles = (node: { type: string }) => Boolean(registryRef.current.get(node.type)?.paramHandles);
+  /** Points that make a path (Curve from Points, a Curve to Mesh's own list): not a lattice, mesh points, IK controls, joints or param handles. */
+  const isPathCurveNode = (node: { type: string }) =>
+    node.type !== LATTICE_DEFORM_NODE.type &&
+    node.type !== EDIT_MESH_POINTS_NODE.type &&
+    !isIkControlNode(node) &&
+    !isJointEditorNodeType(node.type) &&
+    !hasParamHandles(node);
   const renderNodeIdRef = useRef(renderNodeId);
   renderNodeIdRef.current = renderNodeId;
   const view2DNodeIdRef = useRef(view2DNodeId);
@@ -2186,6 +2209,34 @@ export function Viewport({
     // The gizmo belongs to the selected object when empty, and attaches to
     // the picked handle or multi-point centroid when non-empty.
     const curveHandles = createCurvePointHandles();
+    /** What the curve palette last showed, so it re-renders only when the path or its picks change. */
+    let lastCurveEditSignature = "";
+    /**
+     * The edited path as drawn, sampled for the handles' curve line: the
+     * node's own evaluated curve (cached per evaluation), or a Catmull-Rom
+     * through the points when the node exposes none (a Curve to Mesh's list).
+     */
+    const curvePathCache = new WeakMap<object, THREE.Vector3[]>();
+    let fallbackPath: { key: string; points: THREE.Vector3[] } | null = null;
+    const CURVE_PATH_SAMPLES_PER_SEGMENT = 24;
+    function sampledCurvePath(nodeId: string, points: THREE.Vector3[], closed: boolean): THREE.Vector3[] | null {
+      if (points.length < 2) return null;
+      const samples = Math.max(64, points.length * CURVE_PATH_SAMPLES_PER_SEGMENT);
+      const curve = latestResultsRef.current?.get(nodeId)?.curve;
+      if (curve instanceof THREE.Curve) {
+        let cached = curvePathCache.get(curve);
+        if (!cached) {
+          cached = (curve as THREE.Curve<THREE.Vector3>).getPoints(samples);
+          curvePathCache.set(curve, cached);
+        }
+        return cached;
+      }
+      const key = `${closed}|${points.map((p) => `${p.x},${p.y},${p.z}`).join(";")}`;
+      if (fallbackPath?.key !== key) {
+        fallbackPath = { key, points: new THREE.CatmullRomCurve3(points, closed).getPoints(samples) };
+      }
+      return fallbackPath.points;
+    }
     let curvePointsNodeId: string | null = null;
     /** Params of the param-handle node as the current handle drag began (NodeDefinition.paramHandles). */
     let paramHandleDragStart: Record<string, unknown> | null = null;
@@ -2678,6 +2729,56 @@ export function Viewport({
     }
     skeletonCommandsRef.current = { run: runSkeletonOp };
 
+    /** The path curve whose handles show — not a lattice, mesh points, IK controls, a skeleton or param handles. */
+    function editedPathNode() {
+      const node = graphRef.current.nodes.find((n) => n.id === curvePointsNodeId);
+      return node && isPathCurveNode(node) ? node : null;
+    }
+
+    /** Where subdividing segment i → i+1 lands: on the drawn curve when it is the node's Catmull-Rom through these points. */
+    function curveMidpoint(nodeId: string, count: number, closed: boolean) {
+      const curve = latestResultsRef.current?.get(nodeId)?.curve;
+      if (!(curve instanceof THREE.CatmullRomCurve3) || curve.points.length !== count) return undefined;
+      return (i: number) => curve.getPoint((i + 0.5) / (closed ? count : count - 1));
+    }
+
+    /**
+     * A curve palette operation (or its key) on the points picked now. One
+     * result, one undo step. Wired points only take offsets: their count is
+     * the input's, so nothing here can add or remove one.
+     */
+    function curveOpResult(op: CurveOp): { nodeId: string; edit: CurvePointsEdit; restore: Record<string, unknown> } | null {
+      const node = editedPathNode();
+      if (!node || getCurveInputPoints(node.id)) return null;
+      const picked = Array.from(selectedPointIndices);
+      const count = toPointVectors(node.params.pointsList).length;
+      const closed = Boolean(node.params.closed);
+      let edit: CurvePointsEdit | null = null;
+      if (op === "selectAll") {
+        selectedPointIndices = selectedPointIndices.size === count ? new Set() : new Set(Array.from({ length: count }, (_, i) => i));
+        return null;
+      }
+      if (picked.length === 0) return null;
+      if (op === "subdivide") edit = subdivideCurvePoints(node.params.pointsList, picked, closed, curveMidpoint(node.id, count, closed));
+      else if (op === "extrude") edit = extrudeCurvePoint(node.params.pointsList, picked[picked.length - 1], closed);
+      else if (op === "delete") edit = deleteCurvePoints(node.params.pointsList, picked);
+      return edit ? { nodeId: node.id, edit, restore: { pointsList: node.params.pointsList } } : null;
+    }
+
+    function runCurveOp(op: CurveOp): boolean {
+      if (op === "selectAll") {
+        curveOpResult(op);
+        return editedPathNode() !== null;
+      }
+      const result = curveOpResult(op);
+      if (!result || !onTransformChangeRef.current) return false;
+      onTransformStartRef.current?.();
+      onTransformChangeRef.current(result.nodeId, { pointsList: result.edit.points });
+      selectedPointIndices = new Set(result.edit.selection);
+      return true;
+    }
+    curveCommandsRef.current = { run: runCurveOp };
+
     /** Where the pointer last was over this canvas: a key-started tool starts from it. */
     let lastCanvasPointer: { clientX: number; clientY: number } | null = null;
 
@@ -2724,9 +2825,26 @@ export function Viewport({
       onTransformChangeRef.current(node.id, result.params);
       selectedPointIndices = new Set(result.selection);
 
+      return beginPointGrab(node.id, index, local, space, restore, restoreSelection);
+    }
+
+    /**
+     * The picked point (local `local`, in `space`) follows the mouse in the
+     * plane facing the camera. With `anchor` (world), the plane goes through
+     * it instead and the point sits right under the pointer (no offset).
+     */
+    function beginPointGrab(
+      nodeId: string,
+      index: number,
+      local: THREE.Vector3,
+      space: THREE.Matrix4,
+      restore: Record<string, unknown>,
+      restoreSelection: number[],
+      anchor?: THREE.Vector3,
+    ): boolean {
       const world = local.clone().applyMatrix4(space);
       const facing = camera.getWorldDirection(new THREE.Vector3());
-      const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(facing, world);
+      const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(facing, anchor ?? world);
       const rect = renderer.domElement.getBoundingClientRect();
       const start = lastCanvasPointer ?? { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 };
       const hit = rayHit(start.clientX, start.clientY, plane);
@@ -2751,12 +2869,12 @@ export function Viewport({
       window.addEventListener("keydown", onKey, true);
       window.addEventListener("contextmenu", onContext, true);
       jointGrab = {
-        nodeId: node.id,
+        nodeId,
         index,
         restore,
         restoreSelection,
         plane,
-        offset: hit ? world.clone().sub(hit) : new THREE.Vector3(),
+        offset: hit && !anchor ? world.clone().sub(hit) : new THREE.Vector3(),
         toLocal: space.clone().invert(),
         cleanup: () => {
           window.removeEventListener("pointermove", onMove, true);
@@ -2769,12 +2887,42 @@ export function Viewport({
       return true;
     }
 
+    /**
+     * E on a path curve, as Blender extrudes a curve point: a new point past
+     * the picked end (or after the picked point) follows the mouse until a
+     * click or Enter; Escape or a right click takes it back. Same mechanics
+     * as a skeleton's E, so it rides the joint grab.
+     */
+    function startCurveExtrudeGrab(): boolean {
+      if (jointGrab || !raycaster) return false;
+      const restoreSelection = Array.from(selectedPointIndices);
+      const handle = curveHandles.handleAt(restoreSelection[restoreSelection.length - 1] ?? 0);
+      const space = handle?.parent?.matrixWorld.clone() ?? new THREE.Matrix4();
+      const result = curveOpResult("extrude");
+      if (!result || !onTransformChangeRef.current) return false;
+      const index = result.edit.selection[0];
+      const anchor = handle?.getWorldPosition(new THREE.Vector3());
+      // The new point starts under the pointer, in the plane through the point it grew from.
+      if (anchor) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        const at = lastCanvasPointer ?? { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 };
+        const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()), anchor);
+        const hit = rayHit(at.clientX, at.clientY, plane);
+        if (hit) result.edit.points[index] = hit.applyMatrix4(space.clone().invert());
+      }
+      const local = result.edit.points[index];
+      onTransformStartRef.current?.();
+      onTransformChangeRef.current(result.nodeId, { pointsList: result.edit.points });
+      selectedPointIndices = new Set(result.edit.selection);
+      return beginPointGrab(result.nodeId, index, local, space, result.restore, restoreSelection, anchor);
+    }
+
     function updateJointGrab(clientX: number, clientY: number) {
       if (!jointGrab) return;
       const node = graphRef.current.nodes.find((n) => n.id === jointGrab!.nodeId);
       const hit = rayHit(clientX, clientY, jointGrab.plane);
       if (!node || !hit) return;
-      const pointsList = readSkeleton(node.params).points;
+      const pointsList = isJointEditorNodeType(node.type) ? readSkeleton(node.params).points : toPointVectors(node.params.pointsList);
       if (jointGrab.index >= pointsList.length) return;
       pointsList[jointGrab.index] = hit.add(jointGrab.offset).applyMatrix4(jointGrab.toLocal);
       onTransformChangeRef.current?.(node.id, { pointsList });
@@ -3141,7 +3289,9 @@ export function Viewport({
      * or duplicate it on Cmd+D, and the timeline drop a marker on M.
      */
     function onViewportKeyDownCaptured(e: KeyboardEvent) {
-      const editing = editCtl.modalNodeId !== null || (keyboardViewport() === keyboardToken && editMeshTarget() !== null);
+      const editing =
+        editCtl.modalNodeId !== null ||
+        (keyboardViewport() === keyboardToken && (editMeshTarget() !== null || (selectedPointIndices.size > 0 && editedPathNode() !== null)));
       onViewportKeyDown(e);
       if (editing && e.defaultPrevented) e.stopImmediatePropagation();
     }
@@ -3259,7 +3409,8 @@ export function Viewport({
         } else if (key === "e" && !mod && !e.shiftKey && !e.altKey && target.mode !== "faces") {
           handled = extrudeAndMove(target, px, py);
         } else if (key === "i" && !mod && !e.altKey && !e.shiftKey && hasFaces) {
-          handled = startEditModal("inset", target, px, py);
+          // Pivot: Individual starts it face by face (I still toggles).
+          handled = startEditModal("inset", target, px, py, { individual: editPivotRef.current === "individual" });
         } else if (key === "d" && e.shiftKey && !mod && !e.altKey) {
           handled = duplicateAndMove(target, px, py);
         } else if (key === "b" && mod && !e.altKey && !e.shiftKey) {
@@ -3285,8 +3436,14 @@ export function Viewport({
 
       // Curve control point editing — checked before the gizmo/camera keys so
       // they only take over while a point is picked.
-      if (key === "e" && startJointGrab()) {
+      if (key === "e" && (startJointGrab() || startCurveExtrudeGrab())) {
         e.preventDefault();
+        return;
+      }
+      // A path curve's picked points: X / Delete removes them.
+      if ((key === "x" || key === "delete" || key === "backspace") && selectedPointIndices.size > 0 && editedPathNode()) {
+        e.preventDefault();
+        runCurveOp("delete");
         return;
       }
       // S on Skin Graph joints scales their radii (the gizmo's S stays for everything else).
@@ -7341,7 +7498,21 @@ export function Viewport({
         // would zigzag across the mesh rather than trace anything meaningful.
         const hideStraightLine =
           isLatticeNode || curveNode?.type === "curve/from_points" || isEditMeshPointsNode || isIkControlNode(curveNode) || isSkeletonNode || isParamHandleNode;
+        const isPath = isPathCurveNode(curveNode);
+        curveHandles.setLook(isPath ? "curve" : "dot", `#${poseProxyColor.getHexString()}`);
+        curveHandles.setCurvePath(isPath ? sampledCurvePath(curveNode.id, curvePoints, Boolean(curveNode.params.closed)) : null);
         curveHandles.sync(curvePoints, spaceMatrix, selectedPointIndices, frozenIndices, !hideStraightLine, camera, host.clientHeight, isParamHandleNode);
+        if (isPath) {
+          const editable = !wiredCurvePoints;
+          const signature = `${curveNode.id}|${curvePoints.length}|${editable}|${Array.from(selectedPointIndices).join(",")}`;
+          if (signature !== lastCurveEditSignature) {
+            lastCurveEditSignature = signature;
+            setCurveEdit({ nodeId: curveNode.id, count: curvePoints.length, selection: Array.from(selectedPointIndices), editable });
+          }
+        } else if (lastCurveEditSignature !== "") {
+          lastCurveEditSignature = "";
+          setCurveEdit(null);
+        }
         // The node's guides (the walk its handles shape) show only while it is being edited.
         const guides = spaceObject instanceof THREE.Object3D ? spaceObject.userData.selectionGuides : undefined;
         if (isParamHandleNode && guides instanceof THREE.Object3D) guides.visible = true;
@@ -7370,6 +7541,10 @@ export function Viewport({
         curveHandles.clear();
         curvePointsNodeId = null;
         selectedPointIndices.clear();
+      }
+      if (!curvePointsNodeId && lastCurveEditSignature !== "") {
+        lastCurveEditSignature = "";
+        setCurveEdit(null);
       }
       if (!ringsShown) jointRings.update(null);
       if (!isSkeletonNode) jointSpace = null;
@@ -8807,6 +8982,7 @@ export function Viewport({
       pointsSelectionHandles.clear();
       skinJointHandles.clear();
       skeletonCommandsRef.current = null;
+      curveCommandsRef.current = null;
       influenceHeatmapMaterial.dispose();
       pivotHandle.clear();
       terrainBrushGizmo.removeFromParent();
@@ -10656,6 +10832,18 @@ export function Viewport({
             />
           );
         })()}
+      {/* Curve palette: the points of the path being edited (Curve from Points, or what it feeds) */}
+      {!outputMode && !elevationView && selectedNodeId && curveEdit && (
+        <CurveHud
+          info={curveEdit}
+          node={graph.nodes.find((n) => n.id === curveEdit.nodeId) ?? null}
+          maxRows={hudToolMaxRows}
+          left={hudToolColumnLeft}
+          onOp={(op) => curveCommandsRef.current?.run(op)}
+          onParams={(params, nodeId) => onParamChange?.(params, nodeId)}
+        />
+      )}
+
       {/* Rig palettes: building a Skeleton, and editing how each joint pulls on a Skin's mesh */}
       {!outputMode &&
         !elevationView &&
@@ -10899,8 +11087,13 @@ export function Viewport({
                       type="button"
                       className="viewport-hud-button"
                       disabled={!isFacesActive}
-                      onClick={() => onParamAction?.(editMeshNode.id, EDIT_MESH_INSET_ACTION)}
-                      title="Inset by Inset Thickness / Depth — or press I over the viewport to drag it (I again: each face on its own, Cmd/Ctrl: depth)"
+                      onClick={() =>
+                        onParamAction?.(
+                          editMeshNode.id,
+                          editPivot === "individual" ? EDIT_MESH_INSET_INDIVIDUAL_ACTION : EDIT_MESH_INSET_ACTION,
+                        )
+                      }
+                      title="Inset by Inset Thickness / Depth (Pivot: Individual insets each face on its own) — or press I over the viewport to drag it (I again: each face on its own, Cmd/Ctrl: depth)"
                     >
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                         <rect x="3" y="3" width="18" height="18" rx="2" />

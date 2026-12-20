@@ -20,6 +20,7 @@ import {
   EDIT_MESH_RESEED_ACTION,
   EDIT_MESH_EXTRUDE_ACTION,
   EDIT_MESH_INSET_ACTION,
+  EDIT_MESH_INSET_INDIVIDUAL_ACTION,
   EDIT_MESH_UNWRAP_UVS_ACTION,
   EDIT_MESH_SMART_UNWRAP_ACTION,
   EDIT_MESH_DELETE_FACES_ACTION,
@@ -1971,7 +1972,7 @@ function MainEditor() {
         }, nodeId);
         return;
       }
-      if (action === EDIT_MESH_INSET_ACTION) {
+      if (action === EDIT_MESH_INSET_ACTION || action === EDIT_MESH_INSET_INDIVIDUAL_ACTION) {
         const node = findNodeDeep(graph, nodeId);
         if (!node) return;
         // A face operation: a points/edges selection would silently act on
@@ -1983,7 +1984,7 @@ function MainEditor() {
           : [];
         const thickness = Number.isFinite(Number(node.params.insetThickness)) ? Number(node.params.insetThickness) : 0.1;
         const depth = Number(node.params.insetDepth) || 0;
-        const result = insetRegion(meshData, selectedFaces, thickness, depth);
+        const result = insetRegion(meshData, selectedFaces, thickness, depth, action === EDIT_MESH_INSET_INDIVIDUAL_ACTION);
         onParamChange({
           meshData: result.mesh,
           selectMode: "faces",

@@ -79,3 +79,88 @@ export function offsetsForMovedPoints(
     return offsets[i] ?? new THREE.Vector3();
   });
 }
+
+/** A curve edit's result: the new list and which points are picked after it. */
+export interface CurvePointsEdit {
+  points: THREE.Vector3[];
+  selection: number[];
+}
+
+function validSelection(selected: Iterable<number>, count: number): number[] {
+  return [...new Set(selected)].filter((i) => Number.isInteger(i) && i >= 0 && i < count).sort((a, b) => a - b);
+}
+
+/**
+ * Subdivide: a new point in the middle of every segment whose two ends are
+ * picked (the closing segment too on a closed curve). With a single point, or
+ * points with no picked neighbour, each splits the segment after it (before
+ * it, for the last point of an open curve). `midpoint(i)` places the point
+ * of segment i → i+1 — on the drawn curve when the caller can sample it — and
+ * defaults to halfway along the straight segment.
+ * The old picks stay picked and the new points join them.
+ */
+export function subdivideCurvePoints(
+  rawPoints: unknown,
+  selected: Iterable<number>,
+  closed = false,
+  midpoint?: (segment: number) => THREE.Vector3 | null,
+): CurvePointsEdit | null {
+  const points = toPointVectors(rawPoints);
+  const n = points.length;
+  const picked = validSelection(selected, n);
+  if (picked.length === 0 || n < 2) return null;
+  const isPicked = new Set(picked);
+  const next = (i: number) => (i + 1 < n ? i + 1 : closed ? 0 : -1);
+
+  const segments = new Set<number>();
+  for (const i of picked) if (next(i) !== -1 && isPicked.has(next(i))) segments.add(i);
+  if (segments.size === 0) {
+    for (const i of picked) segments.add(next(i) !== -1 ? i : i - 1);
+  }
+
+  const out: THREE.Vector3[] = [];
+  const selection: number[] = [];
+  for (let i = 0; i < n; i++) {
+    out.push(points[i]);
+    if (isPicked.has(i)) selection.push(out.length - 1);
+    if (segments.has(i)) {
+      const j = next(i);
+      out.push(midpoint?.(i)?.clone() ?? points[i].clone().lerp(points[j], 0.5));
+      selection.push(out.length - 1);
+    }
+  }
+  return { points: out, selection };
+}
+
+/**
+ * Extrude the active point (the last picked): from an end of an open curve,
+ * a new end one more step along the way the curve was heading there; from
+ * anywhere else, a new point halfway to the next one. The new point alone is
+ * picked, ready to be moved.
+ */
+export function extrudeCurvePoint(rawPoints: unknown, active: number, closed = false): CurvePointsEdit | null {
+  const points = toPointVectors(rawPoints);
+  const n = points.length;
+  if (!Number.isInteger(active) || active < 0 || active >= n) return null;
+  if (!closed && active === 0 && n > 1) {
+    const step = points[0].clone().sub(points[1]);
+    if (step.lengthSq() < 1e-12) step.set(-EXTEND_FACTOR, 0, 0);
+    return { points: [points[0].clone().add(step), ...points], selection: [0] };
+  }
+  if (closed && active === n - 1) {
+    return { points: [...points, points[n - 1].clone().lerp(points[0], 0.5)], selection: [n] };
+  }
+  const inserted = insertCurvePointAfter(points, active);
+  return inserted ? { points: inserted, selection: [active + 1] } : null;
+}
+
+/** Every picked point removed, or null when that would leave too few to make a curve. The point after the first removed one is picked. */
+export function deleteCurvePoints(rawPoints: unknown, selected: Iterable<number>): CurvePointsEdit | null {
+  const points = toPointVectors(rawPoints);
+  const picked = new Set(validSelection(selected, points.length));
+  if (picked.size === 0) return null;
+  const kept = points.filter((_, i) => !picked.has(i));
+  if (kept.length < MIN_CURVE_POINTS) return null;
+  const first = Math.min(...picked);
+  return { points: kept, selection: [Math.min(first, kept.length - 1)] };
+}

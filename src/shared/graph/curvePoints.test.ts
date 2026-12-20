@@ -1,6 +1,15 @@
 import * as THREE from "three";
-import { describe, expect, test } from "vitest";
-import { insertCurvePointAfter, offsetCurvePoints, offsetsForMovedPoints, removeCurvePoint, toPointVectors } from "./curvePoints";
+import { describe, expect, it, test } from "vitest";
+import {
+  deleteCurvePoints,
+  extrudeCurvePoint,
+  insertCurvePointAfter,
+  offsetCurvePoints,
+  offsetsForMovedPoints,
+  removeCurvePoint,
+  subdivideCurvePoints,
+  toPointVectors,
+} from "./curvePoints";
 import { CURVE_FROM_POINTS_NODE } from "./nodes/curve";
 
 const LINE = [new THREE.Vector3(0, 0, 0), new THREE.Vector3(2, 0, 0), new THREE.Vector3(4, 0, 0)];
@@ -105,5 +114,50 @@ describe("wired points offsets", () => {
     expect(mid.x).toBeCloseTo(2);
     expect(mid.y).toBeCloseTo(1);
     expect(mid.z).toBeCloseTo(0);
+  });
+});
+
+describe("curve palette edits", () => {
+  const line = [new THREE.Vector3(0, 0, 0), new THREE.Vector3(2, 0, 0), new THREE.Vector3(4, 0, 0), new THREE.Vector3(6, 0, 0)];
+  const xs = (pts: THREE.Vector3[]) => pts.map((p) => p.x);
+
+  it("subdivides every segment between picked neighbours, keeping and adding picks", () => {
+    const r = subdivideCurvePoints(line, [0, 1, 2])!;
+    expect(xs(r.points)).toEqual([0, 1, 2, 3, 4, 6]);
+    expect(r.selection).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it("subdivides after a lone point, before it for the last one", () => {
+    expect(xs(subdivideCurvePoints(line, [1])!.points)).toEqual([0, 2, 3, 4, 6]);
+    expect(xs(subdivideCurvePoints(line, [3])!.points)).toEqual([0, 2, 4, 5, 6]);
+  });
+
+  it("subdivides the closing segment of a closed curve", () => {
+    const r = subdivideCurvePoints(line, [3, 0], true)!;
+    expect(xs(r.points)).toEqual([0, 2, 4, 6, 3]);
+    expect(r.selection).toEqual([0, 3, 4]);
+  });
+
+  it("places new points where the caller samples the curve", () => {
+    const r = subdivideCurvePoints(line, [1], false, () => new THREE.Vector3(3, 1, 0))!;
+    expect(r.points[2].toArray()).toEqual([3, 1, 0]);
+  });
+
+  it("extrudes past either end of an open curve, between points elsewhere", () => {
+    expect(xs(extrudeCurvePoint(line, 3)!.points)).toEqual([0, 2, 4, 6, 8]);
+    const start = extrudeCurvePoint(line, 0)!;
+    expect(xs(start.points)).toEqual([-2, 0, 2, 4, 6]);
+    expect(start.selection).toEqual([0]);
+    const mid = extrudeCurvePoint(line, 1)!;
+    expect(xs(mid.points)).toEqual([0, 2, 3, 4, 6]);
+    expect(mid.selection).toEqual([2]);
+  });
+
+  it("deletes every picked point but never below two", () => {
+    const r = deleteCurvePoints(line, [1, 2])!;
+    expect(xs(r.points)).toEqual([0, 6]);
+    expect(r.selection).toEqual([1]);
+    expect(deleteCurvePoints(line, [0, 1, 2])).toBeNull();
+    expect(deleteCurvePoints(line, [])).toBeNull();
   });
 });

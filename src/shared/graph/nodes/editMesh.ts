@@ -37,6 +37,8 @@ const EDIT_MESH_NODE_TYPE = "modifier/edit-mesh";
 export const EDIT_MESH_RESEED_ACTION = "edit-mesh/reseed";
 export const EDIT_MESH_EXTRUDE_ACTION = "edit-mesh/extrude";
 export const EDIT_MESH_INSET_ACTION = "edit-mesh/inset";
+/** Inset with each selected face shrunk on its own (the viewport's Pivot: Individual). */
+export const EDIT_MESH_INSET_INDIVIDUAL_ACTION = "edit-mesh/inset-individual";
 export const EDIT_MESH_UNWRAP_UVS_ACTION = "edit-mesh/unwrap-uvs";
 export const EDIT_MESH_SMART_UNWRAP_ACTION = "edit-mesh/smart-unwrap";
 export const EDIT_MESH_DELETE_FACES_ACTION = "edit-mesh/delete-faces";
