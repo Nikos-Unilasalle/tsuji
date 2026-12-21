@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { composeTextureUv } from "../textureUv";
 import { FONT_FILE_ACCEPT, parseFontFile } from "../../three/fonts/fontFile";
 import { buildTextGeometry } from "../../three/fonts/textGeometry";
 import { faceCamera } from "../billboard";
@@ -126,6 +127,14 @@ function getOrCreatePrimitiveTextureState(nodeId: string): PrimitiveTextureState
   return state;
 }
 
+/** A map's repeat and offset. */
+export interface UvTiling {
+  scaleX: number;
+  scaleY: number;
+  offsetX: number;
+  offsetY: number;
+}
+
 export interface TextureParams {
   activeDiffuse: THREE.Texture | null;
   activeNormal: THREE.Texture | null;
@@ -134,6 +143,9 @@ export interface TextureParams {
   scaleY: number;
   offsetX: number;
   offsetY: number;
+  /** The normal / roughness maps' own tiling when their texture node gave them one (else the fields above). */
+  normalUv?: UvTiling;
+  roughnessUv?: UvTiling;
   /** Map the diffuse texture by triplanar projection instead of the UVs (see TRIPLANAR_PARAM_FIELDS). */
   triplanar?: boolean;
   /** How sharply the three projections hand over at the surface's bends (higher: crisper, 1: soft). */
@@ -271,7 +283,18 @@ export function extractTextureParams(
   const triplanar = toBoolean(params[p("triplanar")] ?? 0);
   const triplanarBlend = Math.max(1, numberInput(undefined, params[p("triplanarBlend")], 4));
 
-  return { activeDiffuse, activeNormal, activeRoughness, scaleX, scaleY, offsetX, offsetY, triplanar, triplanarBlend };
+  // Each wired texture's own UV Scale / Offset (its texture node's), under the object's.
+  const own = { scaleX, scaleY, offsetX, offsetY };
+  return {
+    activeDiffuse,
+    activeNormal,
+    activeRoughness,
+    ...composeTextureUv(own, inputDiffuse),
+    normalUv: composeTextureUv(own, inputNormal),
+    roughnessUv: composeTextureUv(own, inputRoughness),
+    triplanar,
+    triplanarBlend,
+  };
 }
 
 export interface MaterialParams {
@@ -639,6 +662,8 @@ export function applyMaterialParams(
     texParams?.scaleY,
     texParams?.offsetX,
     texParams?.offsetY,
+    texParams?.normalUv ? Object.values(texParams.normalUv).join(",") : "",
+    texParams?.roughnessUv ? Object.values(texParams.roughnessUv).join(",") : "",
     texParams?.triplanar ? `tri${texParams.triplanarBlend ?? 4}` : "",
     alpha,
   ].join("|");
@@ -749,8 +774,9 @@ export function applyMaterialParams(
       mat.normalMap = texParams.activeNormal;
       mat.normalMap.wrapS = THREE.RepeatWrapping;
       mat.normalMap.wrapT = THREE.RepeatWrapping;
-      mat.normalMap.repeat.set(texParams.scaleX, texParams.scaleY);
-      mat.normalMap.offset.set(texParams.offsetX, texParams.offsetY);
+      const uv = texParams.normalUv ?? texParams;
+      mat.normalMap.repeat.set(uv.scaleX, uv.scaleY);
+      mat.normalMap.offset.set(uv.offsetX, uv.offsetY);
       mat.normalMap.needsUpdate = true;
     } else {
       mat.normalMap = null;
@@ -761,8 +787,9 @@ export function applyMaterialParams(
       mat.roughnessMap = texParams.activeRoughness;
       mat.roughnessMap.wrapS = THREE.RepeatWrapping;
       mat.roughnessMap.wrapT = THREE.RepeatWrapping;
-      mat.roughnessMap.repeat.set(texParams.scaleX, texParams.scaleY);
-      mat.roughnessMap.offset.set(texParams.offsetX, texParams.offsetY);
+      const uv = texParams.roughnessUv ?? texParams;
+      mat.roughnessMap.repeat.set(uv.scaleX, uv.scaleY);
+      mat.roughnessMap.offset.set(uv.offsetX, uv.offsetY);
       mat.roughnessMap.needsUpdate = true;
     } else {
       mat.roughnessMap = null;

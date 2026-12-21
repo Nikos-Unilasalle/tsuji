@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { EvalContext, NodeDefinition } from "../types";
 import { createNodeCache } from "../nodeCaches";
+import { setTextureUv, textureUvOf } from "../textureUv";
 import { ColorRamp, DEFAULT_COLOR_RAMP, sampleColorRamp } from "../colorRamp";
 import { textureHasAlpha } from "./object";
 import { evalProfileCurve, ProfilePoint } from "../profileCurve";
@@ -1145,6 +1146,8 @@ export const TEXTURE_TO_NORMAL_NODE: NodeDefinition = {
   inputs: [
     { id: "texture", label: "Texture", type: "texture" },
     { id: "strength", label: "Strength", type: "value" },
+    { id: "uvScale", label: "UV Scale", type: "vector" },
+    { id: "uvOffset", label: "UV Offset", type: "vector" },
   ],
   outputs: [{ id: "normal", label: "Normal Map", type: "texture" }],
   defaultParams: { strength: 1, ...SIZE_DEFAULTS },
@@ -1177,6 +1180,14 @@ export const TEXTURE_TO_NORMAL_NODE: NodeDefinition = {
           return vec4(n * 0.5 + 0.5, 1.0);
         }`,
     });
+    // Tiling: the wired UV Scale / Offset, else the source texture's own, so
+    // the normal map lines up with the colour map it was made from.
+    if (normal) {
+      const source = textureUvOf(asTexture(inputs.texture));
+      const scale = inputs.uvScale instanceof THREE.Vector3 ? [inputs.uvScale.x, inputs.uvScale.y] : source.scale;
+      const offset = inputs.uvOffset instanceof THREE.Vector3 ? [inputs.uvOffset.x, inputs.uvOffset.y] : source.offset;
+      setTextureUv(normal, scale[0], scale[1], offset[0], offset[1]);
+    }
     return { normal };
   },
 };

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { NodeDefinition, ParamFieldDef } from "../types";
 import { createNodeCache } from "../nodeCaches";
+import { setTextureUv } from "../textureUv";
 import { TEXTURE_STYLES } from "../../ai/textureStyles";
 import {
   AI_TEXTURE_ASPECTS,
@@ -184,8 +185,7 @@ export const AI_TEXTURE_NODE: NodeDefinition = {
       state.lastSig = sig;
       texture.wrapS = wrapS;
       texture.wrapT = wrapT;
-      texture.repeat.set(uvScale ? uvScale.x : 1, uvScale ? uvScale.y : 1);
-      texture.offset.set(uvOffset ? uvOffset.x : 0, uvOffset ? uvOffset.y : 0);
+      setTextureUv(texture, uvScale ? uvScale.x : 1, uvScale ? uvScale.y : 1, uvOffset ? uvOffset.x : 0, uvOffset ? uvOffset.y : 0);
       if (texture.image) texture.needsUpdate = true;
     }
 

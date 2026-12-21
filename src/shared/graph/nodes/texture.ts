@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { NodeDefinition } from "../types";
+import { composeTextureUv, setTextureUv } from "../textureUv";
 import { toBoolean } from "../sockets";
 import { createNodeCache, disposeObject3D } from "../nodeCaches";
 import { composeNativeMatrix, getSourcePivot } from "./transform";
@@ -263,12 +264,10 @@ export const TEXTURE_IMAGE_NODE: NodeDefinition = {
       ].join("|");
       if (sig !== state.lastSig) {
         state.lastSig = sig;
-        if (inputs.uvScale instanceof THREE.Vector3) {
-          texture.repeat.set(inputs.uvScale.x, inputs.uvScale.y);
-        }
-        if (inputs.uvOffset instanceof THREE.Vector3) {
-          texture.offset.set(inputs.uvOffset.x, inputs.uvOffset.y);
-        }
+        // Recorded on the texture too, so the object it dresses composes it with its own (see textureUv.ts).
+        const uvScale = inputs.uvScale instanceof THREE.Vector3 ? inputs.uvScale : null;
+        const uvOffset = inputs.uvOffset instanceof THREE.Vector3 ? inputs.uvOffset : null;
+        setTextureUv(texture, uvScale ? uvScale.x : 1, uvScale ? uvScale.y : 1, uvOffset ? uvOffset.x : 0, uvOffset ? uvOffset.y : 0);
         texture.colorSpace = THREE.SRGBColorSpace;
         texture.needsUpdate = true;
       }
@@ -426,18 +425,23 @@ export const TEXTURE_PLANE_NODE: NodeDefinition = {
     const mat = wanted as THREE.MeshStandardMaterial;
     const color = asColor(inputs.color, asColor(params.color, new THREE.Color(0xffffff)));
 
-    let scaleX = 1;
-    let scaleY = 1;
+    let ownScaleX = 1;
+    let ownScaleY = 1;
     if (inputs.uvScale instanceof THREE.Vector3) {
-      scaleX = inputs.uvScale.x;
-      scaleY = inputs.uvScale.y;
+      ownScaleX = inputs.uvScale.x;
+      ownScaleY = inputs.uvScale.y;
     }
-    let offsetX = 0;
-    let offsetY = 0;
+    let ownOffsetX = 0;
+    let ownOffsetY = 0;
     if (inputs.uvOffset instanceof THREE.Vector3) {
-      offsetX = inputs.uvOffset.x;
-      offsetY = inputs.uvOffset.y;
+      ownOffsetX = inputs.uvOffset.x;
+      ownOffsetY = inputs.uvOffset.y;
     }
+    // The texture node's own UV Scale / Offset, under the plane's.
+    const { scaleX, scaleY, offsetX, offsetY } = composeTextureUv(
+      { scaleX: ownScaleX, scaleY: ownScaleY, offsetX: ownOffsetX, offsetY: ownOffsetY },
+      activeTexture,
+    );
 
     // Only touch the material (and re-upload its map) when something changed —
     // doing it every frame recompiles the shader and re-uploads the texture.
@@ -811,11 +815,16 @@ export const TEXTURE_PROCEDURAL_NODE: NodeDefinition = {
       state.texture = replaceCanvasTexture(state.texture, state.canvas, THREE.SRGBColorSpace);
     }
 
-    // UV tiling / offset, like the image texture node.
-    if (inputs.uvScale instanceof THREE.Vector3) state.texture!.repeat.set(inputs.uvScale.x, inputs.uvScale.y);
-    else state.texture!.repeat.set(Number(params.uvScaleX) || 1, Number(params.uvScaleY) || 1);
-    if (inputs.uvOffset instanceof THREE.Vector3) state.texture!.offset.set(inputs.uvOffset.x, inputs.uvOffset.y);
-    else state.texture!.offset.set(Number(params.uvOffsetX) || 0, Number(params.uvOffsetY) || 0);
+    // UV tiling / offset, like the image texture node (recorded for the object it dresses: see textureUv.ts).
+    const uvScale = inputs.uvScale instanceof THREE.Vector3 ? inputs.uvScale : null;
+    const uvOffset = inputs.uvOffset instanceof THREE.Vector3 ? inputs.uvOffset : null;
+    setTextureUv(
+      state.texture!,
+      uvScale ? uvScale.x : Number(params.uvScaleX) || 1,
+      uvScale ? uvScale.y : Number(params.uvScaleY) || 1,
+      uvOffset ? uvOffset.x : Number(params.uvOffsetX) || 0,
+      uvOffset ? uvOffset.y : Number(params.uvOffsetY) || 0,
+    );
 
     return { texture: state.texture };
   },
