@@ -207,6 +207,28 @@ export const SKIN_TEMPLATES: Record<string, SkinTemplate> = {
     symmetry: true,
     color: "#8fd18a",
   },
+  elephant: {
+    // A body fatter than its legs are long, four straight legs side by side, a trunk.
+    label: "Elephant",
+    joints: [
+      { name: "Hips", at: [0, 1.6, -0.55], radius: 0.5, parent: -1 },
+      { name: "Belly", at: [0, 1.6, 0.05], radius: 0.58, parent: 0 },
+      { name: "Chest", at: [0, 1.7, 0.6], radius: 0.52, parent: 1 },
+      { name: "Head", at: [0, 2.05, 1.1], radius: 0.36, parent: 2 },
+      { name: "Trunk 1", at: [0, 1.75, 1.47], radius: 0.15, parent: 3 },
+      { name: "Trunk 2", at: [0, 1.25, 1.6], radius: 0.1, parent: 4 },
+      { name: "Trunk Tip", at: [0, 0.75, 1.55], radius: 0.07, parent: 5 },
+      { name: "Tail", at: [0, 1.3, -1.15], radius: 0.05, parent: 0 },
+      { name: "Hind Thigh", at: [0.3, 1.2, -0.55], radius: 0.23, parent: 0 },
+      { name: "Hind Knee", at: [0.31, 0.6, -0.5], radius: 0.19, parent: 8 },
+      { name: "Hind Foot", at: [0.31, 0.12, -0.5], radius: 0.2, parent: 9 },
+      { name: "Shoulder", at: [0.3, 1.25, 0.6], radius: 0.23, parent: 2 },
+      { name: "Fore Knee", at: [0.31, 0.6, 0.62], radius: 0.19, parent: 11 },
+      { name: "Fore Foot", at: [0.31, 0.12, 0.62], radius: 0.2, parent: 12 },
+    ],
+    symmetry: true,
+    color: "#a8a29e",
+  },
 };
 
 function templatePreset(t: SkinTemplate): Record<string, unknown> {

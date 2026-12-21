@@ -43,6 +43,14 @@ function expectSolid(mesh: PolyMesh) {
   expect(signedVolume(mesh)).toBeGreaterThan(0);
 }
 
+/** Separate surfaces in the mesh (faces sharing a vertex are one). */
+function pieces(mesh: PolyMesh): number {
+  const parent = mesh.positions.map((_p, i) => i);
+  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  for (const f of mesh.faces) for (const x of f) parent[find(x)] = find(f[0]);
+  return new Set(mesh.faces.map((f) => find(f[0]))).size;
+}
+
 const quadShare = (mesh: PolyMesh) => mesh.faces.filter((f) => f.length === 4).length / mesh.faces.length;
 
 describe("skinQuadCage", () => {
@@ -111,6 +119,29 @@ describe("skinQuadCage", () => {
     expect(warnings).toEqual([]);
     expectSolid(mesh);
     expect(weights.every((w) => w.reduce((s, [, x]) => s + x, 0) > 0.999)).toBe(true);
+  });
+
+  it("legs that leave a fat body side by side join it, past their first joint if need be", () => {
+    // An elephant: the body is fatter than a thigh is long, and the legs hang parallel.
+    const pts = [v(0, 1.2, -0.5), v(0, 1.25, 0.2), v(0, 1.3, 0.8), v(0, 1.6, 1.3), v(0, 1.2, 1.7), v(0, 0.6, 1.9),
+      v(0.35, 0.8, -0.5), v(0.35, 0.1, -0.5), v(0.35, 0.8, 0.8), v(0.35, 0.1, 0.8)];
+    const m = mirrorSkeletonX(pts, [-1, 0, 1, 2, 3, 4, 0, 6, 2, 8], [0.6, 0.65, 0.6, 0.35, 0.15, 0.08, 0.2, 0.15, 0.2, 0.15]);
+    const { mesh, warnings, weights } = skinQuadCage(m.points, m.parents, m.radii, OPTS);
+    expect(warnings).toEqual([]);
+    expectSolid(mesh);
+    // One body: no leg left as a separate tube stuck into it.
+    expect(pieces(mesh)).toBe(1);
+    expect(weights.every((w) => w.reduce((s, [, x]) => s + x, 0) > 0.999)).toBe(true);
+    // Still a leg: something reaches down to the feet.
+    expect(Math.min(...mesh.positions.map((p) => p[1]))).toBeLessThan(0.15);
+  });
+
+  it("two parallel bones from one joint both stay open on the junction", () => {
+    const pts = [v(0, 0, 0), v(0, 0, 1), v(-0.3, -0.3, 0), v(-0.3, -1, 0), v(0.3, -0.3, 0), v(0.3, -1, 0)];
+    const { mesh, warnings } = skinQuadCage(pts, [-1, 0, 0, 2, 0, 4], [0.5, 0.45, 0.15, 0.12, 0.15, 0.12], OPTS);
+    expect(warnings).toEqual([]);
+    expectSolid(mesh);
+    expect(pieces(mesh)).toBe(1);
   });
 
   it("a lone joint is a ball; disconnected parts each close", () => {

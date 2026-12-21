@@ -20,7 +20,11 @@ import type { SkinWeights } from "../ik/skinning";
  *    the convex hull of all those rings, drops the hull faces lying on a
  *    single ring (they are the openings the chains join through) and pairs
  *    the remaining triangles into quads. The rings' vertices are the chains'
- *    first rings — shared indices, nothing to weld afterwards.
+ *    first rings — shared indices, nothing to weld afterwards. A ring the
+ *    hull swallows slides out along its branch, past its first joints if it
+ *    has to (an elephant's leg leaves a body fatter than its thigh is long):
+ *    the joints it passes are inside the body, and the branch's tube starts
+ *    at the ring.
  *
  * Skin weights come with the cage, by construction (phase 3): bone i is the
  * segment parents[i] -> i, as in ik/skinning.ts. A ring on a bone belongs to
@@ -163,16 +167,34 @@ interface JunctionRing {
   center: V3;
   t: V3;
   n: V3;
+  /** Its radius, as placed. */
+  r: number;
+  /** Joints of the branch the ring slid past (0: it sits on the first bone). */
+  skip: number;
 }
 
 interface LocalRing {
   nb: number;
+  /** The branch from the junction: joints [junction, nb, ...] up to an end or another junction, and arc length at each. */
+  path: number[];
+  arc: number[];
+  /** First bone's direction (which way the branch leaves). */
   dir: V3;
-  length: number;
-  /** Distance of the ring from the joint, and the farthest it may go. */
+  /** Distance of the ring from the joint along the branch, and the farthest it may go. */
   d: number;
   maxD: number;
   n: V3;
+}
+
+/** Where along a branch a ring at arc length `d` sits: the bone it is on (index into path), its centre, tangent and the joint radii's blend there. */
+function alongBranch(points: readonly V3[], r: LocalRing, d: number): { seg: number; center: V3; t: V3; f: number } {
+  let seg = 0;
+  while (seg < r.path.length - 2 && d > r.arc[seg + 1]) seg++;
+  const a = points[r.path[seg]];
+  const b = points[r.path[seg + 1]];
+  const len = r.arc[seg + 1] - r.arc[seg];
+  const f = len > 1e-12 ? Math.min(1, Math.max(0, (d - r.arc[seg]) / len)) : 0;
+  return { seg, center: a.clone().lerp(b, f), t: b.clone().sub(a).normalize(), f };
 }
 
 /**
@@ -310,24 +332,44 @@ export function skinQuadCage(points: readonly V3[], parents: readonly number[], 
   for (let j = 0; j < count; j++) {
     if (deg(j) < 3) continue;
     const rings: LocalRing[] = adj[j].map((nb) => {
-      const length = points[j].distanceTo(points[nb]);
-      // A ring may go most of the way to an end or a degree-2 joint, but only
-      // half way to another junction, which places its own ring on the bone.
-      const maxD = length * (deg(nb) >= 3 ? 0.45 : 0.8);
-      return { nb, dir: dirTo(j, nb), length, d: Math.min(radius(j), maxD), maxD, n: new THREE.Vector3() };
+      // The branch: through degree-2 joints to an end or another junction.
+      const path = [j, nb];
+      while (deg(path[path.length - 1]) === 2 && path.length <= count) {
+        const here = path[path.length - 1];
+        const prev = path[path.length - 2];
+        path.push(adj[here][0] === prev ? adj[here][1] : adj[here][0]);
+      }
+      const arc = [0];
+      for (let k = 1; k < path.length; k++) arc.push(arc[k - 1] + points[path[k - 1]].distanceTo(points[path[k]]));
+      const total = arc[arc.length - 1];
+      const lastBone = total - arc[arc.length - 2];
+      // A ring may go most of the way to an end, but only half way to another
+      // junction, which places its own ring on the branch from its side.
+      const maxD = deg(path[path.length - 1]) >= 3 ? total * 0.45 : total - lastBone * 0.2;
+      return { nb, path, arc, dir: dirTo(j, nb), d: Math.min(radius(j), maxD), maxD, n: new THREE.Vector3() };
     });
     // Each ring's first axis leans toward the other bones, which lines its
     // edges up with the hull's and leaves fewer triangles to pair.
-    rings.forEach((r) => {
-      const others = new THREE.Vector3();
+    const others = (r: LocalRing) => {
+      const sum = new THREE.Vector3();
       rings.forEach((o) => {
-        if (o !== r) others.add(o.dir);
+        if (o !== r) sum.add(o.dir);
       });
-      r.n = perpendicularPart(others, r.dir) ?? anyPerpendicular(r.dir);
-    });
-    const ringRadius = (r: LocalRing) => {
-      const t = Math.min(1, r.d / r.length);
-      return (radius(j) * (1 - t) + radius(r.nb) * t) * grow;
+      return sum;
+    };
+    /** The ring where it now sits on its branch: centre, axis, first direction, radius. */
+    const placeRing = (r: LocalRing) => {
+      const at = alongBranch(points, r, r.d);
+      // Past the first bone the ring faces away from the junction rather than
+      // along its bone: rings on parallel bones (an elephant's legs) would lie
+      // in parallel planes, and two of those can't both stay open on a hull.
+      if (at.seg > 0) {
+        const radial = at.center.clone().sub(points[j]);
+        if (radial.lengthSq() > 1e-12) at.t = radial.normalize();
+      }
+      r.n = perpendicularPart(others(r), at.t) ?? anyPerpendicular(at.t);
+      const radiusThere = (radius(r.path[at.seg]) * (1 - at.f) + radius(r.path[at.seg + 1]) * at.f) * grow;
+      return { ...at, radius: radiusThere };
     };
     // Rings in the junction; a bone too thin to stay on the hull of the others
     // (a T-rex arm on its chest) is let go of: its chain then starts inside the
@@ -338,8 +380,12 @@ export function skinQuadCage(points: readonly V3[], parents: readonly number[], 
     let ringOf: number[] = [];
     for (let round = 0; round <= rings.length && active.length >= 2; round++) {
       ringOf = active.flatMap((_r, ri) => Array.from({ length: sides }, () => ri));
-      for (let attempt = 0; attempt < 10; attempt++) {
-        points3 = active.flatMap((r) => ringPoints(points[j].clone().addScaledVector(r.dir, r.d), r.dir, r.n, ringRadius(r), sides));
+      // Small steps: a ring stops just clear of the others, not well past them.
+      for (let attempt = 0; attempt < 40; attempt++) {
+        points3 = active.flatMap((r) => {
+          const at = placeRing(r);
+          return ringPoints(at.center, at.t, r.n, at.radius, sides);
+        });
         hull = junctionHull(points3, ringOf, active.length, sides);
         if (hull.bad.size === 0) break;
         // A ring swallowed by the hull: slide it (and only it) further out along its bone.
@@ -347,7 +393,7 @@ export function skinQuadCage(points: readonly V3[], parents: readonly number[], 
         hull.bad.forEach((ri) => {
           const r = active[ri];
           if (r.d < r.maxD) {
-            r.d = Math.min(r.maxD, r.d * 1.3 + 1e-4);
+            r.d = Math.min(r.maxD, r.d * 1.08 + 1e-4);
             moved = true;
           }
         });
@@ -364,13 +410,20 @@ export function skinQuadCage(points: readonly V3[], parents: readonly number[], 
     }
     if (hull.bad.size > 0) warnings.push(`Junction at joint ${j + 1}: bones too close together for a clean quad junction`);
     const base = out.positions.length;
-    points3.forEach((p, k) => out.add(p, shared(boneOf(j, active[ringOf[k]].nb), j)));
+    const placed = active.map((r) => placeRing(r));
+    // On its first bone a ring shares it with the bone the junction rides; further out it is the bone it sits on.
+    const ringWeights = active.map((r, ri): BoneWeights =>
+      placed[ri].seg === 0 ? shared(boneOf(j, r.nb), j) : [[boneOf(r.path[placed[ri].seg], r.path[placed[ri].seg + 1]), 1]],
+    );
+    points3.forEach((p, k) => out.add(p, ringWeights[ringOf[k]]));
     active.forEach((r, ri) => {
       junctionRings.set(`${j}>${r.nb}`, {
         ids: Array.from({ length: sides }, (_v, k) => base + ri * sides + k),
-        center: points[j].clone().addScaledVector(r.dir, r.d),
-        t: r.dir.clone(),
+        center: placed[ri].center,
+        t: placed[ri].t,
         n: r.n.clone(),
+        r: placed[ri].radius,
+        skip: placed[ri].seg,
       });
     });
     for (const f of pairTriangles(points3, hull.faces)) out.faces.push(f.map((v) => v + base));
@@ -424,17 +477,20 @@ export function skinQuadCage(points: readonly V3[], parents: readonly number[], 
       const w = shared(k > 0 ? boneOf(chain[k - 1], j) : boneOf(j, chain[1]), k < m ? boneOf(j, chain[k + 1]) : boneOf(chain[k - 1], j));
       return { center: points[j].clone(), t: t.normalize(), r: radius(j) * grow, w };
     };
-    stations.push(startRing ? { center: startRing.center, t: startRing.t, r: 0, ids: startRing.ids, w: [] } : jointStation(0));
-    for (let k = 1; k <= m; k++) {
-      const next: Station = k === m && endRing
-        ? { center: endRing.center, t: endRing.t.clone().negate(), r: 0, ids: [...endRing.ids].reverse(), w: [] }
+    stations.push(startRing ? { center: startRing.center, t: startRing.t, r: startRing.r, ids: startRing.ids, w: [] } : jointStation(0));
+    // Joints a junction's ring slid past are inside that junction: the tube starts (or ends) at the ring.
+    const kStart = 1 + (startRing?.skip ?? 0);
+    const kEnd = endRing ? m - endRing.skip : m;
+    for (let k = kStart; k <= kEnd; k++) {
+      const next: Station = k === kEnd && endRing
+        ? { center: endRing.center, t: endRing.t.clone().negate(), r: endRing.r, ids: [...endRing.ids].reverse(), w: [] }
         : jointStation(k);
       // Rings between stations on a long bone, so the tube keeps its shape through subdivision.
       const prev = stations[stations.length - 1];
       const from = prev.center;
       const span = next.center.distanceTo(from);
-      const rFrom = prev.ids ? radius(chain[k - 1]) * grow : prev.r;
-      const rTo = next.ids ? radius(chain[k]) * grow : next.r;
+      const rFrom = prev.r;
+      const rTo = next.r;
       const extra = Math.min(16, Math.max(0, Math.ceil(span / (rFrom + rTo)) - 1));
       const along = next.center.clone().sub(from).normalize();
       const bone: BoneWeights = [[boneOf(chain[k - 1], chain[k]), 1]];
