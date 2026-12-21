@@ -237,6 +237,9 @@ function applyKeyframedParamUpdate(
 }
 
 
+/** The views shown on a first open (nothing saved yet): 3D view and graph, timeline hidden. */
+const DEFAULT_SPACES: WorkspaceSpaces = { view3D: true, camera: false, view2D: false, canvas: true, timeline: false };
+
 /** Undo depth. */
 const HISTORY_LIMIT = 50;
 /** Consecutive edits to the same control within this window collapse into one undo step. */
@@ -420,11 +423,12 @@ function MainEditor() {
   // Workspace arrangement: "horizontal" stacks the views over the graph;
   // "vertical" puts the graph on the left half, the views (3D, Camera, 2D
   // Render, top to bottom) on the right, and the timeline across the bottom.
+  // Vertical unless the author picked Horizontal (first open: vertical).
   const [workspaceLayout, setWorkspaceLayout] = useState<"horizontal" | "vertical">(() => {
     try {
-      return localStorage.getItem("tsuji_workspace_layout_v1") === "vertical" ? "vertical" : "horizontal";
+      return localStorage.getItem("tsuji_workspace_layout_v1") === "horizontal" ? "horizontal" : "vertical";
     } catch {
-      return "horizontal";
+      return "vertical";
     }
   });
   const workspaceLayoutRef = useRef(workspaceLayout);
@@ -475,8 +479,23 @@ function MainEditor() {
         }
       }
     } catch {}
-    return { view3D: true, camera: false, view2D: false, canvas: true, timeline: true };
+    return { ...DEFAULT_SPACES };
   });
+
+  /** New project: the workspace as on a first open — timeline hidden, vertical layout. */
+  const resetWorkspaceDefaults = useCallback(() => {
+    setSpaces((prev) => {
+      const next = { ...prev, timeline: DEFAULT_SPACES.timeline };
+      try {
+        localStorage.setItem("tsuji_active_spaces_v1", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+    setWorkspaceLayout("vertical");
+    try {
+      localStorage.setItem("tsuji_workspace_layout_v1", "vertical");
+    } catch {}
+  }, []);
 
   const toggleSpace = useCallback((space: keyof WorkspaceSpaces) => {
     setSpaces((prev) => {
@@ -3361,6 +3380,7 @@ function MainEditor() {
       <TopBar
         project={project}
         onLoadProject={handleLoadProject}
+        onNewProject={resetWorkspaceDefaults}
         onProjectSaved={handleProjectSaved}
         currentFilename={currentFilename}
         currentFilePath={currentFilePath}

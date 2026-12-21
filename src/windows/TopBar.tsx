@@ -32,6 +32,8 @@ export interface TopBarProps {
   /** The whole document — every canvas, not just the one on screen: saving writes them all. */
   project: Project;
   onLoadProject: (project: Project, filename?: string) => void;
+  /** Fired when New starts an empty project: the workspace goes back to its defaults (timeline hidden, vertical layout). */
+  onNewProject?: () => void;
   /** Fired after files were read in for the project (browser: from a folder the user chose) so the views pick them up. */
   onFilesLoaded?: () => void;
   /** Fired after a Save/Save As/Incremental Save actually wrote a file — clears the unsaved-changes guard in App. */
@@ -72,6 +74,7 @@ export interface TopBarProps {
 export const TopBar: React.FC<TopBarProps> = ({
   project,
   onLoadProject,
+  onNewProject,
   onFilesLoaded,
   onProjectSaved,
   currentFilename,
@@ -295,6 +298,7 @@ export const TopBar: React.FC<TopBarProps> = ({
     }
     onLoadProject(createStarterProject(is2DMode ? "2d" : "3d"), "project_v1.tsuji");
     onFilenameChange("project_v1.tsuji", null);
+    onNewProject?.();
     showToast("New project created!");
   };
 
