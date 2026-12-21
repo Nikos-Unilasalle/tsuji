@@ -90,3 +90,7 @@ body, input, button, select, textarea {
 .instant-tooltip[hidden] {
   display: none;
 }
+/* The name a tip opens with, in the colour of a node's Color input (set from SOCKET_COLOR). */
+.instant-tooltip-name {
+  font-weight: 600;
+}

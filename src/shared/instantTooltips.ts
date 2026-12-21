@@ -8,9 +8,46 @@
  * writing a new title while it's hovered — a toggle's label flipping on
  * click — is picked up and taken off again, so the native one never gets its
  * turn.
+ *
+ * A tip that opens with the name of what it is about ("Subdivide — …",
+ * "Closed: …", "Translate / Move (G)") shows that name in the colour of a
+ * node's Color input (see `tipHead`), so the eye finds it first.
  */
 
+import { SOCKET_COLOR } from "./graph/sockets";
+
 const OFFSET_PX = 8;
+
+/** What can end a tip's name: a dash, a colon, an opening bracket. */
+const HEAD_SEPARATORS = [" — ", " – ", ": ", " ("];
+const HEAD_MAX_CHARS = 48;
+const HEAD_MAX_WORDS = 6;
+/** Before a bracket a name is shorter: "Translate / Move (G)", not "Paint the selection (vertex colours)". */
+const BRACKET_HEAD_MAX_WORDS = 3;
+
+/**
+ * The name a tip opens with and the rest of it, or null when it opens with a
+ * sentence instead. The name is what comes before the first separator, kept
+ * short enough to be a name; the rest keeps the separator.
+ */
+export function tipHead(text: string): { head: string; rest: string } | null {
+  const firstLine = text.split("\n")[0];
+  let at = -1;
+  let sep = "";
+  for (const s of HEAD_SEPARATORS) {
+    const i = firstLine.indexOf(s);
+    if (i > 0 && (at < 0 || i < at)) {
+      at = i;
+      sep = s;
+    }
+  }
+  if (at < 0) return null;
+  const head = text.slice(0, at);
+  const words = head.trim().split(/\s+/).filter((w) => w !== "/").length;
+  const maxWords = sep === " (" ? BRACKET_HEAD_MAX_WORDS : HEAD_MAX_WORDS;
+  if (head.trim() === "" || head.length > HEAD_MAX_CHARS || words > maxWords) return null;
+  return { head, rest: text.slice(at) };
+}
 const EDGE_MARGIN_PX = 6;
 
 let installed = false;
@@ -54,7 +91,16 @@ export function initInstantTooltips(doc: Document = document): void {
       hide();
       return;
     }
-    tip.textContent = text;
+    const split = tipHead(text);
+    if (split) {
+      const name = doc.createElement("span");
+      name.className = "instant-tooltip-name";
+      name.style.color = SOCKET_COLOR.color;
+      name.textContent = split.head;
+      tip.replaceChildren(name, doc.createTextNode(split.rest));
+    } else {
+      tip.textContent = text;
+    }
     tip.hidden = false;
     const rect = el.getBoundingClientRect();
     const width = tip.offsetWidth;
