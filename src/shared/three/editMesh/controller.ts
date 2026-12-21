@@ -61,6 +61,7 @@ import {
 import { bevelEdges } from "../../graph/mesh/bevel";
 import { bridgeEdgeLoops, bridgeFaces, spinEdges } from "../../graph/mesh/bridge";
 import { knifeCut, KnifePoint } from "../../graph/mesh/knife";
+import { toSphere } from "../../graph/mesh/toSphere";
 import { creaseMap, edgeKey, paintCorners, setEdgeCrease, setEdgeFlag } from "../../graph/mesh/attributes";
 import { asVector3 } from "../../graph/nodes/transform";
 import { asColor } from "../../graph/nodes/object";
@@ -69,6 +70,9 @@ import { packFaceIslands } from "../../graph/mesh/pack";
 import { cubeProject, cylinderProject, followActiveQuads, sphereProject, viewProject } from "../../graph/mesh/project";
 import { withFaceUVs } from "../../graph/quadMesh";
 import { circleRegion, EditMeshHandles, ScreenRegion } from "../editMeshHandles";
+
+/** To Sphere: pixels of horizontal drag from leaving the vertices to putting them on the sphere. */
+const TO_SPHERE_PX = 300;
 import type { TransformPatch } from "../gizmoWriteback";
 
 /**
@@ -181,7 +185,7 @@ export interface EditMeshCommands {
   duplicate(): boolean;
   /** Extrude the selected vertices or edges, then move them (faces have their own modal). */
   extrude(): boolean;
-  tool(tool: "bevel" | "spin" | "knife" | "bridge"): boolean;
+  tool(tool: "bevel" | "spin" | "knife" | "bridge" | "tosphere"): boolean;
 }
 
 type GraphLike = { nodes: { id: string; type: string; params: Record<string, unknown>; subgraph?: unknown }[] };
@@ -359,7 +363,7 @@ export function createEditMeshController(ctx: EditMeshControllerContext) {
   // undo step: it's recorded once when the tool starts (onTransformStart),
   // and every preview is written through the history-free transform path.
 
-  type EditModalKind = "extrude" | "inset" | "loopslide" | "move" | "bevel" | "spin" | "knife";
+  type EditModalKind = "extrude" | "inset" | "loopslide" | "move" | "bevel" | "spin" | "knife" | "tosphere";
   interface EditModal {
     kind: EditModalKind;
     nodeId: string;
@@ -441,6 +445,7 @@ export function createEditMeshController(ctx: EditMeshControllerContext) {
     bevel: "Bevel",
     spin: "Spin",
     knife: "Knife",
+    tosphere: "To Sphere",
   };
 
   /** The locked axis as a unit vector in mesh space, or null when free. */
@@ -529,6 +534,11 @@ export function createEditMeshController(ctx: EditMeshControllerContext) {
     if (modal.kind === "knife") {
       const r = knifeCut(modal.base, modal.knifePoints ?? []);
       return { meshData: r.mesh, selectMode: "edges", selectedEdges: r.newEdges };
+    }
+    if (modal.kind === "tosphere") {
+      const vertices = selectionVertices(modal.base, modal.mode, modal.selection);
+      const rounded = toSphere(modal.base, vertices, Math.min(1, Math.max(0, amount)));
+      return { meshData: rounded };
     }
     // A typed distance applies along a locked axis; free, the mouse decides.
     const lockedDir = modal.typed !== "" ? lockDirection(modal) : null;
@@ -755,6 +765,9 @@ export function createEditMeshController(ctx: EditMeshControllerContext) {
       modal.value = Math.max(0, modal.value + ((after - before) / modal.pxPerUnit) * precision);
     } else if (modal.kind === "spin") {
       modal.value += dx * 0.5 * precision;
+    } else if (modal.kind === "tosphere") {
+      // Right rounds it up to the sphere, left back to where it was (Blender's To Sphere).
+      modal.value = Math.min(1, Math.max(0, modal.value + (dx / TO_SPHERE_PX) * precision));
     } else if (modal.kind === "knife") {
       modal.knifeCandidate = knifeSnap(modal, clientX, clientY);
     } else if (modal.kind === "loopslide" && modal.edgeA && modal.edgeB) {
@@ -1125,6 +1138,7 @@ export function createEditMeshController(ctx: EditMeshControllerContext) {
       if (tool === "bevel") return startBevel(target, x, y);
       if (tool === "spin") return startSpin(target, x, y);
       if (tool === "knife") return startEditModal("knife", target, x, y);
+      if (tool === "tosphere") return startEditModal("tosphere", target, x, y);
       return runBridge(target);
     },
     run(op) {

@@ -746,6 +746,9 @@ import { evaluateGroup } from "../graph/mesh/groupExpr";
 import { worldMatrixOf as polyWorldMatrixOf } from "../graph/objectPosition";
 import { SPREADSHEET_TYPE } from "../graph/nodes/spreadsheet";
 
+/** Edit Mesh's Spin (lathe) button: off for now; the tool and its code stay (editMesh/controller.ts startSpin). */
+const SHOW_EDIT_MESH_SPIN = false;
+
 // HUD elements are CSS/DOM overlays, which video export (which captures the
 // WebGL canvas) would otherwise omit. These helpers redraw each element onto a
 // 2D canvas so the export includes the HUD.
@@ -1484,7 +1487,7 @@ export function Viewport({
     run(op: EditMeshOp): boolean;
     duplicate(): boolean;
     extrude(): boolean;
-    tool(tool: "bevel" | "spin" | "knife" | "bridge"): boolean;
+    tool(tool: "bevel" | "spin" | "knife" | "bridge" | "tosphere"): boolean;
   } | null>(null);
   /** The Skeleton palette's operations, bound by the viewport effect (it owns the picked joints). */
   const skeletonCommandsRef = useRef<{ run(op: SkeletonOp): boolean } | null>(null);
@@ -3417,6 +3420,9 @@ export function Viewport({
           handled = startBevel(target, px, py);
         } else if (key === "k" && !mod && !e.altKey && !e.shiftKey) {
           handled = startEditModal("knife", target, px, py);
+        } else if (key === "s" && e.shiftKey && e.altKey && !mod) {
+          // Blender's To Sphere.
+          handled = startEditModal("tosphere", target, px, py);
         } else if (key === "m" && !mod && !e.altKey && !e.shiftKey) {
           handled = runEditOp(target, "merge");
         } else if (key === "x" && mod && !e.altKey) {
@@ -11175,17 +11181,33 @@ export function Viewport({
                       </svg>
                     </button>
 
-                    {/* Tool: Spin */}
+                    {/* Tool: Spin — hidden for now (SHOW_EDIT_MESH_SPIN); the tool itself is kept. */}
+                    {SHOW_EDIT_MESH_SPIN && (
+                      <button
+                        type="button"
+                        className="viewport-hud-button"
+                        disabled={selectedCount === 0}
+                        onClick={() => editMeshCommandsRef.current?.tool("spin")}
+                        title="Spin the selected edges around the object's axis (a lathe) — drag for angle, wheel for steps, X/Y/Z for the axis"
+                      >
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                          <line x1="12" y1="3" x2="12" y2="21" strokeDasharray="2 2" />
+                          <path d="M5 8a7 3 0 0 0 14 0M5 16a7 3 0 0 0 14 0" />
+                        </svg>
+                      </button>
+                    )}
+
+                    {/* Tool: To Sphere */}
                     <button
                       type="button"
                       className="viewport-hud-button"
                       disabled={selectedCount === 0}
-                      onClick={() => editMeshCommandsRef.current?.tool("spin")}
-                      title="Spin the selected edges around the object's axis (a lathe) — drag for angle, wheel for steps, X/Y/Z for the axis"
+                      onClick={() => editMeshCommandsRef.current?.tool("tosphere")}
+                      title="To Sphere — rounds the selection: drag right toward a sphere (a flat loop becomes a circle), type a factor 0–1 (Shortcut: Shift+Alt+S)"
                     >
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-                        <line x1="12" y1="3" x2="12" y2="21" strokeDasharray="2 2" />
-                        <path d="M5 8a7 3 0 0 0 14 0M5 16a7 3 0 0 0 14 0" />
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+                        <rect x="4" y="4" width="16" height="16" rx="1" strokeDasharray="2 2" opacity="0.55" />
+                        <circle cx="12" cy="12" r="7.5" />
                       </svg>
                     </button>
                   </>
