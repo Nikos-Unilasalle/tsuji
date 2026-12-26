@@ -3,15 +3,15 @@
   {
    "nodes": [
     {
-     "id": "histoire",
+     "id": "story",
      "type": "game/story",
      "params": {
       "story": "main",
-      "script": "// Ce que gardent les pierres — le script du jeu.\n// Écrit sans jamais accorder Camille au masculin ni au féminin : que chacun se glisse dans le manteau jaune.\n\nplace depart 6 240\nplace orgue -56 236\nplace hameau -22 170\nplace cascade 52 80\nplace grotte 74 65\nplace brume -58 108\nplace sortie_brume -184 16\nplace geysers -186 -16\nplace geyser1 -162 -42\nplace terrasse -153 -78\nplace belvedere -128 -104\nplace trolls -72 -141\nplace glacier -8 -150\nplace lanterne -54 -146\nplace coeur_glace 46 -190\nplace sortie_glace 98 -148\nplace gue 96 -138\nplace volcan 126 -124\nplace cratere 207 -63\nplace sources 214 112\nplace bassin 205 131\nplace cabane 219 131\n\nvar ciel.hour 9.2\nvar ciel.overcast 0.95\nvar ciel.clouds 0.9\nvar ciel.mist 0.42\nvar ciel.saturation 0.2\nvar moral 0\nvar pierres 0\nvar eclats 0\nvar vent 0.55\nvar ciel.aurora 0\nvar neige 0\nvar cendres.amount 0\nvar chaleur 100\nvar ciel.glow 0\nvar camille.shake 0\nvar ciel.rainbow 0\nvar lave 0\nvar suite \"\"\nvar essais 0\nvar porte 0\nvar renard.mode \"stay\"\nvar trolls 0\nvar lanternes 0\nvar c1 0\nvar c2 0\nvar c3 0\nvar c4 0\nvar c5 0\nvar s1 0\nvar s2 0\nvar s3 0\n\n// La musique : un thème en cinq phrases, une par pierre. Tant qu'une pierre manque, sa phrase est un silence.\nvar pad 0.5\nvar harpe 0\nvar basse 0\nvar lead 0\nvar chant 0\nvar ombre 0\nvar guerre 0\nvar farce 0\nvar tambour 0\nvar accords.numerals \"i7 VImaj7 IIImaj7 VII i7 VImaj7 iv7 VII IIImaj7 VII i7 VImaj7 iv7 IIImaj7 VImaj7 VII\"\nvar reponse 0\nvar perdu 0\nvar chute 0\nvar pieges 0\n\n// Ce que l'histoire fait bouger toute seule : « link réglage expression over secondes ».\nlink camille.slump 1 - moral over 2.5\nlink camille.walkSpeed (1 - 0.42 * neige) * (2.9 + 0.7 * moral) over 1\nlink ciel.frost max(0, (70 - chaleur) / 70) over 0.5\nlink herbe.wind vent over 2\nlink flocons.amount neige over 1\nlink fenetres.glow min(1.5, 0.45 + ciel.overcast * 0.4 + max(0, ciel.hour - 17) * 0.4)\nlink lumiere_cabane.intensity max(0, ciel.hour - 18) * 9 + 4 over 1\nlink silhouette.visible lanternes\nlink sigrun.visible pierres >= 5\nlink touche1.glow 0.12 + c1 * 1.6 over 0.07\nlink touche2.glow 0.12 + c2 * 1.6 over 0.07\nlink touche3.glow 0.12 + c3 * 1.6 over 0.07\nlink touche4.glow 0.12 + c4 * 1.6 over 0.07\nlink touche5.glow 0.12 + c5 * 1.6 over 0.07\nlink strate1.glow 0.05 + s1 * 1.5 over 0.3\nlink strate2.glow 0.05 + s2 * 1.5 over 0.3\nlink strate3.glow 0.05 + s3 * 1.5 over 0.3\nlink lanterne1.glow l1 over 0.8\nlink lanterne1.power l1 over 0.8\nlink lanterne2.glow l2 over 0.8\nlink lanterne2.power l2 over 0.8\nlink lanterne3.glow l3 over 0.8\nlink lanterne3.power l3 over 0.8\nlink lanterne4.glow l4 over 0.8\nlink lanterne4.power l4 over 0.8\nlink coulee.amount lave\nlink lac_lave.heat 0.5 + lave * 0.35\nlink fontaines.power lave\nlink panache.power 0.35 + lave * 0.6\nlink feu.intensity lave * 260 over 0.6\nlink son_vent.level 0.12 + vent * 0.28 over 2\nlink son_blizzard.level neige * 0.62 over 1\nlink son_lave.level lave * 0.8\nlink nappe.level pad * 0.2 over 1.5\nlink harpe.level harpe * 1 over 1.5\nlink basse.level basse * 0.33 over 1.5\nlink theme1.level (pierres >= 1) * lead * 1.25 over 1.5\nlink theme2.level (pierres >= 2) * lead * 1.3 over 1.5\nlink theme3.level (pierres >= 3) * lead * 1.6 over 1.5\nlink theme4.level (pierres >= 4) * lead * 1.35 over 1.5\nlink theme5.level (pierres >= 5) * lead * 1.3 over 1.5\nlink piano.level chant * 1.25 over 2\nlink cordes.level (pierres >= 3) * lead * 0.55 + chant * 0.45 over 2.5\nlink ombre.level ombre * 0.4 over 2\nlink grondement.level guerre * 0.42 over 1\nlink tambours.level guerre * 0.42 over 1\nlink coeur.level tambour * 0.75 over 1.5\nlink marimba.level farce * 1 over 1\n\n// ---------------------------------------------------------------- écran titre\n\n== title\nset ciel.saturation 0.55\nset ciel.mist 0.16\nset ciel.overcast 0.55\nset ciel.clouds 0.6\nset ciel.hour 17.2\nset pad 0.6\nset harpe 0.35\nset chant 0.75\ntitle Ce que gardent les pierres | Un voyage en Islande\ngoto title_loop\n\n== title_loop\nshot 26 262 3 -> -70 230 9 ; 2 268 2.4 -> -80 236 13 in 26 fov 46\nwait 26\nshot 84 128 7 -> 50 92 12 ; 66 122 3 -> 50 92 14 in 22 fov 50\nwait 22\nshot 60 -96 26 -> 184 -74 24 ; 80 -122 20 -> 184 -74 26 in 24 fov 44\nwait 24\ngoto title_loop\n\n// ---------------------------------------------------------------- prologue\n\n== intro\nwhen start\nlock on\nfade out 0 #07080a\nset ciel.hour 9.2\nset ciel.overcast 0.95\nset ciel.clouds 0.9\nset ciel.mist 0.5\nset ciel.saturation 0.2\nset pad 0.5\nset harpe 0\nset chant 0\nset ombre 0.3\nteleport @depart yaw 0\nwait 1\nthink Une coulée de lave noircit en une heure.\nthink Dessous, il lui faut des années pour refroidir.\nthink On peut marcher dessus et ne rien savoir.\nletterbox on\nshot 14 252 1.6 -> 7 240 1.4 ; 11 249 1.8 -> 6 239 1.5 in 16 fov 42\nfade in 4\nwait 3\nthink La voiture a rendu l'âme au bout de la piste. Je la comprends.\nmessage Inès | Ça y est, tu es là-bas ? Tu manges un peu ?\nthink Ma sœur. Je répondrai plus tard. Ça fait un an que je réponds plus tard.\nletterbox off\ncamera player 2.5\nwait 2\nlock off\nletter Carnet de Sigrún, première page | Camille, / Tu m'as écrit que tu ne savais plus à quoi servent les pierres. Dans la bouche de quelqu'un du métier, c'est un phare qui demande à quoi sert la mer. / Je ne vais pas te dire que ça va passer. On me l'a dit, à moi aussi, et j'avais envie de mordre. / J'ai laissé cinq pierres sur cette île. Ne cherche pas à aller mieux. Cherche les pierres. / La première est au pied de l'orgue, à l'ouest de la plage. — S.\nnote Première page | Sigrún a laissé cinq pierres sur l'île. « Ne cherche pas à aller mieux. Cherche les pierres. »\nobjective Rejoindre l'orgue de basalte, à l'ouest de la plage @orgue\ntoast Écouter la terre | Touche F : un écho révèle où aller, et parfois ce qui se cache.\nsave\n\n== premiere_ecoute\nwhen event ecoute\nthink Frapper le sol, écouter ce qui revient. Le seul geste qui me reste du métier.\n\n// ---------------------------------------------------------------- 1. l'orgue de basalte\n\n== orgue_arrivee\nwhen event orgue_zone\nletterbox on\nshot -40 246 2 -> -60 228 6 ; -48 243 2.6 -> -61 227 8 in 7 fov 48\nwait 4.5\nthink Des orgues basaltiques. La lave s'est rétractée en refroidissant, et la fissure a choisi l'hexagone.\nthink La forme la plus économe. Moi aussi, j'économise.\nletterbox off\ncamera player 1.5\nobjective Toucher la pierre d'écoute, au centre de l'orgue @orgue\n\n== orgue_demande [repeat]\nwhen event ecoute_pierre & porte == 0\nset suite \"\"\nlock on\naction reach\nsound listen 1 0.6\nwait 0.7\naction none\nsound stone 0.75 1\nset c1 1\nwait 0.62\nset c1 0\nsound stone 1.125 1\nset c3 1\nwait 0.62\nset c3 0\nsound stone 1 1\nset c2 1\nwait 0.62\nset c2 0\nsound stone 1.5 1\nset c5 1\nwait 0.75\nset c5 0\nlock off\nrun orgue_consigne\n\n== orgue_consigne [side]\ntoast La falaise chante | Quatre notes. Frapper les colonnes (E) dans le même ordre.\nobjective Rejouer la mélodie de la pierre sur les cinq colonnes @orgue\n\n== col1 [repeat] [side]\nwhen event col1\nsound stone 0.75 1\naction strike\nadd suite \"1\"\nset c1 1\nwait 0.45\nset c1 0\naction none\n\n== col2 [repeat] [side]\nwhen event col2\nsound stone 1 1\naction strike\nadd suite \"2\"\nset c2 1\nwait 0.45\nset c2 0\naction none\n\n== col3 [repeat] [side]\nwhen event col3\nsound stone 1.125 1\naction strike\nadd suite \"3\"\nset c3 1\nwait 0.45\nset c3 0\naction none\n\n== col4 [repeat] [side]\nwhen event col4\nsound stone 1.333 1\naction strike\nadd suite \"4\"\nset c4 1\nwait 0.45\nset c4 0\naction none\n\n== col5 [repeat] [side]\nwhen event col5\nsound stone 1.5 1\naction strike\nadd suite \"5\"\nset c5 1\nwait 0.45\nset c5 0\naction none\n\n== orgue_faux [repeat]\nwhen len(suite) >= 4 & suite != \"1325\" & porte == 0\nwait 0.6\nsound wrong 1 0.6\nset suite \"\"\nadd essais 1\nthink Non. Elle attend autre chose.\n\n== orgue_aide\nwhen essais >= 2\nthink La pierre du centre rejoue la mélodie autant de fois qu'il faut. Personne ne compte.\n\n== orgue_juste\nwhen suite == \"1325\" & porte == 0\nwait 0.7\nset porte 1\nletterbox on\nshot -44 242 3 -> -58 229 5 ; -47 240 2.4 -> -60 228 4 in 7 fov 46\nsound stone 0.75 0.8\nsound stone 1.125 0.8\nsound stone 1.5 0.8\nsound rumble 1 0.5\ntween camille.shake 0.6 0.3\nwait 2.2\ntween camille.shake 0 1.4\nthink Elle a répondu.\nthink Je crois que je viens de parler à une falaise. C'est ma plus longue conversation du mois.\nletterbox off\ncamera player 1.5\nobjective Prendre la première pierre, dans la niche ouverte @orgue\n\n== pierre1\nwhen event pierre_basalte & porte == 1\nset pierres 1\nlock on\naction reach\nsound chime 0.667 1\nwait 1.1\naction none\ntween ciel.saturation 0.42 9\ntween moral 0.18 6\ntween ciel.overcast 0.6 14\ntween ciel.mist 0.2 14\ntween ciel.hour 11 14\ntween harpe 0.55 8\ntween lead 0.7 4\ntween ombre 0 8\nletter Basalte | Elle est sortie de terre à mille cent degrés. Regarde-la : froide, lourde, tranquille. / Ses colonnes se sont formées parce qu'elle s'est fendue. C'est la fissure qui a fait l'architecture. / Je ne te dis pas que c'est joli d'être en morceaux. Je te dis que ce n'est pas la fin de la forme. / Remonte la rivière. Derrière l'eau, il y a quelqu'un qui voit double. — S.\nnote Pierre n° 1 : le basalte | « C'est la fissure qui a fait l'architecture. »\nlock off\nthink Tiens. La mousse est verte. Elle devait l'être tout à l'heure aussi.\nwait 2\nletterbox on\nsound yip 1 0.7\nshot -36 220 1.6 -> -30 208 1 ; -34 217 1.4 -> -30 208 0.9 in 6 fov 40\nwait 3\nthink Un renard polaire. Il me regarde comme si j'étais en retard.\nset renard.mode \"follow\"\nletterbox off\ncamera player 1.5\nobjective Suivre la rivière vers le nord, jusqu'à la cascade @cascade\nsave\n\n// ---------------------------------------------------------------- 2. le hameau et la cascade\n\n== hameau_vu\nwhen event hameau\nthink Des maisons de tourbe. On construisait avec le sol lui-même. L'hiver passait par-dessus.\n\n== mouton\nwhen event moutons\nsound bleat 1 0.7\nthink Ils me jugent. À raison.\n\n== chevaux\nwhen event chevaux\nthink Des chevaux islandais. S'ils quittent l'île, ils n'ont plus le droit d'y revenir. C'est la loi.\nthink Moi, on m'a laissé revenir.\n\n== cascade_vue\nwhen event cascade_zone & pierres >= 1\ntween ciel.rainbow 0.85 5\ntween ciel.overcast 0.25 9\ntween ciel.clouds 0.5 9\nletterbox on\nshot 92 132 4 -> 50 92 14 ; 82 126 3 -> 50 94 15 in 9 fov 52\nwait 5\nthink Tout un glacier qui descend, en une seule phrase.\nmessage Inès | Pas besoin de répondre. Je pense à toi, c'est tout.\nthink …\nletterbox off\ncamera player 1.8\nobjective Passer derrière la cascade @cascade\n\n== derriere\nwhen event derriere_eau\nthink Derrière l'eau, le monde continue, mais flou. Je connais cet endroit. J'y habite depuis un an.\nobjective Entrer dans la faille, derrière la cascade @grotte\n\n== pierre2\nwhen event pierre_spath\nset pierres 2\nlock on\naction reach\nsound chime 1 1\nwait 1.1\naction none\ntween ciel.saturation 0.6 9\ntween moral 0.36 6\ntween pad 0.7 6\ntween basse 0.5 10\ntween ciel.hour 13 16\nletter Spath d'Islande | Pose-le sur un mot : tu en verras deux. Ce cristal coupe la lumière en deux chemins. / On raconte que les navigateurs s'en servaient pour trouver le soleil quand il n'y avait plus que du brouillard. / Garde-le dans ta poche. Quand tu ne verras plus rien, ne force pas tes yeux. Frappe le sol, et regarde ce qui répond. / À l'ouest, il y a un champ de lave où la brume ne se lève jamais. Traverse-le. J'y ai laissé des cairns. — S.\nnote Pierre n° 2 : le spath d'Islande | Avec lui, l'écho (F) révèle les cairns cachés dans la brume.\nlock off\nthink Deux mots pour un seul. « Fatigue. Fatigue. » Bon. Il fonctionne.\nobjective Rejoindre le champ de lave, à l'ouest @brume\ntoast La pierre de soleil | L'écho (F) fait maintenant apparaître les cairns dans la brume.\nsave\n\n// ---------------------------------------------------------------- 3. le champ de lave et la brume\n\n== brume_entree\nwhen event brume_zone & pierres >= 2\ntween ciel.mist 0.93 6\ntween ciel.overcast 0.95 6\ntween ciel.saturation 0.34 6\ntween harpe 0 4\ntween basse 0.15 4\ntween lead 0.2 4\ntween ombre 0.7 5\nthink La voilà. Elle ne fait pas mal, la brume. C'est ce que personne ne comprend.\nthink Elle enlève juste la distance entre les choses, et l'envie d'y aller.\nobjective Traverser la brume de cairn en cairn (F pour les faire apparaître) @sortie_brume\n\n== brume_tot\nwhen event brume_zone & pierres < 2\nthink Une brume à couper au marteau. Sans repère, je tournerais en rond. J'ai de l'entraînement.\n\n== cairn1 [side]\nwhen event cairn1\nadd perdu 1\nsound stone 1 0.5\ntoast Un cairn | « Ici, j'ai fait demi-tour. En 1987. — S. »\n\n== cairn2 [side]\nwhen event cairn2\nadd perdu 1\nsound stone 1.125 0.5\ntoast Un cairn | « Ici aussi. En 1988. — S. »\n\n== cairn3 [side]\nwhen event cairn3\nadd perdu 1\nsound stone 1.333 0.5\ntoast Un cairn | « Ici, j'ai mangé un sandwich. C'était une bonne journée. — S. »\n\n== cairn4 [side]\nwhen event cairn4\nadd perdu 1\nsound stone 1.5 0.5\ntoast Un cairn | « Ici, j'ai arrêté de vouloir en sortir vite. — S. »\n\n== cairn5 [side]\nwhen event cairn5\nadd perdu 1\nsound stone 2 0.5\ntoast Un cairn | « Ici, on commence à sentir le soufre. Courage : ça pue, donc c'est vivant. — S. »\n\n== lueur_brume\nwhen event cairn3 & pierres == 2\nwait 2\nset lanternes 1\nthink Une lumière, là-bas. Une lanterne ? … Elle s'éloigne.\n\n== brume_sortie\nwhen event sortie_brume & pierres >= 2\nset lanternes 0\ntween ciel.mist 0.12 9\ntween ciel.overcast 0.12 12\ntween ciel.clouds 0.45 12\ntween ciel.saturation 0.72 9\ntween moral 0.48 8\ntween ciel.hour 15.6 12\ntween ciel.rainbow 0 2\ntween harpe 0.6 7\ntween basse 0.5 7\ntween lead 0.7 9\ntween ombre 0 6\nletterbox on\nshot -200 30 5 -> -178 -30 6 ; -204 18 8 -> -165 -52 11 in 10 fov 54\nwait 6\nthink Je n'ai pas vaincu la brume. J'ai marché dedans jusqu'à ce qu'il n'y en ait plus.\nletterbox off\ncamera player 2\nobjective Traverser les sources chaudes, jusqu'au premier geyser @geysers\nsave\n\n// ---------------------------------------------------------------- 4. les geysers\n\n== geysers_vus\nwhen event geysers_zone\nthink Ça siffle, ça pète, ça sent l'œuf. La planète n'a aucune éducation.\nthink Du calcaire ? Non. De la silice. Quelques millimètres par an, et ça vous fait une cathédrale.\n\n== geyser_idee\nwhen event geyser_proche & pierres >= 2\nletterbox on\nshot -172 -28 3 -> -160 -40 6 ; -174 -30 2.4 -> -159 -46 13 in 7 fov 54\nwait 4\nthink Trois geysers, trois terrasses. Sigrún, dis-moi que tu n'as pas fait ça à soixante-dix ans.\nletterbox off\ncamera player 1.5\ntoast Geyser | Quand l'eau gonfle, se tenir dessus. Oui, dessus.\nobjective Se laisser porter par le geyser jusqu'à la terrasse @geyser1\n\n== geyser_vol\nwhen event vol1\ntween moral 0.62 2\nwait 0.9\nthink AAAAAAH—\n\n== geyser_terrasse\nwhen event terrasse_zone & seen geyser_vol\nwait 0.3\nthink …J'ai ri. Est-ce que j'ai ri ?\nmessage Inès | J'ai rêvé que tu volais. N'importe quoi.\nobjective Prendre le deuxième geyser, jusqu'au plateau @terrasse\n\n== pierre3\nwhen event pierre_geyserite\nset pierres 3\nlock on\naction reach\nsound chime 0.891 1\nwait 1.1\naction none\ntween ciel.saturation 0.92 8\ntween moral 0.7 6\ntween ciel.hour 18.6 14\ntween ciel.clouds 0.6 10\ntween lead 0.75 6\ntween tambour 0.3 10\nletterbox on\nshot -122 -108 3 -> -160 -50 2 ; -124 -112 15 -> -186 -10 0 in 14 fov 56\nwait 7\nletterbox off\ncamera player 2\nletter Geysérite | Sous tes pieds, l'eau attend, bouchée par son propre poids. Elle chauffe bien au-delà de cent degrés sans bouillir. On croirait qu'il ne se passe rien. / Et puis une bulle monte, une seule, et tout lâche. / Ce n'est pas une panne, un geyser. C'est une conversation avec du retard. / Pleure si ça vient. Ris si ça vient. Ne demande pas de ticket. / Prends le col au nord avant la nuit. Et n'aie pas peur des trois qui s'y trouvent. Ils sont timides. — S.\nnote Pierre n° 3 : la geysérite | « Ce n'est pas une panne. C'est une conversation avec du retard. »\nlock off\nthink D'ici, on voit la plage. J'ai marché tout ça.\nobjective Franchir le col avant la nuit @trolls\nsave\n\n// ---------------------------------------------------------------- 5. les trolls\n\n== trolls_zone\nwhen event trolls_zone & pierres >= 3\ntween ciel.hour 20.4 14\ntween ciel.overcast 0.2 8\ntween ciel.clouds 0.35 8\ntween lead 0 5\ntween harpe 0 5\ntween basse 0.25 5\ntween tambour 0.15 4\ntween farce 0.7 6\nset trolls 1\nwait 1\nthink Trois rochers debout. La légende dit : des trolls surpris par le soleil.\nwait 6\nthink … Ils n'étaient pas plus loin, tout à l'heure ?\nsound heartbeat 1 0.8\n\n== trolls_proches\nwhen trolls == 1 & event troll_touche\nsound boom 0.7 0.25\nletterbox on\nwait 0.4\nthink Derrière moi. Une main de pierre, ouverte.\naction reach\nwait 1\naction none\nsound chime 1.335 0.8\ntoast Une bouteille thermos | Du café. Encore chaud. Un mot : « Pour le froid. — S. »\nnote Le thermos | Trouvé dans la main d'un troll. Du café encore chaud. Je n'ai pas d'explication et je n'en cherche pas.\nset trolls 2\ntween farce 0 6\ntween lead 0.6 9\ntween harpe 0.5 8\nletterbox off\nthink Merci. … Voilà que je remercie les rochers.\nthink Encore chaud. Donc quelqu'un est passé ici il y a moins d'une heure.\nobjective Gagner la bouche du glacier @glacier\nsave\n\n// ---------------------------------------------------------------- 6. le glacier\n\n== blizzard\nwhen event glacier_zone & pierres >= 3\nset trolls 3\ntween ciel.hour 21.6 10\ntween ciel.overcast 0.95 5\ntween ciel.clouds 0.9 5\ntween ciel.mist 0.88 5\ntween neige 1 5\ntween vent 1 4\ntween ciel.saturation 0.5 8\ntween harpe 0 4\ntween basse 0 4\ntween pad 0.35 4\ntween lead 0 4\ntween farce 0 3\ntween tambour 0.2 6\ntween ombre 1 6\nthink Le vent s'est levé d'un coup.\ntoast Le froid | Il gagne du terrain. Se réchauffer aux lanternes, de l'une à l'autre.\nset chaleur 100\nrate chaleur -3.4 0 100\nobjective Traverser le glacier, de lanterne en lanterne @coeur_glace\nsave\n\n== lanterne1 [side]\nwhen event lanterne1 & seen blizzard\nset l1 1\nset chaleur 100\nsound warm 1 0.9\ntoast Une lanterne | Allumée. Il y a des pas dans la neige, tout autour.\n\n== lanterne2 [side]\nwhen event lanterne2 & seen blizzard\nset l2 1\nset chaleur 100\nsound warm 1.125 0.9\n\n== lanterne3 [side]\nwhen event lanterne3 & seen blizzard\nset l3 1\nset chaleur 100\nsound warm 1.25 0.9\n\n== rechauffe [repeat] [side]\nwhen event lanterne1 | event lanterne2 | event lanterne3 | event lanterne4\nset chaleur 100\n\n== froid_alerte\nwhen seen blizzard & chaleur < 45 & chaleur > 5\nthink Je ne sens plus mes doigts. C'est presque reposant. … Non. Avancer.\n\n== froid_fin [repeat]\nwhen seen blizzard & !seen glace_abri & chaleur <= 0\nlock on\naction cold\nfade out 1.6 #dfe9f2\nwait 2.4\nset chaleur 100\nteleport @lanterne yaw -90\nwait 0.5\naction none\nfade in 2.5\nlock off\nthink Je me réveille devant une lanterne. Je ne me souviens pas d'avoir marché jusque-là.\n\n== glace_abri\nwhen event glace_coeur\nrate chaleur 0\nset chaleur 100\nset l4 1\ntween neige 0 4\ntween vent 0.2 4\ntween ciel.mist 0.12 5\ntween ciel.saturation 0.95 6\ntween pad 0.8 5\ntween harpe 0.45 6\ntween ombre 0.15 6\ntween tambour 0 4\nsound ice 1 0.8\nletterbox on\nshot 34 -188 1.8 -> 50 -190 2.4 ; 38 -189 1.9 -> 54 -190 2.2 in 8 fov 58\nwait 4.5\nthink Le cœur du glacier. Mille ans de neige, si serrée qu'il n'est resté que le bleu.\nletterbox off\ncamera player 1.5\nletter Page collée dans la glace | Regarde les traits sombres dans le mur. Ce sont des cendres. Chaque fois qu'un volcan a gâché l'année de tout le monde, la neige est retombée dessus, et le glacier a continué. / Trois éruptions : 1362, 1783, 2010. / Touche-les dans l'ordre, de la plus ancienne à la plus jeune. Rappelle-toi ta première leçon : ce qui est dessous était là avant. — S.\nobjective Toucher les trois couches de cendre, de la plus ancienne à la plus jeune @coeur_glace\nset suite \"\"\nsave\n\n== cendre1 [repeat] [side]\nwhen event strate_basse & seen glace_abri & pierres == 3 & s1 == 0\nsound ice 0.7 0.6\nset s1 1\nadd suite \"1\"\ntoast La couche du bas | 1362. L'Öræfajökull. Une cendre claire : toute une région vidée de ses fermes.\n\n== cendre2 [repeat] [side]\nwhen event strate_milieu & seen glace_abri & pierres == 3 & s2 == 0\nsound ice 1 0.6\nset s2 1\nadd suite \"2\"\ntoast La couche du milieu | 1783. Le Laki. Huit mois de feu, et des hivers sans récoltes jusqu'en Europe.\n\n== cendre3 [repeat] [side]\nwhen event strate_haute & seen glace_abri & pierres == 3 & s3 == 0\nsound ice 1.33 0.6\nset s3 1\nadd suite \"3\"\ntoast La couche du haut | 2010. L'Eyjafjallajökull. Des milliers d'avions au sol. Un printemps silencieux.\n\n== strates_faux [repeat]\nwhen len(suite) >= 3 & suite != \"123\" & seen glace_abri & pierres == 3\nwait 0.8\nsound wrong 1 0.6\nset suite \"\"\nset s1 0\nset s2 0\nset s3 0\nthink Non. Ce qui est dessous était là avant. Première leçon, premier jour.\n\n== pierre4\nwhen suite == \"123\" & seen glace_abri & pierres == 3\nwait 1\nset pierres 4\nlock on\nsound ice 0.5 1\nsound chime 1.335 1\ntween moral 0.82 6\ntween lead 0.75 6\ntween ombre 0 6\nletter Glace et cendre | Voilà ta quatrième pierre. Elle fondra dans ta poche, c'est prévu. / Tu as vu l'épaisseur des mauvaises années ? Un trait de crayon. Pas rien : un trait. On le voit encore six cents ans après. / Mais regarde tout le blanc entre. / Ton année à toi est peut-être en train de tomber en ce moment. On ne sait jamais sur le moment si c'est la cendre ou déjà la neige. — S.\nnote Pierre n° 4 : glace et cendre | Les mauvaises années : un trait de crayon. Et tout le blanc entre.\nlock off\nthink Un trait de crayon.\nthink … J'aimerais bien que quelqu'un me l'ait dit avant. Quelqu'un me l'a peut-être dit.\ntween ciel.hour 23.6 10\ntween ciel.overcast 0 14\ntween ciel.clouds 0.18 14\nobjective Sortir du glacier par l'est @sortie_glace\nsave\n\n// ---------------------------------------------------------------- 7. l'éruption\n\n== nuit\nwhen event sortie_glace & pierres >= 4\nset neige 0\ntween ciel.aurora 1 7\ntween ciel.saturation 1.05 6\ntween lead 0.8 8\ntween basse 0.5 6\nletterbox on\nshot 88 -152 2 -> 130 -160 30 ; 92 -148 2.4 -> 150 -130 34 in 12 fov 62\nwait 5\nthink Oh.\nwait 3\nthink Le Soleil a craché ça il y a deux jours. Ça vient d'arriver. Ça n'était pas pour moi, et je l'ai eu quand même.\nletterbox off\ncamera player 2\nwait 1.5\nsound rumble 1 1\ntween camille.shake 1.4 1.2\nwait 2.6\nthink Ça, ce n'est pas le vent.\ntween ciel.glow 1 3\ntween lave 1 6\ntween guerre 1 4\ntween lead 0 3\ntween harpe 0 3\ntween pad 0.45 4\ntween ombre 0.6 4\ntween cendres.amount 0.4 8\nset eruption 1\nsound boom 1 1\nletterbox on\nshot 104 -146 4 -> 142 -112 8 ; 100 -150 6 -> 146 -108 14 in 8 fov 56\nwait 3\ntween camille.shake 0.25 3\nthink Une fissure. Elle s'ouvre. Là, maintenant, devant moi.\nthink Quinze ans d'études, et je n'en avais jamais vu une seule en vrai.\nletterbox off\ncamera player 1.5\nobjective Franchir la coulée en sautant de pierre en pierre @volcan\nsave\n\n== brulure [repeat]\nwhen event lave_touche\nlock on\nadd pieges 1\nsound splash 0.5 0.8\naction cold\nfade out 0.5 #ff5a1a\nwait 0.8\nteleport @gue yaw -80\nwait 0.4\naction none\nfade in 1.2 #ff5a1a\nlock off\n\n== brulure_mot\nwhen pieges == 1 & event lave_touche\nwait 2.4\nthink Mes semelles fument. On recommence. Prendre de l'élan (Maj), sauter au bord.\n\n== brulure_mot2\nwhen pieges == 4 & event lave_touche\nwait 2.4\nthink Quatre fois. Le renard, lui, est déjà de l'autre côté. Évidemment.\n\n== montee\nwhen event montee\ntween camille.shake 0 3\nthink De la roche liquide. Il y a une heure, cet endroit n'existait pas.\nobjective Monter au bord du cratère @cratere\nsave\n\n== mi_pente\nwhen event mi_pente\nmessage Inès | Ils parlent d'une éruption aux infos. DIS-MOI QUE T'ES LOIN\nthink Euh.\n\n== cratere\nwhen event cratere_zone & pierres >= 4\nlock on\nletterbox on\ntween ciel.glow 1.4 3\nsound boom 0.8 0.6\ntween guerre 0.35 6\nshot 207 -61 5 -> 184 -74 3 ; 204 -58 13 -> 184 -74 2 in 16 fov 60\nwait 6\nthink Toutes les pierres que j'ai ramassées dans ma vie étaient vieilles.\nthink Des millions d'années, et moi qui arrivais toujours après.\nwait 1\nthink Celle-ci a dix minutes.\nletterbox off\ncamera player 2\nlock off\nobjective Ramasser la pierre la plus jeune du monde @cratere\n\n== pierre5\nwhen event pierre_neuve & seen cratere\nset pierres 5\nlock on\naction reach\nsound chime 1.782 1\nwait 1.3\naction none\ntween moral 1 6\ntween ciel.saturation 1.12 8\ntween guerre 0 5\ntween ombre 0 5\ntween pad 0.65 6\ntween harpe 0.6 6\ntween lead 0.9 5\nletter Une page blanche | (La cinquième page du carnet est vide. En bas, au crayon :) / Celle-là, je ne peux pas l'écrire. Elle n'existait pas quand j'ai rempli ce carnet. / C'est tout ce que j'avais à te dire, en fait. / Descends vers le sud. L'eau est bonne. — S.\nnote Pierre n° 5 | Encore tiède. Elle n'existait pas ce matin. La Terre n'a pas fini.\nlock off\nthink Elle est tiède.\nthink La Terre n'a pas fini. Quatre milliards et demi d'années, et elle n'a pas fini.\ntween cendres.amount 0 10\ntween lave 0.6 10\ntween tambour 0 8\nobjective Descendre vers le rivage du sud @sources\nsave\n\n// ---------------------------------------------------------------- 8. les sources, l'aube\n\n== aube\nwhen event descente & pierres >= 5\n// Les mêmes notes, posées sur d'autres accords.\nset accords.numerals \"VImaj7 IIImaj7 v7 VII VImaj7 IIImaj7 iv7 VII IIImaj7 VII VImaj7 IIImaj7 iv7 IIImaj7 VImaj7 VII\"\ntween chant 0.35 20\ntween ciel.hour 29.2 60\ntween ciel.aurora 0.35 60\ntween ciel.glow 0.4 30\ntween ciel.clouds 0.45 40\nthink Il y a une odeur de café. Je ne l'invente pas.\nobjective Suivre l'odeur du café @sources\n\n== retrouvailles\nwhen event sources_zone & pierres >= 5\nlock on\nset ciel.aurora 0.25\nletterbox on\nset renard.mode \"stay\"\nshot 200 138 2.2 -> 210 128 1.2 ; 203 137 2 -> 212 129 1.2 in 14 fov 44\nwait 2\nsay Sigrún: Tu as mis le temps. Le café, je l'ai refait trois fois.\nsay Camille: … Vous étiez là ? Tout ce temps ?\nsay Sigrún: Derrière toi, devant toi. À soixante-douze ans, on ne fait plus la course. On allume des lanternes.\nsay Camille: Je croyais… Le carnet parlait comme quelqu'un qui n'est plus là.\nsay Sigrún: Je sais. C'est mon style. Mon éditeur s'en plaint aussi.\nsay Sigrún: Assieds-toi. Alors ? Ça va mieux ?\nchoice Est-ce que ça va mieux ? | Je ne sais pas. -> rep_sais | Non. Mais j'ai vu une pierre naître. -> rep_non | Un trait de crayon. -> rep_trait\n\n== rep_sais\nset reponse 1\nsay Sigrún: Bonne réponse. Les gens qui savent me fatiguent.\ngoto fin_dialogue\n\n== rep_non\nset reponse 2\nsay Sigrún: Ah. Les deux à la fois. Voilà. C'est exactement comme ça que ça marche.\ngoto fin_dialogue\n\n== rep_trait\nset reponse 3\nsay Sigrún: … Tu l'as lu jusqu'au bout, alors. Donne-moi ta tasse, j'ai une poussière dans l'œil.\ngoto fin_dialogue\n\n== fin_dialogue\nsay Sigrún: Écoute. Ce qui t'arrive a un nom, et il y a des gens dont c'est le métier. J'en ai vu une pendant quatre ans, à Akureyri. Le mardi.\nsay Camille: Vous ?\nsay Sigrún: Moi. Les pierres, c'est pour tenir jusqu'au mardi.\nsay Sigrún: Et puis il y a cette petite qui fait vibrer ta poche depuis la plage. Ici, ça capte. Près de l'eau.\nletterbox off\ncamera player 2\nlock off\nobjective Appeler Inès, au bord du bassin @bassin\nset appel 1\nsave\n\n== appel\nwhen event telephone & appel >= 1\nlock on\nletterbox on\nset ciel.hour 29.2\ntween ciel.hour 30.6 40\ntween ciel.aurora 0 25\nshot 199 141 1.5 -> 205 132 1.4 ; 202 139 1.7 -> 206 130 1.5 in 40 fov 40\naction phone\nsound dial 1 0.8\nwait 4.2\nsay Inès: … Allô ? Camille ?!\nsay Camille: … Salut.\nsay Inès: Ça va ? T'es où ? C'est quoi ce bruit ?\nsay Camille: Un renard. Et de l'eau chaude. C'est long à expliquer.\nsay Inès: J'ai le temps.\nsay Camille: Non, ça ne va pas. Ça fait un moment que ça ne va pas. Je crois que j'ai besoin d'aide.\nsay Inès: D'accord. … D'accord. Merci de me l'avoir dit. On va s'y mettre à deux.\nsay Inès: Raconte-moi depuis le début ?\nsay Camille: Alors, c'est l'histoire d'une coulée de lave.\naction none\nwait 1\nsound chime 1.782 0.8\nsound yip 1 0.5\nshot 196 146 3 -> 222 120 4 ; 150 190 46 -> 210 60 20 in 34 fov 50\nwait 7\nfade out 6 #f6e6cf\nwait 6.5\ntween lead 0.9 3\ntween chant 0.9 3\ntween harpe 0.7 4\nfade in 5 #f6e6cf\ngoto generique\n\n== generique\nshot 150 190 46 -> 210 60 20 ; 60 300 70 -> 40 -60 20 in 60 fov 52\ncredits #Ce que gardent les pierres / Un voyage en Islande / / / Camille / Sigrún / Inès / le renard, qui n'a pas de nom / les trois du col / / / Éclats trouvés : {eclats} sur 12 / / / Le paysage, le ciel, les bêtes, les voix de la pierre et la musique / sont calculés par des nodes, dans Tsuji. / / / La dépression est une maladie. Elle se soigne. / Si la brume dure, parles-en : à quelqu'un, à un médecin. / En France, le 3114 répond jour et nuit. / / / #La Terre n'a pas fini.\nwait 46\nfade out 3 #07080a\nwait 3.5\ncredits off\nletterbox off\nset fini 1\nset appel 0\nset ciel.hour 9.5\nset ciel.aurora 0\nset ciel.overcast 0.05\nset ciel.clouds 0.4\nset ciel.mist 0.08\nset ciel.saturation 1.1\nset ciel.glow 0.3\nset lave 0.4\nset vent 0.35\nset renard.mode \"follow\"\nset chant 0\nset lead 0.7\nset harpe 0.5\naction none\nteleport @bassin yaw 200\ncamera player 0\nfade in 4\nlock off\nthink Bon. Il reste des cailloux à voir.\nobjective L'île est à toi. {12 - eclats} éclats dorment encore quelque part.\nsave\n\n== continue\nwait 1\nthink Où en étais-je ? Ah oui. Un pied, puis l'autre.\n\n// ---------------------------------------------------------------- éclats, en chemin\n\n== e_obsidienne [side]\nwhen event obsidienne\nadd eclats 1\nsound chime 1 0.6\ntoast Obsidienne ({eclats}/12) | Une lave refroidie si vite qu'elle n'a pas eu le temps de s'organiser. Coupe mieux qu'un scalpel.\nnote Obsidienne | Du verre de volcan, trop pressé pour cristalliser.\n\n== e_olivine [side]\nwhen event olivine\nadd eclats 1\nsound chime 0.891 0.6\ntoast Olivine ({eclats}/12) | Verte, venue du manteau. Il y en a des plages entières ailleurs. Et sur des météorites.\nnote Olivine | Un petit vert remonté des profondeurs.\n\n== e_jaspe [side]\nwhen event jaspe\nadd eclats 1\nsound chime 1.335 0.6\ntoast Jaspe ({eclats}/12) | Rouge brique, opaque, têtu. Pousse dans les fissures du basalte.\nnote Jaspe | Pousse dans les fissures.\n\n== e_zeolite [side]\nwhen event zeolite\nadd eclats 1\nsound chime 1.335 0.6\ntoast Zéolite ({eclats}/12) | « La pierre qui bout. » Chauffée, elle rend l'eau qu'elle gardait. Tout le monde a ses limites.\nnote Zéolite | « La pierre qui bout ».\n\n== e_ponce [side]\nwhen event ponce\nadd eclats 1\nsound chime 1.782 0.6\ntoast Pierre ponce ({eclats}/12) | Une mousse de lave. La seule pierre qui flotte.\nnote Pierre ponce | La seule pierre qui flotte.\n\n== e_calcedoine [side]\nwhen event calcedoine\nadd eclats 1\nsound chime 1 0.6\ntoast Calcédoine ({eclats}/12) | Bleu laiteux. Elle remplit les bulles que le gaz a laissées. Une façon d'habiter un vide.\nnote Calcédoine | Une façon d'habiter un vide.\n\n== e_rhyolite [side]\nwhen event rhyolite\nadd eclats 1\nsound chime 0.891 0.6\ntoast Rhyolite ({eclats}/12) | Rose, jaune, verte. Des montagnes entières qui ont l'air peintes à l'aquarelle.\nnote Rhyolite | Des montagnes à l'aquarelle.\n\n== e_soufre [side]\nwhen event soufre\nadd eclats 1\nsound chime 1.335 0.6\ntoast Soufre ({eclats}/12) | Des aiguilles jaunes au bord des fumerolles. Magnifique. Ne pas mettre dans sa poche. Trop tard.\nnote Soufre | Ma poche sent l'allumette.\n\n== e_palagonite [side]\nwhen event palagonite\nadd eclats 1\nsound chime 1.335 0.6\ntoast Palagonite ({eclats}/12) | Du verre volcanique qui a pris l'eau. On en a vu sur Mars.\nnote Palagonite | Comme sur Mars.\n\n== e_bois [side]\nwhen event surtarbrandur\nadd eclats 1\nsound chime 1.782 0.6\ntoast Surtarbrandur ({eclats}/12) | Du bois fossile : il y a dix millions d'années, l'Islande avait des séquoias.\nnote Surtarbrandur | Il y a eu des séquoias, ici.\n\n== e_gabbro [side]\nwhen event gabbro\nadd eclats 1\nsound chime 2 0.6\ntoast Gabbro ({eclats}/12) | Le même magma que le basalte. Il est juste resté au fond et il a pris son temps. De beaux cristaux.\nnote Gabbro | Le basalte qui a pris son temps.\n\n== e_plume [side]\nwhen event plume\nadd eclats 1\nsound chime 2 0.6\ntoast Une plume de macareux ({eclats}/12) | Ce n'est pas une pierre. Je la garde quand même.\nnote Une plume | Pas une pierre. Gardée quand même.\n\n== eclats_tous\nwhen eclats >= 12\nwait 3\nthink Douze. La collection complète. La Camille de huit ans en pleurerait de joie.\nthink Celle d'aujourd'hui aussi, un peu.\n\n// ---------------------------------------------------------------- petites surprises\n\n== falaise [repeat] [side]\nwhen event rescued\nfade out 0 #07080a\nfade in 1.6\nsound whoosh 0.7 0.6\n\n== falaise_mot\nwhen event rescued\nwait 1.5\nthink Mauvaise idée, la falaise. Le renard a l'air de penser pareil.\n\n== lac\nwhen event lac\nthink Un cratère plein d'eau. Il s'est mis en colère, puis il a fait un lac.\n\n== sommet_ouest\nwhen event lagon & pierres < 3\nthink Personne n'a marché ici cette semaine. Ou cette année.\n",
+      "script": "// What the Stones Keep — the script of the game.\n// Nothing in it says whether Camille is a man or a woman: the yellow coat is for anyone to slip into.\n\nplace landing 6 240\nplace organ -56 236\nplace hamlet -22 170\nplace falls 52 80\nplace cave 74 65\nplace fog -58 108\nplace fog_exit -184 16\nplace geysers -186 -16\nplace geyser1 -162 -42\nplace terrace -153 -78\nplace belvedere -128 -104\nplace trolls -72 -141\nplace glacier -8 -150\nplace lantern -54 -146\nplace ice_heart 46 -190\nplace ice_exit 98 -148\nplace ford 96 -138\nplace volcano 126 -124\nplace crater 207 -63\nplace springs 214 112\nplace pool 205 131\nplace cabin 219 131\n\nvar sky.hour 9.2\nvar sky.overcast 0.95\nvar sky.clouds 0.9\nvar sky.mist 0.42\nvar sky.saturation 0.2\nvar morale 0\nvar stones 0\nvar shards 0\nvar wind 0.55\nvar sky.aurora 0\nvar snow 0\nvar ashes.amount 0\nvar warmth 100\nvar sky.glow 0\nvar camille.shake 0\nvar sky.rainbow 0\nvar lava 0\nvar sequence \"\"\nvar tries 0\nvar opened 0\nvar fox.mode \"stay\"\nvar trolls 0\nvar lanterns 0\nvar c1 0\nvar c2 0\nvar c3 0\nvar c4 0\nvar c5 0\nvar s1 0\nvar s2 0\nvar s3 0\n\n// The music: a theme in five phrases, one for each stone. While a stone is missing, its phrase is a silence.\nvar pad 0.5\nvar harp 0\nvar bass 0\nvar lead 0\nvar song 0\nvar shadow 0\nvar war 0\nvar mischief 0\nvar pulse 0\nvar chords.numerals \"i7 VImaj7 IIImaj7 VII i7 VImaj7 iv7 VII IIImaj7 VII i7 VImaj7 iv7 IIImaj7 VImaj7 VII\"\nvar answer 0\nvar cairns_read 0\nvar waterfall 0\nvar burns 0\n\n// What the story moves by itself: \"link setting expression over seconds\".\nlink camille.slump 1 - morale over 2.5\nlink camille.walkSpeed (1 - 0.42 * snow) * (2.9 + 0.7 * morale) over 1\nlink sky.frost max(0, (70 - warmth) / 70) over 0.5\nlink grass.wind wind over 2\nlink snowfall.amount snow over 1\nlink windows.glow min(1.5, 0.45 + sky.overcast * 0.4 + max(0, sky.hour - 17) * 0.4)\nlink cabin_light.intensity max(0, sky.hour - 18) * 9 + 4 over 1\nlink stranger.visible lanterns\nlink sigrun.visible stones >= 5\nlink key_glow1.glow 0.12 + c1 * 1.6 over 0.07\nlink key_glow2.glow 0.12 + c2 * 1.6 over 0.07\nlink key_glow3.glow 0.12 + c3 * 1.6 over 0.07\nlink key_glow4.glow 0.12 + c4 * 1.6 over 0.07\nlink key_glow5.glow 0.12 + c5 * 1.6 over 0.07\nlink stratum1.glow 0.05 + s1 * 1.5 over 0.3\nlink stratum2.glow 0.05 + s2 * 1.5 over 0.3\nlink stratum3.glow 0.05 + s3 * 1.5 over 0.3\nlink lantern1.glow l1 over 0.8\nlink lantern1.power l1 over 0.8\nlink lantern2.glow l2 over 0.8\nlink lantern2.power l2 over 0.8\nlink lantern3.glow l3 over 0.8\nlink lantern3.power l3 over 0.8\nlink lantern4.glow l4 over 0.8\nlink lantern4.power l4 over 0.8\nlink lava_flow.amount lava\nlink lava_lake.heat 0.5 + lava * 0.35\nlink fountains.power lava\nlink ash_plume.power 0.35 + lava * 0.6\nlink fire.intensity lava * 260 over 0.6\nlink wind_sound.level 0.12 + wind * 0.28 over 2\nlink blizzard_sound.level snow * 0.62 over 1\nlink lava_sound.level lava * 0.8\nlink pads.level pad * 0.2 over 1.5\nlink harp.level harp * 1 over 1.5\nlink bass.level bass * 0.33 over 1.5\nlink theme1.level (stones >= 1) * lead * 1.25 over 1.5\nlink theme2.level (stones >= 2) * lead * 1.3 over 1.5\nlink theme3.level (stones >= 3) * lead * 1.6 over 1.5\nlink theme4.level (stones >= 4) * lead * 1.35 over 1.5\nlink theme5.level (stones >= 5) * lead * 1.3 over 1.5\nlink piano.level song * 1.25 over 2\nlink strings.level (stones >= 3) * lead * 0.55 + song * 0.45 over 2.5\nlink shadow.level shadow * 0.4 over 2\nlink rumbling.level war * 0.42 over 1\nlink drums.level war * 0.42 over 1\nlink heart.level pulse * 0.75 over 1.5\nlink marimba.level mischief * 1 over 1\n\n// ---------------------------------------------------------------- title screen\n\n== title\nset sky.saturation 0.55\nset sky.mist 0.16\nset sky.overcast 0.55\nset sky.clouds 0.6\nset sky.hour 17.2\nset pad 0.6\nset harp 0.35\nset song 0.75\ntitle What the Stones Keep | A journey in Iceland\ngoto title_loop\n\n== title_loop\nshot 26 262 3 -> -70 230 9 ; 2 268 2.4 -> -80 236 13 in 26 fov 46\nwait 26\nshot 84 128 7 -> 50 92 12 ; 66 122 3 -> 50 92 14 in 22 fov 50\nwait 22\nshot 60 -96 26 -> 184 -74 24 ; 80 -122 20 -> 184 -74 26 in 24 fov 44\nwait 24\ngoto title_loop\n\n// ---------------------------------------------------------------- prologue\n\n== intro\nwhen start\nlock on\nfade out 0 #07080a\nset sky.hour 9.2\nset sky.overcast 0.95\nset sky.clouds 0.9\nset sky.mist 0.5\nset sky.saturation 0.2\nset pad 0.5\nset harp 0\nset song 0\nset shadow 0.3\nteleport @landing yaw 0\nwait 1\nthink A lava flow turns black within the hour.\nthink Underneath, it takes years to cool.\nthink You can walk on it and never know.\nletterbox on\nshot 14 252 1.6 -> 7 240 1.4 ; 11 249 1.8 -> 6 239 1.5 in 16 fov 42\nfade in 4\nwait 3\nthink The car gave up the ghost at the end of the track. I know the feeling.\nmessage Inès | Are you there yet? Are you eating at all?\nthink My sister. I'll answer later. I've been answering later for a year.\nletterbox off\ncamera player 2.5\nwait 2\nlock off\nletter Sigrún's notebook, first page | Camille, / You wrote that you no longer knew what stones are for. Coming from someone in our trade, that is a lighthouse asking what the sea is for. / I won't tell you it will pass. People told me that too, and I wanted to bite them. / I have left five stones on this island. Don't try to feel better. Look for the stones. / The first is at the foot of the organ, west of the beach. — S.\nnote First page | Sigrún left five stones on the island. \"Don't try to feel better. Look for the stones.\"\nobjective Reach the basalt organ, west of the beach @organ\ntoast Listen to the ground | F key: an echo shows where to go, and sometimes what is hiding.\nsave\n\n== first_listen\nwhen event listen\nthink Strike the ground, listen to what comes back. The one gesture I have left from the job.\n\n// ---------------------------------------------------------------- 1. the basalt organ\n\n== organ_seen\nwhen event organ_zone\nletterbox on\nshot -40 246 2 -> -60 228 6 ; -48 243 2.6 -> -61 227 8 in 7 fov 48\nwait 4.5\nthink Basalt columns. The lava shrank as it cooled, and the crack chose the hexagon.\nthink The thriftiest of shapes. I'm saving up too.\nletterbox off\ncamera player 1.5\nobjective Touch the listening stone, in the middle of the organ @organ\n\n== organ_asks [repeat]\nwhen event listening_stone & opened == 0\nset sequence \"\"\nlock on\naction reach\nsound listen 1 0.6\nwait 0.7\naction none\nsound stone 0.75 1\nset c1 1\nwait 0.62\nset c1 0\nsound stone 1.125 1\nset c3 1\nwait 0.62\nset c3 0\nsound stone 1 1\nset c2 1\nwait 0.62\nset c2 0\nsound stone 1.5 1\nset c5 1\nwait 0.75\nset c5 0\nlock off\nrun organ_task\n\n== organ_task [side]\ntoast The cliff sings | Four notes. Strike the columns (E) in the same order.\nobjective Play the stone's tune back on the five columns @organ\n\n== col1 [repeat] [side]\nwhen event col1\nsound stone 0.75 1\naction strike\nadd sequence \"1\"\nset c1 1\nwait 0.45\nset c1 0\naction none\n\n== col2 [repeat] [side]\nwhen event col2\nsound stone 1 1\naction strike\nadd sequence \"2\"\nset c2 1\nwait 0.45\nset c2 0\naction none\n\n== col3 [repeat] [side]\nwhen event col3\nsound stone 1.125 1\naction strike\nadd sequence \"3\"\nset c3 1\nwait 0.45\nset c3 0\naction none\n\n== col4 [repeat] [side]\nwhen event col4\nsound stone 1.333 1\naction strike\nadd sequence \"4\"\nset c4 1\nwait 0.45\nset c4 0\naction none\n\n== col5 [repeat] [side]\nwhen event col5\nsound stone 1.5 1\naction strike\nadd sequence \"5\"\nset c5 1\nwait 0.45\nset c5 0\naction none\n\n== organ_wrong [repeat]\nwhen len(sequence) >= 4 & sequence != \"1325\" & opened == 0\nwait 0.6\nsound wrong 1 0.6\nset sequence \"\"\nadd tries 1\nthink No. It's waiting for something else.\n\n== organ_hint\nwhen tries >= 2\nthink The stone in the middle will play the tune as often as it takes. Nobody's counting.\n\n== organ_right\nwhen sequence == \"1325\" & opened == 0\nwait 0.7\nset opened 1\nletterbox on\nshot -44 242 3 -> -58 229 5 ; -47 240 2.4 -> -60 228 4 in 7 fov 46\nsound stone 0.75 0.8\nsound stone 1.125 0.8\nsound stone 1.5 0.8\nsound rumble 1 0.5\ntween camille.shake 0.6 0.3\nwait 2.2\ntween camille.shake 0 1.4\nthink It answered.\nthink I believe I've just talked to a cliff. Longest conversation I've had all month.\nletterbox off\ncamera player 1.5\nobjective Take the first stone, in the open niche @organ\n\n== stone1\nwhen event basalt_stone & opened == 1\nset stones 1\nlock on\naction reach\nsound chime 0.667 1\nwait 1.1\naction none\ntween sky.saturation 0.42 9\ntween morale 0.18 6\ntween sky.overcast 0.6 14\ntween sky.mist 0.2 14\ntween sky.hour 11 14\ntween harp 0.55 8\ntween lead 0.7 4\ntween shadow 0 8\nletter Basalt | It came out of the earth at eleven hundred degrees. Look at it: cold, heavy, at peace. / Its columns formed because it cracked. It was the crack that made the architecture. / I'm not saying it is pretty to be in pieces. I'm saying it isn't the end of having a shape. / Go up the river. Behind the water, there is someone who sees double. — S.\nnote Stone no. 1: basalt | \"It was the crack that made the architecture.\"\nlock off\nthink Huh. The moss is green. It must have been green before, too.\nwait 2\nletterbox on\nsound yip 1 0.7\nshot -36 220 1.6 -> -30 208 1 ; -34 217 1.4 -> -30 208 0.9 in 6 fov 40\nwait 3\nthink An arctic fox. Looking at me as if I were late.\nset fox.mode \"follow\"\nletterbox off\ncamera player 1.5\nobjective Follow the river north, up to the waterfall @falls\nsave\n\n// ---------------------------------------------------------------- 2. the hamlet and the waterfall\n\n== hamlet_seen\nwhen event hamlet\nthink Turf houses. They built with the ground itself. Winter went by overhead.\n\n== sheep_seen\nwhen event sheep\nsound bleat 1 0.7\nthink They're judging me. Rightly.\n\n== horses\nwhen event horses\nthink Icelandic horses. Once they leave the island, they may never come back. It's the law.\nthink They let me come back.\n\n== falls_seen\nwhen event falls_zone & stones >= 1\ntween sky.rainbow 0.85 5\ntween sky.overcast 0.25 9\ntween sky.clouds 0.5 9\nletterbox on\nshot 92 132 4 -> 50 92 14 ; 82 126 3 -> 50 94 15 in 9 fov 52\nwait 5\nthink A whole glacier coming down, in a single sentence.\nmessage Inès | No need to answer. I'm thinking of you, that's all.\nthink …\nletterbox off\ncamera player 1.8\nobjective Go behind the waterfall @falls\n\n== behind\nwhen event behind_water\nthink Behind the water the world goes on, but blurred. I know this place. I've lived here for a year.\nobjective Step into the cleft, behind the waterfall @cave\n\n== stone2\nwhen event spar_stone\nset stones 2\nlock on\naction reach\nsound chime 1 1\nwait 1.1\naction none\ntween sky.saturation 0.6 9\ntween morale 0.36 6\ntween pad 0.7 6\ntween bass 0.5 10\ntween sky.hour 13 16\nletter Iceland spar | Lay it on a word and you will see two. This crystal splits light into two paths. / They say sailors used it to find the sun when there was nothing left but fog. / Keep it in your pocket. When you can't see a thing, don't strain your eyes. Strike the ground, and watch what answers. / To the west there is a lava field where the fog never lifts. Cross it. I left cairns there. — S.\nnote Stone no. 2: Iceland spar | With it, the echo (F) reveals the cairns hidden in the fog.\nlock off\nthink Two words for one. \"Tired. Tired.\" Right. It works.\nobjective Reach the lava field, to the west @fog\ntoast The sunstone | The echo (F) now brings out the cairns in the fog.\nsave\n\n// ---------------------------------------------------------------- 3. the lava field and the fog\n\n== fog_in\nwhen event fog_zone & stones >= 2\ntween sky.mist 0.93 6\ntween sky.overcast 0.95 6\ntween sky.saturation 0.34 6\ntween harp 0 4\ntween bass 0.15 4\ntween lead 0.2 4\ntween shadow 0.7 5\nthink Here it is. It doesn't hurt, the fog. That's what nobody understands.\nthink It only takes away the distance between things, and the wish to go to them.\nobjective Cross the fog from cairn to cairn (F to make them appear) @fog_exit\n\n== fog_early\nwhen event fog_zone & stones < 2\nthink Fog you could take a hammer to. With nothing to go by, I'd walk in circles. I've had practice.\n\n== cairn1 [side]\nwhen event cairn1\nadd cairns_read 1\nsound stone 1 0.5\ntoast A cairn | \"I turned back here. In 1987. — S.\"\n\n== cairn2 [side]\nwhen event cairn2\nadd cairns_read 1\nsound stone 1.125 0.5\ntoast A cairn | \"Here too. In 1988. — S.\"\n\n== cairn3 [side]\nwhen event cairn3\nadd cairns_read 1\nsound stone 1.333 0.5\ntoast A cairn | \"I ate a sandwich here. It was a good day. — S.\"\n\n== cairn4 [side]\nwhen event cairn4\nadd cairns_read 1\nsound stone 1.5 0.5\ntoast A cairn | \"Here I stopped wanting to get out of it quickly. — S.\"\n\n== cairn5 [side]\nwhen event cairn5\nadd cairns_read 1\nsound stone 2 0.5\ntoast A cairn | \"From here on you can smell the sulphur. Take heart: it stinks, so it's alive. — S.\"\n\n== fog_glimmer\nwhen event cairn3 & stones == 2\nwait 2\nset lanterns 1\nthink A light, over there. A lantern? … It's moving away.\n\n== fog_out\nwhen event fog_exit & stones >= 2\nset lanterns 0\ntween sky.mist 0.12 9\ntween sky.overcast 0.12 12\ntween sky.clouds 0.45 12\ntween sky.saturation 0.72 9\ntween morale 0.48 8\ntween sky.hour 15.6 12\ntween sky.rainbow 0 2\ntween harp 0.6 7\ntween bass 0.5 7\ntween lead 0.7 9\ntween shadow 0 6\nletterbox on\nshot -200 30 5 -> -178 -30 6 ; -204 18 8 -> -165 -52 11 in 10 fov 54\nwait 6\nthink I didn't beat the fog. I walked in it until there was no more of it.\nletterbox off\ncamera player 2\nobjective Cross the hot springs, up to the first geyser @geysers\nsave\n\n// ---------------------------------------------------------------- 4. the geysers\n\n== geysers_seen\nwhen event geysers_zone\nthink It hisses, it farts, it smells of eggs. This planet has no manners.\nthink Limestone? No. Silica. A few millimetres a year, and it builds you a cathedral.\n\n== geyser_idea\nwhen event geyser_near & stones >= 2\nletterbox on\nshot -172 -28 3 -> -160 -40 6 ; -174 -30 2.4 -> -159 -46 13 in 7 fov 54\nwait 4\nthink Three geysers, three terraces. Sigrún, tell me you didn't do this at seventy.\nletterbox off\ncamera player 1.5\ntoast Geyser | When the water swells, stand on it. Yes, on it.\nobjective Let the geyser carry you up to the terrace @geyser1\n\n== geyser_flight\nwhen event flight1\ntween morale 0.62 2\nwait 0.9\nthink AAAAAAH—\n\n== geyser_terrace\nwhen event terrace_zone & seen geyser_flight\nwait 0.3\nthink …I laughed. Did I laugh?\nmessage Inès | I dreamt you were flying. Silly.\nobjective Take the second geyser, up to the plateau @terrace\n\n== stone3\nwhen event geyserite_stone\nset stones 3\nlock on\naction reach\nsound chime 0.891 1\nwait 1.1\naction none\ntween sky.saturation 0.92 8\ntween morale 0.7 6\ntween sky.hour 18.6 14\ntween sky.clouds 0.6 10\ntween lead 0.75 6\ntween pulse 0.3 10\nletterbox on\nshot -122 -108 3 -> -160 -50 2 ; -124 -112 15 -> -186 -10 0 in 14 fov 56\nwait 7\nletterbox off\ncamera player 2\nletter Geyserite | Under your feet the water is waiting, corked by its own weight. It heats far beyond a hundred degrees without boiling. You would think nothing was happening. / And then a bubble rises, just one, and everything lets go. / A geyser isn't a breakdown. It is a conversation running late. / Cry if it comes. Laugh if it comes. You don't need a ticket. / Take the pass to the north before nightfall. And don't be afraid of the three you'll find there. They are shy. — S.\nnote Stone no. 3: geyserite | \"It isn't a breakdown. It is a conversation running late.\"\nlock off\nthink You can see the beach from here. I walked all that.\nobjective Get over the pass before nightfall @trolls\nsave\n\n// ---------------------------------------------------------------- 5. the trolls\n\n== trolls_zone\nwhen event trolls_zone & stones >= 3\ntween sky.hour 20.4 14\ntween sky.overcast 0.2 8\ntween sky.clouds 0.35 8\ntween lead 0 5\ntween harp 0 5\ntween bass 0.25 5\ntween pulse 0.15 4\ntween mischief 0.7 6\nset trolls 1\nwait 1\nthink Three standing rocks. Legend has it they're trolls the sun caught out.\nwait 6\nthink … Weren't they further off, a moment ago?\nsound heartbeat 1 0.8\n\n== trolls_near\nwhen trolls == 1 & event troll_touch\nsound boom 0.7 0.25\nletterbox on\nwait 0.4\nthink Behind me. A hand of stone, held open.\naction reach\nwait 1\naction none\nsound chime 1.335 0.8\ntoast A thermos flask | Coffee. Still hot. A note: \"For the cold. — S.\"\nnote The thermos | Found in a troll's hand. The coffee still hot. I have no explanation and I'm not looking for one.\nset trolls 2\ntween mischief 0 6\ntween lead 0.6 9\ntween harp 0.5 8\nletterbox off\nthink Thank you. … Now I'm thanking rocks.\nthink Still hot. So someone came by here less than an hour ago.\nobjective Reach the mouth of the glacier @glacier\nsave\n\n// ---------------------------------------------------------------- 6. the glacier\n\n== blizzard\nwhen event glacier_zone & stones >= 3\nset trolls 3\ntween sky.hour 21.6 10\ntween sky.overcast 0.95 5\ntween sky.clouds 0.9 5\ntween sky.mist 0.88 5\ntween snow 1 5\ntween wind 1 4\ntween sky.saturation 0.5 8\ntween harp 0 4\ntween bass 0 4\ntween pad 0.35 4\ntween lead 0 4\ntween mischief 0 3\ntween pulse 0.2 6\ntween shadow 1 6\nthink The wind got up all at once.\ntoast The cold | It is gaining ground. Warm yourself at the lanterns, from one to the next.\nset warmth 100\nrate warmth -3.4 0 100\nobjective Cross the glacier, from lantern to lantern @ice_heart\nsave\n\n== lantern1 [side]\nwhen event lantern1 & seen blizzard\nset l1 1\nset warmth 100\nsound warm 1 0.9\ntoast A lantern | Lit. There are footprints in the snow, all around it.\n\n== lantern2 [side]\nwhen event lantern2 & seen blizzard\nset l2 1\nset warmth 100\nsound warm 1.125 0.9\n\n== lantern3 [side]\nwhen event lantern3 & seen blizzard\nset l3 1\nset warmth 100\nsound warm 1.25 0.9\n\n== warmed [repeat] [side]\nwhen event lantern1 | event lantern2 | event lantern3 | event lantern4\nset warmth 100\n\n== cold_warning\nwhen seen blizzard & warmth < 45 & warmth > 5\nthink I can't feel my fingers any more. It's almost restful. … No. Keep going.\n\n== cold_end [repeat]\nwhen seen blizzard & !seen ice_shelter & warmth <= 0\nlock on\naction cold\nfade out 1.6 #dfe9f2\nwait 2.4\nset warmth 100\nteleport @lantern yaw -90\nwait 0.5\naction none\nfade in 2.5\nlock off\nthink I wake up in front of a lantern. I don't remember walking this far.\n\n== ice_shelter\nwhen event ice_core\nrate warmth 0\nset warmth 100\nset l4 1\ntween snow 0 4\ntween wind 0.2 4\ntween sky.mist 0.12 5\ntween sky.saturation 0.95 6\ntween pad 0.8 5\ntween harp 0.45 6\ntween shadow 0.15 6\ntween pulse 0 4\nsound ice 1 0.8\nletterbox on\nshot 34 -188 1.8 -> 50 -190 2.4 ; 38 -189 1.9 -> 54 -190 2.2 in 8 fov 58\nwait 4.5\nthink The heart of the glacier. A thousand years of snow, pressed so tight that only the blue is left.\nletterbox off\ncamera player 1.5\nletter A page stuck in the ice | Look at the dark lines in the wall. They are ash. Every time a volcano spoiled everyone's year, the snow fell on top of it again, and the glacier carried on. / Three eruptions: 1362, 1783, 2010. / Touch them in order, from the oldest to the youngest. Remember your first lesson: what is underneath was there before. — S.\nobjective Touch the three layers of ash, from the oldest to the youngest @ice_heart\nset sequence \"\"\nsave\n\n== ash_layer1 [repeat] [side]\nwhen event layer_low & seen ice_shelter & stones == 3 & s1 == 0\nsound ice 0.7 0.6\nset s1 1\nadd sequence \"1\"\ntoast The bottom layer | 1362. Öræfajökull. Pale ash: a whole district emptied of its farms.\n\n== ash_layer2 [repeat] [side]\nwhen event layer_middle & seen ice_shelter & stones == 3 & s2 == 0\nsound ice 1 0.6\nset s2 1\nadd sequence \"2\"\ntoast The middle layer | 1783. Laki. Eight months of fire, and failed harvests as far as mainland Europe.\n\n== ash_layer3 [repeat] [side]\nwhen event layer_high & seen ice_shelter & stones == 3 & s3 == 0\nsound ice 1.33 0.6\nset s3 1\nadd sequence \"3\"\ntoast The top layer | 2010. Eyjafjallajökull. Thousands of planes grounded. A silent spring.\n\n== strata_wrong [repeat]\nwhen len(sequence) >= 3 & sequence != \"123\" & seen ice_shelter & stones == 3\nwait 0.8\nsound wrong 1 0.6\nset sequence \"\"\nset s1 0\nset s2 0\nset s3 0\nthink No. What is underneath was there before. First lesson, first day.\n\n== stone4\nwhen sequence == \"123\" & seen ice_shelter & stones == 3\nwait 1\nset stones 4\nlock on\nsound ice 0.5 1\nsound chime 1.335 1\ntween morale 0.82 6\ntween lead 0.75 6\ntween shadow 0 6\nletter Ice and ash | Here is your fourth stone. It will melt in your pocket; it is meant to. / Did you see how thick the bad years are? A pencil line. Not nothing: a line. You can still see it six hundred years later. / But look at all the white in between. / Your own year may be falling right now. You never know at the time whether it is ash or already snow. — S.\nnote Stone no. 4: ice and ash | The bad years: a pencil line. And all the white in between.\nlock off\nthink A pencil line.\nthink … I wish someone had told me sooner. Maybe someone did.\ntween sky.hour 23.6 10\ntween sky.overcast 0 14\ntween sky.clouds 0.18 14\nobjective Leave the glacier by the east @ice_exit\nsave\n\n// ---------------------------------------------------------------- 7. the eruption\n\n== night\nwhen event ice_exit & stones >= 4\nset snow 0\ntween sky.aurora 1 7\ntween sky.saturation 1.05 6\ntween lead 0.8 8\ntween bass 0.5 6\nletterbox on\nshot 88 -152 2 -> 130 -160 30 ; 92 -148 2.4 -> 150 -130 34 in 12 fov 62\nwait 5\nthink Oh.\nwait 3\nthink The Sun spat this out two days ago. It has only just arrived. It wasn't meant for me, and I got it all the same.\nletterbox off\ncamera player 2\nwait 1.5\nsound rumble 1 1\ntween camille.shake 1.4 1.2\nwait 2.6\nthink That's not the wind.\ntween sky.glow 1 3\ntween lava 1 6\ntween war 1 4\ntween lead 0 3\ntween harp 0 3\ntween pad 0.45 4\ntween shadow 0.6 4\ntween ashes.amount 0.4 8\nset eruption 1\nsound boom 1 1\nletterbox on\nshot 104 -146 4 -> 142 -112 8 ; 100 -150 6 -> 146 -108 14 in 8 fov 56\nwait 3\ntween camille.shake 0.25 3\nthink A fissure. It's opening. Here, now, in front of me.\nthink Fifteen years studying them, and I had never seen a single one for real.\nletterbox off\ncamera player 1.5\nobjective Cross the lava flow, jumping from stone to stone @volcano\nsave\n\n== burnt [repeat]\nwhen event lava_touch\nlock on\nadd burns 1\nsound splash 0.5 0.8\naction cold\nfade out 0.5 #ff5a1a\nwait 0.8\nteleport @ford yaw -80\nwait 0.4\naction none\nfade in 1.2 #ff5a1a\nlock off\n\n== burnt_word\nwhen burns == 1 & event lava_touch\nwait 2.4\nthink My soles are smoking. Try again. Take a run-up (Shift), jump at the edge.\n\n== burnt_word2\nwhen burns == 4 & event lava_touch\nwait 2.4\nthink Four times. The fox is already on the other side. Of course.\n\n== climb\nwhen event climb\ntween camille.shake 0 3\nthink Liquid rock. An hour ago, this place didn't exist.\nobjective Climb to the rim of the crater @crater\nsave\n\n== halfway_up\nwhen event halfway_up\nmessage Inès | There's an eruption on the news. TELL ME YOU'RE FAR AWAY\nthink Er.\n\n== crater\nwhen event crater_zone & stones >= 4\nlock on\nletterbox on\ntween sky.glow 1.4 3\nsound boom 0.8 0.6\ntween war 0.35 6\nshot 207 -61 5 -> 184 -74 3 ; 204 -58 13 -> 184 -74 2 in 16 fov 60\nwait 6\nthink Every stone I ever picked up was old.\nthink Millions of years, and me always getting there afterwards.\nwait 1\nthink This one is ten minutes old.\nletterbox off\ncamera player 2\nlock off\nobjective Pick up the youngest stone in the world @crater\n\n== stone5\nwhen event new_stone & seen crater\nset stones 5\nlock on\naction reach\nsound chime 1.782 1\nwait 1.3\naction none\ntween morale 1 6\ntween sky.saturation 1.12 8\ntween war 0 5\ntween shadow 0 5\ntween pad 0.65 6\ntween harp 0.6 6\ntween lead 0.9 5\nletter A blank page | (The fifth page of the notebook is empty. At the bottom, in pencil:) / This one I can't write for you. It didn't exist when I filled this notebook. / That is all I had to tell you, really. / Go down towards the south. The water is lovely. — S.\nnote Stone no. 5 | Still warm. It didn't exist this morning. The Earth isn't finished.\nlock off\nthink It's warm.\nthink The Earth isn't finished. Four and a half billion years, and it isn't finished.\ntween ashes.amount 0 10\ntween lava 0.6 10\ntween pulse 0 8\nobjective Go down to the southern shore @springs\nsave\n\n// ---------------------------------------------------------------- 8. the springs, dawn\n\n== dawn\nwhen event descent & stones >= 5\n// The same notes, laid over other chords.\nset chords.numerals \"VImaj7 IIImaj7 v7 VII VImaj7 IIImaj7 iv7 VII IIImaj7 VII VImaj7 IIImaj7 iv7 IIImaj7 VImaj7 VII\"\ntween song 0.35 20\ntween sky.hour 29.2 60\ntween sky.aurora 0.35 60\ntween sky.glow 0.4 30\ntween sky.clouds 0.45 40\nthink I can smell coffee. I'm not making it up.\nobjective Follow the smell of coffee @springs\n\n== reunion\nwhen event springs_zone & stones >= 5\nlock on\nset sky.aurora 0.25\nletterbox on\nset fox.mode \"stay\"\nshot 200 138 2.2 -> 210 128 1.2 ; 203 137 2 -> 212 129 1.2 in 14 fov 44\nwait 2\nsay Sigrún: You took your time. I've made the coffee three times over.\nsay Camille: … You were here? All this time?\nsay Sigrún: Behind you, ahead of you. At seventy-two you don't race any more. You light lanterns.\nsay Camille: I thought… The notebook sounded like someone who's gone.\nsay Sigrún: I know. It's my style. My publisher complains about it too.\nsay Sigrún: Sit down. Well? Feeling better?\nchoice Are you feeling better? | I don't know. -> answer_unsure | No. But I saw a stone being born. -> answer_no | A pencil line. -> answer_line\n\n== answer_unsure\nset answer 1\nsay Sigrún: Good answer. People who know wear me out.\ngoto talk_end\n\n== answer_no\nset answer 2\nsay Sigrún: Ah. Both at once. There. That's exactly how it works.\ngoto talk_end\n\n== answer_line\nset answer 3\nsay Sigrún: … So you read it to the end. Give me your cup, I've something in my eye.\ngoto talk_end\n\n== talk_end\nsay Sigrún: Listen. What you're going through has a name, and there are people whose job it is. I saw one for four years, in Akureyri. On Tuesdays.\nsay Camille: You?\nsay Sigrún: Me. The stones are for getting through to Tuesday.\nsay Sigrún: And then there's that girl who's been buzzing in your pocket ever since the beach. There's a signal here. By the water.\nletterbox off\ncamera player 2\nlock off\nobjective Call Inès, at the edge of the pool @pool\nset call 1\nsave\n\n== call\nwhen event phone_spot & call >= 1\nlock on\nletterbox on\nset sky.hour 29.2\ntween sky.hour 30.6 40\ntween sky.aurora 0 25\nshot 199 141 1.5 -> 205 132 1.4 ; 202 139 1.7 -> 206 130 1.5 in 40 fov 40\naction phone\nsound dial 1 0.8\nwait 4.2\nsay Inès: … Hello? Camille?!\nsay Camille: … Hi.\nsay Inès: Are you all right? Where are you? What's that noise?\nsay Camille: A fox. And hot water. It's a long story.\nsay Inès: I've got time.\nsay Camille: No, I'm not all right. I haven't been for a while. I think I need help.\nsay Inès: Okay. … Okay. Thank you for telling me. We'll do this together.\nsay Inès: Tell me from the beginning?\nsay Camille: Well, it's the story of a lava flow.\naction none\nwait 1\nsound chime 1.782 0.8\nsound yip 1 0.5\nshot 196 146 3 -> 222 120 4 ; 150 190 46 -> 210 60 20 in 34 fov 50\nwait 7\nfade out 6 #f6e6cf\nwait 6.5\ntween lead 0.9 3\ntween song 0.9 3\ntween harp 0.7 4\nfade in 5 #f6e6cf\ngoto closing\n\n== closing\nshot 150 190 46 -> 210 60 20 ; 60 300 70 -> 40 -60 20 in 60 fov 52\ncredits #What the Stones Keep / A journey in Iceland / / / Camille / Sigrún / Inès / the fox, who has no name / the three on the pass / / / Shards found: {shards} of 12 / / / The land, the sky, the animals, the voices of the stone and the music / are all worked out by nodes, in Tsuji. / / / Depression is an illness. It can be treated. / If the fog lasts, talk about it: to someone, to a doctor. / Day and night: 988 in the United States, 116 123 in the UK and Ireland, 3114 in France. / / / #The Earth isn't finished.\nwait 46\nfade out 3 #07080a\nwait 3.5\ncredits off\nletterbox off\nset finished 1\nset call 0\nset sky.hour 9.5\nset sky.aurora 0\nset sky.overcast 0.05\nset sky.clouds 0.4\nset sky.mist 0.08\nset sky.saturation 1.1\nset sky.glow 0.3\nset lava 0.4\nset wind 0.35\nset fox.mode \"follow\"\nset song 0\nset lead 0.7\nset harp 0.5\naction none\nteleport @pool yaw 200\ncamera player 0\nfade in 4\nlock off\nthink Right. There are still pebbles to see.\nobjective The island is yours. {12 - shards} shards are still asleep somewhere.\nsave\n\n== continue\nwait 1\nthink Where was I? Ah, yes. One foot, then the other.\n\n// ---------------------------------------------------------------- shards, along the way\n\n== e_obsidian [side]\nwhen event obsidian\nadd shards 1\nsound chime 1 0.6\ntoast Obsidian ({shards}/12) | Lava cooled so fast it had no time to get organised. Cuts better than a scalpel.\nnote Obsidian | Volcano glass, in too much of a hurry to crystallise.\n\n== e_olivine [side]\nwhen event olivine\nadd shards 1\nsound chime 0.891 0.6\ntoast Olivine ({shards}/12) | Green, up from the mantle. Elsewhere there are whole beaches of it. And on meteorites.\nnote Olivine | A little green brought up from the deep.\n\n== e_jasper [side]\nwhen event jasper\nadd shards 1\nsound chime 1.335 0.6\ntoast Jasper ({shards}/12) | Brick red, opaque, stubborn. Grows in the cracks of basalt.\nnote Jasper | Grows in the cracks.\n\n== e_zeolite [side]\nwhen event zeolite\nadd shards 1\nsound chime 1.335 0.6\ntoast Zeolite ({shards}/12) | \"The stone that boils.\" Heat it and it gives back the water it was keeping. Everyone has their limits.\nnote Zeolite | \"The stone that boils.\"\n\n== e_pumice [side]\nwhen event pumice\nadd shards 1\nsound chime 1.782 0.6\ntoast Pumice ({shards}/12) | Lava froth. The only stone that floats.\nnote Pumice | The only stone that floats.\n\n== e_chalcedony [side]\nwhen event chalcedony\nadd shards 1\nsound chime 1 0.6\ntoast Chalcedony ({shards}/12) | Milky blue. It fills the bubbles the gas left behind. One way to live in a void.\nnote Chalcedony | One way to live in a void.\n\n== e_rhyolite [side]\nwhen event rhyolite\nadd shards 1\nsound chime 0.891 0.6\ntoast Rhyolite ({shards}/12) | Pink, yellow, green. Whole mountains that look painted in watercolour.\nnote Rhyolite | Mountains in watercolour.\n\n== e_sulphur [side]\nwhen event sulphur\nadd shards 1\nsound chime 1.335 0.6\ntoast Sulphur ({shards}/12) | Yellow needles around the fumaroles. Gorgeous. Do not put in your pocket. Too late.\nnote Sulphur | My pocket smells of matches.\n\n== e_palagonite [side]\nwhen event palagonite\nadd shards 1\nsound chime 1.335 0.6\ntoast Palagonite ({shards}/12) | Volcanic glass that took on water. It has been seen on Mars.\nnote Palagonite | As on Mars.\n\n== e_wood [side]\nwhen event surtarbrandur\nadd shards 1\nsound chime 1.782 0.6\ntoast Surtarbrandur ({shards}/12) | Fossil wood: ten million years ago, Iceland had redwoods.\nnote Surtarbrandur | There were redwoods here once.\n\n== e_gabbro [side]\nwhen event gabbro\nadd shards 1\nsound chime 2 0.6\ntoast Gabbro ({shards}/12) | The same magma as basalt. It just stayed at the bottom and took its time. Fine crystals.\nnote Gabbro | Basalt that took its time.\n\n== e_feather [side]\nwhen event feather\nadd shards 1\nsound chime 2 0.6\ntoast A puffin feather ({shards}/12) | Not a stone. I'm keeping it anyway.\nnote A feather | Not a stone. Kept anyway.\n\n== all_shards\nwhen shards >= 12\nwait 3\nthink Twelve. The full set. Camille aged eight would weep for joy.\nthink So would today's, a little.\n\n// ---------------------------------------------------------------- small surprises\n\n== cliff [repeat] [side]\nwhen event rescued\nfade out 0 #07080a\nfade in 1.6\nsound whoosh 0.7 0.6\n\n== cliff_word\nwhen event rescued\nwait 1.5\nthink Bad idea, the cliff. The fox seems to agree.\n\n== lake\nwhen event lake\nthink A crater full of water. It lost its temper, then it made a lake.\n\n== west_shore\nwhen event lagoon & stones < 3\nthink Nobody has walked here this week. Or this year.\n",
       "titleScreen": true,
-      "language": "fr",
+      "language": "en",
       "save": true,
-      "journal": "Pierres : {pierres} sur 5\nÉclats : {eclats} sur 12"
+      "journal": "Stones: {stones} of 5\nShards: {shards} of 12"
      },
      "position": {
       "x": 0,
@@ -22,7 +22,7 @@
      "id": "zones",
      "type": "game/zones",
      "params": {
-      "zones": "orgue_zone | -52 240 17 | enter | | pierres == 0\nhameau | -26 170 13 | enter\nmoutons | -48 146 9 | enter\nchevaux | 92 140 9 | enter\ncascade_zone | 50 122 24 | enter | | pierres >= 1\nderriere_eau | 54 80 5 | enter | | pierres >= 1\nbrume_zone | -66 107 15 | enter\ncairn1 | -88 102 5 | enter | | pierres >= 2\ncairn2 | -110 86 5 | enter | | pierres >= 2\ncairn3 | -133 86 5 | enter | | pierres >= 2\ncairn4 | -150 60 5 | enter | | pierres >= 2\ncairn5 | -169 42 5 | enter | | pierres >= 2\nsortie_brume | -183 18 10 | enter | | pierres >= 2\ngeysers_zone | -186 -6 16 | enter\ngeyser_proche | -164 -34 11 | enter | | pierres >= 2\nterrasse_zone | -153 -78 14 | enter\ntrolls_zone | -101 -123 12 | enter | | pierres >= 3\nglacier_zone | -66 -143 8 | enter | | pierres >= 3\nglace_coeur | 40 -189 7 | enter | | pierres >= 3\nstrate_basse | 42.2 -192.4 2 | use | Toucher la couche du bas | pierres == 3\nstrate_milieu | 46 -192.4 2 | use | Toucher la couche du milieu | pierres == 3\nstrate_haute | 49.8 -192.4 2 | use | Toucher la couche du haut | pierres == 3\nsortie_glace | 94 -152 7 | enter | | pierres >= 4\nlave_touche | 128 -106 6.5 1.35 | enter | | eruption == 1\nlave_touche | 119 -116 7.2 1.35 | enter | | eruption == 1\nlave_touche | 112 -126 7.4 1.35 | enter | | eruption == 1\nlave_touche | 111 -137 7.4 1.35 | enter | | eruption == 1\nlave_touche | 112 -148 7 1.35 | enter | | eruption == 1\nlave_touche | 116 -160 7 1.35 | enter | | eruption == 1\nmontee | 132 -130 8 | enter | | pierres >= 4\nmi_pente | 212 -132 10 | enter | | pierres >= 4\ncratere_zone | 212 -63 9 | enter | | pierres >= 4\ndescente | 206 -12 13 | enter | | pierres >= 5\nsources_zone | 212 120 9 | enter | | pierres >= 5\ntelephone | 205 132 3.4 | use | Appeler Inès | appel >= 1\nlac | 104 196 9 | enter\nlagon | -199 -6 9 | enter"
+      "zones": "organ_zone | -52 240 17 | enter | | stones == 0\nhamlet | -26 170 13 | enter\nsheep | -48 146 9 | enter\nhorses | 92 140 9 | enter\nfalls_zone | 50 122 24 | enter | | stones >= 1\nbehind_water | 54 80 5 | enter | | stones >= 1\nfog_zone | -66 107 15 | enter\ncairn1 | -88 102 5 | enter | | stones >= 2\ncairn2 | -110 86 5 | enter | | stones >= 2\ncairn3 | -133 86 5 | enter | | stones >= 2\ncairn4 | -150 60 5 | enter | | stones >= 2\ncairn5 | -169 42 5 | enter | | stones >= 2\nfog_exit | -183 18 10 | enter | | stones >= 2\ngeysers_zone | -186 -6 16 | enter\ngeyser_near | -164 -34 11 | enter | | stones >= 2\nterrace_zone | -153 -78 14 | enter\ntrolls_zone | -101 -123 12 | enter | | stones >= 3\nglacier_zone | -66 -143 8 | enter | | stones >= 3\nice_core | 40 -189 7 | enter | | stones >= 3\nlayer_low | 42.2 -192.4 2 | use | Touch the bottom layer | stones == 3\nlayer_middle | 46 -192.4 2 | use | Touch the middle layer | stones == 3\nlayer_high | 49.8 -192.4 2 | use | Touch the top layer | stones == 3\nice_exit | 94 -152 7 | enter | | stones >= 4\nlava_touch | 128 -106 6.5 1.35 | enter | | eruption == 1\nlava_touch | 119 -116 7.2 1.35 | enter | | eruption == 1\nlava_touch | 112 -126 7.4 1.35 | enter | | eruption == 1\nlava_touch | 111 -137 7.4 1.35 | enter | | eruption == 1\nlava_touch | 112 -148 7 1.35 | enter | | eruption == 1\nlava_touch | 116 -160 7 1.35 | enter | | eruption == 1\nclimb | 132 -130 8 | enter | | stones >= 4\nhalfway_up | 212 -132 10 | enter | | stones >= 4\ncrater_zone | 212 -63 9 | enter | | stones >= 4\ndescent | 206 -12 13 | enter | | stones >= 5\nsprings_zone | 212 120 9 | enter | | stones >= 5\nphone_spot | 205 132 3.4 | use | Call Inès | call >= 1\nlake | 104 196 9 | enter\nlagoon | -199 -6 9 | enter"
      },
      "position": {
       "x": 0,
@@ -36,7 +36,7 @@
       "speed": 34,
       "range": 150,
       "cooldown": 1.6,
-      "event": "ecoute"
+      "event": "listen"
      },
      "position": {
       "x": 0,
@@ -62,7 +62,7 @@
      }
     },
     {
-     "id": "ile",
+     "id": "island",
      "type": "game/landscape",
      "params": {
       "features": "base -14\nbiome sand #2f2e33 #4a484e 0 0 0.25\nbiome moss #5c6634 #3b4229 0.22 0.05 0\nbiome grass #4b5a2c #6b6f38 1 0.1 0\nbiome meadow #4e5f2e #74773c 1 0.8 0\nbiome lava #211e20 #3a3532 0 0 0 -1\nbiome mosslava #697339 #2f2c2c 0.03 0 0\nbiome sulfur #c08a45 #dccb8c 0 0 0.25\nbiome clay #a85f3a #8b8a78 0 0 0.35\nbiome snow #eef4fb #d3e2f1 0 0 0\nbiome ice #a8d2e8 #e6f4fb 0 0 0.15 1\nbiome ash #242124 #3d383a 0 0 0 -1\nbiome path #5b5145 #75685a 0 0 0\npaint grass 0 0 330 1 shape=13\nisland 0 0 286 282 1.1 0.13 0.13 shape=14\nisland 0 0 262 250 6 0.12 0.15 shape=15\nmountain 118 158 52 15 0.6 shape=16\nmountain -100 150 40 9 0.5 shape=17\nmountain 60 190 30 6 0.4 shape=18\nbowl 118 208 22 9\nnoise 2.4 0.02 4 shape=20\n# --- the sea cliff and its stacks\nterrace 19 4 4 shape=22 | -165 205, -120 222, -78 224, -52 206, -80 178, -150 176\nmountain -98 276 12 34 0.2 shape=23\nmountain -76 286 8 26 0.2 shape=24\nmountain -118 290 7 20 0.2 shape=25\n# --- the great plateau, cliffs all round\nterrace 18 4 4 shape=27 | -190 -58, -152 -46, -128 -50, -108 -78, -158 -112, -196 -92\nterrace 31 6 7 shape=28 | -122 -62, -97 20, -62 82, -18 78, 40 84, 95 78, 150 98, 200 78, 246 45, 256 -60, 205 -222, 60 -246, -90 -232, -188 -170, -172 -100\nmountain -45 -20 70 34 0.75 shape=29\nmountain -120 -190 48 42 0.75 shape=30\nmountain 110 20 60 30 0.7 shape=31\nridge 26 26 0.7 shape=32 | -60 -205, -20 -222, 20 -226\n# --- glacier\nmountain 42 -192 92 36 0.12 shape=34\n# --- volcano\nmountain 184 -74 100 78 0.16 shape=36\ncrater 184 -74 24 60 9 shape=37\n# --- lava field\nrough -140 72 66 5 0.09 shape=39\nrough 120 -120 46 3 0.1 shape=40\n# --- river and fall\ncarve 5 2.6 5 | 24 -110, 30 -40, 52 30, 52 60, 52 74\nflat 52 98 8 4.6 8\ncarve 4 1.8 6 | 52 108, 44 132, 62 166, 40 206, 52 240, 54 285\ntrail 2.8 2 1 | 34 104 6.6, 39 90 6.8, 45 81 6.9, 52 79 7, 60 80.5 7, 66 80.2 7\ntrail 2.5 1.6 1 | 62 80.6 7, 67.5 79.6 7, 71.4 75.6 7, 73.4 70 7.1, 74.4 63.5 7.2\n# --- hamlet\nflat -28 166 17 NaN 12\n# --- trail through the lava field\ntrail 3 5 0.9 | -58 108, -84 104, -104 84, -122 92, -142 78, -150 54, -172 40, -186 14\n# --- geysers\nflat -186 -18 26 8 14\nflat -160 -40 5 8 5\nflat -153 -78 13 18.5 7\nflat -129 -103 15 31 7\ntrail 3.5 8 0.8 | -128 -104 31, -104 -122, -74 -140, -40 -146, -6 -150\n# --- the way through the ice\ntrail 4.4 2 1 | -10 -150 32, 14 -168 32.5, 34 -188 33, 58 -190 33, 80 -172 32.5, 98 -148 32\nflat 46 -190 7 33 2\n# --- lava crossing and the climb\nflat 112 -132 22 32 12\nflat 209 -62 7 76 6\ntrail 4 7 1 | 225 -51 69.5, 217 -34 63, 206 -14 53, 204 10 43, 216 32 34, 228 50 28, 238 66 22, 234 92 12, 214 112 6\ntrail 3.2 6 1 | 126 -124 32, 146 -142, 178 -146, 212 -132, 232 -104 54, 236 -84 59, 232 -64 64, 225 -51 69.5, 216 -53 73.5, 209 -62 76\n# --- down to the warm shore\nflat 206 122 24 5.2 14\nbowl 205 122 9.5 1.5\ntrail 5 8 1 | 216 134 4, 234 146 5, 250 158 9\nflat 250 158 8 9 8\n# --- arrival\nflat 6 246 14 1.9 14\ntrail 3 7 0.7 | 6 240, 0 212, -16 186, -8 160, 14 132, 34 106\n\n# --- what grows\npaint meadow 60 150 62 24 shape=75\npaint meadow -30 165 40 20 shape=76\npaint meadow 214 118 34 16 shape=77\npaint moss 118 158 40 20 0.8 shape=78\npaint moss -90 150 46 22 0.8 shape=79\npaint moss 40 200 26 16 0.6 shape=80\npaint moss -210 60 40 30 shape=81\npaint moss -10 -40 105 40 shape=82\npaint moss 90 0 70 30 shape=83\npaint mosslava -140 72 62 14 shape=84\npaint sulfur -186 -18 32 12 shape=85\npaint clay -152 -70 32 12 shape=86\npaint sulfur -160 -42 12 6 0.8 shape=87\npaint moss -100 -135 36 18 shape=88\npaint snow 42 -192 88 18 shape=89\npaint snow -45 -220 60 24 0.8 shape=90\npaint ice 42 -192 58 26 shape=91\npaint ash 184 -74 100 20 shape=92\npaint ash 118 -118 48 18 shape=93\npaint lava 184 -74 34 12 shape=94\npaintheight sand -20 2.0 1.3 shape=95\npaintline path 1.1 1.2 0.85 shape=96 | 6 236, 0 212, -16 186, -8 160, 14 132, 34 106\npaintline path 1 1.2 0.7 shape=97 | -58 108, -84 104, -104 84, -122 92, -142 78, -150 54, -172 40, -186 14\npaintline path 1 1.2 0.6 shape=98 | -128 -104, -104 -122, -74 -140, -40 -146, -10 -150\npaintline path 1 1.4 0.6 shape=99 | 223 -52, 217 -34, 206 -14, 204 10, 216 32, 228 50, 238 66, 234 92, 214 112\n# --- hot pools\nbowl -199 -6 7 1.3\nbowl -177 6 5 1.1\nbowl -206 -30 5 1.0\npaintline ash 3 1.5 1 shape=104 | 61 80.6, 67.5 79.6, 71.4 75.6, 74 63\npaintline lava 2 2 0.7 shape=105 | 39 90, 45 81, 52 79, 60 80.5\npaint path 205 122 9.4 2 1 shape=106\npaint path 213 129.5 2.4 1.5 0.9 shape=107\n",
@@ -84,10 +84,10 @@
      }
     },
     {
-     "id": "ciel",
+     "id": "sky",
      "type": "game/sky",
      "params": {
-      "name": "ciel",
+      "name": "sky",
       "hour": 17,
       "overcast": 0.2,
       "clouds": 0.5,
@@ -116,7 +116,7 @@
      }
     },
     {
-     "id": "mer",
+     "id": "ocean",
      "type": "game/water",
      "params": {
       "level": 0,
@@ -133,10 +133,10 @@
      }
     },
     {
-     "id": "herbe",
+     "id": "grass",
      "type": "game/ground-cover",
      "params": {
-      "name": "herbe",
+      "name": "grass",
       "perSide": 290,
       "area": 62,
       "height": 0.36,
@@ -153,7 +153,7 @@
      }
     },
     {
-     "id": "riviere_haut",
+     "id": "river_high",
      "type": "game/flow",
      "params": {
       "points": "24 -108 4, 30 -40 7, 42 0 8, 52 30 8, 52 58 8, 52 69 8",
@@ -166,7 +166,7 @@
      }
     },
     {
-     "id": "chute",
+     "id": "waterfall",
      "type": "game/flow",
      "params": {
       "points": "52 27.6 66 7.6, 52 27.3 71 7.6, 52 26.2 76 7.8, 52 22.6 80.6 8.2, 52 16 84 8.8, 52 9 86.4 9.6, 52 4.2 88 10.6",
@@ -178,7 +178,7 @@
      }
     },
     {
-     "id": "riviere_bas",
+     "id": "river_low",
      "type": "game/flow",
      "params": {
       "points": "52 90 15, 51 104 12, 44 132 8, 54 150 8, 62 166 9, 50 188 9, 40 206 10, 50 232 13, 53 250 18, 54 268 26",
@@ -191,10 +191,10 @@
      }
     },
     {
-     "id": "coulee",
+     "id": "lava_flow",
      "type": "game/flow",
      "params": {
-      "name": "coulee",
+      "name": "lava_flow",
       "kind": "lava",
       "points": "142 -96 8, 128 -106 13, 119 -116 15, 112 -127 16, 111 -138 16, 112 -149 15, 117 -164 15, 122 -190 18, 128 -222 22, 132 -250 26",
       "offset": 0.45,
@@ -206,10 +206,10 @@
      }
     },
     {
-     "id": "lac_lave",
+     "id": "lava_lake",
      "type": "game/flow",
      "params": {
-      "name": "lac_lave",
+      "name": "lava_lake",
       "kind": "lava",
       "points": "158 61.5 -74 30, 172 61.5 -74 34, 196 61.5 -74 34, 212 61.5 -74 30",
       "speed": 0.35
@@ -220,7 +220,7 @@
      }
     },
     {
-     "id": "bassin_chaud",
+     "id": "hot_pool",
      "type": "game/water",
      "params": {
       "level": 4.75,
@@ -319,7 +319,7 @@
      }
     },
     {
-     "id": "galets_pierre",
+     "id": "pebbles_rock",
      "type": "modeling/kitbash",
      "params": {
       "shapes": "rock 0 0 0  1.5 1.05 1.25  0 20 0  #26262a seed=1 rough=0.34 detail=1 moss=#26262a",
@@ -331,7 +331,7 @@
      }
     },
     {
-     "id": "galets",
+     "id": "pebbles",
      "type": "game/landscape-scatter",
      "params": {
       "seed": 1,
@@ -358,7 +358,7 @@
      }
     },
     {
-     "id": "rochers_pierre",
+     "id": "boulders_rock",
      "type": "modeling/kitbash",
      "params": {
       "shapes": "rock 0 0 0  1.5 1.05 1.25  0 20 0  #4d4843 seed=2 rough=0.34 detail=2 moss=#5f7a33",
@@ -370,7 +370,7 @@
      }
     },
     {
-     "id": "rochers",
+     "id": "boulders",
      "type": "game/landscape-scatter",
      "params": {
       "seed": 2,
@@ -398,7 +398,7 @@
      }
     },
     {
-     "id": "scories_pierre",
+     "id": "cinders_rock",
      "type": "modeling/kitbash",
      "params": {
       "shapes": "rock 0 0 0  1.5 1.05 1.25  0 20 0  #2b2729 seed=3 rough=0.34 detail=2 moss=#5d6d33",
@@ -410,7 +410,7 @@
      }
     },
     {
-     "id": "scories",
+     "id": "cinders",
      "type": "game/landscape-scatter",
      "params": {
       "seed": 3,
@@ -436,7 +436,7 @@
      }
     },
     {
-     "id": "plateau_pierre",
+     "id": "plateau_rock",
      "type": "modeling/kitbash",
      "params": {
       "shapes": "rock 0 0 0  1.5 1.05 1.25  0 20 0  #46413d seed=4 rough=0.34 detail=2 moss=#5c7034",
@@ -475,7 +475,7 @@
      }
     },
     {
-     "id": "cendres_pierre",
+     "id": "ashes_rock",
      "type": "modeling/kitbash",
      "params": {
       "shapes": "rock 0 0 0  1.5 1.05 1.25  0 20 0  #1f1c1e seed=5 rough=0.34 detail=2 moss=#1f1c1e",
@@ -487,7 +487,7 @@
      }
     },
     {
-     "id": "cendres",
+     "id": "ashes",
      "type": "game/landscape-scatter",
      "params": {
       "seed": 5,
@@ -514,7 +514,7 @@
      }
     },
     {
-     "id": "voiture_forme",
+     "id": "car_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -527,10 +527,10 @@
      }
     },
     {
-     "id": "voiture",
+     "id": "car",
      "type": "game/thing",
      "params": {
-      "name": "voiture",
+      "name": "car",
       "location": {
        "x": 9.5,
        "y": 0.0,
@@ -540,9 +540,9 @@
       "solid": true,
       "turn": -28,
       "tilt": 0.6,
-      "prompt": "Regarder la voiture",
+      "prompt": "Look at the car",
       "radius": 3.4,
-      "then": "think Batterie morte. Un paquet de biscuits, une carte, deux cents photos de cailloux."
+      "then": "think Dead battery. A packet of biscuits, a map, two hundred photos of rocks."
      },
      "position": {
       "x": 2660,
@@ -550,7 +550,7 @@
      }
     },
     {
-     "id": "avion_forme",
+     "id": "plane_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -563,10 +563,10 @@
      }
     },
     {
-     "id": "avion",
+     "id": "plane",
      "type": "game/thing",
      "params": {
-      "name": "avion",
+      "name": "plane",
       "location": {
        "x": 78,
        "y": 0.0,
@@ -576,10 +576,10 @@
       "solid": true,
       "turn": -62,
       "tilt": 0.4,
-      "prompt": "Entrer dans l'avion",
+      "prompt": "Step into the plane",
       "radius": 8,
       "again": false,
-      "then": "think Un avion posé là depuis 1973. Tout l'équipage est rentré à pied, paraît-il.\nthink Il y a des accidents dont on se relève. C'est écrit nulle part, alors je le note.\nnote L'avion de la plage | Un DC-3 sur le sable noir. Personne n'est mort. Il est resté, les gens sont repartis."
+      "then": "think A plane that has sat here since 1973. The whole crew walked home, so they say.\nthink There are crashes you get up from. Nobody writes that down, so I am.\nnote The plane on the beach | A DC-3 on the black sand. Nobody died. It stayed, the people went on."
      },
      "position": {
       "x": 2660,
@@ -587,7 +587,7 @@
      }
     },
     {
-     "id": "baleine_forme",
+     "id": "whale_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -600,10 +600,10 @@
      }
     },
     {
-     "id": "baleine",
+     "id": "whale",
      "type": "game/thing",
      "params": {
-      "name": "baleine",
+      "name": "whale",
       "location": {
        "x": -24,
        "y": 0.0,
@@ -612,10 +612,10 @@
       "when": "use",
       "solid": false,
       "turn": 70,
-      "prompt": "Toucher les os",
+      "prompt": "Touch the bones",
       "radius": 4.4,
       "again": false,
-      "then": "think Des côtes de baleine. Plus grandes que moi. Le sable les rend, une tempête sur dix."
+      "then": "think Whale ribs. Taller than me. The sand gives them back, one storm in ten."
      },
      "position": {
       "x": 2660,
@@ -623,7 +623,7 @@
      }
     },
     {
-     "id": "orgue_forme",
+     "id": "organ_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -636,10 +636,10 @@
      }
     },
     {
-     "id": "orgue",
+     "id": "organ",
      "type": "game/thing",
      "params": {
-      "name": "orgue",
+      "name": "organ",
       "location": {
        "x": -58,
        "y": 0.0,
@@ -654,10 +654,10 @@
      }
     },
     {
-     "id": "col1_forme",
+     "id": "col1_shape",
      "type": "modeling/kitbash",
      "params": {
-      "name": "touche1",
+      "name": "key_glow1",
       "shapes": "hex 0 1.30 0  1.0 2.6 1.0  0 30 0  #6b625b glow=0\nhex 0 2.65 0  1.06 0.1 1.06  0 30 0  #8fe0ff glow=2.4",
       "solid": false,
       "glow": 0.12
@@ -679,9 +679,9 @@
       },
       "when": "use",
       "solid": true,
-      "prompt": "Frapper",
+      "prompt": "Strike",
       "radius": 1.6,
-      "onlyIf": "porte == 0 & seen orgue_demande"
+      "onlyIf": "opened == 0 & seen organ_asks"
      },
      "position": {
       "x": 2960,
@@ -689,10 +689,10 @@
      }
     },
     {
-     "id": "col2_forme",
+     "id": "col2_shape",
      "type": "modeling/kitbash",
      "params": {
-      "name": "touche2",
+      "name": "key_glow2",
       "shapes": "hex 0 1.10 0  1.0 2.2 1.0  0 30 0  #6b625b glow=0\nhex 0 2.25 0  1.06 0.1 1.06  0 30 0  #8fe0ff glow=2.4",
       "solid": false,
       "glow": 0.12
@@ -714,9 +714,9 @@
       },
       "when": "use",
       "solid": true,
-      "prompt": "Frapper",
+      "prompt": "Strike",
       "radius": 1.6,
-      "onlyIf": "porte == 0 & seen orgue_demande"
+      "onlyIf": "opened == 0 & seen organ_asks"
      },
      "position": {
       "x": 2960,
@@ -724,10 +724,10 @@
      }
     },
     {
-     "id": "col3_forme",
+     "id": "col3_shape",
      "type": "modeling/kitbash",
      "params": {
-      "name": "touche3",
+      "name": "key_glow3",
       "shapes": "hex 0 0.93 0  1.0 1.85 1.0  0 30 0  #6b625b glow=0\nhex 0 1.90 0  1.06 0.1 1.06  0 30 0  #8fe0ff glow=2.4",
       "solid": false,
       "glow": 0.12
@@ -749,9 +749,9 @@
       },
       "when": "use",
       "solid": true,
-      "prompt": "Frapper",
+      "prompt": "Strike",
       "radius": 1.6,
-      "onlyIf": "porte == 0 & seen orgue_demande"
+      "onlyIf": "opened == 0 & seen organ_asks"
      },
      "position": {
       "x": 3260,
@@ -759,10 +759,10 @@
      }
     },
     {
-     "id": "col4_forme",
+     "id": "col4_shape",
      "type": "modeling/kitbash",
      "params": {
-      "name": "touche4",
+      "name": "key_glow4",
       "shapes": "hex 0 0.78 0  1.0 1.55 1.0  0 30 0  #6b625b glow=0\nhex 0 1.60 0  1.06 0.1 1.06  0 30 0  #8fe0ff glow=2.4",
       "solid": false,
       "glow": 0.12
@@ -784,9 +784,9 @@
       },
       "when": "use",
       "solid": true,
-      "prompt": "Frapper",
+      "prompt": "Strike",
       "radius": 1.6,
-      "onlyIf": "porte == 0 & seen orgue_demande"
+      "onlyIf": "opened == 0 & seen organ_asks"
      },
      "position": {
       "x": 3260,
@@ -794,10 +794,10 @@
      }
     },
     {
-     "id": "col5_forme",
+     "id": "col5_shape",
      "type": "modeling/kitbash",
      "params": {
-      "name": "touche5",
+      "name": "key_glow5",
       "shapes": "hex 0 0.65 0  1.0 1.3 1.0  0 30 0  #6b625b glow=0\nhex 0 1.35 0  1.06 0.1 1.06  0 30 0  #8fe0ff glow=2.4",
       "solid": false,
       "glow": 0.12
@@ -819,9 +819,9 @@
       },
       "when": "use",
       "solid": true,
-      "prompt": "Frapper",
+      "prompt": "Strike",
       "radius": 1.6,
-      "onlyIf": "porte == 0 & seen orgue_demande"
+      "onlyIf": "opened == 0 & seen organ_asks"
      },
      "position": {
       "x": 3260,
@@ -829,7 +829,7 @@
      }
     },
     {
-     "id": "ecoute_pierre_forme",
+     "id": "listening_stone_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -842,10 +842,10 @@
      }
     },
     {
-     "id": "ecoute_pierre",
+     "id": "listening_stone",
      "type": "game/thing",
      "params": {
-      "name": "ecoute_pierre",
+      "name": "listening_stone",
       "location": {
        "x": -58,
        "y": 0.0,
@@ -853,9 +853,9 @@
       },
       "when": "use",
       "solid": true,
-      "prompt": "Écouter la pierre",
+      "prompt": "Listen to the stone",
       "radius": 2.7,
-      "onlyIf": "porte == 0"
+      "onlyIf": "opened == 0"
      },
      "position": {
       "x": 3560,
@@ -863,7 +863,7 @@
      }
     },
     {
-     "id": "niche_close_forme",
+     "id": "niche_shut_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -876,10 +876,10 @@
      }
     },
     {
-     "id": "niche_close",
+     "id": "niche_shut",
      "type": "game/thing",
      "params": {
-      "name": "niche_close",
+      "name": "niche_shut",
       "location": {
        "x": -58,
        "y": 0.0,
@@ -887,7 +887,7 @@
       },
       "when": "never",
       "solid": true,
-      "visibleIf": "porte == 0"
+      "visibleIf": "opened == 0"
      },
      "position": {
       "x": 3560,
@@ -895,7 +895,7 @@
      }
     },
     {
-     "id": "niche_ouverte_forme",
+     "id": "niche_open_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -908,10 +908,10 @@
      }
     },
     {
-     "id": "niche_ouverte",
+     "id": "niche_open",
      "type": "game/thing",
      "params": {
-      "name": "niche_ouverte",
+      "name": "niche_open",
       "location": {
        "x": -58,
        "y": 0.0,
@@ -919,7 +919,7 @@
       },
       "when": "never",
       "solid": true,
-      "visibleIf": "porte == 1"
+      "visibleIf": "opened == 1"
      },
      "position": {
       "x": 3560,
@@ -927,7 +927,7 @@
      }
     },
     {
-     "id": "pierre_basalte_forme",
+     "id": "basalt_stone_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -940,10 +940,10 @@
      }
     },
     {
-     "id": "pierre_basalte",
+     "id": "basalt_stone",
      "type": "game/thing",
      "params": {
-      "name": "pierre_basalte",
+      "name": "basalt_stone",
       "location": {
        "x": -58,
        "y": 0.0,
@@ -951,8 +951,8 @@
       },
       "when": "use",
       "solid": false,
-      "visibleIf": "porte == 1 & pierres == 0",
-      "prompt": "Prendre la pierre",
+      "visibleIf": "opened == 1 & stones == 0",
+      "prompt": "Take the stone",
       "radius": 4.8
      },
      "position": {
@@ -961,7 +961,7 @@
      }
     },
     {
-     "id": "pile0",
+     "id": "sea_stack0",
      "type": "modeling/kitbash",
      "params": {
       "shapes": "rock 0 3.0 0  13.8 28.5 11.4  -0 0 4  #4a4542 seed=40 rough=0.3 detail=3 moss=#8b8f86\nrock 1.5 12.6 0  8.1 21.6 7.2  3 40 -4  #4a4542 seed=41 rough=0.34 detail=3 moss=#a5a89c\nrock -5.4 -4 2.4  7.2 15.0 6.0  #4a4542 seed=42 rough=0.34 detail=2 moss=#8b8f86\nrock 10.0 -0.4 1.8  1.9 2.3 2.5  #4a4542 seed=45\nrock 7.1 -0.4 6.5  2.0 2.2 2.1  #4a4542 seed=46\nrock 10.0 -0.4 1.6  2.8 1.2 2.4  #4a4542 seed=47\nrock -7.5 -0.4 -6.1  2.1 2.3 1.7  #4a4542 seed=48\nrock -8.1 -0.4 -5.5  1.6 2.4 1.6  #4a4542 seed=49",
@@ -978,7 +978,7 @@
      }
     },
     {
-     "id": "pile1",
+     "id": "sea_stack1",
      "type": "modeling/kitbash",
      "params": {
       "shapes": "rock 0 1.2 0  10.6 22.8 8.7  -4 0 2  #4a4542 seed=43 rough=0.3 detail=3 moss=#8b8f86\nrock 1.1 8.9 0  6.2 17.3 5.5  3 40 -4  #4a4542 seed=44 rough=0.34 detail=3 moss=#a5a89c\nrock -4.1 -4 1.8  5.5 12.0 4.6  #4a4542 seed=45 rough=0.34 detail=2 moss=#8b8f86\nrock 4.8 -0.4 5.4  2.1 1.9 2.7  #4a4542 seed=48\nrock -7.5 -0.4 2.0  2.2 1.0 2.1  #4a4542 seed=49\nrock -5.4 -0.4 5.0  2.8 1.8 2.6  #4a4542 seed=50\nrock -7.2 -0.4 2.8  1.7 2.2 2.7  #4a4542 seed=51\nrock -5.6 -0.4 4.9  1.6 1.7 2.2  #4a4542 seed=52",
@@ -995,7 +995,7 @@
      }
     },
     {
-     "id": "pile2",
+     "id": "sea_stack2",
      "type": "modeling/kitbash",
      "params": {
       "shapes": "rock 0 -0.3 0  9.2 18.1 7.6  3 0 -1  #4a4542 seed=46 rough=0.3 detail=3 moss=#8b8f86\nrock 1.0 5.8 0  5.4 13.7 4.8  3 40 -4  #4a4542 seed=47 rough=0.34 detail=3 moss=#a5a89c\nrock -3.6 -4 1.6  4.8 9.5 4.0  #4a4542 seed=48 rough=0.34 detail=2 moss=#8b8f86\nrock -5.8 -0.4 -3.2  2.8 1.3 2.2  #4a4542 seed=51\nrock -5.9 -0.4 -3.0  2.9 1.0 1.5  #4a4542 seed=52\nrock -2.9 -0.4 5.4  2.7 2.2 1.6  #4a4542 seed=53\nrock 5.9 -0.4 -2.9  2.2 2.4 2.9  #4a4542 seed=54\nrock 5.7 -0.4 3.3  3.0 1.7 1.6  #4a4542 seed=55",
@@ -1012,10 +1012,10 @@
      }
     },
     {
-     "id": "maison1_forme",
+     "id": "house1_shape",
      "type": "modeling/kitbash",
      "params": {
-      "name": "fenetres",
+      "name": "windows",
       "shapes": "box 0 1.1 0  4.2 2.2 6.4  #5d564e\nroof 0 2.95 -0.1  5.7 2.1 6.9  #4d6a2c\nbox 0 1.25 3.23  3.7 2.5 0.14  #8d2f28\nroof 0 3.0 3.30  3.9 1.75 0.16  #8d2f28\nbox 0 1.0 3.32  0.95 1.95 0.1  #ece5d3\nbox 0 0.95 3.36  0.76 1.76 0.08  #3f5b52\nbox 1.18 1.45 3.32  0.72 0.8 0.08  #ece5d3\nbox 1.18 1.45 3.36  0.56 0.62 0.06  #ffd68c glow=1.8\nbox -1.18 1.45 3.32  0.72 0.8 0.08  #ece5d3\nbox -1.18 1.45 3.36  0.56 0.62 0.06  #ffd68c glow=1.8\nbox 0 2.95 3.40  0.5 0.56 0.06  #ffd68c glow=1.8\ncylinder 0.8 4.0 -1.2  0.42 0.9 0.42  #6a5f55\nrock 2.45 0.7 -2.70  1.1 1.57 1.35  #5d564e seed=9 moss=#4d6a2c\nrock 2.45 0.7 -1.62  1.1 1.92 1.35  #5d564e seed=10 moss=#4d6a2c\nrock 2.45 0.7 -0.54  1.1 1.88 1.35  #5d564e seed=11 moss=#4d6a2c\nrock 2.45 0.7 0.54  1.1 1.63 1.35  #5d564e seed=12 moss=#4d6a2c\nrock 2.45 0.7 1.62  1.1 1.75 1.35  #5d564e seed=13 moss=#4d6a2c\nrock 2.45 0.7 2.70  1.1 1.72 1.35  #5d564e seed=14 moss=#4d6a2c\nrock -2.45 0.7 -2.70  1.1 1.83 1.35  #5d564e seed=9 moss=#4d6a2c\nrock -2.45 0.7 -1.62  1.1 1.89 1.35  #5d564e seed=10 moss=#4d6a2c\nrock -2.45 0.7 -0.54  1.1 1.55 1.35  #5d564e seed=11 moss=#4d6a2c\nrock -2.45 0.7 0.54  1.1 1.51 1.35  #5d564e seed=12 moss=#4d6a2c\nrock -2.45 0.7 1.62  1.1 1.92 1.35  #5d564e seed=13 moss=#4d6a2c\nrock -2.45 0.7 2.70  1.1 1.72 1.35  #5d564e seed=14 moss=#4d6a2c",
       "solid": false
      },
@@ -1025,10 +1025,10 @@
      }
     },
     {
-     "id": "maison1",
+     "id": "house1",
      "type": "game/thing",
      "params": {
-      "name": "maison1",
+      "name": "house1",
       "location": {
        "x": -34,
        "y": -0.1,
@@ -1044,10 +1044,10 @@
      }
     },
     {
-     "id": "maison2_forme",
+     "id": "house2_shape",
      "type": "modeling/kitbash",
      "params": {
-      "name": "fenetres",
+      "name": "windows",
       "shapes": "box 0 1.1 0  4.2 2.2 6.4  #5d564e\nroof 0 2.95 -0.1  5.7 2.1 6.9  #4d6a2c\nbox 0 1.25 3.23  3.7 2.5 0.14  #2f5d6b\nroof 0 3.0 3.30  3.9 1.75 0.16  #2f5d6b\nbox 0 1.0 3.32  0.95 1.95 0.1  #ece5d3\nbox 0 0.95 3.36  0.76 1.76 0.08  #3f5b52\nbox 1.18 1.45 3.32  0.72 0.8 0.08  #ece5d3\nbox 1.18 1.45 3.36  0.56 0.62 0.06  #ffd68c glow=1.8\nbox -1.18 1.45 3.32  0.72 0.8 0.08  #ece5d3\nbox -1.18 1.45 3.36  0.56 0.62 0.06  #ffd68c glow=1.8\nbox 0 2.95 3.40  0.5 0.56 0.06  #ffd68c glow=1.8\ncylinder 0.8 4.0 -1.2  0.42 0.9 0.42  #6a5f55\nrock 2.45 0.7 -2.70  1.1 1.98 1.35  #5d564e seed=18 moss=#4d6a2c\nrock 2.45 0.7 -1.62  1.1 1.97 1.35  #5d564e seed=19 moss=#4d6a2c\nrock 2.45 0.7 -0.54  1.1 1.53 1.35  #5d564e seed=20 moss=#4d6a2c\nrock 2.45 0.7 0.54  1.1 1.54 1.35  #5d564e seed=21 moss=#4d6a2c\nrock 2.45 0.7 1.62  1.1 1.92 1.35  #5d564e seed=22 moss=#4d6a2c\nrock 2.45 0.7 2.70  1.1 1.87 1.35  #5d564e seed=23 moss=#4d6a2c\nrock -2.45 0.7 -2.70  1.1 1.83 1.35  #5d564e seed=18 moss=#4d6a2c\nrock -2.45 0.7 -1.62  1.1 1.65 1.35  #5d564e seed=19 moss=#4d6a2c\nrock -2.45 0.7 -0.54  1.1 1.80 1.35  #5d564e seed=20 moss=#4d6a2c\nrock -2.45 0.7 0.54  1.1 1.80 1.35  #5d564e seed=21 moss=#4d6a2c\nrock -2.45 0.7 1.62  1.1 1.79 1.35  #5d564e seed=22 moss=#4d6a2c\nrock -2.45 0.7 2.70  1.1 1.58 1.35  #5d564e seed=23 moss=#4d6a2c",
       "solid": false
      },
@@ -1057,10 +1057,10 @@
      }
     },
     {
-     "id": "maison2",
+     "id": "house2",
      "type": "game/thing",
      "params": {
-      "name": "maison2",
+      "name": "house2",
       "location": {
        "x": -26.6,
        "y": -0.1,
@@ -1076,10 +1076,10 @@
      }
     },
     {
-     "id": "maison3_forme",
+     "id": "house3_shape",
      "type": "modeling/kitbash",
      "params": {
-      "name": "fenetres",
+      "name": "windows",
       "shapes": "box 0 1.1 0  3.6 2.2 5.4  #5d564e\nroof 0 2.95 -0.1  5.1 2.1 5.9  #4d6a2c\nbox 0 1.25 2.73  3.1 2.5 0.14  #c29a3a\nroof 0 3.0 2.80  3.2 1.75 0.16  #c29a3a\nbox 0 1.0 2.82  0.95 1.95 0.1  #ece5d3\nbox 0 0.95 2.86  0.76 1.76 0.08  #3f5b52\nbox 1.18 1.45 2.82  0.72 0.8 0.08  #ece5d3\nbox 1.18 1.45 2.86  0.56 0.62 0.06  #ffd68c glow=1.8\nbox -1.18 1.45 2.82  0.72 0.8 0.08  #ece5d3\nbox -1.18 1.45 2.86  0.56 0.62 0.06  #ffd68c glow=1.8\nbox 0 2.95 2.90  0.5 0.56 0.06  #ffd68c glow=1.8\ncylinder 0.8 4.0 -1.2  0.42 0.9 0.42  #6a5f55\nrock 2.15 0.7 -2.20  1.1 1.62 1.35  #5d564e seed=27 moss=#4d6a2c\nrock 2.15 0.7 -1.32  1.1 1.77 1.35  #5d564e seed=28 moss=#4d6a2c\nrock 2.15 0.7 -0.44  1.1 1.68 1.35  #5d564e seed=29 moss=#4d6a2c\nrock 2.15 0.7 0.44  1.1 1.80 1.35  #5d564e seed=30 moss=#4d6a2c\nrock 2.15 0.7 1.32  1.1 1.81 1.35  #5d564e seed=31 moss=#4d6a2c\nrock 2.15 0.7 2.20  1.1 1.53 1.35  #5d564e seed=32 moss=#4d6a2c\nrock -2.15 0.7 -2.20  1.1 1.51 1.35  #5d564e seed=27 moss=#4d6a2c\nrock -2.15 0.7 -1.32  1.1 1.92 1.35  #5d564e seed=28 moss=#4d6a2c\nrock -2.15 0.7 -0.44  1.1 1.63 1.35  #5d564e seed=29 moss=#4d6a2c\nrock -2.15 0.7 0.44  1.1 1.62 1.35  #5d564e seed=30 moss=#4d6a2c\nrock -2.15 0.7 1.32  1.1 2.00 1.35  #5d564e seed=31 moss=#4d6a2c\nrock -2.15 0.7 2.20  1.1 1.74 1.35  #5d564e seed=32 moss=#4d6a2c",
       "solid": false
      },
@@ -1089,10 +1089,10 @@
      }
     },
     {
-     "id": "maison3",
+     "id": "house3",
      "type": "game/thing",
      "params": {
-      "name": "maison3",
+      "name": "house3",
       "location": {
        "x": -19.6,
        "y": -0.1,
@@ -1108,10 +1108,10 @@
      }
     },
     {
-     "id": "eglise_forme",
+     "id": "church_shape",
      "type": "modeling/kitbash",
      "params": {
-      "name": "fenetres",
+      "name": "windows",
       "shapes": "box 0 1.5 0  3.4 3 5.4  #26282b\nroof 0 3.9 0  4.1 1.9 5.9  #4d6a2c\nbox 0 2.4 3.1  1.5 4.8 1.5  #26282b\npyramid 0 5.6 3.1  1.7 1.9 1.7  #8d2f28\nbox 0 6.9 3.1  0.08 0.8 0.08  #f0ead8\nbox 0 7.0 3.1  0.4 0.08 0.08  #f0ead8\nbox 0 1.1 3.9  0.86 1.9 0.1  #f0ead8\nbox 0 2.9 3.9  0.46 0.7 0.1  #ffd68c glow=1.8\nbox 1.73 1.7 0.8  0.06 0.9 0.5  #ffd68c glow=1.8\nbox 1.73 1.7 -1.0  0.06 0.9 0.5  #ffd68c glow=1.8\nbox -1.73 1.7 0.8  0.06 0.9 0.5  #ffd68c glow=1.8\nbox -1.73 1.7 -1.0  0.06 0.9 0.5  #ffd68c glow=1.8",
       "solid": false
      },
@@ -1121,10 +1121,10 @@
      }
     },
     {
-     "id": "eglise",
+     "id": "church",
      "type": "game/thing",
      "params": {
-      "name": "eglise",
+      "name": "church",
       "location": {
        "x": -40,
        "y": -0.05,
@@ -1140,10 +1140,10 @@
      }
     },
     {
-     "id": "elfes_forme",
+     "id": "elves_shape",
      "type": "modeling/kitbash",
      "params": {
-      "name": "fenetres",
+      "name": "windows",
       "shapes": "rock 0 0.6 0  2.6 2.2 2.2  #4f4a45 seed=44 moss=#5f7a33 rough=0.2\nbox -0.36 0.23 1.12  0.25 0.42 0.1  #c0392b\nroof -0.36 0.52 1.1  0.36 0.18 0.24  #5a3b28\nbox -0.36 0.26 1.18  0.07 0.07 0.02  #ffe2a0 glow=2.5\nbox 0.05 0.20 1.12  0.25 0.36 0.1  #e0b23c\nroof 0.05 0.46 1.1  0.36 0.18 0.24  #5a3b28\nbox 0.05 0.22 1.18  0.07 0.07 0.02  #ffe2a0 glow=2.5\nbox 0.42 0.22 1.12  0.25 0.4 0.1  #3f7fae\nroof 0.42 0.50 1.1  0.36 0.18 0.24  #5a3b28\nbox 0.42 0.25 1.18  0.07 0.07 0.02  #ffe2a0 glow=2.5",
       "solid": false
      },
@@ -1153,10 +1153,10 @@
      }
     },
     {
-     "id": "elfes",
+     "id": "elves",
      "type": "game/thing",
      "params": {
-      "name": "elfes",
+      "name": "elves",
       "location": {
        "x": -11,
        "y": 0.0,
@@ -1165,10 +1165,10 @@
       "when": "use",
       "solid": true,
       "turn": 8,
-      "prompt": "Regarder les petites portes",
+      "prompt": "Look at the little doors",
       "radius": 4,
       "again": false,
-      "then": "think Une porte de vingt centimètres, repeinte de frais. Pour le huldufólk, le peuple caché.\nthink Sigrún disait : « On n'y croit pas. Mais on contourne leurs rochers. »\nnote Le peuple caché | On n'y croit pas. Mais on contourne leurs rochers.\nsound chime 2 0.4"
+      "then": "think A door eight inches high, freshly painted. For the huldufólk, the hidden people.\nthink Sigrún used to say: \"We don't believe in them. But we build our roads around their rocks.\"\nnote The hidden people | Nobody believes in them. But the roads go around their rocks.\nsound chime 2 0.4"
      },
      "position": {
       "x": 4600,
@@ -1176,7 +1176,7 @@
      }
     },
     {
-     "id": "cloture_forme",
+     "id": "fence_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -1189,10 +1189,10 @@
      }
     },
     {
-     "id": "cloture",
+     "id": "fence",
      "type": "game/thing",
      "params": {
-      "name": "cloture",
+      "name": "fence",
       "location": {
        "x": -64,
        "y": 0.0,
@@ -1208,7 +1208,7 @@
      }
     },
     {
-     "id": "pont_rochers_forme",
+     "id": "rock_bridge_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -1221,10 +1221,10 @@
      }
     },
     {
-     "id": "pont_rochers",
+     "id": "rock_bridge",
      "type": "game/thing",
      "params": {
-      "name": "pont_rochers",
+      "name": "rock_bridge",
       "location": {
        "x": 64,
        "y": 0.0,
@@ -1239,7 +1239,7 @@
      }
     },
     {
-     "id": "rochers_chute_forme",
+     "id": "falls_rocks_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -1252,10 +1252,10 @@
      }
     },
     {
-     "id": "rochers_chute",
+     "id": "falls_rocks",
      "type": "game/thing",
      "params": {
-      "name": "rochers_chute",
+      "name": "falls_rocks",
       "location": {
        "x": 40.5,
        "y": 0.0,
@@ -1270,7 +1270,7 @@
      }
     },
     {
-     "id": "faille",
+     "id": "cleft",
      "type": "modeling/cave-tunnel",
      "params": {
       "solid": true,
@@ -1291,7 +1291,7 @@
      }
     },
     {
-     "id": "spath1_forme",
+     "id": "spar1_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -1304,10 +1304,10 @@
      }
     },
     {
-     "id": "spath1",
+     "id": "spar1",
      "type": "game/thing",
      "params": {
-      "name": "spath1",
+      "name": "spar1",
       "location": {
        "x": 72.2,
        "y": 0.0,
@@ -1322,7 +1322,7 @@
      }
     },
     {
-     "id": "spath2_forme",
+     "id": "spar2_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -1335,10 +1335,10 @@
      }
     },
     {
-     "id": "spath2",
+     "id": "spar2",
      "type": "game/thing",
      "params": {
-      "name": "spath2",
+      "name": "spar2",
       "location": {
        "x": 76.4,
        "y": 0.0,
@@ -1353,7 +1353,7 @@
      }
     },
     {
-     "id": "pierre_spath_forme",
+     "id": "spar_stone_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -1366,10 +1366,10 @@
      }
     },
     {
-     "id": "pierre_spath",
+     "id": "spar_stone",
      "type": "game/thing",
      "params": {
-      "name": "pierre_spath",
+      "name": "spar_stone",
       "location": {
        "x": 74.2,
        "y": 0.0,
@@ -1377,8 +1377,8 @@
       },
       "when": "use",
       "solid": false,
-      "visibleIf": "pierres == 1",
-      "prompt": "Prendre le cristal",
+      "visibleIf": "stones == 1",
+      "prompt": "Take the crystal",
       "radius": 3.7
      },
      "position": {
@@ -1387,7 +1387,7 @@
      }
     },
     {
-     "id": "cairns_modele",
+     "id": "cairn_shape",
      "type": "modeling/kitbash",
      "params": {
       "shapes": "rock -0.04 0.17 0.04  1.05 0.46 0.97  0 137 0  #6a635b seed=10 rough=0.18\nrock -0.03 0.45 -0.00  0.93 0.43 0.86  0 81 0  #6a635b seed=11 rough=0.18\nrock 0.02 0.72 0.03  0.81 0.41 0.75  0 17 0  #6a635b seed=12 rough=0.18\nrock -0.06 0.97 0.04  0.69 0.38 0.63  0 78 0  #6a635b seed=13 rough=0.18\nrock 0.03 1.20 -0.06  0.57 0.35 0.52  0 80 0  #6a635b seed=14 rough=0.18\nrock 0.03 1.41 -0.03  0.45 0.32 0.41  0 170 0  #6a635b seed=15 rough=0.18\nrock 0.05 1.61 -0.06  0.33 0.30 0.30  0 5 0  #6a635b seed=16 rough=0.18\ncrystal 0 1.64 0  0.16 0.42 0.16  #9fe6ff glow=2.6",
@@ -1413,7 +1413,7 @@
      }
     },
     {
-     "id": "lanterne_brume_forme",
+     "id": "fog_lantern_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -1426,10 +1426,10 @@
      }
     },
     {
-     "id": "lanterne_brume",
+     "id": "fog_lantern",
      "type": "game/thing",
      "params": {
-      "name": "lanterne_brume",
+      "name": "fog_lantern",
       "location": {
        "x": -158,
        "y": 0.0,
@@ -1437,7 +1437,7 @@
       },
       "when": "never",
       "solid": false,
-      "visibleIf": "lanternes == 1"
+      "visibleIf": "lanterns == 1"
      },
      "position": {
       "x": 5640,
@@ -1445,10 +1445,10 @@
      }
     },
     {
-     "id": "silhouette",
+     "id": "stranger",
      "type": "game/avatar",
      "params": {
-      "name": "silhouette",
+      "name": "stranger",
       "location": {
        "x": -157,
        "y": 0,
@@ -1467,7 +1467,7 @@
      }
     },
     {
-     "id": "terrier_forme",
+     "id": "burrow_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -1480,10 +1480,10 @@
      }
     },
     {
-     "id": "terrier",
+     "id": "burrow",
      "type": "game/thing",
      "params": {
-      "name": "terrier",
+      "name": "burrow",
       "location": {
        "x": -112,
        "y": 0.0,
@@ -1498,7 +1498,7 @@
      }
     },
     {
-     "id": "raton_forme",
+     "id": "raton_shape",
      "type": "object/raccoon",
      "params": {
       "color": 8747890,
@@ -1511,10 +1511,10 @@
      }
     },
     {
-     "id": "raton",
+     "id": "raccoon",
      "type": "game/thing",
      "params": {
-      "name": "raton",
+      "name": "raccoon",
       "location": {
        "x": -112,
        "y": 0.32,
@@ -1523,10 +1523,10 @@
       "when": "use",
       "solid": false,
       "size": 0.55,
-      "prompt": "Regarder dans le terrier",
+      "prompt": "Look into the burrow",
       "radius": 3.8,
       "again": false,
-      "then": "sound chime 2 0.7\nthink Un raton laveur. En Islande. … Je ne pose plus de questions.\nnote Le raton laveur | Espèce absente d'Islande. Il a eu l'air aussi surpris que moi."
+      "then": "sound chime 2 0.7\nthink A raccoon. In Iceland. … I've stopped asking questions.\nnote The raccoon | A species not found in Iceland. It looked as surprised as I was."
      },
      "position": {
       "x": 5940,
@@ -1544,7 +1544,7 @@
        "y": 0.1,
        "z": -40
       },
-      "event": "vol1",
+      "event": "flight1",
       "period": 9,
       "burst": 3.2,
       "phase": 0,
@@ -1572,7 +1572,7 @@
        "y": 0.1,
        "z": -76
       },
-      "event": "vol2",
+      "event": "flight2",
       "period": 9,
       "burst": 3.2,
       "phase": 4.5,
@@ -1613,7 +1613,7 @@
      }
     },
     {
-     "id": "vasque1_forme",
+     "id": "basin1_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -1626,10 +1626,10 @@
      }
     },
     {
-     "id": "vasque1",
+     "id": "basin1",
      "type": "game/thing",
      "params": {
-      "name": "vasque1",
+      "name": "basin1",
       "location": {
        "x": -160,
        "y": 0.0,
@@ -1644,7 +1644,7 @@
      }
     },
     {
-     "id": "souffle1",
+     "id": "gust1",
      "type": "sound/effect",
      "params": {
       "kind": "whoosh",
@@ -1659,7 +1659,7 @@
      }
     },
     {
-     "id": "vasque2_forme",
+     "id": "basin2_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -1672,10 +1672,10 @@
      }
     },
     {
-     "id": "vasque2",
+     "id": "basin2",
      "type": "game/thing",
      "params": {
-      "name": "vasque2",
+      "name": "basin2",
       "location": {
        "x": -156,
        "y": 0.0,
@@ -1690,7 +1690,7 @@
      }
     },
     {
-     "id": "souffle2",
+     "id": "gust2",
      "type": "sound/effect",
      "params": {
       "kind": "whoosh",
@@ -1705,7 +1705,7 @@
      }
     },
     {
-     "id": "vasque3_forme",
+     "id": "basin3_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -1718,10 +1718,10 @@
      }
     },
     {
-     "id": "vasque3",
+     "id": "basin3",
      "type": "game/thing",
      "params": {
-      "name": "vasque3",
+      "name": "basin3",
       "location": {
        "x": -200,
        "y": 0.0,
@@ -1736,7 +1736,7 @@
      }
     },
     {
-     "id": "souffle3",
+     "id": "gust3",
      "type": "sound/effect",
      "params": {
       "kind": "whoosh",
@@ -1751,7 +1751,7 @@
      }
     },
     {
-     "id": "fumerolle0_forme",
+     "id": "fumarole0_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -1764,10 +1764,10 @@
      }
     },
     {
-     "id": "fumerolle0",
+     "id": "fumarole0",
      "type": "game/thing",
      "params": {
-      "name": "fumerolle0",
+      "name": "fumarole0",
       "location": {
        "x": -190,
        "y": 0.0,
@@ -1783,7 +1783,7 @@
      }
     },
     {
-     "id": "vapeur0",
+     "id": "vapour0",
      "type": "game/plume",
      "params": {
       "name": "",
@@ -1803,7 +1803,7 @@
      }
     },
     {
-     "id": "fumerolle1_forme",
+     "id": "fumarole1_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -1816,10 +1816,10 @@
      }
     },
     {
-     "id": "fumerolle1",
+     "id": "fumarole1",
      "type": "game/thing",
      "params": {
-      "name": "fumerolle1",
+      "name": "fumarole1",
       "location": {
        "x": -172,
        "y": 0.0,
@@ -1835,7 +1835,7 @@
      }
     },
     {
-     "id": "vapeur1",
+     "id": "vapour1",
      "type": "game/plume",
      "params": {
       "name": "",
@@ -1855,7 +1855,7 @@
      }
     },
     {
-     "id": "fumerolle2_forme",
+     "id": "fumarole2_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -1868,10 +1868,10 @@
      }
     },
     {
-     "id": "fumerolle2",
+     "id": "fumarole2",
      "type": "game/thing",
      "params": {
-      "name": "fumerolle2",
+      "name": "fumarole2",
       "location": {
        "x": -196,
        "y": 0.0,
@@ -1887,7 +1887,7 @@
      }
     },
     {
-     "id": "vapeur2",
+     "id": "vapour2",
      "type": "game/plume",
      "params": {
       "name": "",
@@ -1907,7 +1907,7 @@
      }
     },
     {
-     "id": "fumerolle3_forme",
+     "id": "fumarole3_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -1920,10 +1920,10 @@
      }
     },
     {
-     "id": "fumerolle3",
+     "id": "fumarole3",
      "type": "game/thing",
      "params": {
-      "name": "fumerolle3",
+      "name": "fumarole3",
       "location": {
        "x": -181,
        "y": 0.0,
@@ -1939,7 +1939,7 @@
      }
     },
     {
-     "id": "vapeur3",
+     "id": "vapour3",
      "type": "game/plume",
      "params": {
       "name": "",
@@ -1959,7 +1959,7 @@
      }
     },
     {
-     "id": "fumerolle4_forme",
+     "id": "fumarole4_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -1972,10 +1972,10 @@
      }
     },
     {
-     "id": "fumerolle4",
+     "id": "fumarole4",
      "type": "game/thing",
      "params": {
-      "name": "fumerolle4",
+      "name": "fumarole4",
       "location": {
        "x": -146,
        "y": 0.0,
@@ -1991,7 +1991,7 @@
      }
     },
     {
-     "id": "vapeur4",
+     "id": "vapour4",
      "type": "game/plume",
      "params": {
       "name": "",
@@ -2011,7 +2011,7 @@
      }
     },
     {
-     "id": "fumerolle5_forme",
+     "id": "fumarole5_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -2024,10 +2024,10 @@
      }
     },
     {
-     "id": "fumerolle5",
+     "id": "fumarole5",
      "type": "game/thing",
      "params": {
-      "name": "fumerolle5",
+      "name": "fumarole5",
       "location": {
        "x": -164,
        "y": 0.0,
@@ -2043,7 +2043,7 @@
      }
     },
     {
-     "id": "vapeur5",
+     "id": "vapour5",
      "type": "game/plume",
      "params": {
       "name": "",
@@ -2063,7 +2063,7 @@
      }
     },
     {
-     "id": "vapeur_lagon",
+     "id": "lagoon_steam",
      "type": "game/plume",
      "params": {
       "name": "",
@@ -2084,7 +2084,7 @@
      }
     },
     {
-     "id": "passerelle_forme",
+     "id": "boardwalk_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -2097,10 +2097,10 @@
      }
     },
     {
-     "id": "passerelle",
+     "id": "boardwalk",
      "type": "game/thing",
      "params": {
-      "name": "passerelle",
+      "name": "boardwalk",
       "location": {
        "x": -187,
        "y": 0.0,
@@ -2116,7 +2116,7 @@
      }
     },
     {
-     "id": "pierre_geyserite_forme",
+     "id": "geyserite_stone_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -2129,10 +2129,10 @@
      }
     },
     {
-     "id": "pierre_geyserite",
+     "id": "geyserite_stone",
      "type": "game/thing",
      "params": {
-      "name": "pierre_geyserite",
+      "name": "geyserite_stone",
       "location": {
        "x": -128,
        "y": 0.0,
@@ -2140,8 +2140,8 @@
       },
       "when": "use",
       "solid": false,
-      "visibleIf": "pierres == 2",
-      "prompt": "Prendre la pierre",
+      "visibleIf": "stones == 2",
+      "prompt": "Take the stone",
       "radius": 2.6
      },
      "position": {
@@ -2150,7 +2150,7 @@
      }
     },
     {
-     "id": "troll1_forme",
+     "id": "troll1_shape",
      "type": "modeling/kitbash",
      "params": {
       "shapes": "rock 0 1.5 0  2.0 2.9 1.6  #5a534c seed=100 rough=0.24 moss=#5f6f35\nrock 0 3.15 0.35  1.35 1.35 1.3  #5a534c seed=101 rough=0.22 moss=#5f6f35\nrock 0 3.1 1.05  0.42 0.62 0.55  #5a534c seed=102\nbox 0 3.42 0.98  0.95 0.16 0.24  8 0 0  #5a534c\nsphere 0.26 3.28 0.98  0.13 0.1 0.1  #ffd27a glow=1.6\nsphere -0.26 3.28 0.98  0.13 0.1 0.1  #ffd27a glow=1.6\nrock 0.65 0.4 0.15  0.95 1.1 1.0  #5a534c seed=103\nrock -0.65 0.4 0.1  0.95 1.1 1.0  #5a534c seed=104\nrock -1.15 1.7 0.1  0.75 1.9 0.75  0 0 -10  #5a534c seed=105 moss=#5f6f35\nrock 1.0 1.95 0.75  0.7 0.7 1.8  12 0 0  #5a534c seed=106 moss=#5f6f35\nrock 0.95 1.75 1.6  0.62 0.4 0.62  #5a534c seed=107\ncylinder 0.95 2.14 1.62  0.2 0.46 0.2  #3f8f8a\ncylinder 0.95 2.42 1.62  0.17 0.12 0.17  #e9e2d2",
@@ -2176,7 +2176,7 @@
       "radius": 2.2,
       "leash": 34,
       "onlyIf": "trolls == 1",
-      "event": "troll_touche"
+      "event": "troll_touch"
      },
      "position": {
       "x": 8320,
@@ -2184,7 +2184,7 @@
      }
     },
     {
-     "id": "troll2_forme",
+     "id": "troll2_shape",
      "type": "modeling/kitbash",
      "params": {
       "shapes": "rock 0 1.5 0  2.0 2.9 1.6  #5a534c seed=110 rough=0.24 moss=#5f6f35\nrock 0 3.15 0.35  1.35 1.35 1.3  #5a534c seed=111 rough=0.22 moss=#5f6f35\nrock 0 3.1 1.05  0.42 0.62 0.55  #5a534c seed=112\nbox 0 3.42 0.98  0.95 0.16 0.24  8 0 0  #5a534c\nsphere 0.26 3.28 0.98  0.13 0.1 0.1  #ffd27a glow=1.6\nsphere -0.26 3.28 0.98  0.13 0.1 0.1  #ffd27a glow=1.6\nrock 0.65 0.4 0.15  0.95 1.1 1.0  #5a534c seed=113\nrock -0.65 0.4 0.1  0.95 1.1 1.0  #5a534c seed=114\nrock -1.15 1.7 0.1  0.75 1.9 0.75  0 0 -10  #5a534c seed=115 moss=#5f6f35\nrock 1.15 1.7 0.1  0.75 1.9 0.75  0 0 10  #5a534c seed=116 moss=#5f6f35",
@@ -2210,7 +2210,7 @@
       "radius": 2.2,
       "leash": 20,
       "onlyIf": "trolls == 1",
-      "event": "troll_autre"
+      "event": "troll_other"
      },
      "position": {
       "x": 8320,
@@ -2218,7 +2218,7 @@
      }
     },
     {
-     "id": "troll3_forme",
+     "id": "troll3_shape",
      "type": "modeling/kitbash",
      "params": {
       "shapes": "rock 0 1.5 0  2.0 2.9 1.6  #5a534c seed=120 rough=0.24 moss=#5f6f35\nrock 0 3.15 0.35  1.35 1.35 1.3  #5a534c seed=121 rough=0.22 moss=#5f6f35\nrock 0 3.1 1.05  0.42 0.62 0.55  #5a534c seed=122\nbox 0 3.42 0.98  0.95 0.16 0.24  8 0 0  #5a534c\nsphere 0.26 3.28 0.98  0.13 0.1 0.1  #ffd27a glow=1.6\nsphere -0.26 3.28 0.98  0.13 0.1 0.1  #ffd27a glow=1.6\nrock 0.65 0.4 0.15  0.95 1.1 1.0  #5a534c seed=123\nrock -0.65 0.4 0.1  0.95 1.1 1.0  #5a534c seed=124\nrock -1.15 1.7 0.1  0.75 1.9 0.75  0 0 -10  #5a534c seed=125 moss=#5f6f35\nrock 1.15 1.7 0.1  0.75 1.9 0.75  0 0 10  #5a534c seed=126 moss=#5f6f35",
@@ -2244,7 +2244,7 @@
       "radius": 2.2,
       "leash": 20,
       "onlyIf": "trolls == 1",
-      "event": "troll_autre"
+      "event": "troll_other"
      },
      "position": {
       "x": 8320,
@@ -2252,10 +2252,10 @@
      }
     },
     {
-     "id": "lanterne1_forme",
+     "id": "lantern1_shape",
      "type": "modeling/kitbash",
      "params": {
-      "name": "lanterne1",
+      "name": "lantern1",
       "shapes": "box 0 0.85 0  0.09 1.7 0.09  #4b3b2e\nbox 0.2 1.66 0  0.5 0.07 0.07  #4b3b2e\nbox 0.4 1.55 0  0.03 0.2 0.03  #2c2c2c\nhex 0.4 1.28 0  0.26 0.34 0.26  #ffbe5c glow=4\ncone 0.4 1.51 0  0.36 0.14 0.36  #2c2c2c\ncylinder 0.4 1.09 0  0.3 0.05 0.3  #2c2c2c\nrock 0 0.05 0  0.8 0.4 0.7  #5a5550 seed=3\nrock 0.35 0.02 0.25  0.5 0.3 0.4  #5a5550 seed=5",
       "solid": false,
       "glow": 0
@@ -2266,10 +2266,10 @@
      }
     },
     {
-     "id": "lanterne1",
+     "id": "lantern1",
      "type": "game/thing",
      "params": {
-      "name": "lanterne1",
+      "name": "lantern1",
       "location": {
        "x": -52,
        "y": 0.0,
@@ -2285,10 +2285,10 @@
      }
     },
     {
-     "id": "braises1",
+     "id": "embers1",
      "type": "game/plume",
      "params": {
-      "name": "lanterne1",
+      "name": "lantern1",
       "preset": "fireflies",
       "location": {
        "x": -52,
@@ -2306,10 +2306,10 @@
      }
     },
     {
-     "id": "lanterne2_forme",
+     "id": "lantern2_shape",
      "type": "modeling/kitbash",
      "params": {
-      "name": "lanterne2",
+      "name": "lantern2",
       "shapes": "box 0 0.85 0  0.09 1.7 0.09  #4b3b2e\nbox 0.2 1.66 0  0.5 0.07 0.07  #4b3b2e\nbox 0.4 1.55 0  0.03 0.2 0.03  #2c2c2c\nhex 0.4 1.28 0  0.26 0.34 0.26  #ffbe5c glow=4\ncone 0.4 1.51 0  0.36 0.14 0.36  #2c2c2c\ncylinder 0.4 1.09 0  0.3 0.05 0.3  #2c2c2c\nrock 0 0.05 0  0.8 0.4 0.7  #5a5550 seed=3\nrock 0.35 0.02 0.25  0.5 0.3 0.4  #5a5550 seed=5",
       "solid": false,
       "glow": 0
@@ -2320,10 +2320,10 @@
      }
     },
     {
-     "id": "lanterne2",
+     "id": "lantern2",
      "type": "game/thing",
      "params": {
-      "name": "lanterne2",
+      "name": "lantern2",
       "location": {
        "x": -34,
        "y": 0.0,
@@ -2339,10 +2339,10 @@
      }
     },
     {
-     "id": "braises2",
+     "id": "embers2",
      "type": "game/plume",
      "params": {
-      "name": "lanterne2",
+      "name": "lantern2",
       "preset": "fireflies",
       "location": {
        "x": -34,
@@ -2360,10 +2360,10 @@
      }
     },
     {
-     "id": "lanterne3_forme",
+     "id": "lantern3_shape",
      "type": "modeling/kitbash",
      "params": {
-      "name": "lanterne3",
+      "name": "lantern3",
       "shapes": "box 0 0.85 0  0.09 1.7 0.09  #4b3b2e\nbox 0.2 1.66 0  0.5 0.07 0.07  #4b3b2e\nbox 0.4 1.55 0  0.03 0.2 0.03  #2c2c2c\nhex 0.4 1.28 0  0.26 0.34 0.26  #ffbe5c glow=4\ncone 0.4 1.51 0  0.36 0.14 0.36  #2c2c2c\ncylinder 0.4 1.09 0  0.3 0.05 0.3  #2c2c2c\nrock 0 0.05 0  0.8 0.4 0.7  #5a5550 seed=3\nrock 0.35 0.02 0.25  0.5 0.3 0.4  #5a5550 seed=5",
       "solid": false,
       "glow": 0
@@ -2374,10 +2374,10 @@
      }
     },
     {
-     "id": "lanterne3",
+     "id": "lantern3",
      "type": "game/thing",
      "params": {
-      "name": "lanterne3",
+      "name": "lantern3",
       "location": {
        "x": -12,
        "y": 0.0,
@@ -2393,10 +2393,10 @@
      }
     },
     {
-     "id": "braises3",
+     "id": "embers3",
      "type": "game/plume",
      "params": {
-      "name": "lanterne3",
+      "name": "lantern3",
       "preset": "fireflies",
       "location": {
        "x": -12,
@@ -2414,10 +2414,10 @@
      }
     },
     {
-     "id": "lanterne4_forme",
+     "id": "lantern4_shape",
      "type": "modeling/kitbash",
      "params": {
-      "name": "lanterne4",
+      "name": "lantern4",
       "shapes": "box 0 0.85 0  0.09 1.7 0.09  #4b3b2e\nbox 0.2 1.66 0  0.5 0.07 0.07  #4b3b2e\nbox 0.4 1.55 0  0.03 0.2 0.03  #2c2c2c\nhex 0.4 1.28 0  0.26 0.34 0.26  #ffbe5c glow=4\ncone 0.4 1.51 0  0.36 0.14 0.36  #2c2c2c\ncylinder 0.4 1.09 0  0.3 0.05 0.3  #2c2c2c\nrock 0 0.05 0  0.8 0.4 0.7  #5a5550 seed=3\nrock 0.35 0.02 0.25  0.5 0.3 0.4  #5a5550 seed=5",
       "solid": false,
       "glow": 0
@@ -2428,10 +2428,10 @@
      }
     },
     {
-     "id": "lanterne4",
+     "id": "lantern4",
      "type": "game/thing",
      "params": {
-      "name": "lanterne4",
+      "name": "lantern4",
       "location": {
        "x": 36.5,
        "y": 0.0,
@@ -2447,10 +2447,10 @@
      }
     },
     {
-     "id": "braises4",
+     "id": "embers4",
      "type": "game/plume",
      "params": {
-      "name": "lanterne4",
+      "name": "lantern4",
       "preset": "fireflies",
       "location": {
        "x": 36.5,
@@ -2468,7 +2468,7 @@
      }
     },
     {
-     "id": "grotte_glace",
+     "id": "ice_cave",
      "type": "modeling/cave-tunnel",
      "params": {
       "solid": true,
@@ -2489,7 +2489,7 @@
      }
     },
     {
-     "id": "mur_cendre_forme",
+     "id": "ash_wall_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -2502,10 +2502,10 @@
      }
     },
     {
-     "id": "mur_cendre",
+     "id": "ash_wall",
      "type": "game/thing",
      "params": {
-      "name": "mur_cendre",
+      "name": "ash_wall",
       "location": {
        "x": 46,
        "y": 0.0,
@@ -2520,10 +2520,10 @@
      }
     },
     {
-     "id": "strate1_forme",
+     "id": "stratum1_shape",
      "type": "modeling/kitbash",
      "params": {
-      "name": "strate1",
+      "name": "stratum1",
       "shapes": "box -3.50 0.81 1.37  0.56 0.13 0.16  0 -4 4.4  #e2dccd glow=1.0\nbox -3.00 0.84 1.39  0.56 0.17 0.16  0 -3 0.7  #e2dccd glow=1.0\nbox -2.50 0.83 1.42  0.56 0.09 0.16  0 -3 -3.3  #e2dccd glow=1.0\nbox -2.00 0.78 1.44  0.56 0.13 0.16  0 -2 -5.7  #e2dccd glow=1.0\nbox -1.50 0.71 1.45  0.56 0.17 0.16  0 -1 -5.5  #e2dccd glow=1.0\nbox -1.00 0.67 1.46  0.56 0.09 0.16  0 -1 -2.7  #e2dccd glow=1.0\nbox -0.50 0.66 1.47  0.56 0.13 0.16  0 -0 1.4  #e2dccd glow=1.0\nbox 0.00 0.70 1.47  0.56 0.17 0.16  0 0 4.8  #e2dccd glow=1.0\nbox 0.50 0.76 1.47  0.56 0.09 0.16  0 0 6.0  #e2dccd glow=1.0\nbox 1.00 0.81 1.46  0.56 0.13 0.16  0 1 4.3  #e2dccd glow=1.0\nbox 1.50 0.84 1.45  0.56 0.17 0.16  0 1 0.6  #e2dccd glow=1.0\nbox 2.00 0.82 1.44  0.56 0.09 0.16  0 2 -3.4  #e2dccd glow=1.0\nbox 2.50 0.77 1.42  0.56 0.13 0.16  0 3 -5.8  #e2dccd glow=1.0\nbox 3.00 0.71 1.39  0.56 0.17 0.16  0 3 -5.5  #e2dccd glow=1.0\nbox 3.50 0.67 1.36  0.56 0.08 0.16  0 4 -2.6  #e2dccd glow=1.0",
       "solid": false,
       "glow": 0.05
@@ -2534,10 +2534,10 @@
      }
     },
     {
-     "id": "strate1",
+     "id": "stratum1",
      "type": "game/thing",
      "params": {
-      "name": "strate1",
+      "name": "stratum1",
       "location": {
        "x": 46,
        "y": 0.0,
@@ -2552,10 +2552,10 @@
      }
     },
     {
-     "id": "strate2_forme",
+     "id": "stratum2_shape",
      "type": "modeling/kitbash",
      "params": {
-      "name": "strate2",
+      "name": "stratum2",
       "shapes": "box -3.50 1.84 1.37  0.56 0.13 0.16  0 -4 -1.1  #4a4038 glow=1.0\nbox -3.00 1.81 1.40  0.56 0.17 0.16  0 -3 -4.6  #4a4038 glow=1.0\nbox -2.50 1.75 1.43  0.56 0.09 0.16  0 -3 -6.0  #4a4038 glow=1.0\nbox -2.00 1.69 1.44  0.56 0.13 0.16  0 -2 -4.6  #4a4038 glow=1.0\nbox -1.50 1.66 1.46  0.56 0.17 0.16  0 -1 -1.0  #4a4038 glow=1.0\nbox -1.00 1.67 1.47  0.56 0.09 0.16  0 -1 3.1  #4a4038 glow=1.0\nbox -0.50 1.72 1.48  0.56 0.13 0.16  0 -0 5.7  #4a4038 glow=1.0\nbox 0.00 1.78 1.48  0.56 0.17 0.16  0 0 5.6  #4a4038 glow=1.0\nbox 0.50 1.83 1.47  0.56 0.09 0.16  0 0 2.9  #4a4038 glow=1.0\nbox 1.00 1.84 1.47  0.56 0.13 0.16  0 1 -1.2  #4a4038 glow=1.0\nbox 1.50 1.81 1.46  0.56 0.17 0.16  0 1 -4.7  #4a4038 glow=1.0\nbox 2.00 1.75 1.44  0.56 0.09 0.16  0 2 -6.0  #4a4038 glow=1.0\nbox 2.50 1.69 1.43  0.56 0.13 0.16  0 3 -4.5  #4a4038 glow=1.0\nbox 3.00 1.66 1.40  0.56 0.17 0.16  0 3 -0.9  #4a4038 glow=1.0\nbox 3.50 1.67 1.37  0.56 0.08 0.16  0 4 3.2  #4a4038 glow=1.0",
       "solid": false,
       "glow": 0.05
@@ -2566,10 +2566,10 @@
      }
     },
     {
-     "id": "strate2",
+     "id": "stratum2",
      "type": "game/thing",
      "params": {
-      "name": "strate2",
+      "name": "stratum2",
       "location": {
        "x": 46,
        "y": 0.0,
@@ -2584,10 +2584,10 @@
      }
     },
     {
-     "id": "strate3_forme",
+     "id": "stratum3_shape",
      "type": "modeling/kitbash",
      "params": {
-      "name": "strate3",
+      "name": "stratum3",
       "shapes": "box -3.50 2.78 1.36  0.56 0.13 0.16  0 -4 -5.5  #6f7176 glow=1.0\nbox -3.00 2.72 1.39  0.56 0.17 0.16  0 -3 -5.7  #6f7176 glow=1.0\nbox -2.50 2.67 1.41  0.56 0.09 0.16  0 -3 -3.2  #6f7176 glow=1.0\nbox -2.00 2.66 1.43  0.56 0.13 0.16  0 -2 0.8  #6f7176 glow=1.0\nbox -1.50 2.69 1.45  0.56 0.17 0.16  0 -1 4.5  #6f7176 glow=1.0\nbox -1.00 2.75 1.45  0.56 0.09 0.16  0 -1 6.0  #6f7176 glow=1.0\nbox -0.50 2.81 1.46  0.56 0.13 0.16  0 -0 4.7  #6f7176 glow=1.0\nbox 0.00 2.84 1.46  0.56 0.17 0.16  0 0 1.2  #6f7176 glow=1.0\nbox 0.50 2.83 1.46  0.56 0.09 0.16  0 0 -2.9  #6f7176 glow=1.0\nbox 1.00 2.78 1.45  0.56 0.13 0.16  0 1 -5.6  #6f7176 glow=1.0\nbox 1.50 2.72 1.44  0.56 0.17 0.16  0 1 -5.7  #6f7176 glow=1.0\nbox 2.00 2.67 1.43  0.56 0.09 0.16  0 2 -3.1  #6f7176 glow=1.0\nbox 2.50 2.66 1.41  0.56 0.13 0.16  0 3 0.9  #6f7176 glow=1.0\nbox 3.00 2.69 1.39  0.56 0.17 0.16  0 3 4.5  #6f7176 glow=1.0\nbox 3.50 2.75 1.36  0.56 0.08 0.16  0 4 6.0  #6f7176 glow=1.0",
       "solid": false,
       "glow": 0.05
@@ -2598,10 +2598,10 @@
      }
     },
     {
-     "id": "strate3",
+     "id": "stratum3",
      "type": "game/thing",
      "params": {
-      "name": "strate3",
+      "name": "stratum3",
       "location": {
        "x": 46,
        "y": 0.0,
@@ -2616,7 +2616,7 @@
      }
     },
     {
-     "id": "glaces0_forme",
+     "id": "ice_crystals0_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -2629,10 +2629,10 @@
      }
     },
     {
-     "id": "glaces0",
+     "id": "ice_crystals0",
      "type": "game/thing",
      "params": {
-      "name": "glaces0",
+      "name": "ice_crystals0",
       "location": {
        "x": 26,
        "y": 0.0,
@@ -2647,7 +2647,7 @@
      }
     },
     {
-     "id": "glaces1_forme",
+     "id": "ice_crystals1_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -2660,10 +2660,10 @@
      }
     },
     {
-     "id": "glaces1",
+     "id": "ice_crystals1",
      "type": "game/thing",
      "params": {
-      "name": "glaces1",
+      "name": "ice_crystals1",
       "location": {
        "x": 38,
        "y": 0.0,
@@ -2678,7 +2678,7 @@
      }
     },
     {
-     "id": "glaces2_forme",
+     "id": "ice_crystals2_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -2691,10 +2691,10 @@
      }
     },
     {
-     "id": "glaces2",
+     "id": "ice_crystals2",
      "type": "game/thing",
      "params": {
-      "name": "glaces2",
+      "name": "ice_crystals2",
       "location": {
        "x": 57,
        "y": 0.0,
@@ -2709,7 +2709,7 @@
      }
     },
     {
-     "id": "glaces3_forme",
+     "id": "ice_crystals3_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -2722,10 +2722,10 @@
      }
     },
     {
-     "id": "glaces3",
+     "id": "ice_crystals3",
      "type": "game/thing",
      "params": {
-      "name": "glaces3",
+      "name": "ice_crystals3",
       "location": {
        "x": 68,
        "y": 0.0,
@@ -2740,7 +2740,7 @@
      }
     },
     {
-     "id": "glaces4_forme",
+     "id": "ice_crystals4_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -2753,10 +2753,10 @@
      }
     },
     {
-     "id": "glaces4",
+     "id": "ice_crystals4",
      "type": "game/thing",
      "params": {
-      "name": "glaces4",
+      "name": "ice_crystals4",
       "location": {
        "x": 8,
        "y": 0.0,
@@ -2771,10 +2771,10 @@
      }
     },
     {
-     "id": "flocons",
+     "id": "snowfall",
      "type": "game/weather",
      "params": {
-      "name": "flocons",
+      "name": "snowfall",
       "kind": "snow",
       "amount": 0,
       "count": 14000,
@@ -2792,7 +2792,7 @@
      }
     },
     {
-     "id": "gue0_forme",
+     "id": "ford0_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -2805,10 +2805,10 @@
      }
     },
     {
-     "id": "gue0",
+     "id": "ford0",
      "type": "game/thing",
      "params": {
-      "name": "gue0",
+      "name": "ford0",
       "location": {
        "x": 105,
        "y": -0.05,
@@ -2823,7 +2823,7 @@
      }
     },
     {
-     "id": "gue1_forme",
+     "id": "ford1_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -2836,10 +2836,10 @@
      }
     },
     {
-     "id": "gue1",
+     "id": "ford1",
      "type": "game/thing",
      "params": {
-      "name": "gue1",
+      "name": "ford1",
       "location": {
        "x": 109.1,
        "y": -0.05,
@@ -2854,7 +2854,7 @@
      }
     },
     {
-     "id": "gue2_forme",
+     "id": "ford2_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -2867,10 +2867,10 @@
      }
     },
     {
-     "id": "gue2",
+     "id": "ford2",
      "type": "game/thing",
      "params": {
-      "name": "gue2",
+      "name": "ford2",
       "location": {
        "x": 113.2,
        "y": -0.05,
@@ -2885,7 +2885,7 @@
      }
     },
     {
-     "id": "gue3_forme",
+     "id": "ford3_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -2898,10 +2898,10 @@
      }
     },
     {
-     "id": "gue3",
+     "id": "ford3",
      "type": "game/thing",
      "params": {
-      "name": "gue3",
+      "name": "ford3",
       "location": {
        "x": 117.2,
        "y": -0.05,
@@ -2916,10 +2916,10 @@
      }
     },
     {
-     "id": "fontaine0",
+     "id": "fountain0",
      "type": "game/plume",
      "params": {
-      "name": "fontaines",
+      "name": "fountains",
       "preset": "lava",
       "location": {
        "x": 143,
@@ -2936,10 +2936,10 @@
      }
     },
     {
-     "id": "fontaine1",
+     "id": "fountain1",
      "type": "game/plume",
      "params": {
-      "name": "fontaines",
+      "name": "fountains",
       "preset": "lava",
       "location": {
        "x": 137,
@@ -2956,10 +2956,10 @@
      }
     },
     {
-     "id": "fontaine2",
+     "id": "fountain2",
      "type": "game/plume",
      "params": {
-      "name": "fontaines",
+      "name": "fountains",
       "preset": "lava",
       "location": {
        "x": 149,
@@ -2976,10 +2976,10 @@
      }
     },
     {
-     "id": "fontaine_cratere",
+     "id": "crater_fountain",
      "type": "game/plume",
      "params": {
-      "name": "fontaines",
+      "name": "fountains",
       "preset": "lava",
       "location": {
        "x": 184,
@@ -2996,10 +2996,10 @@
      }
     },
     {
-     "id": "panache",
+     "id": "ash_plume",
      "type": "game/plume",
      "params": {
-      "name": "panache",
+      "name": "ash_plume",
       "preset": "smoke",
       "location": {
        "x": 184,
@@ -3020,10 +3020,10 @@
      }
     },
     {
-     "id": "braises_gue",
+     "id": "ford_embers",
      "type": "game/plume",
      "params": {
-      "name": "fontaines",
+      "name": "fountains",
       "preset": "embers",
       "location": {
        "x": 112,
@@ -3040,10 +3040,10 @@
      }
     },
     {
-     "id": "vapeur_gue",
+     "id": "ford_smoke",
      "type": "game/plume",
      "params": {
-      "name": "fontaines",
+      "name": "fountains",
       "preset": "smoke",
       "location": {
        "x": 124,
@@ -3061,10 +3061,10 @@
      }
     },
     {
-     "id": "cendres_air",
+     "id": "ash_fall",
      "type": "game/weather",
      "params": {
-      "name": "cendres",
+      "name": "ashes",
       "kind": "ash",
       "amount": 0,
       "count": 2600,
@@ -3081,7 +3081,7 @@
      }
     },
     {
-     "id": "pierre_neuve_forme",
+     "id": "new_stone_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -3094,10 +3094,10 @@
      }
     },
     {
-     "id": "pierre_neuve",
+     "id": "new_stone",
      "type": "game/thing",
      "params": {
-      "name": "pierre_neuve",
+      "name": "new_stone",
       "location": {
        "x": 207,
        "y": 0.0,
@@ -3105,10 +3105,10 @@
       },
       "when": "use",
       "solid": false,
-      "visibleIf": "pierres == 4",
-      "prompt": "Ramasser la pierre",
+      "visibleIf": "stones == 4",
+      "prompt": "Pick up the stone",
       "radius": 3.4,
-      "onlyIf": "seen cratere"
+      "onlyIf": "seen crater"
      },
      "position": {
       "x": 11160,
@@ -3116,10 +3116,10 @@
      }
     },
     {
-     "id": "feu",
+     "id": "fire",
      "type": "light/point",
      "params": {
-      "name": "feu",
+      "name": "fire",
       "location": {
        "x": 120,
        "y": 40,
@@ -3137,10 +3137,10 @@
      }
     },
     {
-     "id": "cabane_forme",
+     "id": "cabin_shape",
      "type": "modeling/kitbash",
      "params": {
-      "name": "fenetres",
+      "name": "windows",
       "shapes": "box 0 1.25 0  5.2 2.5 4.0  #5a3d2a\nroof 0 3.2 0  4.9 1.7 6.0  0 90 0  #4d6a2c\nbox 0 0.1 2.9  5.4 0.2 2.0  #7c6950\nbox -0.9 1.05 2.03  0.95 1.95 0.08  #b0392e\nbox 1.1 1.35 2.03  1.3 1.0 0.08  #ece5d3\nbox 1.1 1.35 2.07  1.12 0.82 0.06  #ffd08a glow=2.4\nbox -2.63 1.4 0  0.06 0.9 1.2  #ffd08a glow=2.4\ncylinder 1.7 3.9 -0.8  0.34 1.3 0.34  #54504b\nbox 2.5 1.1 3.7  0.1 2.1 0.1  #3a281c\nbox -2.5 1.1 3.7  0.1 2.1 0.1  #3a281c\nbox 0 2.12 3.7  5.2 0.1 0.1  #3a281c\nsphere -2.2 1.95 3.7  0.2 0.26 0.2  #ffb84d glow=3\nsphere -1.1 1.95 3.7  0.2 0.26 0.2  #ffb84d glow=3\nsphere 0 1.95 3.7  0.2 0.26 0.2  #ffb84d glow=3\nsphere 1.1 1.95 3.7  0.2 0.26 0.2  #ffb84d glow=3\nsphere 2.2 1.95 3.7  0.2 0.26 0.2  #ffb84d glow=3\nbox -3.4 0.5 1.4  1.2 1.0 1.8  #8a6a48\ncylinder 3.3 0.45 1.2  0.9 0.9 0.9  #6c5038",
       "solid": false
      },
@@ -3150,10 +3150,10 @@
      }
     },
     {
-     "id": "cabane",
+     "id": "cabin",
      "type": "game/thing",
      "params": {
-      "name": "cabane",
+      "name": "cabin",
       "location": {
        "x": 224,
        "y": 0.0,
@@ -3169,7 +3169,7 @@
      }
     },
     {
-     "id": "table_forme",
+     "id": "table_shape",
      "type": "modeling/kitbash",
      "params": {
       "name": "",
@@ -3201,10 +3201,10 @@
      }
     },
     {
-     "id": "tour_phare_forme",
+     "id": "lighthouse_tower_shape",
      "type": "modeling/kitbash",
      "params": {
-      "name": "fenetres",
+      "name": "windows",
       "shapes": "cylinder 0 3.2 0  3.4 6.4 3.4  #d2452f taper=0.86\ncylinder 0 7.4 0  2.9 2.0 2.9  #f2ead9 taper=0.94\ncylinder 0 9.4 0  2.7 2.0 2.7  #d2452f taper=0.94\ncylinder 0 10.55 0  3.5 0.3 3.5  #2e3034\ncylinder 0 11.5 0  1.7 1.6 1.7  #ffe6a8 glow=3\ncone 0 12.8 0  2.4 1.1 2.4  #2e3034\nbox 0 1.1 1.68  0.9 2.1 0.2  #2e3034\ntorus 0 11.1 0  3.3 3.3 3.3  90 0 0  #2e3034 tube=0.02\nbox 3.2 1.1 -1  3.2 2.2 2.6  #f2ead9\nroof 3.2 2.9 -1  3.1 1.4 3.6  0 90 0  #d2452f",
       "solid": false
      },
@@ -3214,10 +3214,10 @@
      }
     },
     {
-     "id": "tour_phare",
+     "id": "lighthouse_tower",
      "type": "game/thing",
      "params": {
-      "name": "tour_phare",
+      "name": "lighthouse_tower",
       "location": {
        "x": 251,
        "y": 0.0,
@@ -3233,10 +3233,10 @@
      }
     },
     {
-     "id": "phare_vue",
+     "id": "lighthouse_view",
      "type": "game/thing",
      "params": {
-      "name": "phare",
+      "name": "lighthouse",
       "location": {
        "x": 247,
        "y": 0.0,
@@ -3244,10 +3244,10 @@
       },
       "when": "use",
       "solid": false,
-      "prompt": "Regarder le phare",
+      "prompt": "Look at the lighthouse",
       "radius": 5,
       "again": false,
-      "then": "think Le phare tourne même quand personne ne le regarde. Surtout quand personne ne le regarde."
+      "then": "think The lighthouse turns even when nobody is looking. Especially when nobody is looking."
      },
      "position": {
       "x": 12200,
@@ -3255,7 +3255,7 @@
      }
     },
     {
-     "id": "vapeur_bassin",
+     "id": "pool_steam",
      "type": "game/plume",
      "params": {
       "name": "",
@@ -3276,7 +3276,7 @@
      }
     },
     {
-     "id": "embruns",
+     "id": "spray",
      "type": "game/plume",
      "params": {
       "name": "",
@@ -3297,7 +3297,7 @@
      }
     },
     {
-     "id": "lucioles",
+     "id": "glow_flies",
      "type": "game/plume",
      "params": {
       "name": "",
@@ -3344,10 +3344,10 @@
      }
     },
     {
-     "id": "lumiere_cabane",
+     "id": "cabin_light",
      "type": "light/point",
      "params": {
-      "name": "lumiere_cabane",
+      "name": "cabin_light",
       "location": {
        "x": 214,
        "y": 8.2,
@@ -3365,7 +3365,7 @@
      }
     },
     {
-     "id": "lumiere_faille",
+     "id": "cleft_light",
      "type": "light/point",
      "params": {
       "location": {
@@ -3385,7 +3385,7 @@
      }
     },
     {
-     "id": "lumiere_glace",
+     "id": "ice_light",
      "type": "light/point",
      "params": {
       "location": {
@@ -3405,10 +3405,10 @@
      }
     },
     {
-     "id": "renard",
+     "id": "fox",
      "type": "game/creature",
      "params": {
-      "name": "renard",
+      "name": "fox",
       "mode": "stay",
       "species": "fox",
       "home": {
@@ -3428,7 +3428,7 @@
      }
     },
     {
-     "id": "moutons",
+     "id": "sheep",
      "type": "game/creature",
      "params": {
       "species": "sheep",
@@ -3451,7 +3451,7 @@
      }
     },
     {
-     "id": "chevaux",
+     "id": "horses",
      "type": "game/creature",
      "params": {
       "species": "horse",
@@ -3475,7 +3475,7 @@
      }
     },
     {
-     "id": "oiseaux0",
+     "id": "birds0",
      "type": "game/birds",
      "params": {
       "position": {
@@ -3496,7 +3496,7 @@
      }
     },
     {
-     "id": "oiseaux1",
+     "id": "birds1",
      "type": "game/birds",
      "params": {
       "position": {
@@ -3517,7 +3517,7 @@
      }
     },
     {
-     "id": "oiseaux2",
+     "id": "birds2",
      "type": "game/birds",
      "params": {
       "position": {
@@ -3538,7 +3538,7 @@
      }
     },
     {
-     "id": "oiseaux3",
+     "id": "birds3",
      "type": "game/birds",
      "params": {
       "position": {
@@ -3559,7 +3559,7 @@
      }
     },
     {
-     "id": "oiseaux4",
+     "id": "birds4",
      "type": "game/birds",
      "params": {
       "position": {
@@ -3580,7 +3580,7 @@
      }
     },
     {
-     "id": "eclat",
+     "id": "shard",
      "type": "modeling/kitbash",
      "params": {
       "shapes": "crystal 0 -0.2 0  0.16 0.5 0.16  8 0 6  #ffe9a8 glow=1.6\ncrystal 0.07 -0.18 0.04  0.1 0.32 0.1  -10 40 -20  #fff6d6 glow=1.6\ncrystal -0.07 -0.18 0.02  0.1 0.28 0.1  14 80 24  #ffd98a glow=1.6",
@@ -3592,12 +3592,12 @@
      }
     },
     {
-     "id": "eclats",
+     "id": "shards",
      "type": "game/pickups",
      "params": {
       "radius": 1.7,
       "height": 0.95,
-      "items": "olivine 84 233\nponce -30 243.5\njaspe -47 229\nsurtarbrandur 44 214\nzeolite 70.6 77 1.0\ncalcedoine 101 203\npalagonite -126 58 1.2 ?\nsoufre -190 -31.4 1.3\nrhyolite -161 -70\ngabbro 78 -174.4 0.9 ?\nobsidienne 226 -108\nplume 247 163"
+      "items": "olivine 84 233\npumice -30 243.5\njasper -47 229\nsurtarbrandur 44 214\nzeolite 70.6 77 1.0\nchalcedony 101 203\npalagonite -126 58 1.2 ?\nsulphur -190 -31.4 1.3\nrhyolite -161 -70\ngabbro 78 -174.4 0.9 ?\nobsidian 226 -108\nfeather 247 163"
      },
      "position": {
       "x": 13240,
@@ -3605,10 +3605,10 @@
      }
     },
     {
-     "id": "son_vent",
+     "id": "wind_sound",
      "type": "sound/ambience",
      "params": {
-      "name": "son_vent",
+      "name": "wind_sound",
       "kind": "wind",
       "level": 0.2
      },
@@ -3618,10 +3618,10 @@
      }
     },
     {
-     "id": "son_blizzard",
+     "id": "blizzard_sound",
      "type": "sound/ambience",
      "params": {
-      "name": "son_blizzard",
+      "name": "blizzard_sound",
       "kind": "blizzard",
       "level": 0
      },
@@ -3631,7 +3631,7 @@
      }
     },
     {
-     "id": "son_mer",
+     "id": "sea_sound",
      "type": "sound/ambience",
      "params": {
       "kind": "sea",
@@ -3651,7 +3651,7 @@
      }
     },
     {
-     "id": "son_mer2",
+     "id": "sea_sound2",
      "type": "sound/ambience",
      "params": {
       "kind": "sea",
@@ -3671,7 +3671,7 @@
      }
     },
     {
-     "id": "son_chute",
+     "id": "falls_sound",
      "type": "sound/ambience",
      "params": {
       "kind": "waterfall",
@@ -3691,7 +3691,7 @@
      }
     },
     {
-     "id": "son_riviere",
+     "id": "river_sound",
      "type": "sound/ambience",
      "params": {
       "kind": "river",
@@ -3711,7 +3711,7 @@
      }
     },
     {
-     "id": "son_soufre",
+     "id": "steam_sound",
      "type": "sound/ambience",
      "params": {
       "kind": "steam",
@@ -3731,7 +3731,7 @@
      }
     },
     {
-     "id": "son_boue",
+     "id": "mud_sound",
      "type": "sound/ambience",
      "params": {
       "kind": "mud",
@@ -3751,7 +3751,7 @@
      }
     },
     {
-     "id": "son_grotte",
+     "id": "cave_sound",
      "type": "sound/ambience",
      "params": {
       "kind": "cave",
@@ -3771,7 +3771,7 @@
      }
     },
     {
-     "id": "son_foyer",
+     "id": "hearth_sound",
      "type": "sound/ambience",
      "params": {
       "kind": "fire",
@@ -3791,10 +3791,10 @@
      }
     },
     {
-     "id": "son_lave",
+     "id": "lava_sound",
      "type": "sound/ambience",
      "params": {
-      "name": "son_lave",
+      "name": "lava_sound",
       "kind": "lava",
       "level": 0,
       "spatial": true,
@@ -3825,10 +3825,10 @@
      }
     },
     {
-     "id": "accords",
+     "id": "chords",
      "type": "music/progression",
      "params": {
-      "name": "accords",
+      "name": "chords",
       "root": "D",
       "mode": "minor",
       "source": "written",
@@ -3843,7 +3843,7 @@
      }
     },
     {
-     "id": "voix",
+     "id": "voicing",
      "type": "music/voice-leading",
      "params": {
       "voices": 4,
@@ -3856,10 +3856,10 @@
      }
     },
     {
-     "id": "nappe",
+     "id": "pads",
      "type": "music/fm-voice",
      "params": {
-      "name": "nappe",
+      "name": "pads",
       "preset": "SLOOP · GLASS PAD",
       "reverbSend": 0.65,
       "delaySend": 0.05
@@ -3870,7 +3870,7 @@
      }
     },
     {
-     "id": "harpe_arp",
+     "id": "harp_arp",
      "type": "music/arp",
      "params": {
       "mode": "updown",
@@ -3884,7 +3884,7 @@
      }
     },
     {
-     "id": "harpe_souffle",
+     "id": "harp_breath",
      "type": "music/sections",
      "params": {
       "bars": "x*3 . x*3 . x*3 . x*5 .",
@@ -3897,10 +3897,10 @@
      }
     },
     {
-     "id": "harpe",
+     "id": "harp",
      "type": "music/fm-voice",
      "params": {
-      "name": "harpe",
+      "name": "harp",
       "preset": "SLOOP · HARP",
       "reverbSend": 0.5,
       "delaySend": 0.3,
@@ -3912,10 +3912,10 @@
      }
     },
     {
-     "id": "basse",
+     "id": "bass",
      "type": "music/fm-voice",
      "params": {
-      "name": "basse",
+      "name": "bass",
       "preset": "Dub Bass",
       "voices": 2,
       "reverbSend": 0.12
@@ -4095,7 +4095,7 @@
      }
     },
     {
-     "id": "cordes_notes",
+     "id": "strings_notes",
      "type": "music/pattern",
      "params": {
       "steps": "F4@.6~16 .*15 F4@.6~16 .*15 A4@.6~16 .*15 G4@.6~16 .*15 F4@.6~16 .*15 F4@.6~16 .*15 Bb4@.6~16 .*15 G4@.6~16 .*15 A4@.6~16 .*15 G4@.6~16 .*15 F4@.6~16 .*15 F4@.6~16 .*15 G4@.6~16 .*15 A4@.6~16 .*15 D5@.6~16 .*15 C5@.6~16 .*15",
@@ -4107,10 +4107,10 @@
      }
     },
     {
-     "id": "cordes",
+     "id": "strings",
      "type": "music/fm-voice",
      "params": {
-      "name": "cordes",
+      "name": "strings",
       "level": 0,
       "preset": "Pad",
       "reverbSend": 0.6,
@@ -4122,7 +4122,7 @@
      }
     },
     {
-     "id": "ombre_notes",
+     "id": "shadow_notes",
      "type": "music/pattern",
      "params": {
       "steps": "D2+A2@.7~64 .*63 D2+Eb3@.45~32 .*31 D2+A2@.6~32 .*31",
@@ -4134,10 +4134,10 @@
      }
     },
     {
-     "id": "ombre",
+     "id": "shadow",
      "type": "music/wavetable-voice",
      "params": {
-      "name": "ombre",
+      "name": "shadow",
       "level": 0,
       "preset": "Vocal Drone",
       "reverbSend": 0.6
@@ -4148,7 +4148,7 @@
      }
     },
     {
-     "id": "grondement_notes",
+     "id": "rumbling_notes",
      "type": "music/pattern",
      "params": {
       "steps": "D2@.9 . D2@.4 . F2@.7 . D2@.4 . C2@.7 . D2@.4 . A1@.8 . C2@.5 .",
@@ -4160,10 +4160,10 @@
      }
     },
     {
-     "id": "grondement",
+     "id": "rumbling",
      "type": "music/fm-voice",
      "params": {
-      "name": "grondement",
+      "name": "rumbling",
       "level": 0,
       "preset": "SLOOP · FM BASS",
       "reverbSend": 0.15
@@ -4174,7 +4174,7 @@
      }
     },
     {
-     "id": "tambours_notes",
+     "id": "drums_notes",
      "type": "music/pattern",
      "params": {
       "steps": "tomlow@1 . . tomlow@.5 . . tomhigh@.7 . tomlow@.9 . . tomlow@.45 tomhigh@.5 . tomhigh@.7 . kick+tomlow@1 . . tomlow@.5 . . tomhigh@.7 . tomlow@.9 . tomlow@.5 . snare@.5 . snare@.65 tomhigh@.6",
@@ -4186,10 +4186,10 @@
      }
     },
     {
-     "id": "tambours",
+     "id": "drums",
      "type": "music/drum-kit",
      "params": {
-      "name": "tambours",
+      "name": "drums",
       "level": 0,
       "tune": -4,
       "decay": 1.4,
@@ -4201,7 +4201,7 @@
      }
     },
     {
-     "id": "coeur_notes",
+     "id": "heart_notes",
      "type": "music/pattern",
      "params": {
       "steps": "kick@.9 . . . . . kick@.45 . . . . . . . . . kick@.8 . . . . . . . . . kick@.5 . . . . .",
@@ -4213,10 +4213,10 @@
      }
     },
     {
-     "id": "coeur",
+     "id": "heart",
      "type": "music/drum-kit",
      "params": {
-      "name": "coeur",
+      "name": "heart",
       "level": 0,
       "tune": -5,
       "decay": 1.6,
@@ -4256,7 +4256,7 @@
      }
     },
     {
-     "id": "sortie_musique",
+     "id": "music_out",
      "type": "music/out",
      "params": {
       "master": 0.85,
@@ -4273,7 +4273,7 @@
      }
     },
     {
-     "id": "rendu",
+     "id": "output",
      "type": "render",
      "params": {
       "timelineEnabled": false,
@@ -4288,10 +4288,10 @@
      }
     },
     {
-     "id": "cadre0",
+     "id": "frame0",
      "type": "utility/frame",
      "params": {
-      "title": "L'histoire",
+      "title": "The story",
       "color": 16096779,
       "width": 320,
       "height": 710
@@ -4302,7 +4302,7 @@
      }
     },
     {
-     "id": "cadre1",
+     "id": "frame1",
      "type": "utility/frame",
      "params": {
       "title": "Camille",
@@ -4316,10 +4316,10 @@
      }
     },
     {
-     "id": "cadre2",
+     "id": "frame2",
      "type": "utility/frame",
      "params": {
-      "title": "L'île",
+      "title": "The island",
       "color": 1357990,
       "width": 920,
       "height": 1340
@@ -4330,10 +4330,10 @@
      }
     },
     {
-     "id": "cadre3",
+     "id": "frame3",
      "type": "utility/frame",
      "params": {
-      "title": "Éboulis",
+      "title": "Loose rock",
       "color": 1357990,
       "width": 620,
       "height": 1340
@@ -4344,10 +4344,10 @@
      }
     },
     {
-     "id": "cadre4",
+     "id": "frame4",
      "type": "utility/frame",
      "params": {
-      "title": "La plage et l'orgue",
+      "title": "The beach and the organ",
       "color": 6583435,
       "width": 1520,
       "height": 1340
@@ -4358,10 +4358,10 @@
      }
     },
     {
-     "id": "cadre5",
+     "id": "frame5",
      "type": "utility/frame",
      "params": {
-      "title": "Le hameau et la cascade",
+      "title": "The hamlet and the waterfall",
       "color": 8702998,
       "width": 1220,
       "height": 1340
@@ -4372,10 +4372,10 @@
      }
     },
     {
-     "id": "cadre6",
+     "id": "frame6",
      "type": "utility/frame",
      "params": {
-      "title": "Le champ de lave",
+      "title": "The lava field",
       "color": 7041664,
       "width": 620,
       "height": 1340
@@ -4386,10 +4386,10 @@
      }
     },
     {
-     "id": "cadre7",
+     "id": "frame7",
      "type": "utility/frame",
      "params": {
-      "title": "Les geysers",
+      "title": "The geysers",
       "color": 16347926,
       "width": 1820,
       "height": 1340
@@ -4400,10 +4400,10 @@
      }
     },
     {
-     "id": "cadre8",
+     "id": "frame8",
      "type": "utility/frame",
      "params": {
-      "title": "Le col et le glacier",
+      "title": "The pass and the glacier",
       "color": 3718648,
       "width": 2120,
       "height": 1340
@@ -4414,10 +4414,10 @@
      }
     },
     {
-     "id": "cadre9",
+     "id": "frame9",
      "type": "utility/frame",
      "params": {
-      "title": "Le volcan",
+      "title": "The volcano",
       "color": 15680580,
       "width": 1220,
       "height": 1340
@@ -4428,10 +4428,10 @@
      }
     },
     {
-     "id": "cadre10",
+     "id": "frame10",
      "type": "utility/frame",
      "params": {
-      "title": "Le rivage tiède",
+      "title": "The warm shore",
       "color": 16498468,
       "width": 920,
       "height": 1340
@@ -4442,10 +4442,10 @@
      }
     },
     {
-     "id": "cadre11",
+     "id": "frame11",
      "type": "utility/frame",
      "params": {
-      "title": "Les vivants",
+      "title": "The living",
       "color": 15485081,
       "width": 620,
       "height": 1340
@@ -4456,10 +4456,10 @@
      }
     },
     {
-     "id": "cadre12",
+     "id": "frame12",
      "type": "utility/frame",
      "params": {
-      "title": "Sons",
+      "title": "Sounds",
       "color": 16007006,
       "width": 620,
       "height": 1340
@@ -4470,10 +4470,10 @@
      }
     },
     {
-     "id": "cadre13",
+     "id": "frame13",
      "type": "utility/frame",
      "params": {
-      "title": "Musique",
+      "title": "Music",
       "color": 16622767,
       "width": 1820,
       "height": 1340
@@ -4484,10 +4484,10 @@
      }
     },
     {
-     "id": "cadre14",
+     "id": "frame14",
      "type": "utility/frame",
      "params": {
-      "title": "L'image",
+      "title": "The picture",
       "color": 16347926,
       "width": 320,
       "height": 290
@@ -4500,577 +4500,577 @@
    ],
    "connections": [
     {
-     "id": "galets_pierre.geometry->galets.geometry",
-     "fromNode": "galets_pierre",
+     "id": "pebbles_rock.geometry->pebbles.geometry",
+     "fromNode": "pebbles_rock",
      "fromSocket": "geometry",
-     "toNode": "galets",
+     "toNode": "pebbles",
      "toSocket": "geometry"
     },
     {
-     "id": "rochers_pierre.geometry->rochers.geometry",
-     "fromNode": "rochers_pierre",
+     "id": "boulders_rock.geometry->boulders.geometry",
+     "fromNode": "boulders_rock",
      "fromSocket": "geometry",
-     "toNode": "rochers",
+     "toNode": "boulders",
      "toSocket": "geometry"
     },
     {
-     "id": "scories_pierre.geometry->scories.geometry",
-     "fromNode": "scories_pierre",
+     "id": "cinders_rock.geometry->cinders.geometry",
+     "fromNode": "cinders_rock",
      "fromSocket": "geometry",
-     "toNode": "scories",
+     "toNode": "cinders",
      "toSocket": "geometry"
     },
     {
-     "id": "plateau_pierre.geometry->plateau.geometry",
-     "fromNode": "plateau_pierre",
+     "id": "plateau_rock.geometry->plateau.geometry",
+     "fromNode": "plateau_rock",
      "fromSocket": "geometry",
      "toNode": "plateau",
      "toSocket": "geometry"
     },
     {
-     "id": "cendres_pierre.geometry->cendres.geometry",
-     "fromNode": "cendres_pierre",
+     "id": "ashes_rock.geometry->ashes.geometry",
+     "fromNode": "ashes_rock",
      "fromSocket": "geometry",
-     "toNode": "cendres",
+     "toNode": "ashes",
      "toSocket": "geometry"
     },
     {
-     "id": "voiture_forme.geometry->voiture.geometry",
-     "fromNode": "voiture_forme",
+     "id": "car_shape.geometry->car.geometry",
+     "fromNode": "car_shape",
      "fromSocket": "geometry",
-     "toNode": "voiture",
+     "toNode": "car",
      "toSocket": "geometry"
     },
     {
-     "id": "avion_forme.geometry->avion.geometry",
-     "fromNode": "avion_forme",
+     "id": "plane_shape.geometry->plane.geometry",
+     "fromNode": "plane_shape",
      "fromSocket": "geometry",
-     "toNode": "avion",
+     "toNode": "plane",
      "toSocket": "geometry"
     },
     {
-     "id": "baleine_forme.geometry->baleine.geometry",
-     "fromNode": "baleine_forme",
+     "id": "whale_shape.geometry->whale.geometry",
+     "fromNode": "whale_shape",
      "fromSocket": "geometry",
-     "toNode": "baleine",
+     "toNode": "whale",
      "toSocket": "geometry"
     },
     {
-     "id": "orgue_forme.geometry->orgue.geometry",
-     "fromNode": "orgue_forme",
+     "id": "organ_shape.geometry->organ.geometry",
+     "fromNode": "organ_shape",
      "fromSocket": "geometry",
-     "toNode": "orgue",
+     "toNode": "organ",
      "toSocket": "geometry"
     },
     {
-     "id": "col1_forme.geometry->col1.geometry",
-     "fromNode": "col1_forme",
+     "id": "col1_shape.geometry->col1.geometry",
+     "fromNode": "col1_shape",
      "fromSocket": "geometry",
      "toNode": "col1",
      "toSocket": "geometry"
     },
     {
-     "id": "col2_forme.geometry->col2.geometry",
-     "fromNode": "col2_forme",
+     "id": "col2_shape.geometry->col2.geometry",
+     "fromNode": "col2_shape",
      "fromSocket": "geometry",
      "toNode": "col2",
      "toSocket": "geometry"
     },
     {
-     "id": "col3_forme.geometry->col3.geometry",
-     "fromNode": "col3_forme",
+     "id": "col3_shape.geometry->col3.geometry",
+     "fromNode": "col3_shape",
      "fromSocket": "geometry",
      "toNode": "col3",
      "toSocket": "geometry"
     },
     {
-     "id": "col4_forme.geometry->col4.geometry",
-     "fromNode": "col4_forme",
+     "id": "col4_shape.geometry->col4.geometry",
+     "fromNode": "col4_shape",
      "fromSocket": "geometry",
      "toNode": "col4",
      "toSocket": "geometry"
     },
     {
-     "id": "col5_forme.geometry->col5.geometry",
-     "fromNode": "col5_forme",
+     "id": "col5_shape.geometry->col5.geometry",
+     "fromNode": "col5_shape",
      "fromSocket": "geometry",
      "toNode": "col5",
      "toSocket": "geometry"
     },
     {
-     "id": "ecoute_pierre_forme.geometry->ecoute_pierre.geometry",
-     "fromNode": "ecoute_pierre_forme",
+     "id": "listening_stone_shape.geometry->listening_stone.geometry",
+     "fromNode": "listening_stone_shape",
      "fromSocket": "geometry",
-     "toNode": "ecoute_pierre",
+     "toNode": "listening_stone",
      "toSocket": "geometry"
     },
     {
-     "id": "niche_close_forme.geometry->niche_close.geometry",
-     "fromNode": "niche_close_forme",
+     "id": "niche_shut_shape.geometry->niche_shut.geometry",
+     "fromNode": "niche_shut_shape",
      "fromSocket": "geometry",
-     "toNode": "niche_close",
+     "toNode": "niche_shut",
      "toSocket": "geometry"
     },
     {
-     "id": "niche_ouverte_forme.geometry->niche_ouverte.geometry",
-     "fromNode": "niche_ouverte_forme",
+     "id": "niche_open_shape.geometry->niche_open.geometry",
+     "fromNode": "niche_open_shape",
      "fromSocket": "geometry",
-     "toNode": "niche_ouverte",
+     "toNode": "niche_open",
      "toSocket": "geometry"
     },
     {
-     "id": "pierre_basalte_forme.geometry->pierre_basalte.geometry",
-     "fromNode": "pierre_basalte_forme",
+     "id": "basalt_stone_shape.geometry->basalt_stone.geometry",
+     "fromNode": "basalt_stone_shape",
      "fromSocket": "geometry",
-     "toNode": "pierre_basalte",
+     "toNode": "basalt_stone",
      "toSocket": "geometry"
     },
     {
-     "id": "maison1_forme.geometry->maison1.geometry",
-     "fromNode": "maison1_forme",
+     "id": "house1_shape.geometry->house1.geometry",
+     "fromNode": "house1_shape",
      "fromSocket": "geometry",
-     "toNode": "maison1",
+     "toNode": "house1",
      "toSocket": "geometry"
     },
     {
-     "id": "maison2_forme.geometry->maison2.geometry",
-     "fromNode": "maison2_forme",
+     "id": "house2_shape.geometry->house2.geometry",
+     "fromNode": "house2_shape",
      "fromSocket": "geometry",
-     "toNode": "maison2",
+     "toNode": "house2",
      "toSocket": "geometry"
     },
     {
-     "id": "maison3_forme.geometry->maison3.geometry",
-     "fromNode": "maison3_forme",
+     "id": "house3_shape.geometry->house3.geometry",
+     "fromNode": "house3_shape",
      "fromSocket": "geometry",
-     "toNode": "maison3",
+     "toNode": "house3",
      "toSocket": "geometry"
     },
     {
-     "id": "eglise_forme.geometry->eglise.geometry",
-     "fromNode": "eglise_forme",
+     "id": "church_shape.geometry->church.geometry",
+     "fromNode": "church_shape",
      "fromSocket": "geometry",
-     "toNode": "eglise",
+     "toNode": "church",
      "toSocket": "geometry"
     },
     {
-     "id": "elfes_forme.geometry->elfes.geometry",
-     "fromNode": "elfes_forme",
+     "id": "elves_shape.geometry->elves.geometry",
+     "fromNode": "elves_shape",
      "fromSocket": "geometry",
-     "toNode": "elfes",
+     "toNode": "elves",
      "toSocket": "geometry"
     },
     {
-     "id": "cloture_forme.geometry->cloture.geometry",
-     "fromNode": "cloture_forme",
+     "id": "fence_shape.geometry->fence.geometry",
+     "fromNode": "fence_shape",
      "fromSocket": "geometry",
-     "toNode": "cloture",
+     "toNode": "fence",
      "toSocket": "geometry"
     },
     {
-     "id": "pont_rochers_forme.geometry->pont_rochers.geometry",
-     "fromNode": "pont_rochers_forme",
+     "id": "rock_bridge_shape.geometry->rock_bridge.geometry",
+     "fromNode": "rock_bridge_shape",
      "fromSocket": "geometry",
-     "toNode": "pont_rochers",
+     "toNode": "rock_bridge",
      "toSocket": "geometry"
     },
     {
-     "id": "rochers_chute_forme.geometry->rochers_chute.geometry",
-     "fromNode": "rochers_chute_forme",
+     "id": "falls_rocks_shape.geometry->falls_rocks.geometry",
+     "fromNode": "falls_rocks_shape",
      "fromSocket": "geometry",
-     "toNode": "rochers_chute",
+     "toNode": "falls_rocks",
      "toSocket": "geometry"
     },
     {
-     "id": "spath1_forme.geometry->spath1.geometry",
-     "fromNode": "spath1_forme",
+     "id": "spar1_shape.geometry->spar1.geometry",
+     "fromNode": "spar1_shape",
      "fromSocket": "geometry",
-     "toNode": "spath1",
+     "toNode": "spar1",
      "toSocket": "geometry"
     },
     {
-     "id": "spath2_forme.geometry->spath2.geometry",
-     "fromNode": "spath2_forme",
+     "id": "spar2_shape.geometry->spar2.geometry",
+     "fromNode": "spar2_shape",
      "fromSocket": "geometry",
-     "toNode": "spath2",
+     "toNode": "spar2",
      "toSocket": "geometry"
     },
     {
-     "id": "pierre_spath_forme.geometry->pierre_spath.geometry",
-     "fromNode": "pierre_spath_forme",
+     "id": "spar_stone_shape.geometry->spar_stone.geometry",
+     "fromNode": "spar_stone_shape",
      "fromSocket": "geometry",
-     "toNode": "pierre_spath",
+     "toNode": "spar_stone",
      "toSocket": "geometry"
     },
     {
-     "id": "cairns_modele.geometry->cairns.geometry",
-     "fromNode": "cairns_modele",
+     "id": "cairn_shape.geometry->cairns.geometry",
+     "fromNode": "cairn_shape",
      "fromSocket": "geometry",
      "toNode": "cairns",
      "toSocket": "geometry"
     },
     {
-     "id": "lanterne_brume_forme.geometry->lanterne_brume.geometry",
-     "fromNode": "lanterne_brume_forme",
+     "id": "fog_lantern_shape.geometry->fog_lantern.geometry",
+     "fromNode": "fog_lantern_shape",
      "fromSocket": "geometry",
-     "toNode": "lanterne_brume",
+     "toNode": "fog_lantern",
      "toSocket": "geometry"
     },
     {
-     "id": "terrier_forme.geometry->terrier.geometry",
-     "fromNode": "terrier_forme",
+     "id": "burrow_shape.geometry->burrow.geometry",
+     "fromNode": "burrow_shape",
      "fromSocket": "geometry",
-     "toNode": "terrier",
+     "toNode": "burrow",
      "toSocket": "geometry"
     },
     {
-     "id": "raton_forme.geometry->raton.geometry",
-     "fromNode": "raton_forme",
+     "id": "raton_shape.geometry->raccoon.geometry",
+     "fromNode": "raton_shape",
      "fromSocket": "geometry",
-     "toNode": "raton",
+     "toNode": "raccoon",
      "toSocket": "geometry"
     },
     {
-     "id": "vasque1_forme.geometry->vasque1.geometry",
-     "fromNode": "vasque1_forme",
+     "id": "basin1_shape.geometry->basin1.geometry",
+     "fromNode": "basin1_shape",
      "fromSocket": "geometry",
-     "toNode": "vasque1",
+     "toNode": "basin1",
      "toSocket": "geometry"
     },
     {
-     "id": "geyser1.eruption->souffle1.trigger",
+     "id": "geyser1.eruption->gust1.trigger",
      "fromNode": "geyser1",
      "fromSocket": "eruption",
-     "toNode": "souffle1",
+     "toNode": "gust1",
      "toSocket": "trigger"
     },
     {
-     "id": "vasque1.position->souffle1.position",
-     "fromNode": "vasque1",
+     "id": "basin1.position->gust1.position",
+     "fromNode": "basin1",
      "fromSocket": "position",
-     "toNode": "souffle1",
+     "toNode": "gust1",
      "toSocket": "position"
     },
     {
-     "id": "vasque2_forme.geometry->vasque2.geometry",
-     "fromNode": "vasque2_forme",
+     "id": "basin2_shape.geometry->basin2.geometry",
+     "fromNode": "basin2_shape",
      "fromSocket": "geometry",
-     "toNode": "vasque2",
+     "toNode": "basin2",
      "toSocket": "geometry"
     },
     {
-     "id": "geyser2.eruption->souffle2.trigger",
+     "id": "geyser2.eruption->gust2.trigger",
      "fromNode": "geyser2",
      "fromSocket": "eruption",
-     "toNode": "souffle2",
+     "toNode": "gust2",
      "toSocket": "trigger"
     },
     {
-     "id": "vasque2.position->souffle2.position",
-     "fromNode": "vasque2",
+     "id": "basin2.position->gust2.position",
+     "fromNode": "basin2",
      "fromSocket": "position",
-     "toNode": "souffle2",
+     "toNode": "gust2",
      "toSocket": "position"
     },
     {
-     "id": "vasque3_forme.geometry->vasque3.geometry",
-     "fromNode": "vasque3_forme",
+     "id": "basin3_shape.geometry->basin3.geometry",
+     "fromNode": "basin3_shape",
      "fromSocket": "geometry",
-     "toNode": "vasque3",
+     "toNode": "basin3",
      "toSocket": "geometry"
     },
     {
-     "id": "geyser3.eruption->souffle3.trigger",
+     "id": "geyser3.eruption->gust3.trigger",
      "fromNode": "geyser3",
      "fromSocket": "eruption",
-     "toNode": "souffle3",
+     "toNode": "gust3",
      "toSocket": "trigger"
     },
     {
-     "id": "vasque3.position->souffle3.position",
-     "fromNode": "vasque3",
+     "id": "basin3.position->gust3.position",
+     "fromNode": "basin3",
      "fromSocket": "position",
-     "toNode": "souffle3",
+     "toNode": "gust3",
      "toSocket": "position"
     },
     {
-     "id": "fumerolle0_forme.geometry->fumerolle0.geometry",
-     "fromNode": "fumerolle0_forme",
+     "id": "fumarole0_shape.geometry->fumarole0.geometry",
+     "fromNode": "fumarole0_shape",
      "fromSocket": "geometry",
-     "toNode": "fumerolle0",
+     "toNode": "fumarole0",
      "toSocket": "geometry"
     },
     {
-     "id": "fumerolle1_forme.geometry->fumerolle1.geometry",
-     "fromNode": "fumerolle1_forme",
+     "id": "fumarole1_shape.geometry->fumarole1.geometry",
+     "fromNode": "fumarole1_shape",
      "fromSocket": "geometry",
-     "toNode": "fumerolle1",
+     "toNode": "fumarole1",
      "toSocket": "geometry"
     },
     {
-     "id": "fumerolle2_forme.geometry->fumerolle2.geometry",
-     "fromNode": "fumerolle2_forme",
+     "id": "fumarole2_shape.geometry->fumarole2.geometry",
+     "fromNode": "fumarole2_shape",
      "fromSocket": "geometry",
-     "toNode": "fumerolle2",
+     "toNode": "fumarole2",
      "toSocket": "geometry"
     },
     {
-     "id": "fumerolle3_forme.geometry->fumerolle3.geometry",
-     "fromNode": "fumerolle3_forme",
+     "id": "fumarole3_shape.geometry->fumarole3.geometry",
+     "fromNode": "fumarole3_shape",
      "fromSocket": "geometry",
-     "toNode": "fumerolle3",
+     "toNode": "fumarole3",
      "toSocket": "geometry"
     },
     {
-     "id": "fumerolle4_forme.geometry->fumerolle4.geometry",
-     "fromNode": "fumerolle4_forme",
+     "id": "fumarole4_shape.geometry->fumarole4.geometry",
+     "fromNode": "fumarole4_shape",
      "fromSocket": "geometry",
-     "toNode": "fumerolle4",
+     "toNode": "fumarole4",
      "toSocket": "geometry"
     },
     {
-     "id": "fumerolle5_forme.geometry->fumerolle5.geometry",
-     "fromNode": "fumerolle5_forme",
+     "id": "fumarole5_shape.geometry->fumarole5.geometry",
+     "fromNode": "fumarole5_shape",
      "fromSocket": "geometry",
-     "toNode": "fumerolle5",
+     "toNode": "fumarole5",
      "toSocket": "geometry"
     },
     {
-     "id": "passerelle_forme.geometry->passerelle.geometry",
-     "fromNode": "passerelle_forme",
+     "id": "boardwalk_shape.geometry->boardwalk.geometry",
+     "fromNode": "boardwalk_shape",
      "fromSocket": "geometry",
-     "toNode": "passerelle",
+     "toNode": "boardwalk",
      "toSocket": "geometry"
     },
     {
-     "id": "pierre_geyserite_forme.geometry->pierre_geyserite.geometry",
-     "fromNode": "pierre_geyserite_forme",
+     "id": "geyserite_stone_shape.geometry->geyserite_stone.geometry",
+     "fromNode": "geyserite_stone_shape",
      "fromSocket": "geometry",
-     "toNode": "pierre_geyserite",
+     "toNode": "geyserite_stone",
      "toSocket": "geometry"
     },
     {
-     "id": "troll1_forme.geometry->troll1.geometry",
-     "fromNode": "troll1_forme",
+     "id": "troll1_shape.geometry->troll1.geometry",
+     "fromNode": "troll1_shape",
      "fromSocket": "geometry",
      "toNode": "troll1",
      "toSocket": "geometry"
     },
     {
-     "id": "troll2_forme.geometry->troll2.geometry",
-     "fromNode": "troll2_forme",
+     "id": "troll2_shape.geometry->troll2.geometry",
+     "fromNode": "troll2_shape",
      "fromSocket": "geometry",
      "toNode": "troll2",
      "toSocket": "geometry"
     },
     {
-     "id": "troll3_forme.geometry->troll3.geometry",
-     "fromNode": "troll3_forme",
+     "id": "troll3_shape.geometry->troll3.geometry",
+     "fromNode": "troll3_shape",
      "fromSocket": "geometry",
      "toNode": "troll3",
      "toSocket": "geometry"
     },
     {
-     "id": "lanterne1_forme.geometry->lanterne1.geometry",
-     "fromNode": "lanterne1_forme",
+     "id": "lantern1_shape.geometry->lantern1.geometry",
+     "fromNode": "lantern1_shape",
      "fromSocket": "geometry",
-     "toNode": "lanterne1",
+     "toNode": "lantern1",
      "toSocket": "geometry"
     },
     {
-     "id": "lanterne2_forme.geometry->lanterne2.geometry",
-     "fromNode": "lanterne2_forme",
+     "id": "lantern2_shape.geometry->lantern2.geometry",
+     "fromNode": "lantern2_shape",
      "fromSocket": "geometry",
-     "toNode": "lanterne2",
+     "toNode": "lantern2",
      "toSocket": "geometry"
     },
     {
-     "id": "lanterne3_forme.geometry->lanterne3.geometry",
-     "fromNode": "lanterne3_forme",
+     "id": "lantern3_shape.geometry->lantern3.geometry",
+     "fromNode": "lantern3_shape",
      "fromSocket": "geometry",
-     "toNode": "lanterne3",
+     "toNode": "lantern3",
      "toSocket": "geometry"
     },
     {
-     "id": "lanterne4_forme.geometry->lanterne4.geometry",
-     "fromNode": "lanterne4_forme",
+     "id": "lantern4_shape.geometry->lantern4.geometry",
+     "fromNode": "lantern4_shape",
      "fromSocket": "geometry",
-     "toNode": "lanterne4",
+     "toNode": "lantern4",
      "toSocket": "geometry"
     },
     {
-     "id": "mur_cendre_forme.geometry->mur_cendre.geometry",
-     "fromNode": "mur_cendre_forme",
+     "id": "ash_wall_shape.geometry->ash_wall.geometry",
+     "fromNode": "ash_wall_shape",
      "fromSocket": "geometry",
-     "toNode": "mur_cendre",
+     "toNode": "ash_wall",
      "toSocket": "geometry"
     },
     {
-     "id": "strate1_forme.geometry->strate1.geometry",
-     "fromNode": "strate1_forme",
+     "id": "stratum1_shape.geometry->stratum1.geometry",
+     "fromNode": "stratum1_shape",
      "fromSocket": "geometry",
-     "toNode": "strate1",
+     "toNode": "stratum1",
      "toSocket": "geometry"
     },
     {
-     "id": "strate2_forme.geometry->strate2.geometry",
-     "fromNode": "strate2_forme",
+     "id": "stratum2_shape.geometry->stratum2.geometry",
+     "fromNode": "stratum2_shape",
      "fromSocket": "geometry",
-     "toNode": "strate2",
+     "toNode": "stratum2",
      "toSocket": "geometry"
     },
     {
-     "id": "strate3_forme.geometry->strate3.geometry",
-     "fromNode": "strate3_forme",
+     "id": "stratum3_shape.geometry->stratum3.geometry",
+     "fromNode": "stratum3_shape",
      "fromSocket": "geometry",
-     "toNode": "strate3",
+     "toNode": "stratum3",
      "toSocket": "geometry"
     },
     {
-     "id": "glaces0_forme.geometry->glaces0.geometry",
-     "fromNode": "glaces0_forme",
+     "id": "ice_crystals0_shape.geometry->ice_crystals0.geometry",
+     "fromNode": "ice_crystals0_shape",
      "fromSocket": "geometry",
-     "toNode": "glaces0",
+     "toNode": "ice_crystals0",
      "toSocket": "geometry"
     },
     {
-     "id": "glaces1_forme.geometry->glaces1.geometry",
-     "fromNode": "glaces1_forme",
+     "id": "ice_crystals1_shape.geometry->ice_crystals1.geometry",
+     "fromNode": "ice_crystals1_shape",
      "fromSocket": "geometry",
-     "toNode": "glaces1",
+     "toNode": "ice_crystals1",
      "toSocket": "geometry"
     },
     {
-     "id": "glaces2_forme.geometry->glaces2.geometry",
-     "fromNode": "glaces2_forme",
+     "id": "ice_crystals2_shape.geometry->ice_crystals2.geometry",
+     "fromNode": "ice_crystals2_shape",
      "fromSocket": "geometry",
-     "toNode": "glaces2",
+     "toNode": "ice_crystals2",
      "toSocket": "geometry"
     },
     {
-     "id": "glaces3_forme.geometry->glaces3.geometry",
-     "fromNode": "glaces3_forme",
+     "id": "ice_crystals3_shape.geometry->ice_crystals3.geometry",
+     "fromNode": "ice_crystals3_shape",
      "fromSocket": "geometry",
-     "toNode": "glaces3",
+     "toNode": "ice_crystals3",
      "toSocket": "geometry"
     },
     {
-     "id": "glaces4_forme.geometry->glaces4.geometry",
-     "fromNode": "glaces4_forme",
+     "id": "ice_crystals4_shape.geometry->ice_crystals4.geometry",
+     "fromNode": "ice_crystals4_shape",
      "fromSocket": "geometry",
-     "toNode": "glaces4",
+     "toNode": "ice_crystals4",
      "toSocket": "geometry"
     },
     {
-     "id": "gue0_forme.geometry->gue0.geometry",
-     "fromNode": "gue0_forme",
+     "id": "ford0_shape.geometry->ford0.geometry",
+     "fromNode": "ford0_shape",
      "fromSocket": "geometry",
-     "toNode": "gue0",
+     "toNode": "ford0",
      "toSocket": "geometry"
     },
     {
-     "id": "gue1_forme.geometry->gue1.geometry",
-     "fromNode": "gue1_forme",
+     "id": "ford1_shape.geometry->ford1.geometry",
+     "fromNode": "ford1_shape",
      "fromSocket": "geometry",
-     "toNode": "gue1",
+     "toNode": "ford1",
      "toSocket": "geometry"
     },
     {
-     "id": "gue2_forme.geometry->gue2.geometry",
-     "fromNode": "gue2_forme",
+     "id": "ford2_shape.geometry->ford2.geometry",
+     "fromNode": "ford2_shape",
      "fromSocket": "geometry",
-     "toNode": "gue2",
+     "toNode": "ford2",
      "toSocket": "geometry"
     },
     {
-     "id": "gue3_forme.geometry->gue3.geometry",
-     "fromNode": "gue3_forme",
+     "id": "ford3_shape.geometry->ford3.geometry",
+     "fromNode": "ford3_shape",
      "fromSocket": "geometry",
-     "toNode": "gue3",
+     "toNode": "ford3",
      "toSocket": "geometry"
     },
     {
-     "id": "pierre_neuve_forme.geometry->pierre_neuve.geometry",
-     "fromNode": "pierre_neuve_forme",
+     "id": "new_stone_shape.geometry->new_stone.geometry",
+     "fromNode": "new_stone_shape",
      "fromSocket": "geometry",
-     "toNode": "pierre_neuve",
+     "toNode": "new_stone",
      "toSocket": "geometry"
     },
     {
-     "id": "cabane_forme.geometry->cabane.geometry",
-     "fromNode": "cabane_forme",
+     "id": "cabin_shape.geometry->cabin.geometry",
+     "fromNode": "cabin_shape",
      "fromSocket": "geometry",
-     "toNode": "cabane",
+     "toNode": "cabin",
      "toSocket": "geometry"
     },
     {
-     "id": "table_forme.geometry->table.geometry",
-     "fromNode": "table_forme",
+     "id": "table_shape.geometry->table.geometry",
+     "fromNode": "table_shape",
      "fromSocket": "geometry",
      "toNode": "table",
      "toSocket": "geometry"
     },
     {
-     "id": "tour_phare_forme.geometry->tour_phare.geometry",
-     "fromNode": "tour_phare_forme",
+     "id": "lighthouse_tower_shape.geometry->lighthouse_tower.geometry",
+     "fromNode": "lighthouse_tower_shape",
      "fromSocket": "geometry",
-     "toNode": "tour_phare",
+     "toNode": "lighthouse_tower",
      "toSocket": "geometry"
     },
     {
-     "id": "eclat.geometry->eclats.geometry",
-     "fromNode": "eclat",
+     "id": "shard.geometry->shards.geometry",
+     "fromNode": "shard",
      "fromSocket": "geometry",
-     "toNode": "eclats",
+     "toNode": "shards",
      "toSocket": "geometry"
     },
     {
-     "id": "tempo.clock->accords.clock",
+     "id": "tempo.clock->chords.clock",
      "fromNode": "tempo",
      "fromSocket": "clock",
-     "toNode": "accords",
+     "toNode": "chords",
      "toSocket": "clock"
     },
     {
-     "id": "accords.chords->voix.sequence",
-     "fromNode": "accords",
+     "id": "chords.chords->voicing.sequence",
+     "fromNode": "chords",
      "fromSocket": "chords",
-     "toNode": "voix",
+     "toNode": "voicing",
      "toSocket": "sequence"
     },
     {
-     "id": "voix.sequence->nappe.sequence",
-     "fromNode": "voix",
+     "id": "voicing.sequence->pads.sequence",
+     "fromNode": "voicing",
      "fromSocket": "sequence",
-     "toNode": "nappe",
+     "toNode": "pads",
      "toSocket": "sequence"
     },
     {
-     "id": "voix.sequence->harpe_arp.sequence",
-     "fromNode": "voix",
+     "id": "voicing.sequence->harp_arp.sequence",
+     "fromNode": "voicing",
      "fromSocket": "sequence",
-     "toNode": "harpe_arp",
+     "toNode": "harp_arp",
      "toSocket": "sequence"
     },
     {
-     "id": "harpe_arp.sequence->harpe_souffle.sequence",
-     "fromNode": "harpe_arp",
+     "id": "harp_arp.sequence->harp_breath.sequence",
+     "fromNode": "harp_arp",
      "fromSocket": "sequence",
-     "toNode": "harpe_souffle",
+     "toNode": "harp_breath",
      "toSocket": "sequence"
     },
     {
-     "id": "harpe_souffle.sequence->harpe.sequence",
-     "fromNode": "harpe_souffle",
+     "id": "harp_breath.sequence->harp.sequence",
+     "fromNode": "harp_breath",
      "fromSocket": "sequence",
-     "toNode": "harpe",
+     "toNode": "harp",
      "toSocket": "sequence"
     },
     {
-     "id": "accords.bass->basse.sequence",
-     "fromNode": "accords",
+     "id": "chords.bass->bass.sequence",
+     "fromNode": "chords",
      "fromSocket": "bass",
-     "toNode": "basse",
+     "toNode": "bass",
      "toSocket": "sequence"
     },
     {
@@ -5158,73 +5158,73 @@
      "toSocket": "sequence"
     },
     {
-     "id": "tempo.clock->cordes_notes.clock",
+     "id": "tempo.clock->strings_notes.clock",
      "fromNode": "tempo",
      "fromSocket": "clock",
-     "toNode": "cordes_notes",
+     "toNode": "strings_notes",
      "toSocket": "clock"
     },
     {
-     "id": "cordes_notes.sequence->cordes.sequence",
-     "fromNode": "cordes_notes",
+     "id": "strings_notes.sequence->strings.sequence",
+     "fromNode": "strings_notes",
      "fromSocket": "sequence",
-     "toNode": "cordes",
+     "toNode": "strings",
      "toSocket": "sequence"
     },
     {
-     "id": "tempo.clock->ombre_notes.clock",
+     "id": "tempo.clock->shadow_notes.clock",
      "fromNode": "tempo",
      "fromSocket": "clock",
-     "toNode": "ombre_notes",
+     "toNode": "shadow_notes",
      "toSocket": "clock"
     },
     {
-     "id": "ombre_notes.sequence->ombre.sequence",
-     "fromNode": "ombre_notes",
+     "id": "shadow_notes.sequence->shadow.sequence",
+     "fromNode": "shadow_notes",
      "fromSocket": "sequence",
-     "toNode": "ombre",
+     "toNode": "shadow",
      "toSocket": "sequence"
     },
     {
-     "id": "tempo.clock->grondement_notes.clock",
+     "id": "tempo.clock->rumbling_notes.clock",
      "fromNode": "tempo",
      "fromSocket": "clock",
-     "toNode": "grondement_notes",
+     "toNode": "rumbling_notes",
      "toSocket": "clock"
     },
     {
-     "id": "grondement_notes.sequence->grondement.sequence",
-     "fromNode": "grondement_notes",
+     "id": "rumbling_notes.sequence->rumbling.sequence",
+     "fromNode": "rumbling_notes",
      "fromSocket": "sequence",
-     "toNode": "grondement",
+     "toNode": "rumbling",
      "toSocket": "sequence"
     },
     {
-     "id": "tempo.clock->tambours_notes.clock",
+     "id": "tempo.clock->drums_notes.clock",
      "fromNode": "tempo",
      "fromSocket": "clock",
-     "toNode": "tambours_notes",
+     "toNode": "drums_notes",
      "toSocket": "clock"
     },
     {
-     "id": "tambours_notes.sequence->tambours.sequence",
-     "fromNode": "tambours_notes",
+     "id": "drums_notes.sequence->drums.sequence",
+     "fromNode": "drums_notes",
      "fromSocket": "sequence",
-     "toNode": "tambours",
+     "toNode": "drums",
      "toSocket": "sequence"
     },
     {
-     "id": "tempo.clock->coeur_notes.clock",
+     "id": "tempo.clock->heart_notes.clock",
      "fromNode": "tempo",
      "fromSocket": "clock",
-     "toNode": "coeur_notes",
+     "toNode": "heart_notes",
      "toSocket": "clock"
     },
     {
-     "id": "coeur_notes.sequence->coeur.sequence",
-     "fromNode": "coeur_notes",
+     "id": "heart_notes.sequence->heart.sequence",
+     "fromNode": "heart_notes",
      "fromSocket": "sequence",
-     "toNode": "coeur",
+     "toNode": "heart",
      "toSocket": "sequence"
     },
     {
@@ -5242,108 +5242,108 @@
      "toSocket": "sequence"
     },
     {
-     "id": "nappe.track->sortie_musique.track0",
-     "fromNode": "nappe",
+     "id": "pads.track->music_out.track0",
+     "fromNode": "pads",
      "fromSocket": "track",
-     "toNode": "sortie_musique",
+     "toNode": "music_out",
      "toSocket": "track0"
     },
     {
-     "id": "harpe.track->sortie_musique.track1",
-     "fromNode": "harpe",
+     "id": "harp.track->music_out.track1",
+     "fromNode": "harp",
      "fromSocket": "track",
-     "toNode": "sortie_musique",
+     "toNode": "music_out",
      "toSocket": "track1"
     },
     {
-     "id": "basse.track->sortie_musique.track2",
-     "fromNode": "basse",
+     "id": "bass.track->music_out.track2",
+     "fromNode": "bass",
      "fromSocket": "track",
-     "toNode": "sortie_musique",
+     "toNode": "music_out",
      "toSocket": "track2"
     },
     {
-     "id": "theme1.track->sortie_musique.track3",
+     "id": "theme1.track->music_out.track3",
      "fromNode": "theme1",
      "fromSocket": "track",
-     "toNode": "sortie_musique",
+     "toNode": "music_out",
      "toSocket": "track3"
     },
     {
-     "id": "theme2.track->sortie_musique.track4",
+     "id": "theme2.track->music_out.track4",
      "fromNode": "theme2",
      "fromSocket": "track",
-     "toNode": "sortie_musique",
+     "toNode": "music_out",
      "toSocket": "track4"
     },
     {
-     "id": "theme3.track->sortie_musique.track5",
+     "id": "theme3.track->music_out.track5",
      "fromNode": "theme3",
      "fromSocket": "track",
-     "toNode": "sortie_musique",
+     "toNode": "music_out",
      "toSocket": "track5"
     },
     {
-     "id": "theme4.track->sortie_musique.track6",
+     "id": "theme4.track->music_out.track6",
      "fromNode": "theme4",
      "fromSocket": "track",
-     "toNode": "sortie_musique",
+     "toNode": "music_out",
      "toSocket": "track6"
     },
     {
-     "id": "theme5.track->sortie_musique.track7",
+     "id": "theme5.track->music_out.track7",
      "fromNode": "theme5",
      "fromSocket": "track",
-     "toNode": "sortie_musique",
+     "toNode": "music_out",
      "toSocket": "track7"
     },
     {
-     "id": "piano.track->sortie_musique.track8",
+     "id": "piano.track->music_out.track8",
      "fromNode": "piano",
      "fromSocket": "track",
-     "toNode": "sortie_musique",
+     "toNode": "music_out",
      "toSocket": "track8"
     },
     {
-     "id": "cordes.track->sortie_musique.track9",
-     "fromNode": "cordes",
+     "id": "strings.track->music_out.track9",
+     "fromNode": "strings",
      "fromSocket": "track",
-     "toNode": "sortie_musique",
+     "toNode": "music_out",
      "toSocket": "track9"
     },
     {
-     "id": "ombre.track->sortie_musique.track10",
-     "fromNode": "ombre",
+     "id": "shadow.track->music_out.track10",
+     "fromNode": "shadow",
      "fromSocket": "track",
-     "toNode": "sortie_musique",
+     "toNode": "music_out",
      "toSocket": "track10"
     },
     {
-     "id": "grondement.track->sortie_musique.track11",
-     "fromNode": "grondement",
+     "id": "rumbling.track->music_out.track11",
+     "fromNode": "rumbling",
      "fromSocket": "track",
-     "toNode": "sortie_musique",
+     "toNode": "music_out",
      "toSocket": "track11"
     },
     {
-     "id": "tambours.track->sortie_musique.track12",
-     "fromNode": "tambours",
+     "id": "drums.track->music_out.track12",
+     "fromNode": "drums",
      "fromSocket": "track",
-     "toNode": "sortie_musique",
+     "toNode": "music_out",
      "toSocket": "track12"
     },
     {
-     "id": "coeur.track->sortie_musique.track13",
-     "fromNode": "coeur",
+     "id": "heart.track->music_out.track13",
+     "fromNode": "heart",
      "fromSocket": "track",
-     "toNode": "sortie_musique",
+     "toNode": "music_out",
      "toSocket": "track13"
     },
     {
-     "id": "marimba.track->sortie_musique.track14",
+     "id": "marimba.track->music_out.track14",
      "fromNode": "marimba",
      "fromSocket": "track",
-     "toNode": "sortie_musique",
+     "toNode": "music_out",
      "toSocket": "track14"
     }
    ],

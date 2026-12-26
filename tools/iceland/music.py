@@ -56,22 +56,22 @@ def pack(steps):
 
 def score(N, W):
     N("tempo", "music/clock", bpm=66, swing=0, stepsPerBeat="4")
-    N("accords", "music/progression", name="accords", root="D", mode="minor", source="written", numerals=MINOR, chordLength=BAR, center=60, velocity=0.55)
-    N("voix", "music/voice-leading", voices=4, low=50, high=69)
-    N("nappe", "music/fm-voice", name="nappe", preset="SLOOP · GLASS PAD", reverbSend=0.65, delaySend=0.05)
-    N("harpe_arp", "music/arp", mode="updown", rate="1/8", octaves=2, gate=0.8)
+    N("chords", "music/progression", name="chords", root="D", mode="minor", source="written", numerals=MINOR, chordLength=BAR, center=60, velocity=0.55)
+    N("voicing", "music/voice-leading", voices=4, low=50, high=69)
+    N("pads", "music/fm-voice", name="pads", preset="SLOOP · GLASS PAD", reverbSend=0.65, delaySend=0.05)
+    N("harp_arp", "music/arp", mode="updown", rate="1/8", octaves=2, gate=0.8)
     # The harp breathes at the ends of phrases, where the tune does.
-    N("harpe_souffle", "music/sections", bars="x*3 . x*3 . x*3 . x*5 .", barLength=BAR, restart=False)
-    N("harpe", "music/fm-voice", name="harpe", preset="SLOOP · HARP", reverbSend=0.5, delaySend=0.3, pan=-0.25)
-    N("basse", "music/fm-voice", name="basse", preset="Dub Bass", voices=2, reverbSend=0.12)
-    W("tempo.clock", "accords.clock")
-    W("accords.chords", "voix.sequence")
-    W("voix.sequence", "nappe.sequence")
-    W("voix.sequence", "harpe_arp.sequence")
-    W("harpe_arp.sequence", "harpe_souffle.sequence")
-    W("harpe_souffle.sequence", "harpe.sequence")
-    W("accords.bass", "basse.sequence")
-    tracks = ["nappe", "harpe", "basse"]
+    N("harp_breath", "music/sections", bars="x*3 . x*3 . x*3 . x*5 .", barLength=BAR, restart=False)
+    N("harp", "music/fm-voice", name="harp", preset="SLOOP · HARP", reverbSend=0.5, delaySend=0.3, pan=-0.25)
+    N("bass", "music/fm-voice", name="bass", preset="Dub Bass", voices=2, reverbSend=0.12)
+    W("tempo.clock", "chords.clock")
+    W("chords.chords", "voicing.sequence")
+    W("voicing.sequence", "pads.sequence")
+    W("voicing.sequence", "harp_arp.sequence")
+    W("harp_arp.sequence", "harp_breath.sequence")
+    W("harp_breath.sequence", "harp.sequence")
+    W("chords.bass", "bass.sequence")
+    tracks = ["pads", "harp", "bass"]
 
     def part(id_, steps, length, voice, **params):
         N(f"{id_}_notes", "music/pattern", steps=steps, length=str(length))
@@ -86,16 +86,16 @@ def score(N, W):
         whole = [a if a != "." else b for a, b in zip(steps, whole)]
         part(f"theme{i + 1}", pack(steps), 16 * BAR, "music/fm-voice", preset=VOICES[i], reverbSend=0.55, delaySend=0.3, pan=[0.2, 0.3, -0.1, 0.35, 0.1][i])
     part("piano", pack(whole), 16 * BAR, "music/fm-voice", preset="SLOOP · FM GRAND", transpose=-12, reverbSend=0.45, delaySend=0.12, pan=-0.05)
-    part("cordes", " ".join(f"{n}@.6~{BAR} .*{BAR - 1}" for n in STRINGS.split()), 16 * BAR, "music/fm-voice", preset="Pad", reverbSend=0.6, pan=0.15)
-    part("ombre", f"D2+A2@.7~{4 * BAR} .*{4 * BAR - 1} D2+Eb3@.45~{2 * BAR} .*{2 * BAR - 1} D2+A2@.6~{2 * BAR} .*{2 * BAR - 1}", 8 * BAR, "music/wavetable-voice", preset="Vocal Drone", reverbSend=0.6)
-    part("grondement", BASS_LINE, 16, "music/fm-voice", preset="SLOOP · FM BASS", reverbSend=0.15)
-    part("tambours", WAR, 32, "music/drum-kit", tune=-4, decay=1.4, reverbSend=0.3)
-    part("coeur", HEART, 32, "music/drum-kit", tune=-5, decay=1.6, reverbSend=0.35)
+    part("strings", " ".join(f"{n}@.6~{BAR} .*{BAR - 1}" for n in STRINGS.split()), 16 * BAR, "music/fm-voice", preset="Pad", reverbSend=0.6, pan=0.15)
+    part("shadow", f"D2+A2@.7~{4 * BAR} .*{4 * BAR - 1} D2+Eb3@.45~{2 * BAR} .*{2 * BAR - 1} D2+A2@.6~{2 * BAR} .*{2 * BAR - 1}", 8 * BAR, "music/wavetable-voice", preset="Vocal Drone", reverbSend=0.6)
+    part("rumbling", BASS_LINE, 16, "music/fm-voice", preset="SLOOP · FM BASS", reverbSend=0.15)
+    part("drums", WAR, 32, "music/drum-kit", tune=-4, decay=1.4, reverbSend=0.3)
+    part("heart", HEART, 32, "music/drum-kit", tune=-5, decay=1.6, reverbSend=0.35)
     part("marimba", TROLLS, 32, "music/fm-voice", preset="Felucca · MARIMBA", reverbSend=0.3, delaySend=0.15, pan=-0.15)
 
-    N("sortie_musique", "music/out", master=0.85, delayBeats="0.75", delayFeedback=0.4, delayLevel=0.45, reverbSize=0.9, reverbDamp=0.55, reverbLevel=0.6)
+    N("music_out", "music/out", master=0.85, delayBeats="0.75", delayFeedback=0.4, delayLevel=0.45, reverbSize=0.9, reverbDamp=0.55, reverbLevel=0.6)
     for i, track in enumerate(tracks):
-        W(f"{track}.track", f"sortie_musique.track{i}")
+        W(f"{track}.track", f"music_out.track{i}")
 
 
 def check():

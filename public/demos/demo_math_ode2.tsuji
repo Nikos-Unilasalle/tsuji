@@ -397,7 +397,7 @@
               "y": 1,
               "z": 1
             },
-            "tex": "\\zeta = 0.15\\quad\\text{sous-amorti}",
+            "tex": "\\zeta = 0.15\\quad\\text{underdamped}",
             "inline": false,
             "size": 0.3,
             "align": "center",
@@ -594,7 +594,7 @@
               "y": 1,
               "z": 1
             },
-            "tex": "\\zeta = 1\\quad\\text{critique}",
+            "tex": "\\zeta = 1\\quad\\text{critical}",
             "inline": false,
             "size": 0.3,
             "align": "center",
@@ -791,7 +791,7 @@
               "y": 1,
               "z": 1
             },
-            "tex": "\\zeta = 2.5\\quad\\text{sur-amorti}",
+            "tex": "\\zeta = 2.5\\quad\\text{overdamped}",
             "inline": false,
             "size": 0.3,
             "align": "center",

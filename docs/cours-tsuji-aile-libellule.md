@@ -87,7 +87,7 @@ panneaux allongés, qui se séparent et se rejoignent.
   une **nervure nodale** épaisse relie costa, Sc et R1, prolongée par le **subnodus** oblique
   vers RP. Le bord d'attaque y forme une petite **encoche**. Rôle : charnière renforcée, qui
   absorbe les chocs et laisse l'aile se tordre en vol (la partie externe peut vriller).
-- **Ptérostigma** — cellule épaissie et pigmentée près de l'apex (≈ 85 % de l'envergure), sur
+- **Pterostigma** — cellule épaissie et pigmentée près de l'apex (≈ 85 % de l'envergure), sur
   le bord d'attaque. Plus lourde que le reste, elle agit comme une **masse d'équilibrage** qui
   retarde le flottement (*flutter*) aux grandes vitesses.
 - **Arculus, triangle, supratriangle** — structures près de la base, propres aux Anisoptères
@@ -169,8 +169,8 @@ voir la fiche technique.
 Un graphe de 40 nodes devient vite illisible. Deux outils :
 
 - **Name** (premier champ du panneau de paramètres) : un nom libre affiché sous le node. Dans la
-  démo, chaque node porte son nom anatomique : *« Sc — sous-costale (finit au nodus) »*,
-  *« Cellules alaires (membrane) »*…
+  démo, chaque node porte son nom anatomique : *« Sc — subcosta (ends at the nodus) »*,
+  *« Wing cells (membrane) »*…
 - **Frame** (catégorie *Utility*, via `Shift` + `A` → « Frame ») : un rectangle coloré, titré,
   dessiné derrière les nodes. On le déplace par sa barre de titre ; il se règle en **Title**,
   **Color**, **Width**, **Height**. Il ne calcule rien : il sert à raconter le graphe.
@@ -194,15 +194,15 @@ on la dessine directement, à partir d'une photo de référence
 
 | Node (Name) | Contenu |
 |---|---|
-| Contour de l'aile | Courbe fermée : bord d'attaque (avec l'**encoche du nodus**) puis bord de fuite |
+| Wing outline | Courbe fermée : bord d'attaque (avec l'**encoche du nodus**) puis bord de fuite |
 | C — costa | Juste sous le bord d'attaque |
 | Sc — sous-costale | De la base jusqu'au nodus |
 | R1 — radiale 1 | De la base à l'apex |
 | Nodus — nervure nodale | Segment court costa → Sc → R1 (type *linear*) |
 | Subnodus | R1 → RP, oblique |
-| Ptérostigma | Quadrilatère fermé près de l'apex |
+| Pterostigma | Quadrilatère fermé près de l'apex |
 
-Puis un *Group* (`list/group`) **« Murs : Sc, R1, nodus, ptérostigma »** rassemble ces courbes
+Puis un *Group* (`list/group`) **« Walls: Sc, R1, nodus, pterostigma »** rassemble ces courbes
 en une seule liste : ce sont les **murs** que les Voronoi ne traverseront jamais.
 
 **Astuce.** Les courbes ont *Visible* à 0 : elles dépassent volontairement du contour (les
@@ -222,7 +222,7 @@ relève quand même, pour deux informations seulement :
 2. **le signe de corrugation** (crête + ou vallée −).
 
 **Nodes.** Huit *Curve from Points* nommées par leur sigle, et un *Group*
-**« Guides : écoulement + signes de corrugation »** qui les rassemble avec la costa.
+**« Guides: flow + corrugation signs »** qui les rassemble avec la costa.
 
 Le signe est porté par la **hauteur** des points : une crête est relevée de +0,35 mm à la base,
 une vallée abaissée d'autant, et l'amplitude décroît vers l'apex (75 % de perte au bout).
@@ -230,20 +230,20 @@ une vallée abaissée d'autant, et l'amplitude décroît vers l'apex (75 % de pe
 **Exercice 2.** Déplace la nervure *MA* vers le bord de fuite. Les panneaux de la frame 3
 s'orientent autrement : la direction d'étirement suit les guides.
 
-### Frame 3 · Nervures longitudinales — Voronoi lâche, étiré le long des veines
+### Frame 3 · Longitudinal veins — loose Voronoi, stretched along the veins
 
 **Biologie.** C'est le cœur du modèle : le réseau **épais**, en éventail, qui part de la base,
 se ramifie et rejoint la marge. On ne le dessine pas : on le **génère**.
 
 **Nodes.**
 
-1. **Poisson Disk 2D** — *« Graines des nervures longitudinales »*. Sème des points à l'intérieur
+1. **Poisson Disk 2D** — *« Longitudinal vein seeds »*. Sème des points à l'intérieur
    du contour, à distance minimale les uns des autres :
    - *Boundary* ← contour ; *Direction Guides* ← groupe des guides ;
    - **Spacing s** = 0,12 cm, **Spacing Formula** `s * (0.7 + 0.5 * v)` ;
    - **Stretch** = 6 avec **Stretch Follows Guides** : les points sont 6 fois plus espacés le long
      de l'écoulement qu'en travers.
-2. **Voronoi 2D** — *« Nervures longitudinales (panneaux) »*. Découpe le contour en cellules
+2. **Voronoi 2D** — *« Longitudinal veins (panels) »*. Découpe le contour en cellules
    autour de chaque graine :
    - *Seed Points* ← graines ; *Boundary* ← contour ; *Walls* ← murs ; *Direction Guides* ← guides ;
    - **Stretch** = 6, **Stretch Follows Guides** activé : les cellules sont allongées dans la
@@ -259,7 +259,7 @@ se ramifie et rejoint la marge. On ne le dessine pas : on le **génère**.
 nid d'abeille ; à 10, à des rayures. La vraie aile est autour de 5–7. Change ensuite le **Seed**
 des graines : chaque valeur donne un « individu » différent de la même espèce.
 
-### Frame 4 · Cellules + nervures transverses — Voronoi dense, panneau par panneau
+### Frame 4 · Cells + cross-veins — dense Voronoi, panel by panel
 
 **Biologie.** Dans chaque panneau, des transverses découpent la membrane : échelles dans les
 panneaux étroits, cellules polygonales dans les larges, de plus en plus petites vers le bord de
@@ -267,13 +267,13 @@ fuite.
 
 **Nodes.**
 
-1. **Poisson Disk 2D** — *« Centres des cellules (gradient de densité) »* :
+1. **Poisson Disk 2D** — *« Cell centres (density gradient) »* :
    - **Spacing s** = 0,05 cm ;
    - **Spacing Formula** `s * (0.5 + 2.5 * (1 - v)) * (1.1 - 0.3 * u)`.
      `u` va de 0 (base) à 1 (apex), `v` de 0 (bord d'attaque) à 1 (bord de fuite). L'écart vaut
      donc 3 × s au bord d'attaque et 0,5 × s au bord de fuite : **six fois plus serré** en bas
      de l'aile, et un peu plus serré vers l'apex.
-2. **Voronoi 2D** — *« Cellules alaires (membrane) »* :
+2. **Voronoi 2D** — *« Wing cells (membrane) »* :
    - *Seed Points* ← centres ; **Regions** ← *Cells* de la frame 3. Avec *Regions*, le node fait
      **un pavage indépendant par panneau**, et le bord de chaque panneau devient un mur ;
    - **Wall Rows** = 2 : une ou deux rangées de cellules alignées le long des bords de panneau.
@@ -287,7 +287,7 @@ fuite.
 `s * (0.5 + 4 * (1 - v))`. Compare avec la photo de référence. Mets **Wall Rows** à 1, puis 3 :
 les échelles deviennent des grilles.
 
-### Frame 5 · Corrugation — crêtes (+) et vallées (−)
+### Frame 5 · Corrugation — ridges (+) and valleys (−)
 
 **Biologie.** Les nervures épaisses alternent crête et vallée ; la membrane et les transverses
 sont tendues entre elles.
@@ -296,15 +296,14 @@ sont tendues entre elles.
 maillage, des points ou des polylignes en interpolant celle des **lignes guides** les plus proches
 (pondération par l'inverse de la distance).
 
-1. *« Hauteur des nervures longitudinales »* : les nervures générées prennent la hauteur des
+1. *« Height of the longitudinal veins »* : les nervures générées prennent la hauteur des
    **guides relevés** (frame 2) — **Lines Blended** = 4, **Falloff Power** = 2.
-2. *Group* *« Plis : nervures épaisses + C, Sc, R1 »* : les nervures maintenant en relief.
-3. *« Pli de la membrane »*, *« Pli des nervures transverses »*, *« Pli de la nervure
-   marginale »*, *« Pli du nodus »* : tout le reste prend sa hauteur **entre les plis**
+2. *Group* *« Folds: thick veins + C, Sc, R1 »* : les nervures maintenant en relief.
+3. *« Membrane fold »*, *« Cross-vein fold »*, *« Marginal vein fold »*, *« Nodus fold »* : tout le reste prend sa hauteur **entre les plis**
    (6 lignes, puissance 2 : pas de marche d'escalier).
-4. *« Hauteur de la costa »* : la costa suit sa propre hauteur, échantillonnée finement.
+4. *« Costa height »* : la costa suit sa propre hauteur, échantillonnée finement.
 
-**Exercice 5.** Passe **Height Scale** de *« Pli de la membrane »* à 3 et regarde l'aile de profil
+**Exercice 5.** Passe **Height Scale** de *« Membrane fold »* à 3 et regarde l'aile de profil
 (touche `X`) : les plis apparaissent nettement. Remets 1.
 
 ### Frame 6 · Tubes et ptérostigma
@@ -316,13 +315,13 @@ maillage, des points ou des polylignes en interpolant celle des **lignes guides*
 
 | Node (Name) | Rayon (cm) | Profil |
 |---|---|---|
-| Tubes — nervures longitudinales | 0,0050 | constant |
-| Tubes — Sc, R1, ptérostigma | 0,0065 | effilé vers l'apex |
+| Tubes — longitudinal veins | 0,0050 | constant |
+| Tubes — Sc, R1, pterostigma | 0,0065 | effilé vers l'apex |
 | Tube — nodus | 0,0120 | constant, brun plus sombre |
-| Tubes — nervures transverses | 0,0020 | constant |
-| Tube — nervure marginale | 0,0035 | constant |
+| Tubes — cross-veins | 0,0020 | constant |
+| Tube — marginal vein | 0,0035 | constant |
 | Tube — costa | 0,0090 | effilé vers l'apex |
-| Ptérostigma (rempli) | — | surface pleine brun foncé |
+| Pterostigma (filled) | — | surface pleine brun foncé |
 
 **Exercice 6.** Le nodus doit se lire au premier coup d'œil : c'est le tube le plus gros. Essaie
 un rayon de 0,02, puis reviens à 0,012. Repère aussi l'**encoche** du contour au même endroit.
@@ -336,9 +335,8 @@ l'écoulement : l'aile plissée porte aussi bien qu'un profil lisse, pour beauco
 
 **Nodes.**
 
-1. *Group* *« Obstacle : membrane + nervures »* : la membrane pliée et les tubes des nervures.
-2. Un *Wind Tunnel 2D (Lattice Boltzmann)* (`physics/wind-tunnel-2d`), *« Soufflerie — 7 coupes,
-   15 → 85 % de l'envergure »*. Il :
+1. *Group* *« Obstacle: membrane + veins »* : la membrane pliée et les tubes des nervures.
+2. Un *Wind Tunnel 2D (Lattice Boltzmann)* (`physics/wind-tunnel-2d`), *« Wind tunnel — 7 sections, 15 → 85% of the span »*. Il :
    - **coupe** l'obstacle par des plans perpendiculaires à l'envergure (**Slice Normal Axis** = X) :
      **Slice Count** = 7 coupes réparties de **Station From** à **Station To** (ou une seule coupe
      à **Station** quand Slice Count = 1, ou la liste de positions branchée sur l'entrée
@@ -482,7 +480,7 @@ puis recharge la démo.
 | Nombre de Reynolds | Re = U·c/ν : rapport entre l'inertie et la viscosité de l'air ; ≈ 10³–10⁴ pour une libellule. |
 | Nodus | Charnière renforcée du bord d'attaque, à mi-envergure, où finit la Sc. |
 | Poisson disk | Semis aléatoire de points avec distance minimale entre eux. |
-| Ptérostigma | Cellule épaissie et pigmentée près de l'apex, masse anti-flottement. |
+| Pterostigma | Cellule épaissie et pigmentée près de l'apex, masse anti-flottement. |
 | Résiline | Protéine élastique présente dans certaines articulations de nervures. |
 | Subnodus | Nervure oblique qui prolonge le nodus de R1 vers RP. |
 | Voronoi | Partition du plan en zones les plus proches de chaque graine. |

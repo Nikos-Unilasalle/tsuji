@@ -19,10 +19,7 @@ export function openPlayWindow(file: string): void {
   window.location.reload();
 }
 
-const FRENCH = typeof navigator !== "undefined" && /^fr/i.test(navigator.language);
-const T = FRENCH
-  ? { loading: "Le paysage se forme…", failed: "Impossible d'ouvrir ce projet", paused: "Pause", resume: "Cliquer pour reprendre", full: "Plein écran", edit: "Voir le graphe" }
-  : { loading: "The land is taking shape…", failed: "This project could not be opened", paused: "Paused", resume: "Click to resume", full: "Full screen", edit: "See the graph" };
+const T = { loading: "The land is taking shape…", failed: "This project could not be opened", paused: "Paused", resume: "Click to resume", full: "Full screen", edit: "See the graph" };
 
 /**
  * A project played as a game: its camera, its sound and its story, full window, with nothing of the editor around it.

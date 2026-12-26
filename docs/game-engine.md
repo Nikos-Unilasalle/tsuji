@@ -1,6 +1,6 @@
 # Tsuji comme moteur de jeu
 
-La catégorie **Game** sert à faire un jeu d'aventure en 3D dans le graphe, presque sans fils. « Ce que gardent les pierres » (`public/demos/demo_game_iceland.tsuji`) en est l'exemple complet : 245 nodes, 93 fils, dont la plupart sont la musique et les formes données aux objets.
+La catégorie **Game** sert à faire un jeu d'aventure en 3D dans le graphe, presque sans fils. « What the Stones Keep » (`public/demos/demo_game_iceland.tsuji`) en est l'exemple complet : 245 nodes, 93 fils, dont la plupart sont la musique et les formes données aux objets.
 
 Trois gestes : **poser, raconter, jouer**.
 
@@ -127,7 +127,7 @@ Un repère qui a un nom ouvre une **séquence**, jusqu'au repère nommé suivant
 
 Un fondu interrompu par un autre repart de ce qu'on voit, et une rotation prend le chemin le plus court. Le fondu porte sur ce qui a des clés : un dessin, un Biped Dance ou un Animation Clip change d'un coup. *Go to a marker*, le tour d'une boucle et l'aperçu **▶** à l'arrêt restent nets ; pour voir un fondu, lancer Play puis cliquer les **▶** des bandes.
 
-**Character in Sequences** (Demos → *Rig / IK*, `tools/gen_character_demo.py`) montre un personnage complet : `repos` et `marche` en boucle, `salut` une fois, et 0,3 s de fondu. Deux Compare suffisent à passer de la marche au repos, et un repère à la dernière image du salut dit `play heros repos in 0.4`.
+**Character in Sequences** (Demos → *Rig / IK*, `tools/gen_character_demo.py`) montre un personnage complet : `wait` et `walk` en boucle, `wave` une fois, et 0,3 s de fondu. Deux Compare suffisent à passer de la marche au repos, et un repère à la dernière image du salut dit `play hero wait in 0.4`.
 
 ### Poser les clés
 
@@ -157,7 +157,7 @@ La partie sauvegardée garde les portes ouvertes. Un repère qui n'existe pas s'
 - *Go to a marker* : il continue depuis un autre repère, pour une boucle dans une partie du clip.
 - Toutes les étapes de l'histoire : un son, un événement, un réglage, un autre Timeline à jouer. Elles passent par l'histoire `main`. Sans Story ni Player dans la scène, seuls les sons et *play* / *pause* fonctionnent ; le reste s'affiche en badge.
 
-Une porte à une seule touche tient en deux repères : `fermee` au début et `ouverte` au milieu, chacun avec *Stop here*, et `play porte` sur la poignée. **Le moulin** (Demos → *Games*, `tools/gen_timelines_game.py`) montre cette porte, une roue en boucle et un meunier dont un repère lance la roue.
+Une porte à une seule touche tient en deux repères : `fermee` au début et `ouverte` au milieu, chacun avec *Stop here*, et `play porte` sur la poignée. **The Mill** (Demos → *Games*, `tools/gen_timelines_game.py`) montre cette porte, une roue en boucle et un meunier dont un repère lance la roue.
 
 Déplacer la tête de lecture à la main ne déclenche rien. `play porte ouvrir` ignore un *Stop here* posé sur `ouvrir` lui-même. Les repères de la timeline du projet n'ont pas d'actions.
 
@@ -181,7 +181,7 @@ set porte.visible 0
 link lampe.glow allumee * 2 over 0.5   // suit une variable, avant la première scène
 ```
 
-Le nom est celui du champ *Name* du node, sinon le dernier mot de son type (`sky`, `player`). Plusieurs nodes du même nom bougent ensemble : dans le jeu islandais, toutes les fenêtres s'appellent `fenetres`.
+Le nom est celui du champ *Name* du node, sinon le dernier mot de son type (`sky`, `player`). Plusieurs nodes du même nom bougent ensemble : dans le jeu islandais, toutes les fenêtres s'appellent `windows`.
 
 Le même script en texte :
 
@@ -213,7 +213,7 @@ choice Que répondre ? | Bonjour -> gentil | Rien -> silence
 
 ### La musique du jeu islandais
 
-La partition est dans `tools/iceland/music.py` : un thème de seize mesures en cinq phrases, une par pierre. `link theme2.level (pierres >= 2) * lead * …` : tant que la pierre manque, sa phrase est un silence. À l'aube, `set accords.numerals "…"` pose les mêmes notes sur d'autres accords. L'histoire règle la musique comme n'importe quel node.
+La partition est dans `tools/iceland/music.py` : un thème de seize mesures en cinq phrases, une par pierre. `link theme2.level (stones >= 2) * lead * …` : tant que la pierre manque, sa phrase est un silence. À l'aube, `set chords.numerals "…"` pose les mêmes notes sur d'autres accords. L'histoire règle la musique comme n'importe quel node.
 
 ## Pour écrire un node de jeu
 

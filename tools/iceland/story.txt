@@ -1,52 +1,52 @@
-// Ce que gardent les pierres — le script du jeu.
-// Écrit sans jamais accorder Camille au masculin ni au féminin : que chacun se glisse dans le manteau jaune.
+// What the Stones Keep — the script of the game.
+// Nothing in it says whether Camille is a man or a woman: the yellow coat is for anyone to slip into.
 
-place depart 6 240
-place orgue -56 236
-place hameau -22 170
-place cascade 52 80
-place grotte 74 65
-place brume -58 108
-place sortie_brume -184 16
+place landing 6 240
+place organ -56 236
+place hamlet -22 170
+place falls 52 80
+place cave 74 65
+place fog -58 108
+place fog_exit -184 16
 place geysers -186 -16
 place geyser1 -162 -42
-place terrasse -153 -78
+place terrace -153 -78
 place belvedere -128 -104
 place trolls -72 -141
 place glacier -8 -150
-place lanterne -54 -146
-place coeur_glace 46 -190
-place sortie_glace 98 -148
-place gue 96 -138
-place volcan 126 -124
-place cratere 207 -63
-place sources 214 112
-place bassin 205 131
-place cabane 219 131
+place lantern -54 -146
+place ice_heart 46 -190
+place ice_exit 98 -148
+place ford 96 -138
+place volcano 126 -124
+place crater 207 -63
+place springs 214 112
+place pool 205 131
+place cabin 219 131
 
-var ciel.hour 9.2
-var ciel.overcast 0.95
-var ciel.clouds 0.9
-var ciel.mist 0.42
-var ciel.saturation 0.2
-var moral 0
-var pierres 0
-var eclats 0
-var vent 0.55
-var ciel.aurora 0
-var neige 0
-var cendres.amount 0
-var chaleur 100
-var ciel.glow 0
+var sky.hour 9.2
+var sky.overcast 0.95
+var sky.clouds 0.9
+var sky.mist 0.42
+var sky.saturation 0.2
+var morale 0
+var stones 0
+var shards 0
+var wind 0.55
+var sky.aurora 0
+var snow 0
+var ashes.amount 0
+var warmth 100
+var sky.glow 0
 var camille.shake 0
-var ciel.rainbow 0
-var lave 0
-var suite ""
-var essais 0
-var porte 0
-var renard.mode "stay"
+var sky.rainbow 0
+var lava 0
+var sequence ""
+var tries 0
+var opened 0
+var fox.mode "stay"
 var trolls 0
-var lanternes 0
+var lanterns 0
 var c1 0
 var c2 0
 var c3 0
@@ -56,84 +56,84 @@ var s1 0
 var s2 0
 var s3 0
 
-// La musique : un thème en cinq phrases, une par pierre. Tant qu'une pierre manque, sa phrase est un silence.
+// The music: a theme in five phrases, one for each stone. While a stone is missing, its phrase is a silence.
 var pad 0.5
-var harpe 0
-var basse 0
+var harp 0
+var bass 0
 var lead 0
-var chant 0
-var ombre 0
-var guerre 0
-var farce 0
-var tambour 0
-var accords.numerals "i7 VImaj7 IIImaj7 VII i7 VImaj7 iv7 VII IIImaj7 VII i7 VImaj7 iv7 IIImaj7 VImaj7 VII"
-var reponse 0
-var perdu 0
-var chute 0
-var pieges 0
+var song 0
+var shadow 0
+var war 0
+var mischief 0
+var pulse 0
+var chords.numerals "i7 VImaj7 IIImaj7 VII i7 VImaj7 iv7 VII IIImaj7 VII i7 VImaj7 iv7 IIImaj7 VImaj7 VII"
+var answer 0
+var cairns_read 0
+var waterfall 0
+var burns 0
 
-// Ce que l'histoire fait bouger toute seule : « link réglage expression over secondes ».
-link camille.slump 1 - moral over 2.5
-link camille.walkSpeed (1 - 0.42 * neige) * (2.9 + 0.7 * moral) over 1
-link ciel.frost max(0, (70 - chaleur) / 70) over 0.5
-link herbe.wind vent over 2
-link flocons.amount neige over 1
-link fenetres.glow min(1.5, 0.45 + ciel.overcast * 0.4 + max(0, ciel.hour - 17) * 0.4)
-link lumiere_cabane.intensity max(0, ciel.hour - 18) * 9 + 4 over 1
-link silhouette.visible lanternes
-link sigrun.visible pierres >= 5
-link touche1.glow 0.12 + c1 * 1.6 over 0.07
-link touche2.glow 0.12 + c2 * 1.6 over 0.07
-link touche3.glow 0.12 + c3 * 1.6 over 0.07
-link touche4.glow 0.12 + c4 * 1.6 over 0.07
-link touche5.glow 0.12 + c5 * 1.6 over 0.07
-link strate1.glow 0.05 + s1 * 1.5 over 0.3
-link strate2.glow 0.05 + s2 * 1.5 over 0.3
-link strate3.glow 0.05 + s3 * 1.5 over 0.3
-link lanterne1.glow l1 over 0.8
-link lanterne1.power l1 over 0.8
-link lanterne2.glow l2 over 0.8
-link lanterne2.power l2 over 0.8
-link lanterne3.glow l3 over 0.8
-link lanterne3.power l3 over 0.8
-link lanterne4.glow l4 over 0.8
-link lanterne4.power l4 over 0.8
-link coulee.amount lave
-link lac_lave.heat 0.5 + lave * 0.35
-link fontaines.power lave
-link panache.power 0.35 + lave * 0.6
-link feu.intensity lave * 260 over 0.6
-link son_vent.level 0.12 + vent * 0.28 over 2
-link son_blizzard.level neige * 0.62 over 1
-link son_lave.level lave * 0.8
-link nappe.level pad * 0.2 over 1.5
-link harpe.level harpe * 1 over 1.5
-link basse.level basse * 0.33 over 1.5
-link theme1.level (pierres >= 1) * lead * 1.25 over 1.5
-link theme2.level (pierres >= 2) * lead * 1.3 over 1.5
-link theme3.level (pierres >= 3) * lead * 1.6 over 1.5
-link theme4.level (pierres >= 4) * lead * 1.35 over 1.5
-link theme5.level (pierres >= 5) * lead * 1.3 over 1.5
-link piano.level chant * 1.25 over 2
-link cordes.level (pierres >= 3) * lead * 0.55 + chant * 0.45 over 2.5
-link ombre.level ombre * 0.4 over 2
-link grondement.level guerre * 0.42 over 1
-link tambours.level guerre * 0.42 over 1
-link coeur.level tambour * 0.75 over 1.5
-link marimba.level farce * 1 over 1
+// What the story moves by itself: "link setting expression over seconds".
+link camille.slump 1 - morale over 2.5
+link camille.walkSpeed (1 - 0.42 * snow) * (2.9 + 0.7 * morale) over 1
+link sky.frost max(0, (70 - warmth) / 70) over 0.5
+link grass.wind wind over 2
+link snowfall.amount snow over 1
+link windows.glow min(1.5, 0.45 + sky.overcast * 0.4 + max(0, sky.hour - 17) * 0.4)
+link cabin_light.intensity max(0, sky.hour - 18) * 9 + 4 over 1
+link stranger.visible lanterns
+link sigrun.visible stones >= 5
+link key_glow1.glow 0.12 + c1 * 1.6 over 0.07
+link key_glow2.glow 0.12 + c2 * 1.6 over 0.07
+link key_glow3.glow 0.12 + c3 * 1.6 over 0.07
+link key_glow4.glow 0.12 + c4 * 1.6 over 0.07
+link key_glow5.glow 0.12 + c5 * 1.6 over 0.07
+link stratum1.glow 0.05 + s1 * 1.5 over 0.3
+link stratum2.glow 0.05 + s2 * 1.5 over 0.3
+link stratum3.glow 0.05 + s3 * 1.5 over 0.3
+link lantern1.glow l1 over 0.8
+link lantern1.power l1 over 0.8
+link lantern2.glow l2 over 0.8
+link lantern2.power l2 over 0.8
+link lantern3.glow l3 over 0.8
+link lantern3.power l3 over 0.8
+link lantern4.glow l4 over 0.8
+link lantern4.power l4 over 0.8
+link lava_flow.amount lava
+link lava_lake.heat 0.5 + lava * 0.35
+link fountains.power lava
+link ash_plume.power 0.35 + lava * 0.6
+link fire.intensity lava * 260 over 0.6
+link wind_sound.level 0.12 + wind * 0.28 over 2
+link blizzard_sound.level snow * 0.62 over 1
+link lava_sound.level lava * 0.8
+link pads.level pad * 0.2 over 1.5
+link harp.level harp * 1 over 1.5
+link bass.level bass * 0.33 over 1.5
+link theme1.level (stones >= 1) * lead * 1.25 over 1.5
+link theme2.level (stones >= 2) * lead * 1.3 over 1.5
+link theme3.level (stones >= 3) * lead * 1.6 over 1.5
+link theme4.level (stones >= 4) * lead * 1.35 over 1.5
+link theme5.level (stones >= 5) * lead * 1.3 over 1.5
+link piano.level song * 1.25 over 2
+link strings.level (stones >= 3) * lead * 0.55 + song * 0.45 over 2.5
+link shadow.level shadow * 0.4 over 2
+link rumbling.level war * 0.42 over 1
+link drums.level war * 0.42 over 1
+link heart.level pulse * 0.75 over 1.5
+link marimba.level mischief * 1 over 1
 
-// ---------------------------------------------------------------- écran titre
+// ---------------------------------------------------------------- title screen
 
 == title
-set ciel.saturation 0.55
-set ciel.mist 0.16
-set ciel.overcast 0.55
-set ciel.clouds 0.6
-set ciel.hour 17.2
+set sky.saturation 0.55
+set sky.mist 0.16
+set sky.overcast 0.55
+set sky.clouds 0.6
+set sky.hour 17.2
 set pad 0.6
-set harpe 0.35
-set chant 0.75
-title Ce que gardent les pierres | Un voyage en Islande
+set harp 0.35
+set song 0.75
+title What the Stones Keep | A journey in Iceland
 goto title_loop
 
 == title_loop
@@ -151,57 +151,57 @@ goto title_loop
 when start
 lock on
 fade out 0 #07080a
-set ciel.hour 9.2
-set ciel.overcast 0.95
-set ciel.clouds 0.9
-set ciel.mist 0.5
-set ciel.saturation 0.2
+set sky.hour 9.2
+set sky.overcast 0.95
+set sky.clouds 0.9
+set sky.mist 0.5
+set sky.saturation 0.2
 set pad 0.5
-set harpe 0
-set chant 0
-set ombre 0.3
-teleport @depart yaw 0
+set harp 0
+set song 0
+set shadow 0.3
+teleport @landing yaw 0
 wait 1
-think Une coulée de lave noircit en une heure.
-think Dessous, il lui faut des années pour refroidir.
-think On peut marcher dessus et ne rien savoir.
+think A lava flow turns black within the hour.
+think Underneath, it takes years to cool.
+think You can walk on it and never know.
 letterbox on
 shot 14 252 1.6 -> 7 240 1.4 ; 11 249 1.8 -> 6 239 1.5 in 16 fov 42
 fade in 4
 wait 3
-think La voiture a rendu l'âme au bout de la piste. Je la comprends.
-message Inès | Ça y est, tu es là-bas ? Tu manges un peu ?
-think Ma sœur. Je répondrai plus tard. Ça fait un an que je réponds plus tard.
+think The car gave up the ghost at the end of the track. I know the feeling.
+message Inès | Are you there yet? Are you eating at all?
+think My sister. I'll answer later. I've been answering later for a year.
 letterbox off
 camera player 2.5
 wait 2
 lock off
-letter Carnet de Sigrún, première page | Camille, / Tu m'as écrit que tu ne savais plus à quoi servent les pierres. Dans la bouche de quelqu'un du métier, c'est un phare qui demande à quoi sert la mer. / Je ne vais pas te dire que ça va passer. On me l'a dit, à moi aussi, et j'avais envie de mordre. / J'ai laissé cinq pierres sur cette île. Ne cherche pas à aller mieux. Cherche les pierres. / La première est au pied de l'orgue, à l'ouest de la plage. — S.
-note Première page | Sigrún a laissé cinq pierres sur l'île. « Ne cherche pas à aller mieux. Cherche les pierres. »
-objective Rejoindre l'orgue de basalte, à l'ouest de la plage @orgue
-toast Écouter la terre | Touche F : un écho révèle où aller, et parfois ce qui se cache.
+letter Sigrún's notebook, first page | Camille, / You wrote that you no longer knew what stones are for. Coming from someone in our trade, that is a lighthouse asking what the sea is for. / I won't tell you it will pass. People told me that too, and I wanted to bite them. / I have left five stones on this island. Don't try to feel better. Look for the stones. / The first is at the foot of the organ, west of the beach. — S.
+note First page | Sigrún left five stones on the island. "Don't try to feel better. Look for the stones."
+objective Reach the basalt organ, west of the beach @organ
+toast Listen to the ground | F key: an echo shows where to go, and sometimes what is hiding.
 save
 
-== premiere_ecoute
-when event ecoute
-think Frapper le sol, écouter ce qui revient. Le seul geste qui me reste du métier.
+== first_listen
+when event listen
+think Strike the ground, listen to what comes back. The one gesture I have left from the job.
 
-// ---------------------------------------------------------------- 1. l'orgue de basalte
+// ---------------------------------------------------------------- 1. the basalt organ
 
-== orgue_arrivee
-when event orgue_zone
+== organ_seen
+when event organ_zone
 letterbox on
 shot -40 246 2 -> -60 228 6 ; -48 243 2.6 -> -61 227 8 in 7 fov 48
 wait 4.5
-think Des orgues basaltiques. La lave s'est rétractée en refroidissant, et la fissure a choisi l'hexagone.
-think La forme la plus économe. Moi aussi, j'économise.
+think Basalt columns. The lava shrank as it cooled, and the crack chose the hexagon.
+think The thriftiest of shapes. I'm saving up too.
 letterbox off
 camera player 1.5
-objective Toucher la pierre d'écoute, au centre de l'orgue @orgue
+objective Touch the listening stone, in the middle of the organ @organ
 
-== orgue_demande [repeat]
-when event ecoute_pierre & porte == 0
-set suite ""
+== organ_asks [repeat]
+when event listening_stone & opened == 0
+set sequence ""
 lock on
 action reach
 sound listen 1 0.6
@@ -224,17 +224,17 @@ set c5 1
 wait 0.75
 set c5 0
 lock off
-run orgue_consigne
+run organ_task
 
-== orgue_consigne [side]
-toast La falaise chante | Quatre notes. Frapper les colonnes (E) dans le même ordre.
-objective Rejouer la mélodie de la pierre sur les cinq colonnes @orgue
+== organ_task [side]
+toast The cliff sings | Four notes. Strike the columns (E) in the same order.
+objective Play the stone's tune back on the five columns @organ
 
 == col1 [repeat] [side]
 when event col1
 sound stone 0.75 1
 action strike
-add suite "1"
+add sequence "1"
 set c1 1
 wait 0.45
 set c1 0
@@ -244,7 +244,7 @@ action none
 when event col2
 sound stone 1 1
 action strike
-add suite "2"
+add sequence "2"
 set c2 1
 wait 0.45
 set c2 0
@@ -254,7 +254,7 @@ action none
 when event col3
 sound stone 1.125 1
 action strike
-add suite "3"
+add sequence "3"
 set c3 1
 wait 0.45
 set c3 0
@@ -264,7 +264,7 @@ action none
 when event col4
 sound stone 1.333 1
 action strike
-add suite "4"
+add sequence "4"
 set c4 1
 wait 0.45
 set c4 0
@@ -274,28 +274,28 @@ action none
 when event col5
 sound stone 1.5 1
 action strike
-add suite "5"
+add sequence "5"
 set c5 1
 wait 0.45
 set c5 0
 action none
 
-== orgue_faux [repeat]
-when len(suite) >= 4 & suite != "1325" & porte == 0
+== organ_wrong [repeat]
+when len(sequence) >= 4 & sequence != "1325" & opened == 0
 wait 0.6
 sound wrong 1 0.6
-set suite ""
-add essais 1
-think Non. Elle attend autre chose.
+set sequence ""
+add tries 1
+think No. It's waiting for something else.
 
-== orgue_aide
-when essais >= 2
-think La pierre du centre rejoue la mélodie autant de fois qu'il faut. Personne ne compte.
+== organ_hint
+when tries >= 2
+think The stone in the middle will play the tune as often as it takes. Nobody's counting.
 
-== orgue_juste
-when suite == "1325" & porte == 0
+== organ_right
+when sequence == "1325" & opened == 0
 wait 0.7
-set porte 1
+set opened 1
 letterbox on
 shot -44 242 3 -> -58 229 5 ; -47 240 2.4 -> -60 228 4 in 7 fov 46
 sound stone 0.75 0.8
@@ -305,621 +305,621 @@ sound rumble 1 0.5
 tween camille.shake 0.6 0.3
 wait 2.2
 tween camille.shake 0 1.4
-think Elle a répondu.
-think Je crois que je viens de parler à une falaise. C'est ma plus longue conversation du mois.
+think It answered.
+think I believe I've just talked to a cliff. Longest conversation I've had all month.
 letterbox off
 camera player 1.5
-objective Prendre la première pierre, dans la niche ouverte @orgue
+objective Take the first stone, in the open niche @organ
 
-== pierre1
-when event pierre_basalte & porte == 1
-set pierres 1
+== stone1
+when event basalt_stone & opened == 1
+set stones 1
 lock on
 action reach
 sound chime 0.667 1
 wait 1.1
 action none
-tween ciel.saturation 0.42 9
-tween moral 0.18 6
-tween ciel.overcast 0.6 14
-tween ciel.mist 0.2 14
-tween ciel.hour 11 14
-tween harpe 0.55 8
+tween sky.saturation 0.42 9
+tween morale 0.18 6
+tween sky.overcast 0.6 14
+tween sky.mist 0.2 14
+tween sky.hour 11 14
+tween harp 0.55 8
 tween lead 0.7 4
-tween ombre 0 8
-letter Basalte | Elle est sortie de terre à mille cent degrés. Regarde-la : froide, lourde, tranquille. / Ses colonnes se sont formées parce qu'elle s'est fendue. C'est la fissure qui a fait l'architecture. / Je ne te dis pas que c'est joli d'être en morceaux. Je te dis que ce n'est pas la fin de la forme. / Remonte la rivière. Derrière l'eau, il y a quelqu'un qui voit double. — S.
-note Pierre n° 1 : le basalte | « C'est la fissure qui a fait l'architecture. »
+tween shadow 0 8
+letter Basalt | It came out of the earth at eleven hundred degrees. Look at it: cold, heavy, at peace. / Its columns formed because it cracked. It was the crack that made the architecture. / I'm not saying it is pretty to be in pieces. I'm saying it isn't the end of having a shape. / Go up the river. Behind the water, there is someone who sees double. — S.
+note Stone no. 1: basalt | "It was the crack that made the architecture."
 lock off
-think Tiens. La mousse est verte. Elle devait l'être tout à l'heure aussi.
+think Huh. The moss is green. It must have been green before, too.
 wait 2
 letterbox on
 sound yip 1 0.7
 shot -36 220 1.6 -> -30 208 1 ; -34 217 1.4 -> -30 208 0.9 in 6 fov 40
 wait 3
-think Un renard polaire. Il me regarde comme si j'étais en retard.
-set renard.mode "follow"
+think An arctic fox. Looking at me as if I were late.
+set fox.mode "follow"
 letterbox off
 camera player 1.5
-objective Suivre la rivière vers le nord, jusqu'à la cascade @cascade
+objective Follow the river north, up to the waterfall @falls
 save
 
-// ---------------------------------------------------------------- 2. le hameau et la cascade
+// ---------------------------------------------------------------- 2. the hamlet and the waterfall
 
-== hameau_vu
-when event hameau
-think Des maisons de tourbe. On construisait avec le sol lui-même. L'hiver passait par-dessus.
+== hamlet_seen
+when event hamlet
+think Turf houses. They built with the ground itself. Winter went by overhead.
 
-== mouton
-when event moutons
+== sheep_seen
+when event sheep
 sound bleat 1 0.7
-think Ils me jugent. À raison.
+think They're judging me. Rightly.
 
-== chevaux
-when event chevaux
-think Des chevaux islandais. S'ils quittent l'île, ils n'ont plus le droit d'y revenir. C'est la loi.
-think Moi, on m'a laissé revenir.
+== horses
+when event horses
+think Icelandic horses. Once they leave the island, they may never come back. It's the law.
+think They let me come back.
 
-== cascade_vue
-when event cascade_zone & pierres >= 1
-tween ciel.rainbow 0.85 5
-tween ciel.overcast 0.25 9
-tween ciel.clouds 0.5 9
+== falls_seen
+when event falls_zone & stones >= 1
+tween sky.rainbow 0.85 5
+tween sky.overcast 0.25 9
+tween sky.clouds 0.5 9
 letterbox on
 shot 92 132 4 -> 50 92 14 ; 82 126 3 -> 50 94 15 in 9 fov 52
 wait 5
-think Tout un glacier qui descend, en une seule phrase.
-message Inès | Pas besoin de répondre. Je pense à toi, c'est tout.
+think A whole glacier coming down, in a single sentence.
+message Inès | No need to answer. I'm thinking of you, that's all.
 think …
 letterbox off
 camera player 1.8
-objective Passer derrière la cascade @cascade
+objective Go behind the waterfall @falls
 
-== derriere
-when event derriere_eau
-think Derrière l'eau, le monde continue, mais flou. Je connais cet endroit. J'y habite depuis un an.
-objective Entrer dans la faille, derrière la cascade @grotte
+== behind
+when event behind_water
+think Behind the water the world goes on, but blurred. I know this place. I've lived here for a year.
+objective Step into the cleft, behind the waterfall @cave
 
-== pierre2
-when event pierre_spath
-set pierres 2
+== stone2
+when event spar_stone
+set stones 2
 lock on
 action reach
 sound chime 1 1
 wait 1.1
 action none
-tween ciel.saturation 0.6 9
-tween moral 0.36 6
+tween sky.saturation 0.6 9
+tween morale 0.36 6
 tween pad 0.7 6
-tween basse 0.5 10
-tween ciel.hour 13 16
-letter Spath d'Islande | Pose-le sur un mot : tu en verras deux. Ce cristal coupe la lumière en deux chemins. / On raconte que les navigateurs s'en servaient pour trouver le soleil quand il n'y avait plus que du brouillard. / Garde-le dans ta poche. Quand tu ne verras plus rien, ne force pas tes yeux. Frappe le sol, et regarde ce qui répond. / À l'ouest, il y a un champ de lave où la brume ne se lève jamais. Traverse-le. J'y ai laissé des cairns. — S.
-note Pierre n° 2 : le spath d'Islande | Avec lui, l'écho (F) révèle les cairns cachés dans la brume.
+tween bass 0.5 10
+tween sky.hour 13 16
+letter Iceland spar | Lay it on a word and you will see two. This crystal splits light into two paths. / They say sailors used it to find the sun when there was nothing left but fog. / Keep it in your pocket. When you can't see a thing, don't strain your eyes. Strike the ground, and watch what answers. / To the west there is a lava field where the fog never lifts. Cross it. I left cairns there. — S.
+note Stone no. 2: Iceland spar | With it, the echo (F) reveals the cairns hidden in the fog.
 lock off
-think Deux mots pour un seul. « Fatigue. Fatigue. » Bon. Il fonctionne.
-objective Rejoindre le champ de lave, à l'ouest @brume
-toast La pierre de soleil | L'écho (F) fait maintenant apparaître les cairns dans la brume.
+think Two words for one. "Tired. Tired." Right. It works.
+objective Reach the lava field, to the west @fog
+toast The sunstone | The echo (F) now brings out the cairns in the fog.
 save
 
-// ---------------------------------------------------------------- 3. le champ de lave et la brume
+// ---------------------------------------------------------------- 3. the lava field and the fog
 
-== brume_entree
-when event brume_zone & pierres >= 2
-tween ciel.mist 0.93 6
-tween ciel.overcast 0.95 6
-tween ciel.saturation 0.34 6
-tween harpe 0 4
-tween basse 0.15 4
+== fog_in
+when event fog_zone & stones >= 2
+tween sky.mist 0.93 6
+tween sky.overcast 0.95 6
+tween sky.saturation 0.34 6
+tween harp 0 4
+tween bass 0.15 4
 tween lead 0.2 4
-tween ombre 0.7 5
-think La voilà. Elle ne fait pas mal, la brume. C'est ce que personne ne comprend.
-think Elle enlève juste la distance entre les choses, et l'envie d'y aller.
-objective Traverser la brume de cairn en cairn (F pour les faire apparaître) @sortie_brume
+tween shadow 0.7 5
+think Here it is. It doesn't hurt, the fog. That's what nobody understands.
+think It only takes away the distance between things, and the wish to go to them.
+objective Cross the fog from cairn to cairn (F to make them appear) @fog_exit
 
-== brume_tot
-when event brume_zone & pierres < 2
-think Une brume à couper au marteau. Sans repère, je tournerais en rond. J'ai de l'entraînement.
+== fog_early
+when event fog_zone & stones < 2
+think Fog you could take a hammer to. With nothing to go by, I'd walk in circles. I've had practice.
 
 == cairn1 [side]
 when event cairn1
-add perdu 1
+add cairns_read 1
 sound stone 1 0.5
-toast Un cairn | « Ici, j'ai fait demi-tour. En 1987. — S. »
+toast A cairn | "I turned back here. In 1987. — S."
 
 == cairn2 [side]
 when event cairn2
-add perdu 1
+add cairns_read 1
 sound stone 1.125 0.5
-toast Un cairn | « Ici aussi. En 1988. — S. »
+toast A cairn | "Here too. In 1988. — S."
 
 == cairn3 [side]
 when event cairn3
-add perdu 1
+add cairns_read 1
 sound stone 1.333 0.5
-toast Un cairn | « Ici, j'ai mangé un sandwich. C'était une bonne journée. — S. »
+toast A cairn | "I ate a sandwich here. It was a good day. — S."
 
 == cairn4 [side]
 when event cairn4
-add perdu 1
+add cairns_read 1
 sound stone 1.5 0.5
-toast Un cairn | « Ici, j'ai arrêté de vouloir en sortir vite. — S. »
+toast A cairn | "Here I stopped wanting to get out of it quickly. — S."
 
 == cairn5 [side]
 when event cairn5
-add perdu 1
+add cairns_read 1
 sound stone 2 0.5
-toast Un cairn | « Ici, on commence à sentir le soufre. Courage : ça pue, donc c'est vivant. — S. »
+toast A cairn | "From here on you can smell the sulphur. Take heart: it stinks, so it's alive. — S."
 
-== lueur_brume
-when event cairn3 & pierres == 2
+== fog_glimmer
+when event cairn3 & stones == 2
 wait 2
-set lanternes 1
-think Une lumière, là-bas. Une lanterne ? … Elle s'éloigne.
+set lanterns 1
+think A light, over there. A lantern? … It's moving away.
 
-== brume_sortie
-when event sortie_brume & pierres >= 2
-set lanternes 0
-tween ciel.mist 0.12 9
-tween ciel.overcast 0.12 12
-tween ciel.clouds 0.45 12
-tween ciel.saturation 0.72 9
-tween moral 0.48 8
-tween ciel.hour 15.6 12
-tween ciel.rainbow 0 2
-tween harpe 0.6 7
-tween basse 0.5 7
+== fog_out
+when event fog_exit & stones >= 2
+set lanterns 0
+tween sky.mist 0.12 9
+tween sky.overcast 0.12 12
+tween sky.clouds 0.45 12
+tween sky.saturation 0.72 9
+tween morale 0.48 8
+tween sky.hour 15.6 12
+tween sky.rainbow 0 2
+tween harp 0.6 7
+tween bass 0.5 7
 tween lead 0.7 9
-tween ombre 0 6
+tween shadow 0 6
 letterbox on
 shot -200 30 5 -> -178 -30 6 ; -204 18 8 -> -165 -52 11 in 10 fov 54
 wait 6
-think Je n'ai pas vaincu la brume. J'ai marché dedans jusqu'à ce qu'il n'y en ait plus.
+think I didn't beat the fog. I walked in it until there was no more of it.
 letterbox off
 camera player 2
-objective Traverser les sources chaudes, jusqu'au premier geyser @geysers
+objective Cross the hot springs, up to the first geyser @geysers
 save
 
-// ---------------------------------------------------------------- 4. les geysers
+// ---------------------------------------------------------------- 4. the geysers
 
-== geysers_vus
+== geysers_seen
 when event geysers_zone
-think Ça siffle, ça pète, ça sent l'œuf. La planète n'a aucune éducation.
-think Du calcaire ? Non. De la silice. Quelques millimètres par an, et ça vous fait une cathédrale.
+think It hisses, it farts, it smells of eggs. This planet has no manners.
+think Limestone? No. Silica. A few millimetres a year, and it builds you a cathedral.
 
-== geyser_idee
-when event geyser_proche & pierres >= 2
+== geyser_idea
+when event geyser_near & stones >= 2
 letterbox on
 shot -172 -28 3 -> -160 -40 6 ; -174 -30 2.4 -> -159 -46 13 in 7 fov 54
 wait 4
-think Trois geysers, trois terrasses. Sigrún, dis-moi que tu n'as pas fait ça à soixante-dix ans.
+think Three geysers, three terraces. Sigrún, tell me you didn't do this at seventy.
 letterbox off
 camera player 1.5
-toast Geyser | Quand l'eau gonfle, se tenir dessus. Oui, dessus.
-objective Se laisser porter par le geyser jusqu'à la terrasse @geyser1
+toast Geyser | When the water swells, stand on it. Yes, on it.
+objective Let the geyser carry you up to the terrace @geyser1
 
-== geyser_vol
-when event vol1
-tween moral 0.62 2
+== geyser_flight
+when event flight1
+tween morale 0.62 2
 wait 0.9
 think AAAAAAH—
 
-== geyser_terrasse
-when event terrasse_zone & seen geyser_vol
+== geyser_terrace
+when event terrace_zone & seen geyser_flight
 wait 0.3
-think …J'ai ri. Est-ce que j'ai ri ?
-message Inès | J'ai rêvé que tu volais. N'importe quoi.
-objective Prendre le deuxième geyser, jusqu'au plateau @terrasse
+think …I laughed. Did I laugh?
+message Inès | I dreamt you were flying. Silly.
+objective Take the second geyser, up to the plateau @terrace
 
-== pierre3
-when event pierre_geyserite
-set pierres 3
+== stone3
+when event geyserite_stone
+set stones 3
 lock on
 action reach
 sound chime 0.891 1
 wait 1.1
 action none
-tween ciel.saturation 0.92 8
-tween moral 0.7 6
-tween ciel.hour 18.6 14
-tween ciel.clouds 0.6 10
+tween sky.saturation 0.92 8
+tween morale 0.7 6
+tween sky.hour 18.6 14
+tween sky.clouds 0.6 10
 tween lead 0.75 6
-tween tambour 0.3 10
+tween pulse 0.3 10
 letterbox on
 shot -122 -108 3 -> -160 -50 2 ; -124 -112 15 -> -186 -10 0 in 14 fov 56
 wait 7
 letterbox off
 camera player 2
-letter Geysérite | Sous tes pieds, l'eau attend, bouchée par son propre poids. Elle chauffe bien au-delà de cent degrés sans bouillir. On croirait qu'il ne se passe rien. / Et puis une bulle monte, une seule, et tout lâche. / Ce n'est pas une panne, un geyser. C'est une conversation avec du retard. / Pleure si ça vient. Ris si ça vient. Ne demande pas de ticket. / Prends le col au nord avant la nuit. Et n'aie pas peur des trois qui s'y trouvent. Ils sont timides. — S.
-note Pierre n° 3 : la geysérite | « Ce n'est pas une panne. C'est une conversation avec du retard. »
+letter Geyserite | Under your feet the water is waiting, corked by its own weight. It heats far beyond a hundred degrees without boiling. You would think nothing was happening. / And then a bubble rises, just one, and everything lets go. / A geyser isn't a breakdown. It is a conversation running late. / Cry if it comes. Laugh if it comes. You don't need a ticket. / Take the pass to the north before nightfall. And don't be afraid of the three you'll find there. They are shy. — S.
+note Stone no. 3: geyserite | "It isn't a breakdown. It is a conversation running late."
 lock off
-think D'ici, on voit la plage. J'ai marché tout ça.
-objective Franchir le col avant la nuit @trolls
+think You can see the beach from here. I walked all that.
+objective Get over the pass before nightfall @trolls
 save
 
-// ---------------------------------------------------------------- 5. les trolls
+// ---------------------------------------------------------------- 5. the trolls
 
 == trolls_zone
-when event trolls_zone & pierres >= 3
-tween ciel.hour 20.4 14
-tween ciel.overcast 0.2 8
-tween ciel.clouds 0.35 8
+when event trolls_zone & stones >= 3
+tween sky.hour 20.4 14
+tween sky.overcast 0.2 8
+tween sky.clouds 0.35 8
 tween lead 0 5
-tween harpe 0 5
-tween basse 0.25 5
-tween tambour 0.15 4
-tween farce 0.7 6
+tween harp 0 5
+tween bass 0.25 5
+tween pulse 0.15 4
+tween mischief 0.7 6
 set trolls 1
 wait 1
-think Trois rochers debout. La légende dit : des trolls surpris par le soleil.
+think Three standing rocks. Legend has it they're trolls the sun caught out.
 wait 6
-think … Ils n'étaient pas plus loin, tout à l'heure ?
+think … Weren't they further off, a moment ago?
 sound heartbeat 1 0.8
 
-== trolls_proches
-when trolls == 1 & event troll_touche
+== trolls_near
+when trolls == 1 & event troll_touch
 sound boom 0.7 0.25
 letterbox on
 wait 0.4
-think Derrière moi. Une main de pierre, ouverte.
+think Behind me. A hand of stone, held open.
 action reach
 wait 1
 action none
 sound chime 1.335 0.8
-toast Une bouteille thermos | Du café. Encore chaud. Un mot : « Pour le froid. — S. »
-note Le thermos | Trouvé dans la main d'un troll. Du café encore chaud. Je n'ai pas d'explication et je n'en cherche pas.
+toast A thermos flask | Coffee. Still hot. A note: "For the cold. — S."
+note The thermos | Found in a troll's hand. The coffee still hot. I have no explanation and I'm not looking for one.
 set trolls 2
-tween farce 0 6
+tween mischief 0 6
 tween lead 0.6 9
-tween harpe 0.5 8
+tween harp 0.5 8
 letterbox off
-think Merci. … Voilà que je remercie les rochers.
-think Encore chaud. Donc quelqu'un est passé ici il y a moins d'une heure.
-objective Gagner la bouche du glacier @glacier
+think Thank you. … Now I'm thanking rocks.
+think Still hot. So someone came by here less than an hour ago.
+objective Reach the mouth of the glacier @glacier
 save
 
-// ---------------------------------------------------------------- 6. le glacier
+// ---------------------------------------------------------------- 6. the glacier
 
 == blizzard
-when event glacier_zone & pierres >= 3
+when event glacier_zone & stones >= 3
 set trolls 3
-tween ciel.hour 21.6 10
-tween ciel.overcast 0.95 5
-tween ciel.clouds 0.9 5
-tween ciel.mist 0.88 5
-tween neige 1 5
-tween vent 1 4
-tween ciel.saturation 0.5 8
-tween harpe 0 4
-tween basse 0 4
+tween sky.hour 21.6 10
+tween sky.overcast 0.95 5
+tween sky.clouds 0.9 5
+tween sky.mist 0.88 5
+tween snow 1 5
+tween wind 1 4
+tween sky.saturation 0.5 8
+tween harp 0 4
+tween bass 0 4
 tween pad 0.35 4
 tween lead 0 4
-tween farce 0 3
-tween tambour 0.2 6
-tween ombre 1 6
-think Le vent s'est levé d'un coup.
-toast Le froid | Il gagne du terrain. Se réchauffer aux lanternes, de l'une à l'autre.
-set chaleur 100
-rate chaleur -3.4 0 100
-objective Traverser le glacier, de lanterne en lanterne @coeur_glace
+tween mischief 0 3
+tween pulse 0.2 6
+tween shadow 1 6
+think The wind got up all at once.
+toast The cold | It is gaining ground. Warm yourself at the lanterns, from one to the next.
+set warmth 100
+rate warmth -3.4 0 100
+objective Cross the glacier, from lantern to lantern @ice_heart
 save
 
-== lanterne1 [side]
-when event lanterne1 & seen blizzard
+== lantern1 [side]
+when event lantern1 & seen blizzard
 set l1 1
-set chaleur 100
+set warmth 100
 sound warm 1 0.9
-toast Une lanterne | Allumée. Il y a des pas dans la neige, tout autour.
+toast A lantern | Lit. There are footprints in the snow, all around it.
 
-== lanterne2 [side]
-when event lanterne2 & seen blizzard
+== lantern2 [side]
+when event lantern2 & seen blizzard
 set l2 1
-set chaleur 100
+set warmth 100
 sound warm 1.125 0.9
 
-== lanterne3 [side]
-when event lanterne3 & seen blizzard
+== lantern3 [side]
+when event lantern3 & seen blizzard
 set l3 1
-set chaleur 100
+set warmth 100
 sound warm 1.25 0.9
 
-== rechauffe [repeat] [side]
-when event lanterne1 | event lanterne2 | event lanterne3 | event lanterne4
-set chaleur 100
+== warmed [repeat] [side]
+when event lantern1 | event lantern2 | event lantern3 | event lantern4
+set warmth 100
 
-== froid_alerte
-when seen blizzard & chaleur < 45 & chaleur > 5
-think Je ne sens plus mes doigts. C'est presque reposant. … Non. Avancer.
+== cold_warning
+when seen blizzard & warmth < 45 & warmth > 5
+think I can't feel my fingers any more. It's almost restful. … No. Keep going.
 
-== froid_fin [repeat]
-when seen blizzard & !seen glace_abri & chaleur <= 0
+== cold_end [repeat]
+when seen blizzard & !seen ice_shelter & warmth <= 0
 lock on
 action cold
 fade out 1.6 #dfe9f2
 wait 2.4
-set chaleur 100
-teleport @lanterne yaw -90
+set warmth 100
+teleport @lantern yaw -90
 wait 0.5
 action none
 fade in 2.5
 lock off
-think Je me réveille devant une lanterne. Je ne me souviens pas d'avoir marché jusque-là.
+think I wake up in front of a lantern. I don't remember walking this far.
 
-== glace_abri
-when event glace_coeur
-rate chaleur 0
-set chaleur 100
+== ice_shelter
+when event ice_core
+rate warmth 0
+set warmth 100
 set l4 1
-tween neige 0 4
-tween vent 0.2 4
-tween ciel.mist 0.12 5
-tween ciel.saturation 0.95 6
+tween snow 0 4
+tween wind 0.2 4
+tween sky.mist 0.12 5
+tween sky.saturation 0.95 6
 tween pad 0.8 5
-tween harpe 0.45 6
-tween ombre 0.15 6
-tween tambour 0 4
+tween harp 0.45 6
+tween shadow 0.15 6
+tween pulse 0 4
 sound ice 1 0.8
 letterbox on
 shot 34 -188 1.8 -> 50 -190 2.4 ; 38 -189 1.9 -> 54 -190 2.2 in 8 fov 58
 wait 4.5
-think Le cœur du glacier. Mille ans de neige, si serrée qu'il n'est resté que le bleu.
+think The heart of the glacier. A thousand years of snow, pressed so tight that only the blue is left.
 letterbox off
 camera player 1.5
-letter Page collée dans la glace | Regarde les traits sombres dans le mur. Ce sont des cendres. Chaque fois qu'un volcan a gâché l'année de tout le monde, la neige est retombée dessus, et le glacier a continué. / Trois éruptions : 1362, 1783, 2010. / Touche-les dans l'ordre, de la plus ancienne à la plus jeune. Rappelle-toi ta première leçon : ce qui est dessous était là avant. — S.
-objective Toucher les trois couches de cendre, de la plus ancienne à la plus jeune @coeur_glace
-set suite ""
+letter A page stuck in the ice | Look at the dark lines in the wall. They are ash. Every time a volcano spoiled everyone's year, the snow fell on top of it again, and the glacier carried on. / Three eruptions: 1362, 1783, 2010. / Touch them in order, from the oldest to the youngest. Remember your first lesson: what is underneath was there before. — S.
+objective Touch the three layers of ash, from the oldest to the youngest @ice_heart
+set sequence ""
 save
 
-== cendre1 [repeat] [side]
-when event strate_basse & seen glace_abri & pierres == 3 & s1 == 0
+== ash_layer1 [repeat] [side]
+when event layer_low & seen ice_shelter & stones == 3 & s1 == 0
 sound ice 0.7 0.6
 set s1 1
-add suite "1"
-toast La couche du bas | 1362. L'Öræfajökull. Une cendre claire : toute une région vidée de ses fermes.
+add sequence "1"
+toast The bottom layer | 1362. Öræfajökull. Pale ash: a whole district emptied of its farms.
 
-== cendre2 [repeat] [side]
-when event strate_milieu & seen glace_abri & pierres == 3 & s2 == 0
+== ash_layer2 [repeat] [side]
+when event layer_middle & seen ice_shelter & stones == 3 & s2 == 0
 sound ice 1 0.6
 set s2 1
-add suite "2"
-toast La couche du milieu | 1783. Le Laki. Huit mois de feu, et des hivers sans récoltes jusqu'en Europe.
+add sequence "2"
+toast The middle layer | 1783. Laki. Eight months of fire, and failed harvests as far as mainland Europe.
 
-== cendre3 [repeat] [side]
-when event strate_haute & seen glace_abri & pierres == 3 & s3 == 0
+== ash_layer3 [repeat] [side]
+when event layer_high & seen ice_shelter & stones == 3 & s3 == 0
 sound ice 1.33 0.6
 set s3 1
-add suite "3"
-toast La couche du haut | 2010. L'Eyjafjallajökull. Des milliers d'avions au sol. Un printemps silencieux.
+add sequence "3"
+toast The top layer | 2010. Eyjafjallajökull. Thousands of planes grounded. A silent spring.
 
-== strates_faux [repeat]
-when len(suite) >= 3 & suite != "123" & seen glace_abri & pierres == 3
+== strata_wrong [repeat]
+when len(sequence) >= 3 & sequence != "123" & seen ice_shelter & stones == 3
 wait 0.8
 sound wrong 1 0.6
-set suite ""
+set sequence ""
 set s1 0
 set s2 0
 set s3 0
-think Non. Ce qui est dessous était là avant. Première leçon, premier jour.
+think No. What is underneath was there before. First lesson, first day.
 
-== pierre4
-when suite == "123" & seen glace_abri & pierres == 3
+== stone4
+when sequence == "123" & seen ice_shelter & stones == 3
 wait 1
-set pierres 4
+set stones 4
 lock on
 sound ice 0.5 1
 sound chime 1.335 1
-tween moral 0.82 6
+tween morale 0.82 6
 tween lead 0.75 6
-tween ombre 0 6
-letter Glace et cendre | Voilà ta quatrième pierre. Elle fondra dans ta poche, c'est prévu. / Tu as vu l'épaisseur des mauvaises années ? Un trait de crayon. Pas rien : un trait. On le voit encore six cents ans après. / Mais regarde tout le blanc entre. / Ton année à toi est peut-être en train de tomber en ce moment. On ne sait jamais sur le moment si c'est la cendre ou déjà la neige. — S.
-note Pierre n° 4 : glace et cendre | Les mauvaises années : un trait de crayon. Et tout le blanc entre.
+tween shadow 0 6
+letter Ice and ash | Here is your fourth stone. It will melt in your pocket; it is meant to. / Did you see how thick the bad years are? A pencil line. Not nothing: a line. You can still see it six hundred years later. / But look at all the white in between. / Your own year may be falling right now. You never know at the time whether it is ash or already snow. — S.
+note Stone no. 4: ice and ash | The bad years: a pencil line. And all the white in between.
 lock off
-think Un trait de crayon.
-think … J'aimerais bien que quelqu'un me l'ait dit avant. Quelqu'un me l'a peut-être dit.
-tween ciel.hour 23.6 10
-tween ciel.overcast 0 14
-tween ciel.clouds 0.18 14
-objective Sortir du glacier par l'est @sortie_glace
+think A pencil line.
+think … I wish someone had told me sooner. Maybe someone did.
+tween sky.hour 23.6 10
+tween sky.overcast 0 14
+tween sky.clouds 0.18 14
+objective Leave the glacier by the east @ice_exit
 save
 
-// ---------------------------------------------------------------- 7. l'éruption
+// ---------------------------------------------------------------- 7. the eruption
 
-== nuit
-when event sortie_glace & pierres >= 4
-set neige 0
-tween ciel.aurora 1 7
-tween ciel.saturation 1.05 6
+== night
+when event ice_exit & stones >= 4
+set snow 0
+tween sky.aurora 1 7
+tween sky.saturation 1.05 6
 tween lead 0.8 8
-tween basse 0.5 6
+tween bass 0.5 6
 letterbox on
 shot 88 -152 2 -> 130 -160 30 ; 92 -148 2.4 -> 150 -130 34 in 12 fov 62
 wait 5
 think Oh.
 wait 3
-think Le Soleil a craché ça il y a deux jours. Ça vient d'arriver. Ça n'était pas pour moi, et je l'ai eu quand même.
+think The Sun spat this out two days ago. It has only just arrived. It wasn't meant for me, and I got it all the same.
 letterbox off
 camera player 2
 wait 1.5
 sound rumble 1 1
 tween camille.shake 1.4 1.2
 wait 2.6
-think Ça, ce n'est pas le vent.
-tween ciel.glow 1 3
-tween lave 1 6
-tween guerre 1 4
+think That's not the wind.
+tween sky.glow 1 3
+tween lava 1 6
+tween war 1 4
 tween lead 0 3
-tween harpe 0 3
+tween harp 0 3
 tween pad 0.45 4
-tween ombre 0.6 4
-tween cendres.amount 0.4 8
+tween shadow 0.6 4
+tween ashes.amount 0.4 8
 set eruption 1
 sound boom 1 1
 letterbox on
 shot 104 -146 4 -> 142 -112 8 ; 100 -150 6 -> 146 -108 14 in 8 fov 56
 wait 3
 tween camille.shake 0.25 3
-think Une fissure. Elle s'ouvre. Là, maintenant, devant moi.
-think Quinze ans d'études, et je n'en avais jamais vu une seule en vrai.
+think A fissure. It's opening. Here, now, in front of me.
+think Fifteen years studying them, and I had never seen a single one for real.
 letterbox off
 camera player 1.5
-objective Franchir la coulée en sautant de pierre en pierre @volcan
+objective Cross the lava flow, jumping from stone to stone @volcano
 save
 
-== brulure [repeat]
-when event lave_touche
+== burnt [repeat]
+when event lava_touch
 lock on
-add pieges 1
+add burns 1
 sound splash 0.5 0.8
 action cold
 fade out 0.5 #ff5a1a
 wait 0.8
-teleport @gue yaw -80
+teleport @ford yaw -80
 wait 0.4
 action none
 fade in 1.2 #ff5a1a
 lock off
 
-== brulure_mot
-when pieges == 1 & event lave_touche
+== burnt_word
+when burns == 1 & event lava_touch
 wait 2.4
-think Mes semelles fument. On recommence. Prendre de l'élan (Maj), sauter au bord.
+think My soles are smoking. Try again. Take a run-up (Shift), jump at the edge.
 
-== brulure_mot2
-when pieges == 4 & event lave_touche
+== burnt_word2
+when burns == 4 & event lava_touch
 wait 2.4
-think Quatre fois. Le renard, lui, est déjà de l'autre côté. Évidemment.
+think Four times. The fox is already on the other side. Of course.
 
-== montee
-when event montee
+== climb
+when event climb
 tween camille.shake 0 3
-think De la roche liquide. Il y a une heure, cet endroit n'existait pas.
-objective Monter au bord du cratère @cratere
+think Liquid rock. An hour ago, this place didn't exist.
+objective Climb to the rim of the crater @crater
 save
 
-== mi_pente
-when event mi_pente
-message Inès | Ils parlent d'une éruption aux infos. DIS-MOI QUE T'ES LOIN
-think Euh.
+== halfway_up
+when event halfway_up
+message Inès | There's an eruption on the news. TELL ME YOU'RE FAR AWAY
+think Er.
 
-== cratere
-when event cratere_zone & pierres >= 4
+== crater
+when event crater_zone & stones >= 4
 lock on
 letterbox on
-tween ciel.glow 1.4 3
+tween sky.glow 1.4 3
 sound boom 0.8 0.6
-tween guerre 0.35 6
+tween war 0.35 6
 shot 207 -61 5 -> 184 -74 3 ; 204 -58 13 -> 184 -74 2 in 16 fov 60
 wait 6
-think Toutes les pierres que j'ai ramassées dans ma vie étaient vieilles.
-think Des millions d'années, et moi qui arrivais toujours après.
+think Every stone I ever picked up was old.
+think Millions of years, and me always getting there afterwards.
 wait 1
-think Celle-ci a dix minutes.
+think This one is ten minutes old.
 letterbox off
 camera player 2
 lock off
-objective Ramasser la pierre la plus jeune du monde @cratere
+objective Pick up the youngest stone in the world @crater
 
-== pierre5
-when event pierre_neuve & seen cratere
-set pierres 5
+== stone5
+when event new_stone & seen crater
+set stones 5
 lock on
 action reach
 sound chime 1.782 1
 wait 1.3
 action none
-tween moral 1 6
-tween ciel.saturation 1.12 8
-tween guerre 0 5
-tween ombre 0 5
+tween morale 1 6
+tween sky.saturation 1.12 8
+tween war 0 5
+tween shadow 0 5
 tween pad 0.65 6
-tween harpe 0.6 6
+tween harp 0.6 6
 tween lead 0.9 5
-letter Une page blanche | (La cinquième page du carnet est vide. En bas, au crayon :) / Celle-là, je ne peux pas l'écrire. Elle n'existait pas quand j'ai rempli ce carnet. / C'est tout ce que j'avais à te dire, en fait. / Descends vers le sud. L'eau est bonne. — S.
-note Pierre n° 5 | Encore tiède. Elle n'existait pas ce matin. La Terre n'a pas fini.
+letter A blank page | (The fifth page of the notebook is empty. At the bottom, in pencil:) / This one I can't write for you. It didn't exist when I filled this notebook. / That is all I had to tell you, really. / Go down towards the south. The water is lovely. — S.
+note Stone no. 5 | Still warm. It didn't exist this morning. The Earth isn't finished.
 lock off
-think Elle est tiède.
-think La Terre n'a pas fini. Quatre milliards et demi d'années, et elle n'a pas fini.
-tween cendres.amount 0 10
-tween lave 0.6 10
-tween tambour 0 8
-objective Descendre vers le rivage du sud @sources
+think It's warm.
+think The Earth isn't finished. Four and a half billion years, and it isn't finished.
+tween ashes.amount 0 10
+tween lava 0.6 10
+tween pulse 0 8
+objective Go down to the southern shore @springs
 save
 
-// ---------------------------------------------------------------- 8. les sources, l'aube
+// ---------------------------------------------------------------- 8. the springs, dawn
 
-== aube
-when event descente & pierres >= 5
-// Les mêmes notes, posées sur d'autres accords.
-set accords.numerals "VImaj7 IIImaj7 v7 VII VImaj7 IIImaj7 iv7 VII IIImaj7 VII VImaj7 IIImaj7 iv7 IIImaj7 VImaj7 VII"
-tween chant 0.35 20
-tween ciel.hour 29.2 60
-tween ciel.aurora 0.35 60
-tween ciel.glow 0.4 30
-tween ciel.clouds 0.45 40
-think Il y a une odeur de café. Je ne l'invente pas.
-objective Suivre l'odeur du café @sources
+== dawn
+when event descent & stones >= 5
+// The same notes, laid over other chords.
+set chords.numerals "VImaj7 IIImaj7 v7 VII VImaj7 IIImaj7 iv7 VII IIImaj7 VII VImaj7 IIImaj7 iv7 IIImaj7 VImaj7 VII"
+tween song 0.35 20
+tween sky.hour 29.2 60
+tween sky.aurora 0.35 60
+tween sky.glow 0.4 30
+tween sky.clouds 0.45 40
+think I can smell coffee. I'm not making it up.
+objective Follow the smell of coffee @springs
 
-== retrouvailles
-when event sources_zone & pierres >= 5
+== reunion
+when event springs_zone & stones >= 5
 lock on
-set ciel.aurora 0.25
+set sky.aurora 0.25
 letterbox on
-set renard.mode "stay"
+set fox.mode "stay"
 shot 200 138 2.2 -> 210 128 1.2 ; 203 137 2 -> 212 129 1.2 in 14 fov 44
 wait 2
-say Sigrún: Tu as mis le temps. Le café, je l'ai refait trois fois.
-say Camille: … Vous étiez là ? Tout ce temps ?
-say Sigrún: Derrière toi, devant toi. À soixante-douze ans, on ne fait plus la course. On allume des lanternes.
-say Camille: Je croyais… Le carnet parlait comme quelqu'un qui n'est plus là.
-say Sigrún: Je sais. C'est mon style. Mon éditeur s'en plaint aussi.
-say Sigrún: Assieds-toi. Alors ? Ça va mieux ?
-choice Est-ce que ça va mieux ? | Je ne sais pas. -> rep_sais | Non. Mais j'ai vu une pierre naître. -> rep_non | Un trait de crayon. -> rep_trait
+say Sigrún: You took your time. I've made the coffee three times over.
+say Camille: … You were here? All this time?
+say Sigrún: Behind you, ahead of you. At seventy-two you don't race any more. You light lanterns.
+say Camille: I thought… The notebook sounded like someone who's gone.
+say Sigrún: I know. It's my style. My publisher complains about it too.
+say Sigrún: Sit down. Well? Feeling better?
+choice Are you feeling better? | I don't know. -> answer_unsure | No. But I saw a stone being born. -> answer_no | A pencil line. -> answer_line
 
-== rep_sais
-set reponse 1
-say Sigrún: Bonne réponse. Les gens qui savent me fatiguent.
-goto fin_dialogue
+== answer_unsure
+set answer 1
+say Sigrún: Good answer. People who know wear me out.
+goto talk_end
 
-== rep_non
-set reponse 2
-say Sigrún: Ah. Les deux à la fois. Voilà. C'est exactement comme ça que ça marche.
-goto fin_dialogue
+== answer_no
+set answer 2
+say Sigrún: Ah. Both at once. There. That's exactly how it works.
+goto talk_end
 
-== rep_trait
-set reponse 3
-say Sigrún: … Tu l'as lu jusqu'au bout, alors. Donne-moi ta tasse, j'ai une poussière dans l'œil.
-goto fin_dialogue
+== answer_line
+set answer 3
+say Sigrún: … So you read it to the end. Give me your cup, I've something in my eye.
+goto talk_end
 
-== fin_dialogue
-say Sigrún: Écoute. Ce qui t'arrive a un nom, et il y a des gens dont c'est le métier. J'en ai vu une pendant quatre ans, à Akureyri. Le mardi.
-say Camille: Vous ?
-say Sigrún: Moi. Les pierres, c'est pour tenir jusqu'au mardi.
-say Sigrún: Et puis il y a cette petite qui fait vibrer ta poche depuis la plage. Ici, ça capte. Près de l'eau.
+== talk_end
+say Sigrún: Listen. What you're going through has a name, and there are people whose job it is. I saw one for four years, in Akureyri. On Tuesdays.
+say Camille: You?
+say Sigrún: Me. The stones are for getting through to Tuesday.
+say Sigrún: And then there's that girl who's been buzzing in your pocket ever since the beach. There's a signal here. By the water.
 letterbox off
 camera player 2
 lock off
-objective Appeler Inès, au bord du bassin @bassin
-set appel 1
+objective Call Inès, at the edge of the pool @pool
+set call 1
 save
 
-== appel
-when event telephone & appel >= 1
+== call
+when event phone_spot & call >= 1
 lock on
 letterbox on
-set ciel.hour 29.2
-tween ciel.hour 30.6 40
-tween ciel.aurora 0 25
+set sky.hour 29.2
+tween sky.hour 30.6 40
+tween sky.aurora 0 25
 shot 199 141 1.5 -> 205 132 1.4 ; 202 139 1.7 -> 206 130 1.5 in 40 fov 40
 action phone
 sound dial 1 0.8
 wait 4.2
-say Inès: … Allô ? Camille ?!
-say Camille: … Salut.
-say Inès: Ça va ? T'es où ? C'est quoi ce bruit ?
-say Camille: Un renard. Et de l'eau chaude. C'est long à expliquer.
-say Inès: J'ai le temps.
-say Camille: Non, ça ne va pas. Ça fait un moment que ça ne va pas. Je crois que j'ai besoin d'aide.
-say Inès: D'accord. … D'accord. Merci de me l'avoir dit. On va s'y mettre à deux.
-say Inès: Raconte-moi depuis le début ?
-say Camille: Alors, c'est l'histoire d'une coulée de lave.
+say Inès: … Hello? Camille?!
+say Camille: … Hi.
+say Inès: Are you all right? Where are you? What's that noise?
+say Camille: A fox. And hot water. It's a long story.
+say Inès: I've got time.
+say Camille: No, I'm not all right. I haven't been for a while. I think I need help.
+say Inès: Okay. … Okay. Thank you for telling me. We'll do this together.
+say Inès: Tell me from the beginning?
+say Camille: Well, it's the story of a lava flow.
 action none
 wait 1
 sound chime 1.782 0.8
@@ -929,156 +929,156 @@ wait 7
 fade out 6 #f6e6cf
 wait 6.5
 tween lead 0.9 3
-tween chant 0.9 3
-tween harpe 0.7 4
+tween song 0.9 3
+tween harp 0.7 4
 fade in 5 #f6e6cf
-goto generique
+goto closing
 
-== generique
+== closing
 shot 150 190 46 -> 210 60 20 ; 60 300 70 -> 40 -60 20 in 60 fov 52
-credits #Ce que gardent les pierres / Un voyage en Islande / / / Camille / Sigrún / Inès / le renard, qui n'a pas de nom / les trois du col / / / Éclats trouvés : {eclats} sur 12 / / / Le paysage, le ciel, les bêtes, les voix de la pierre et la musique / sont calculés par des nodes, dans Tsuji. / / / La dépression est une maladie. Elle se soigne. / Si la brume dure, parles-en : à quelqu'un, à un médecin. / En France, le 3114 répond jour et nuit. / / / #La Terre n'a pas fini.
+credits #What the Stones Keep / A journey in Iceland / / / Camille / Sigrún / Inès / the fox, who has no name / the three on the pass / / / Shards found: {shards} of 12 / / / The land, the sky, the animals, the voices of the stone and the music / are all worked out by nodes, in Tsuji. / / / Depression is an illness. It can be treated. / If the fog lasts, talk about it: to someone, to a doctor. / Day and night: 988 in the United States, 116 123 in the UK and Ireland, 3114 in France. / / / #The Earth isn't finished.
 wait 46
 fade out 3 #07080a
 wait 3.5
 credits off
 letterbox off
-set fini 1
-set appel 0
-set ciel.hour 9.5
-set ciel.aurora 0
-set ciel.overcast 0.05
-set ciel.clouds 0.4
-set ciel.mist 0.08
-set ciel.saturation 1.1
-set ciel.glow 0.3
-set lave 0.4
-set vent 0.35
-set renard.mode "follow"
-set chant 0
+set finished 1
+set call 0
+set sky.hour 9.5
+set sky.aurora 0
+set sky.overcast 0.05
+set sky.clouds 0.4
+set sky.mist 0.08
+set sky.saturation 1.1
+set sky.glow 0.3
+set lava 0.4
+set wind 0.35
+set fox.mode "follow"
+set song 0
 set lead 0.7
-set harpe 0.5
+set harp 0.5
 action none
-teleport @bassin yaw 200
+teleport @pool yaw 200
 camera player 0
 fade in 4
 lock off
-think Bon. Il reste des cailloux à voir.
-objective L'île est à toi. {12 - eclats} éclats dorment encore quelque part.
+think Right. There are still pebbles to see.
+objective The island is yours. {12 - shards} shards are still asleep somewhere.
 save
 
 == continue
 wait 1
-think Où en étais-je ? Ah oui. Un pied, puis l'autre.
+think Where was I? Ah, yes. One foot, then the other.
 
-// ---------------------------------------------------------------- éclats, en chemin
+// ---------------------------------------------------------------- shards, along the way
 
-== e_obsidienne [side]
-when event obsidienne
-add eclats 1
+== e_obsidian [side]
+when event obsidian
+add shards 1
 sound chime 1 0.6
-toast Obsidienne ({eclats}/12) | Une lave refroidie si vite qu'elle n'a pas eu le temps de s'organiser. Coupe mieux qu'un scalpel.
-note Obsidienne | Du verre de volcan, trop pressé pour cristalliser.
+toast Obsidian ({shards}/12) | Lava cooled so fast it had no time to get organised. Cuts better than a scalpel.
+note Obsidian | Volcano glass, in too much of a hurry to crystallise.
 
 == e_olivine [side]
 when event olivine
-add eclats 1
+add shards 1
 sound chime 0.891 0.6
-toast Olivine ({eclats}/12) | Verte, venue du manteau. Il y en a des plages entières ailleurs. Et sur des météorites.
-note Olivine | Un petit vert remonté des profondeurs.
+toast Olivine ({shards}/12) | Green, up from the mantle. Elsewhere there are whole beaches of it. And on meteorites.
+note Olivine | A little green brought up from the deep.
 
-== e_jaspe [side]
-when event jaspe
-add eclats 1
+== e_jasper [side]
+when event jasper
+add shards 1
 sound chime 1.335 0.6
-toast Jaspe ({eclats}/12) | Rouge brique, opaque, têtu. Pousse dans les fissures du basalte.
-note Jaspe | Pousse dans les fissures.
+toast Jasper ({shards}/12) | Brick red, opaque, stubborn. Grows in the cracks of basalt.
+note Jasper | Grows in the cracks.
 
 == e_zeolite [side]
 when event zeolite
-add eclats 1
+add shards 1
 sound chime 1.335 0.6
-toast Zéolite ({eclats}/12) | « La pierre qui bout. » Chauffée, elle rend l'eau qu'elle gardait. Tout le monde a ses limites.
-note Zéolite | « La pierre qui bout ».
+toast Zeolite ({shards}/12) | "The stone that boils." Heat it and it gives back the water it was keeping. Everyone has their limits.
+note Zeolite | "The stone that boils."
 
-== e_ponce [side]
-when event ponce
-add eclats 1
+== e_pumice [side]
+when event pumice
+add shards 1
 sound chime 1.782 0.6
-toast Pierre ponce ({eclats}/12) | Une mousse de lave. La seule pierre qui flotte.
-note Pierre ponce | La seule pierre qui flotte.
+toast Pumice ({shards}/12) | Lava froth. The only stone that floats.
+note Pumice | The only stone that floats.
 
-== e_calcedoine [side]
-when event calcedoine
-add eclats 1
+== e_chalcedony [side]
+when event chalcedony
+add shards 1
 sound chime 1 0.6
-toast Calcédoine ({eclats}/12) | Bleu laiteux. Elle remplit les bulles que le gaz a laissées. Une façon d'habiter un vide.
-note Calcédoine | Une façon d'habiter un vide.
+toast Chalcedony ({shards}/12) | Milky blue. It fills the bubbles the gas left behind. One way to live in a void.
+note Chalcedony | One way to live in a void.
 
 == e_rhyolite [side]
 when event rhyolite
-add eclats 1
+add shards 1
 sound chime 0.891 0.6
-toast Rhyolite ({eclats}/12) | Rose, jaune, verte. Des montagnes entières qui ont l'air peintes à l'aquarelle.
-note Rhyolite | Des montagnes à l'aquarelle.
+toast Rhyolite ({shards}/12) | Pink, yellow, green. Whole mountains that look painted in watercolour.
+note Rhyolite | Mountains in watercolour.
 
-== e_soufre [side]
-when event soufre
-add eclats 1
+== e_sulphur [side]
+when event sulphur
+add shards 1
 sound chime 1.335 0.6
-toast Soufre ({eclats}/12) | Des aiguilles jaunes au bord des fumerolles. Magnifique. Ne pas mettre dans sa poche. Trop tard.
-note Soufre | Ma poche sent l'allumette.
+toast Sulphur ({shards}/12) | Yellow needles around the fumaroles. Gorgeous. Do not put in your pocket. Too late.
+note Sulphur | My pocket smells of matches.
 
 == e_palagonite [side]
 when event palagonite
-add eclats 1
+add shards 1
 sound chime 1.335 0.6
-toast Palagonite ({eclats}/12) | Du verre volcanique qui a pris l'eau. On en a vu sur Mars.
-note Palagonite | Comme sur Mars.
+toast Palagonite ({shards}/12) | Volcanic glass that took on water. It has been seen on Mars.
+note Palagonite | As on Mars.
 
-== e_bois [side]
+== e_wood [side]
 when event surtarbrandur
-add eclats 1
+add shards 1
 sound chime 1.782 0.6
-toast Surtarbrandur ({eclats}/12) | Du bois fossile : il y a dix millions d'années, l'Islande avait des séquoias.
-note Surtarbrandur | Il y a eu des séquoias, ici.
+toast Surtarbrandur ({shards}/12) | Fossil wood: ten million years ago, Iceland had redwoods.
+note Surtarbrandur | There were redwoods here once.
 
 == e_gabbro [side]
 when event gabbro
-add eclats 1
+add shards 1
 sound chime 2 0.6
-toast Gabbro ({eclats}/12) | Le même magma que le basalte. Il est juste resté au fond et il a pris son temps. De beaux cristaux.
-note Gabbro | Le basalte qui a pris son temps.
+toast Gabbro ({shards}/12) | The same magma as basalt. It just stayed at the bottom and took its time. Fine crystals.
+note Gabbro | Basalt that took its time.
 
-== e_plume [side]
-when event plume
-add eclats 1
+== e_feather [side]
+when event feather
+add shards 1
 sound chime 2 0.6
-toast Une plume de macareux ({eclats}/12) | Ce n'est pas une pierre. Je la garde quand même.
-note Une plume | Pas une pierre. Gardée quand même.
+toast A puffin feather ({shards}/12) | Not a stone. I'm keeping it anyway.
+note A feather | Not a stone. Kept anyway.
 
-== eclats_tous
-when eclats >= 12
+== all_shards
+when shards >= 12
 wait 3
-think Douze. La collection complète. La Camille de huit ans en pleurerait de joie.
-think Celle d'aujourd'hui aussi, un peu.
+think Twelve. The full set. Camille aged eight would weep for joy.
+think So would today's, a little.
 
-// ---------------------------------------------------------------- petites surprises
+// ---------------------------------------------------------------- small surprises
 
-== falaise [repeat] [side]
+== cliff [repeat] [side]
 when event rescued
 fade out 0 #07080a
 fade in 1.6
 sound whoosh 0.7 0.6
 
-== falaise_mot
+== cliff_word
 when event rescued
 wait 1.5
-think Mauvaise idée, la falaise. Le renard a l'air de penser pareil.
+think Bad idea, the cliff. The fox seems to agree.
 
-== lac
-when event lac
-think Un cratère plein d'eau. Il s'est mis en colère, puis il a fait un lac.
+== lake
+when event lake
+think A crater full of water. It lost its temper, then it made a lake.
 
-== sommet_ouest
-when event lagon & pierres < 3
-think Personne n'a marché ici cette semaine. Ou cette année.
+== west_shore
+when event lagoon & stones < 3
+think Nobody has walked here this week. Or this year.

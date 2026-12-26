@@ -528,7 +528,7 @@
               "y": 1,
               "z": 1
             },
-            "tex": "\\text{La hauteur d'un point qui tourne, c'est } \\sin\\theta",
+            "tex": "\\text{The height of a turning point is } \\sin\\theta",
             "inline": false,
             "size": 0.42,
             "align": "center",

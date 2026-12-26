@@ -165,67 +165,67 @@ def wire(a, b):
 
 
 timeline = {
-    **node("heros", "structure/group", 1500, 0, name="heros", timeline=True, clipLength=END, clipAutoplay=False, clipFade=FADE),
+    **node("hero", "structure/group", 1500, 0, name="hero", timeline=True, clipLength=END, clipAutoplay=False, clipFade=FADE),
     "subgraph": {
         "nodes": [
-            node("heros_in", "structure/group-input", -300, 0, ports=[]),
-            node("squelette", "rig/human", 0, 0, name="squelette", bindArmAngle=22, pointsList=KEYS[0]["value"]),
-            node("tronc", "modeling/kitbash", 0, 420, name="tronc", shapes="\n".join(trunk)),
-            node("bras", "modeling/kitbash", 0, 720, name="bras", shapes="\n".join(arms)),
-            node("peau_tronc", "rig/skin", 320, 200, name="peau_tronc", falloff=5, showRig=False, jointStrength=[0 if j in ARM_JOINTS else 1 for j in range(JOINTS)]),
-            node("peau_bras", "rig/skin", 320, 620, name="peau_bras", influences=1, smooth=0, showRig=False, jointStrength=[1 if j in ARM_JOINTS else 0 for j in range(JOINTS)]),
-            node("heros_out", "structure/group-output", 640, 0, ports=[]),
+            node("hero_in", "structure/group-input", -300, 0, ports=[]),
+            node("skeleton", "rig/human", 0, 0, name="skeleton", bindArmAngle=22, pointsList=KEYS[0]["value"]),
+            node("trunk", "modeling/kitbash", 0, 420, name="trunk", shapes="\n".join(trunk)),
+            node("arms", "modeling/kitbash", 0, 720, name="arms", shapes="\n".join(arms)),
+            node("trunk_skin", "rig/skin", 320, 200, name="trunk_skin", falloff=5, showRig=False, jointStrength=[0 if j in ARM_JOINTS else 1 for j in range(JOINTS)]),
+            node("arms_skin", "rig/skin", 320, 620, name="arms_skin", influences=1, smooth=0, showRig=False, jointStrength=[1 if j in ARM_JOINTS else 0 for j in range(JOINTS)]),
+            node("hero_out", "structure/group-output", 640, 0, ports=[]),
         ],
-        "connections": [wire("tronc.geometry", "peau_tronc.geometry"), wire("squelette.geometry", "peau_tronc.rig"), wire("bras.geometry", "peau_bras.geometry"), wire("squelette.geometry", "peau_bras.rig")],
+        "connections": [wire("trunk.geometry", "trunk_skin.geometry"), wire("skeleton.geometry", "trunk_skin.rig"), wire("arms.geometry", "arms_skin.geometry"), wire("skeleton.geometry", "arms_skin.rig")],
         "keyframes": {}, "exposedParams": [],
         "markers": [
-            {"frame": WAIT, "id": "repos", "label": "repos", "loop": True},
-            {"frame": WALK, "id": "marche", "label": "marche", "loop": True},
-            {"frame": WAVE, "id": "salut", "label": "salut"},
+            {"frame": WAIT, "id": "wait", "label": "wait", "loop": True},
+            {"frame": WALK, "id": "walk", "label": "walk", "loop": True},
+            {"frame": WAVE, "id": "wave", "label": "wave"},
             # The wave over, it goes back to waiting by itself.
-            {"frame": END - 1, "then": "play heros repos in 0.4"},
+            {"frame": END - 1, "then": "play hero wait in 0.4"},
         ],
     },
 }
 
 nodes = [
     # Forward walks, left and right turn: the body goes where it faces.
-    node("touches", "io/move-input", 0, 0, name="touches", smoothing=0.12),
-    node("avance", "math/expression", 280, 0, name="avance", formula="max(0, x)"),
-    node("tourne", "math/expression", 280, 260, name="tourne", formula="-2.4 * x"),
-    node("vers_cap", "vector/compose", 560, 260),
-    node("cap", "vector/integrate", 780, 260, name="cap", initial=V(0, 0.5, 0)),
-    node("cap_y", "vector/decompose", 1000, 260),
+    node("keys", "io/move-input", 0, 0, name="keys", smoothing=0.12),
+    node("forward_only", "math/expression", 280, 0, name="forward_only", formula="max(0, x)"),
+    node("turn", "math/expression", 280, 260, name="turn", formula="-2.4 * x"),
+    node("to_heading", "vector/compose", 560, 260),
+    node("heading", "vector/integrate", 780, 260, name="heading", initial=V(0, 0.5, 0)),
+    node("heading_y", "vector/decompose", 1000, 260),
     node("vx", "math/expression", 560, 520, name="vx", formula=f"{SPEED} * x * sin(y)"),
     node("vz", "math/expression", 560, 780, name="vz", formula=f"{SPEED} * x * cos(y)"),
-    node("vers_pas", "vector/compose", 780, 620),
+    node("to_step", "vector/compose", 780, 620),
     # No further than the edge of the floor.
-    node("place", "vector/integrate", 1000, 620, name="place", initial=V(0, 0, 0), maxLength=2.6),
-    node("pose_monde", "transform", 1240, 420, name="pose_monde"),
+    node("position", "vector/integrate", 1000, 620, name="position", initial=V(0, 0, 0), maxLength=2.6),
+    node("world_pose", "transform", 1240, 420, name="world_pose"),
     # What it does: a sequence starts when its Play goes from off to on.
-    node("marche_t_il", "logic/compare", 780, -240, name="marche_t_il", op="greater", b=0.15),
-    node("immobile", "logic/compare", 1000, -240, name="immobile", op="less", b=0.5),
-    node("touche_e", "io/keyboard", 780, -480, name="touche_e", key="e"),
-    node("salue", "logic/boolean", 1240, -420, name="salue", op="and"),
+    node("walking_now", "logic/compare", 780, -240, name="walking_now", op="greater", b=0.15),
+    node("still", "logic/compare", 1000, -240, name="still", op="less", b=0.5),
+    node("key_e", "io/keyboard", 780, -480, name="key_e", key="e"),
+    node("wave_now", "logic/boolean", 1240, -420, name="wave_now", op="and"),
     timeline,
-    node("sol", "object/cylinder", 1500, 420, name="sol", location=V(0, -0.05, 0), scale=V(6.4, 0.1, 6.4), color=0xB9B2A3, roughness=0.95, metalness=0),
-    node("soleil", "light/directional", 1500, 640, color=0xFFF0DA, intensity=2.6, location=V(4, 7, 5), castShadow=1),
-    node("ciel", "light/ambient", 1500, 860, color=0xB9CBE4, intensity=1.1),
-    node("aide", "utility/frame", 0, -520, title="Jouer : Z ou ↑ pour marcher, ← → pour tourner, E pour saluer", width=640, height=160),
-    node("rendu", "render", 1860, 0, frameCount=600, fps=FPS),
+    node("floor", "object/cylinder", 1500, 420, name="floor", location=V(0, -0.05, 0), scale=V(6.4, 0.1, 6.4), color=0xB9B2A3, roughness=0.95, metalness=0),
+    node("sun", "light/directional", 1500, 640, color=0xFFF0DA, intensity=2.6, location=V(4, 7, 5), castShadow=1),
+    node("sky", "light/ambient", 1500, 860, color=0xB9CBE4, intensity=1.1),
+    node("help", "utility/frame", 0, -520, title="Play: ↑ or Z to walk, ← → to turn, E to wave", width=640, height=160),
+    node("output", "render", 1860, 0, frameCount=600, fps=FPS),
 ]
 wires = [
-    wire("touches.forward", "avance.x"), wire("touches.x", "tourne.x"), wire("tourne.value", "vers_cap.y"), wire("vers_cap.out", "cap.rate"),
-    wire("cap.value", "cap_y.vector"), wire("avance.value", "vx.x"), wire("cap_y.y", "vx.y"), wire("avance.value", "vz.x"), wire("cap_y.y", "vz.y"),
-    wire("vx.value", "vers_pas.x"), wire("vz.value", "vers_pas.z"), wire("vers_pas.out", "place.rate"),
-    wire("place.value", "pose_monde.location"), wire("cap.value", "pose_monde.rotation"), wire("pose_monde.matrix", "heros.matrix"),
-    wire("avance.value", "marche_t_il.a"), wire("marche_t_il.out", "immobile.a"), wire("touche_e.pressed", "salue.a"), wire("immobile.out", "salue.b"),
-    wire("marche_t_il.out", "heros.clipPlay:marche"), wire("immobile.out", "heros.clipPlay:repos"), wire("salue.out", "heros.clipPlay:salut"),
+    wire("keys.forward", "forward_only.x"), wire("keys.x", "turn.x"), wire("turn.value", "to_heading.y"), wire("to_heading.out", "heading.rate"),
+    wire("heading.value", "heading_y.vector"), wire("forward_only.value", "vx.x"), wire("heading_y.y", "vx.y"), wire("forward_only.value", "vz.x"), wire("heading_y.y", "vz.y"),
+    wire("vx.value", "to_step.x"), wire("vz.value", "to_step.z"), wire("to_step.out", "position.rate"),
+    wire("position.value", "world_pose.location"), wire("heading.value", "world_pose.rotation"), wire("world_pose.matrix", "hero.matrix"),
+    wire("forward_only.value", "walking_now.a"), wire("walking_now.out", "still.a"), wire("key_e.pressed", "wave_now.a"), wire("still.out", "wave_now.b"),
+    wire("walking_now.out", "hero.clipPlay:walk"), wire("still.out", "hero.clipPlay:wait"), wire("wave_now.out", "hero.clipPlay:wave"),
 ]
 
 root = pathlib.Path(__file__).parent.parent / "public/demos"
 like = json.loads((root / "demo_game_timelines.tsuji").read_text())
-graph = {"nodes": nodes, "connections": wires, "keyframes": {"squelette": {"pointsList": KEYS}}, "markers": [], "exposedParams": []}
+graph = {"nodes": nodes, "connections": wires, "keyframes": {"skeleton": {"pointsList": KEYS}}, "markers": [], "exposedParams": []}
 empty = {"nodes": [], "connections": [], "keyframes": {}, "markers": [], "exposedParams": []}
 project = {**{k: v for k, v in like.items() if k != "canvases"}, "canvases": [graph] + [empty] * (len(like["canvases"]) - 1), "activeCanvas": 0}
 out = root / "demo_rig_character_timeline.tsuji"

@@ -252,7 +252,7 @@ describe("the Iceland game's own files", () => {
       ...zones.map((z) => [z.name, z.x, z.z] as const),
       ...eventSources().filter((e) => Number.isFinite(e.x)).map((e) => [e.name, e.x, e.z] as const),
       ...[...program.places].map(([n, p]) => [n, p.x, p.z] as const),
-      ...nodes.find((n) => n.id === "eclats")!.params.items.split("\n").map((l) => l.split(" ")).map((l) => [l[0], Number(l[1]), Number(l[2])] as const),
+      ...nodes.find((n) => n.id === "shards")!.params.items.split("\n").map((l) => l.split(" ")).map((l) => [l[0], Number(l[1]), Number(l[2])] as const),
     ].filter(([, x, z]) => sampleHeight(field, x, z) < -0.5);
     expect(wet.map((w) => w[0])).toEqual([]);
   });

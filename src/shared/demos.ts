@@ -28,17 +28,17 @@ export const DEMO_CATALOG: DemoCategory[] = [
     demos: [
       {
         file: "demo_game_iceland.tsuji",
-        label: "Ce que gardent les pierres",
+        label: "What the Stones Keep",
         play: true,
         description:
-          "An adventure in Iceland, in French: a geologist who has lost the taste for things follows five stones, an old friend's notebook and an arctic fox across a whole island — black beach, waterfall, geysers, glacier, a volcano waking up under the aurora. Landscape, sky, animals, story, sound and score are all nodes.",
+          "An adventure in Iceland: a geologist who has lost the taste for things follows five stones, an old friend's notebook and an arctic fox across a whole island — black beach, waterfall, geysers, glacier, a volcano waking up under the aurora. Landscape, sky, animals, story, sound and score are all nodes.",
       },
       {
         file: "demo_game_timelines.tsuji",
-        label: "Le moulin",
+        label: "The Mill",
         play: true,
         description:
-          "Three objects with timelines of their own, in French. The door stops at its markers, so one key opens it and closes it; the water wheel turns in a loop, as fast as the story lets it; the miller walks to the sluice and back, and a marker on his way is what sets the wheel going. Double-click a pink folder to see its keys.",
+          "Three objects with timelines of their own. The door stops at its markers, so one key opens it and closes it; the water wheel turns in a loop, as fast as the story lets it; the miller walks to the sluice and back, and a marker on his way is what sets the wheel going. Double-click a pink folder to see its keys.",
       },
     ],
   },
@@ -750,7 +750,7 @@ export const DEMO_CATALOG: DemoCategory[] = [
         file: "demo_rig_character_timeline.tsuji",
         label: "Character in Sequences",
         description:
-          "Waiting, walking and waving: three sequences of one Timeline, keyed on a Human Skeleton that a Skin dresses, each fading into the next. Press Play: Z or ↑ walks, ← → turn, E waves. Double-click the pink folder to see the bands, watch them with ▶, and drag the skeleton's hands and feet to change a pose.",
+          "Waiting, walking and waving: three sequences of one Timeline, keyed on a Human Skeleton that a Skin dresses, each fading into the next. Press Play: ↑ or Z walks, ← → turn, E waves. Double-click the pink folder to see the bands, watch them with ▶, and drag the skeleton's hands and feet to change a pose.",
       },
       {
         file: "demo_rig_skin.tsuji",

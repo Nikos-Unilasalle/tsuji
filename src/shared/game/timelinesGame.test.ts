@@ -9,7 +9,7 @@ import { initBvhRaycast } from "../three/bvh";
 import { findStory } from "./storyRuntime";
 import { parseInline } from "./storyScript";
 
-/** « Le moulin », played without a screen: what each timeline does when it is asked. */
+/** "The Mill", played without a screen: what each timeline does when it is asked. */
 describe("the mill", () => {
   initBvhRaycast();
   const graph = deserializeProject(readFileSync("public/demos/demo_game_timelines.tsuji", "utf8"), DEFAULT_REGISTRY).canvases[0];
@@ -26,29 +26,29 @@ describe("the mill", () => {
 
   it("waits, opens and shuts the door, and the miller starts the wheel", () => {
     play(1);
-    expect(clip("porte")).toMatchObject({ clipPlaying: 0, clipFrame: 0 });
-    expect(clip("meunier")).toMatchObject({ clipPlaying: 0, clipFrame: 0 });
-    const still = clip("roue").clipFrame;
+    expect(clip("door")).toMatchObject({ clipPlaying: 0, clipFrame: 0 });
+    expect(clip("miller")).toMatchObject({ clipPlaying: 0, clipFrame: 0 });
+    const still = clip("wheel").clipFrame;
     expect(still).toBeLessThan(2);
 
-    tell("play porte");
+    tell("play door");
     play(2);
-    expect(clip("porte")).toMatchObject({ clipPlaying: 0, clipFrame: 50 });
-    tell("play porte");
+    expect(clip("door")).toMatchObject({ clipPlaying: 0, clipFrame: 50 });
+    tell("play door");
     play(2);
-    expect(clip("porte")).toMatchObject({ clipPlaying: 0, clipFrame: 0 });
+    expect(clip("door")).toMatchObject({ clipPlaying: 0, clipFrame: 0 });
 
-    tell("set en_route 1\nplay meunier");
+    tell("set on_his_way 1\nplay miller");
     play(5);
-    expect(findStory("main")!.number("tourne")).toBe(0);
+    expect(findStory("main")!.number("turning")).toBe(0);
     play(3);
-    expect(findStory("main")!.number("tourne")).toBe(1);
-    const turning = clip("roue").clipFrame;
+    expect(findStory("main")!.number("turning")).toBe(1);
+    const turning = clip("wheel").clipFrame;
     play(1);
-    expect(clip("roue").clipFrame).not.toBe(turning);
+    expect(clip("wheel").clipFrame).not.toBe(turning);
     play(7);
-    expect(clip("meunier")).toMatchObject({ clipPlaying: 0, clipFrame: 0 });
-    expect(findStory("main")!.number("en_route")).toBe(0);
+    expect(clip("miller")).toMatchObject({ clipPlaying: 0, clipFrame: 0 });
+    expect(findStory("main")!.number("on_his_way")).toBe(0);
     expect(walkNodes(graph).flatMap((n) => nodeIssues(n.id))).toEqual([]);
   }, 60000);
 });

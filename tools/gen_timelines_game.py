@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes public/demos/demo_game_timelines.tsuji, « Le moulin »: three objects, each with a timeline of its own.
+"""Writes public/demos/demo_game_timelines.tsuji, "The Mill": three objects, each with a timeline of its own.
 
 The door waits at a marker, opens to the next, waits again; one key does both. The wheel loops, as fast as the story
 lets it. The miller walks to the sluice and back, and a marker on his way is what starts the wheel.
@@ -46,31 +46,31 @@ def timeline(id_, x, y, inside, markers, **params):
 STONE, WOOD, DARK, ROOF, PLANK = "#a89f8c", "#7a5537", "#4b3626", "#6b4a3a", "#8f6a45"
 
 # ------------------------------------------------------------------------------------------------ the place
-add("pays", "game/landscape", 0, 0, size=240, features="\n".join([
+add("land", "game/landscape", 0, 0, size=240, features="\n".join([
     "base 0", "biome grass #4b5a2c #6b6f38 1 0.1 0", "paint grass 0 0 200 1",
     "mountain -70 -80 45 18 0.5 shape=3", "mountain 60 -95 50 24 0.6 shape=8", "mountain 95 10 34 10 0.5 shape=5",
     "bowl 4.6 -4 2.7 1.1",
 ]))
-add("ciel", "game/sky", 0, 260, hour=17, clouds=0.5, shadowRange=26)
-add("bief", "game/water", 0, 520, level=-0.18, center=V(4.6, 0, -4), extent=7, waves=0.35, shallow=0x3F8C8C, deep=0x1C4B55)
-add("joueur", "game/player", 0, 780, name="joueur", location=V(0, 0, 9))
-add("histoire", "game/story", 0, 1040, script="""\
-link roue.clipSpeed tourne over 3
-var tourne 0
-var en_route 0
+add("sky", "game/sky", 0, 260, hour=17, clouds=0.5, shadowRange=26)
+add("millrace", "game/water", 0, 520, level=-0.18, center=V(4.6, 0, -4), extent=7, waves=0.35, shallow=0x3F8C8C, deep=0x1C4B55)
+add("player", "game/player", 0, 780, name="player", location=V(0, 0, 9))
+add("story", "game/story", 0, 1040, script="""\
+link wheel.clipSpeed turning over 3
+var turning 0
+var on_his_way 0
 
-== debut
+== opening
 when start
 wait 1
-title Le moulin | Trois objets, trois timelines.
+title The Mill | Three objects, three timelines.
 wait 3
-objective Parler au meunier
+objective Talk to the miller
 
-== marche
-when tourne == 1
+== running
+when turning == 1
 objective
-think La roue tourne. Le meunier a tenu parole.
-""", titleScreen=False, save=False, language="fr")
+think The wheel is turning. The miller kept his word.
+""", titleScreen=False, save=False, language="en")
 
 walls = [
     f"box -1.8 1.5 -1.5  2.4 3 0.25  {STONE}", f"box 1.8 1.5 -1.5  2.4 3 0.25  {STONE}", f"box 0 2.57 -1.5  1.2 0.86 0.25  {STONE}",
@@ -81,21 +81,21 @@ walls = [
     "box -1.6 0.84 -5.6  0.34 0.08 0.46  #e9dfc4", "sphere 0 2.3 -4  0.22 0.22 0.22  #ffc56a glow=4",
     f"box 3.5 1.5 -4  1.6 0.16 0.16  {DARK}",
 ]
-add("murs", "modeling/kitbash", 320, 0, name="murs", shapes="\n".join(walls), solid=True)
+add("walls", "modeling/kitbash", 320, 0, name="walls", shapes="\n".join(walls), solid=True)
 
 # ------------------------------------------------------------------------------------------------ the door
 panel = [f"box {0.12 + i * 0.232:.3f} 1.05 0  0.225 2.08 0.07  {PLANK if i % 2 else WOOD}" for i in range(5)]
 panel += [f"box 0.58 0.5 0.05  1.1 0.14 0.04  {DARK}", f"box 0.58 1.6 0.05  1.1 0.14 0.04  {DARK}", "sphere 1.05 1.05 0.08  0.09 0.09 0.09  #c9a14a"]
-timeline("porte", 700, 0, [
+timeline("door", 700, 0, [
     # Its origin is on the hinge: turning it is opening it.
-    node("battant", "modeling/kitbash", 0, 0, name="battant", shapes="\n".join(panel), location=V(-0.58, 0, -1.5), solid=True),
+    node("panel", "modeling/kitbash", 0, 0, name="panel", shapes="\n".join(panel), location=V(-0.58, 0, -1.5), solid=True),
 ], [
-    (0, "fermee", "stop"), (2, "", "sound open 1 0.6"), (50, "ouverte", "stop"), (62, "", "sound open 0.8 0.5"), (114, "", "sound land 1 0.5"),
+    (0, "shut", "stop"), (2, "", "sound open 1 0.6"), (50, "open", "stop"), (62, "", "sound open 0.8 0.5"), (114, "", "sound land 1 0.5"),
 ], clipLength=120)
-key("battant", "rotation.y", (0, 0), (50, 1.75), (60, 1.75), (114, 0), ease="smooth")
-add("poignee", "game/thing", 700, 320, name="poignee", location=V(0, 0, -1.5), when="use", prompt="Ouvrir ou fermer la porte", radius=2.2, then="play porte", solid=False)
-add("registre", "game/thing", 700, 640, name="registre", location=V(-1.6, 0, -5.6), when="use", prompt="Lire le registre", radius=1.6, solid=False,
-    then="letter Registre du moulin | Chaque chose ici a son temps à elle. / La porte attend qu'on la pousse. La roue tourne en rond. Le meunier va et revient.")
+key("panel", "rotation.y", (0, 0), (50, 1.75), (60, 1.75), (114, 0), ease="smooth")
+add("handle", "game/thing", 700, 320, name="handle", location=V(0, 0, -1.5), when="use", prompt="Open or shut the door", radius=2.2, then="play door", solid=False)
+add("ledger", "game/thing", 700, 640, name="ledger", location=V(-1.6, 0, -5.6), when="use", prompt="Read the ledger", radius=1.6, solid=False,
+    then="letter The mill's ledger | Everything here keeps its own time. / The door waits to be pushed. The wheel goes round. The miller goes out and comes back.")
 
 # ------------------------------------------------------------------------------------------------ the wheel
 R = 1.55
@@ -107,29 +107,29 @@ for k in range(12):
     wheel.append(f"box 0 {(R + 0.1) * y:.3f} {(R + 0.1) * z:.3f}  0.66 0.5 0.06  {turn:g} 0 0  {PLANK}")
     if k < 6:
         wheel += [f"box {side} 0 0  0.08 {2 * R:.2f} 0.1  {turn:g} 0 0  {DARK}" for side in (-0.36, 0.36)]
-timeline("roue", 1080, 0, [
-    node("aubes", "modeling/kitbash", 0, 0, name="aubes", shapes="\n".join(wheel), location=V(4.4, 1.5, -4), solid=True),
+timeline("wheel", 1080, 0, [
+    node("paddles", "modeling/kitbash", 0, 0, name="paddles", shapes="\n".join(wheel), location=V(4.4, 1.5, -4), solid=True),
 ], [(f, "", "sound splash 0.8 0.12") for f in (60, 180, 300)], clipLength=360, clipSpeed=0)
 # The last key is one frame past the end: the first of the next turn.
-key("aubes", "rotation.x", (0, 0), (360, -2 * math.pi))
+key("paddles", "rotation.x", (0, 0), (360, -2 * math.pi))
 
 # ------------------------------------------------------------------------------------------------ the miller
 HOME, SLUICE = (-3, 3), (4.4, -0.5)
-timeline("meunier", 1460, 0, [
-    node("homme", "game/avatar", 0, 0, name="homme", figure="human", location=V(HOME[0], 0, HOME[1]), backpack=False,
+timeline("miller", 1460, 0, [
+    node("man", "game/avatar", 0, 0, name="man", figure="human", location=V(HOME[0], 0, HOME[1]), backpack=False,
          coat=0xD8D2C4, hat=0xE9E2D2, trousers=0x5A4A3A, trim=0x8A5A3A),
     # He is spoken to wherever he is: the same keys as him.
-    node("parler", "game/thing", 0, 320, name="parler", location=V(HOME[0], 0, HOME[1]), when="use", prompt="Parler au meunier", radius=2.4, solid=False, onlyIf="en_route == 0",
-         then="say Le meunier: Vous voulez la voir tourner, ou la voir dormir ? Bougez pas, j'y vais.\nset en_route 1\nplay meunier"),
+    node("talk", "game/thing", 0, 320, name="talk", location=V(HOME[0], 0, HOME[1]), when="use", prompt="Talk to the miller", radius=2.4, solid=False, onlyIf="on_his_way == 0",
+         then="say The miller: Want to see her turn, or see her sleep? Stay put, I'm off.\nset on_his_way 1\nplay miller"),
 ], [
-    (0, "chez_lui", "set en_route 0\nstop"), (390, "vanne", "sound stone 0.7 0.7\nset tourne 1 - tourne"),
+    (0, "home", "set on_his_way 0\nstop"), (390, "sluice", "sound stone 0.7 0.7\nset turning 1 - turning"),
 ], clipLength=820)
-for who in ("homme", "parler"):
+for who in ("man", "talk"):
     for axis, i in (("x", 0), ("z", 1)):
         key(who, f"location.{axis}", (20, HOME[i]), (350, SLUICE[i]), (450, SLUICE[i]), (780, HOME[i]))
-key("homme", "action", (0, "none"), (365, "reach"), (430, "none"), ease="hold")
+key("man", "action", (0, "none"), (365, "reach"), (430, "none"), ease="hold")
 
-add("rendu", "render", 1840, 0, timelineEnabled=False, fps=60)
+add("output", "render", 1840, 0, timelineEnabled=False, fps=60)
 
 graph = {"nodes": nodes, "connections": wires, "keyframes": keys, "markers": [], "exposedParams": []}
 empty = {"nodes": [], "connections": [], "keyframes": {}, "markers": [], "exposedParams": []}
