@@ -839,11 +839,6 @@ export const DEMO_CATALOG: DemoCategory[] = [
         description: "摇篮谣, a Chinese lullaby, converted from a two-hand piano MIDI and arranged by the music nodes: its harmony as one Progression (with the modal bridge, bVI bII bV) voice-led into a glass pad, a bowed bass and a harp; a kalimba counter-melody by Counterpoint; a celesta echoing the tune; bells on the bridge, a whispered shaker — brought in and out by Sections, so the piano stays in front — press Play.",
       },
       {
-        file: "demo_music_jade_flow.tsuji",
-        label: "Jade Flow",
-        description: "玉流, a Chinese-inspired piece with a modern twist at 92 BPM: a kalimba theme in the yu pentatonic over an i–VI–III–VII progression, a plucked guzheng arpeggio, glass pads and tubular bells, then a modern drop — 808-style drums, a dub bass and a lead through a chip echo, plus Euclidean 5/7 hat and 5/16 percussion polymeters. The algorithmic side runs deep: seeded ornament grace notes, just-intoned pads, a retrograde harp mirror and a Markov music-box memory that reimagines the theme in the outro, with a jade sphere pulsing to the tune — press Play.",
-      },
-      {
         file: "demo_music_kawa_quest.tsuji",
         label: "KAWA QUEST",
         description: "The demo song of the KAWA tracker for the FM-1, by Omnipotard (GPL-3.0): overworld, dungeon, boss, victory — 52 s on six tracks.",
