@@ -127,6 +127,8 @@ Un repère qui a un nom ouvre une **séquence**, jusqu'au repère nommé suivant
 
 Un fondu interrompu par un autre repart de ce qu'on voit, et une rotation prend le chemin le plus court. Le fondu porte sur ce qui a des clés : un dessin, un Biped Dance ou un Animation Clip change d'un coup. *Go to a marker*, le tour d'une boucle et l'aperçu **▶** à l'arrêt restent nets ; pour voir un fondu, lancer Play puis cliquer les **▶** des bandes.
 
+**Character in Sequences** (Demos → *Rig / IK*, `tools/gen_character_demo.py`) montre un personnage complet : `repos` et `marche` en boucle, `salut` une fois, et 0,3 s de fondu. Deux Compare suffisent à passer de la marche au repos, et un repère à la dernière image du salut dit `play heros repos in 0.4`.
+
 ### Poser les clés
 
 - **K** sur un réglage pose ou retire sa clé ; Ctrl+Z l'annule, sans quitter le Timeline ouvert.

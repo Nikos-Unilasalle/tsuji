@@ -747,6 +747,12 @@ export const DEMO_CATALOG: DemoCategory[] = [
         description: "A Skeleton of four joints skinned to a tube: select the Skeleton and drag, add (A) or delete (D) joints; select the Skin and click a joint ball to tune its influence.",
       },
       {
+        file: "demo_rig_character_timeline.tsuji",
+        label: "Character in Sequences",
+        description:
+          "Waiting, walking and waving: three sequences of one Timeline, keyed on a Human Skeleton that a Skin dresses, each fading into the next. Press Play: Z or ↑ walks, ← → turn, E waves. Double-click the pink folder to see the bands, watch them with ▶, and drag the skeleton's hands and feet to change a pose.",
+      },
+      {
         file: "demo_rig_skin.tsuji",
         label: "Skinned Biped",
         description: "A procedural body bound to the walking skeleton by Skin: the mesh bends at elbows and knees as the rig moves (press Play).",
