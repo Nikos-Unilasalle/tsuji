@@ -226,6 +226,7 @@ describe("GIZMO_SELECTABLE_TYPES", () => {
       "particles/strange-attractor",
       "particles/emitter",
       "object/raccoon",
+      "modeling/kitbash",
       "object/metaballs",
       "volume/sdf-shape",
       "volume/sdf-stack",
@@ -258,6 +259,8 @@ describe("GIZMO_SELECTABLE_TYPES", () => {
       "rig/polypede",
       "rig/polypede-motion",
       "rig/biped-motion",
+      "rig/quadruped",
+      "rig/quadruped-motion",
       "rig/skeleton",
       "structure/group",
     ]);
@@ -367,7 +370,8 @@ describe("GIZMO_SELECTABLE_TYPES coverage", () => {
     // resolveGizmoTarget), and the Transform nodes are gizmo targets of their
     // own kind. Anything else owning a pose and missing from the list simply
     // got no gizmo — Polygon did, for as long as it existed.
-    const exempt = new Set(["transform", "transform/pivot", "transform/matrix-transform"]);
+    // A Timeline is only a palette entry: what it places is a group, listed as such.
+    const exempt = new Set(["transform", "transform/pivot", "transform/matrix-transform", "structure/timeline"]);
     const missing = [...DEFAULT_REGISTRY.values()]
       .filter((def) => def.defaultParams?.location instanceof THREE.Vector3 && def.defaultParams?.rotation !== undefined)
       .filter((def) => !def.dynamicInputs && !def.inputs.some((socket) => socket.id === "geometry"))

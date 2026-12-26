@@ -1,0 +1,597 @@
+{
+ "activeCanvas": 0,
+ "keyframeEasing": "arrival",
+ "rotationModel": "modes",
+ "canvases": [
+  {
+   "nodes": [
+    {
+     "id": "pays",
+     "type": "game/landscape",
+     "params": {
+      "size": 240,
+      "features": "base 0\nbiome grass #4b5a2c #6b6f38 1 0.1 0\npaint grass 0 0 200 1\nmountain -70 -80 45 18 0.5 shape=3\nmountain 60 -95 50 24 0.6 shape=8\nmountain 95 10 34 10 0.5 shape=5\nbowl 4.6 -4 2.7 1.1"
+     },
+     "position": {
+      "x": 0,
+      "y": 0
+     }
+    },
+    {
+     "id": "ciel",
+     "type": "game/sky",
+     "params": {
+      "hour": 17,
+      "clouds": 0.5,
+      "shadowRange": 26
+     },
+     "position": {
+      "x": 0,
+      "y": 260
+     }
+    },
+    {
+     "id": "bief",
+     "type": "game/water",
+     "params": {
+      "level": -0.18,
+      "center": {
+       "x": 4.6,
+       "y": 0,
+       "z": -4
+      },
+      "extent": 7,
+      "waves": 0.35,
+      "shallow": 4164748,
+      "deep": 1854293
+     },
+     "position": {
+      "x": 0,
+      "y": 520
+     }
+    },
+    {
+     "id": "joueur",
+     "type": "game/player",
+     "params": {
+      "name": "joueur",
+      "location": {
+       "x": 0,
+       "y": 0,
+       "z": 9
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 780
+     }
+    },
+    {
+     "id": "histoire",
+     "type": "game/story",
+     "params": {
+      "script": "link roue.clipSpeed tourne over 3\nvar tourne 0\nvar en_route 0\n\n== debut\nwhen start\nwait 1\ntitle Le moulin | Trois objets, trois timelines.\nwait 3\nobjective Parler au meunier\n\n== marche\nwhen tourne == 1\nobjective\nthink La roue tourne. Le meunier a tenu parole.\n",
+      "titleScreen": false,
+      "save": false,
+      "language": "fr"
+     },
+     "position": {
+      "x": 0,
+      "y": 1040
+     }
+    },
+    {
+     "id": "murs",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "murs",
+      "shapes": "box -1.8 1.5 -1.5  2.4 3 0.25  #a89f8c\nbox 1.8 1.5 -1.5  2.4 3 0.25  #a89f8c\nbox 0 2.57 -1.5  1.2 0.86 0.25  #a89f8c\nbox -2.88 1.5 -4  0.25 3 5  #a89f8c\nbox 2.88 1.5 -4  0.25 3 5  #a89f8c\nbox 0 1.5 -6.5  6 3 0.25  #a89f8c\nbox 0 2.17 -1.4  1.5 0.12 0.2  #4b3626\nbox -0.67 1.07 -1.4  0.12 2.14 0.2  #4b3626\nbox 0.67 1.07 -1.4  0.12 2.14 0.2  #4b3626\nroof 0 3.85 -4  5.9 1.7 6.8  0 90 0  #6b4a3a\nbox -1.6 0.75 -5.6  1.6 0.1 0.8  #7a5537\nbox -2.2 0.36 -5.6  0.1 0.72 0.6  #7a5537\nbox -1 0.36 -5.6  0.1 0.72 0.6  #7a5537\nbox -1.6 0.84 -5.6  0.34 0.08 0.46  #e9dfc4\nsphere 0 2.3 -4  0.22 0.22 0.22  #ffc56a glow=4\nbox 3.5 1.5 -4  1.6 0.16 0.16  #4b3626",
+      "solid": true
+     },
+     "position": {
+      "x": 320,
+      "y": 0
+     }
+    },
+    {
+     "id": "porte",
+     "type": "structure/group",
+     "params": {
+      "name": "porte",
+      "timeline": true,
+      "clipLength": 120
+     },
+     "position": {
+      "x": 700,
+      "y": 0
+     },
+     "subgraph": {
+      "nodes": [
+       {
+        "id": "porte_in",
+        "type": "structure/group-input",
+        "params": {
+         "ports": []
+        },
+        "position": {
+         "x": -300,
+         "y": 0
+        }
+       },
+       {
+        "id": "battant",
+        "type": "modeling/kitbash",
+        "params": {
+         "name": "battant",
+         "shapes": "box 0.120 1.05 0  0.225 2.08 0.07  #7a5537\nbox 0.352 1.05 0  0.225 2.08 0.07  #8f6a45\nbox 0.584 1.05 0  0.225 2.08 0.07  #7a5537\nbox 0.816 1.05 0  0.225 2.08 0.07  #8f6a45\nbox 1.048 1.05 0  0.225 2.08 0.07  #7a5537\nbox 0.58 0.5 0.05  1.1 0.14 0.04  #4b3626\nbox 0.58 1.6 0.05  1.1 0.14 0.04  #4b3626\nsphere 1.05 1.05 0.08  0.09 0.09 0.09  #c9a14a",
+         "location": {
+          "x": -0.58,
+          "y": 0,
+          "z": -1.5
+         },
+         "solid": true
+        },
+        "position": {
+         "x": 0,
+         "y": 0
+        }
+       },
+       {
+        "id": "porte_out",
+        "type": "structure/group-output",
+        "params": {
+         "ports": []
+        },
+        "position": {
+         "x": 600,
+         "y": 0
+        }
+       }
+      ],
+      "connections": [],
+      "keyframes": {},
+      "exposedParams": [],
+      "markers": [
+       {
+        "frame": 0,
+        "label": "fermee",
+        "then": "stop"
+       },
+       {
+        "frame": 2,
+        "then": "sound open 1 0.6"
+       },
+       {
+        "frame": 50,
+        "label": "ouverte",
+        "then": "stop"
+       },
+       {
+        "frame": 62,
+        "then": "sound open 0.8 0.5"
+       },
+       {
+        "frame": 114,
+        "then": "sound land 1 0.5"
+       }
+      ]
+     }
+    },
+    {
+     "id": "poignee",
+     "type": "game/thing",
+     "params": {
+      "name": "poignee",
+      "location": {
+       "x": 0,
+       "y": 0,
+       "z": -1.5
+      },
+      "when": "use",
+      "prompt": "Ouvrir ou fermer la porte",
+      "radius": 2.2,
+      "then": "play porte",
+      "solid": false
+     },
+     "position": {
+      "x": 700,
+      "y": 320
+     }
+    },
+    {
+     "id": "registre",
+     "type": "game/thing",
+     "params": {
+      "name": "registre",
+      "location": {
+       "x": -1.6,
+       "y": 0,
+       "z": -5.6
+      },
+      "when": "use",
+      "prompt": "Lire le registre",
+      "radius": 1.6,
+      "solid": false,
+      "then": "letter Registre du moulin | Chaque chose ici a son temps à elle. / La porte attend qu'on la pousse. La roue tourne en rond. Le meunier va et revient."
+     },
+     "position": {
+      "x": 700,
+      "y": 640
+     }
+    },
+    {
+     "id": "roue",
+     "type": "structure/group",
+     "params": {
+      "name": "roue",
+      "timeline": true,
+      "clipLength": 360,
+      "clipSpeed": 0
+     },
+     "position": {
+      "x": 1080,
+      "y": 0
+     },
+     "subgraph": {
+      "nodes": [
+       {
+        "id": "roue_in",
+        "type": "structure/group-input",
+        "params": {
+         "ports": []
+        },
+        "position": {
+         "x": -300,
+         "y": 0
+        }
+       },
+       {
+        "id": "aubes",
+        "type": "modeling/kitbash",
+        "params": {
+         "name": "aubes",
+         "shapes": "cylinder 0 0 0  0.4 0.9 0.4  0 0 90  #4b3626\nbox -0.36 1.550 0.000  0.1 0.16 0.86  0 0 0  #7a5537\nbox 0.36 1.550 0.000  0.1 0.16 0.86  0 0 0  #7a5537\nbox 0 1.650 0.000  0.66 0.5 0.06  0 0 0  #8f6a45\nbox -0.36 0 0  0.08 3.10 0.1  0 0 0  #4b3626\nbox 0.36 0 0  0.08 3.10 0.1  0 0 0  #4b3626\nbox -0.36 1.342 0.775  0.1 0.16 0.86  30 0 0  #7a5537\nbox 0.36 1.342 0.775  0.1 0.16 0.86  30 0 0  #7a5537\nbox 0 1.429 0.825  0.66 0.5 0.06  30 0 0  #8f6a45\nbox -0.36 0 0  0.08 3.10 0.1  30 0 0  #4b3626\nbox 0.36 0 0  0.08 3.10 0.1  30 0 0  #4b3626\nbox -0.36 0.775 1.342  0.1 0.16 0.86  60 0 0  #7a5537\nbox 0.36 0.775 1.342  0.1 0.16 0.86  60 0 0  #7a5537\nbox 0 0.825 1.429  0.66 0.5 0.06  60 0 0  #8f6a45\nbox -0.36 0 0  0.08 3.10 0.1  60 0 0  #4b3626\nbox 0.36 0 0  0.08 3.10 0.1  60 0 0  #4b3626\nbox -0.36 0.000 1.550  0.1 0.16 0.86  90 0 0  #7a5537\nbox 0.36 0.000 1.550  0.1 0.16 0.86  90 0 0  #7a5537\nbox 0 0.000 1.650  0.66 0.5 0.06  90 0 0  #8f6a45\nbox -0.36 0 0  0.08 3.10 0.1  90 0 0  #4b3626\nbox 0.36 0 0  0.08 3.10 0.1  90 0 0  #4b3626\nbox -0.36 -0.775 1.342  0.1 0.16 0.86  120 0 0  #7a5537\nbox 0.36 -0.775 1.342  0.1 0.16 0.86  120 0 0  #7a5537\nbox 0 -0.825 1.429  0.66 0.5 0.06  120 0 0  #8f6a45\nbox -0.36 0 0  0.08 3.10 0.1  120 0 0  #4b3626\nbox 0.36 0 0  0.08 3.10 0.1  120 0 0  #4b3626\nbox -0.36 -1.342 0.775  0.1 0.16 0.86  150 0 0  #7a5537\nbox 0.36 -1.342 0.775  0.1 0.16 0.86  150 0 0  #7a5537\nbox 0 -1.429 0.825  0.66 0.5 0.06  150 0 0  #8f6a45\nbox -0.36 0 0  0.08 3.10 0.1  150 0 0  #4b3626\nbox 0.36 0 0  0.08 3.10 0.1  150 0 0  #4b3626\nbox -0.36 -1.550 0.000  0.1 0.16 0.86  180 0 0  #7a5537\nbox 0.36 -1.550 0.000  0.1 0.16 0.86  180 0 0  #7a5537\nbox 0 -1.650 0.000  0.66 0.5 0.06  180 0 0  #8f6a45\nbox -0.36 -1.342 -0.775  0.1 0.16 0.86  210 0 0  #7a5537\nbox 0.36 -1.342 -0.775  0.1 0.16 0.86  210 0 0  #7a5537\nbox 0 -1.429 -0.825  0.66 0.5 0.06  210 0 0  #8f6a45\nbox -0.36 -0.775 -1.342  0.1 0.16 0.86  240 0 0  #7a5537\nbox 0.36 -0.775 -1.342  0.1 0.16 0.86  240 0 0  #7a5537\nbox 0 -0.825 -1.429  0.66 0.5 0.06  240 0 0  #8f6a45\nbox -0.36 -0.000 -1.550  0.1 0.16 0.86  270 0 0  #7a5537\nbox 0.36 -0.000 -1.550  0.1 0.16 0.86  270 0 0  #7a5537\nbox 0 -0.000 -1.650  0.66 0.5 0.06  270 0 0  #8f6a45\nbox -0.36 0.775 -1.342  0.1 0.16 0.86  300 0 0  #7a5537\nbox 0.36 0.775 -1.342  0.1 0.16 0.86  300 0 0  #7a5537\nbox 0 0.825 -1.429  0.66 0.5 0.06  300 0 0  #8f6a45\nbox -0.36 1.342 -0.775  0.1 0.16 0.86  330 0 0  #7a5537\nbox 0.36 1.342 -0.775  0.1 0.16 0.86  330 0 0  #7a5537\nbox 0 1.429 -0.825  0.66 0.5 0.06  330 0 0  #8f6a45",
+         "location": {
+          "x": 4.4,
+          "y": 1.5,
+          "z": -4
+         },
+         "solid": true
+        },
+        "position": {
+         "x": 0,
+         "y": 0
+        }
+       },
+       {
+        "id": "roue_out",
+        "type": "structure/group-output",
+        "params": {
+         "ports": []
+        },
+        "position": {
+         "x": 600,
+         "y": 0
+        }
+       }
+      ],
+      "connections": [],
+      "keyframes": {},
+      "exposedParams": [],
+      "markers": [
+       {
+        "frame": 60,
+        "then": "sound splash 0.8 0.12"
+       },
+       {
+        "frame": 180,
+        "then": "sound splash 0.8 0.12"
+       },
+       {
+        "frame": 300,
+        "then": "sound splash 0.8 0.12"
+       }
+      ]
+     }
+    },
+    {
+     "id": "meunier",
+     "type": "structure/group",
+     "params": {
+      "name": "meunier",
+      "timeline": true,
+      "clipLength": 820
+     },
+     "position": {
+      "x": 1460,
+      "y": 0
+     },
+     "subgraph": {
+      "nodes": [
+       {
+        "id": "meunier_in",
+        "type": "structure/group-input",
+        "params": {
+         "ports": []
+        },
+        "position": {
+         "x": -300,
+         "y": 0
+        }
+       },
+       {
+        "id": "homme",
+        "type": "game/avatar",
+        "params": {
+         "name": "homme",
+         "figure": "human",
+         "location": {
+          "x": -3,
+          "y": 0,
+          "z": 3
+         },
+         "backpack": false,
+         "coat": 14209732,
+         "hat": 15327954,
+         "trousers": 5917242,
+         "trim": 9067066
+        },
+        "position": {
+         "x": 0,
+         "y": 0
+        }
+       },
+       {
+        "id": "parler",
+        "type": "game/thing",
+        "params": {
+         "name": "parler",
+         "location": {
+          "x": -3,
+          "y": 0,
+          "z": 3
+         },
+         "when": "use",
+         "prompt": "Parler au meunier",
+         "radius": 2.4,
+         "solid": false,
+         "onlyIf": "en_route == 0",
+         "then": "say Le meunier: Vous voulez la voir tourner, ou la voir dormir ? Bougez pas, j'y vais.\nset en_route 1\nplay meunier"
+        },
+        "position": {
+         "x": 0,
+         "y": 320
+        }
+       },
+       {
+        "id": "meunier_out",
+        "type": "structure/group-output",
+        "params": {
+         "ports": []
+        },
+        "position": {
+         "x": 600,
+         "y": 0
+        }
+       }
+      ],
+      "connections": [],
+      "keyframes": {},
+      "exposedParams": [],
+      "markers": [
+       {
+        "frame": 0,
+        "label": "chez_lui",
+        "then": "set en_route 0\nstop"
+       },
+       {
+        "frame": 390,
+        "label": "vanne",
+        "then": "sound stone 0.7 0.7\nset tourne 1 - tourne"
+       }
+      ]
+     }
+    },
+    {
+     "id": "rendu",
+     "type": "render",
+     "params": {
+      "timelineEnabled": false,
+      "fps": 60
+     },
+     "position": {
+      "x": 1840,
+      "y": 0
+     }
+    }
+   ],
+   "connections": [],
+   "keyframes": {
+    "battant": {
+     "rotation.y": [
+      {
+       "frame": 0,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 50,
+       "value": 1.75,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 60,
+       "value": 1.75,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 114,
+       "value": 0,
+       "easeIn": "smooth"
+      }
+     ]
+    },
+    "aubes": {
+     "rotation.x": [
+      {
+       "frame": 0,
+       "value": 0,
+       "easeIn": "linear"
+      },
+      {
+       "frame": 360,
+       "value": -6.283185307179586,
+       "easeIn": "linear"
+      }
+     ]
+    },
+    "homme": {
+     "location.x": [
+      {
+       "frame": 20,
+       "value": -3,
+       "easeIn": "linear"
+      },
+      {
+       "frame": 350,
+       "value": 4.4,
+       "easeIn": "linear"
+      },
+      {
+       "frame": 450,
+       "value": 4.4,
+       "easeIn": "linear"
+      },
+      {
+       "frame": 780,
+       "value": -3,
+       "easeIn": "linear"
+      }
+     ],
+     "location.z": [
+      {
+       "frame": 20,
+       "value": 3,
+       "easeIn": "linear"
+      },
+      {
+       "frame": 350,
+       "value": -0.5,
+       "easeIn": "linear"
+      },
+      {
+       "frame": 450,
+       "value": -0.5,
+       "easeIn": "linear"
+      },
+      {
+       "frame": 780,
+       "value": 3,
+       "easeIn": "linear"
+      }
+     ],
+     "action": [
+      {
+       "frame": 0,
+       "value": "none",
+       "easeIn": "hold"
+      },
+      {
+       "frame": 365,
+       "value": "reach",
+       "easeIn": "hold"
+      },
+      {
+       "frame": 430,
+       "value": "none",
+       "easeIn": "hold"
+      }
+     ]
+    },
+    "parler": {
+     "location.x": [
+      {
+       "frame": 20,
+       "value": -3,
+       "easeIn": "linear"
+      },
+      {
+       "frame": 350,
+       "value": 4.4,
+       "easeIn": "linear"
+      },
+      {
+       "frame": 450,
+       "value": 4.4,
+       "easeIn": "linear"
+      },
+      {
+       "frame": 780,
+       "value": -3,
+       "easeIn": "linear"
+      }
+     ],
+     "location.z": [
+      {
+       "frame": 20,
+       "value": 3,
+       "easeIn": "linear"
+      },
+      {
+       "frame": 350,
+       "value": -0.5,
+       "easeIn": "linear"
+      },
+      {
+       "frame": 450,
+       "value": -0.5,
+       "easeIn": "linear"
+      },
+      {
+       "frame": 780,
+       "value": 3,
+       "easeIn": "linear"
+      }
+     ]
+    }
+   },
+   "markers": [],
+   "exposedParams": []
+  },
+  {
+   "nodes": [],
+   "connections": [],
+   "keyframes": {},
+   "markers": [],
+   "exposedParams": []
+  },
+  {
+   "nodes": [],
+   "connections": [],
+   "keyframes": {},
+   "markers": [],
+   "exposedParams": []
+  },
+  {
+   "nodes": [],
+   "connections": [],
+   "keyframes": {},
+   "markers": [],
+   "exposedParams": []
+  },
+  {
+   "nodes": [],
+   "connections": [],
+   "keyframes": {},
+   "markers": [],
+   "exposedParams": []
+  },
+  {
+   "nodes": [],
+   "connections": [],
+   "keyframes": {},
+   "markers": [],
+   "exposedParams": []
+  }
+ ]
+}

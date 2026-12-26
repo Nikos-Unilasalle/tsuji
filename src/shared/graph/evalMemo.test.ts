@@ -1,3 +1,4 @@
+import { walkNodes } from "./groups";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import * as THREE from "three";
@@ -39,10 +40,11 @@ function seededRandom(seed: number): () => number {
 }
 
 function prefixed(source: Graph, prefix: string): Graph {
-  const ids = new Map(source.nodes.map((n) => [n.id, `${prefix}${n.id}`]));
+  // Inside groups too: what a node remembers goes by its id, and the two runs must not share it.
+  const ids = new Map(walkNodes(source).map((n) => [n.id, `${prefix}${n.id}`]));
   return {
     ...source,
-    nodes: source.nodes.map((n) => ({ ...n, id: ids.get(n.id)! })),
+    nodes: source.nodes.map((n) => ({ ...n, id: ids.get(n.id)!, ...(n.subgraph ? { subgraph: prefixed(n.subgraph, prefix) } : {}) })),
     connections: source.connections.map((c) => ({
       ...c,
       id: `${prefix}${c.id}`,

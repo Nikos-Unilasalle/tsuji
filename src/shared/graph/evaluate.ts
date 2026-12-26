@@ -1,3 +1,5 @@
+import { autoConnections, forgetAutoSession, readAuto, recordProvided, settleAuto } from "./autoWiring";
+import { applyDriven, drivenOf, setLiveGraph } from "./drivenParams";
 import * as THREE from "three";
 import { getEvalProfiler } from "./evalProfiler";
 import { resolveDefinition } from "./groups";
@@ -581,6 +583,7 @@ export function disposeEvalSession(sessionId: string): void {
     }
   }
   previousFrameOutputsBySession.delete(sessionId);
+  forgetAutoSession(sessionId);
   const prefix = `${sessionId}::`;
   for (const key of previousFrameOutputsBySession.keys()) {
     if (key.startsWith(prefix)) previousFrameOutputsBySession.delete(key);
@@ -669,6 +672,7 @@ interface GraphStructuralCache {
   connectionsByToNode: Map<string, Connection[]>;
   connectionByToNodeSocket: Map<string, Connection>;
   connectionsByFromNode: Map<string, Connection[]>;
+  storeFed: ReadonlySet<string>;
 }
 
 // One entry per live graph rather than a single "last graph" slot: a group
@@ -678,10 +682,12 @@ interface GraphStructuralCache {
 // canvas that is no longer being evaluated drop its entry on its own.
 const structuralCaches = new WeakMap<Graph, GraphStructuralCache>();
 
-function getGraphStructuralCache(graph: Graph): GraphStructuralCache {
+function getGraphStructuralCache(graph: Graph, registry: NodeRegistry): GraphStructuralCache {
   const cached = structuralCaches.get(graph);
   if (cached) return cached;
-  const topo = topoSort(graph);
+  const auto = autoConnections(graph, registry);
+  const connections = auto.connections.length > 0 ? [...graph.connections, ...auto.connections] : graph.connections;
+  const topo = topoSort(connections === graph.connections ? graph : { ...graph, connections });
   const nodesById = new Map<string, NodeInstance>();
   for (let i = 0; i < graph.nodes.length; i++) {
     const n = graph.nodes[i];
@@ -692,8 +698,8 @@ function getGraphStructuralCache(graph: Graph): GraphStructuralCache {
   const connectionByToNodeSocket = new Map<string, Connection>();
   const connectionsByFromNode = new Map<string, Connection[]>();
 
-  for (let i = 0; i < graph.connections.length; i++) {
-    const conn = graph.connections[i];
+  for (let i = 0; i < connections.length; i++) {
+    const conn = connections[i];
     let list = connectionsByToNode.get(conn.toNode);
     if (!list) {
       list = [];
@@ -716,6 +722,7 @@ function getGraphStructuralCache(graph: Graph): GraphStructuralCache {
     connectionsByToNode,
     connectionByToNodeSocket,
     connectionsByFromNode,
+    storeFed: auto.storeFed,
   };
   structuralCaches.set(graph, cache);
   return cache;
@@ -756,7 +763,7 @@ const EMPTY_CONNECTIONS: Connection[] = [];
 let evalDepth = 0;
 
 export function evaluateGraph(graph: Graph, registry: NodeRegistry, ctx: EvalContext): EvalResult {
-  const { topo, nodesById, connectionsByToNode, connectionByToNodeSocket, connectionsByFromNode } = getGraphStructuralCache(graph);
+  const { topo, nodesById, connectionsByToNode, connectionByToNodeSocket, connectionsByFromNode, storeFed } = getGraphStructuralCache(graph, registry);
   const { order, cyclic } = topo;
   const slotKey = frameSlotKey(ctx);
   const previousFrameOutputs = previousFrameOutputsBySession.get(slotKey) ?? null;
@@ -769,6 +776,8 @@ export function evaluateGraph(graph: Graph, registry: NodeRegistry, ctx: EvalCon
   const ran = new Set<string>();
   let skipped = 0;
   evalDepth++;
+  const autoSession = ctx.sessionId ?? DEFAULT_SESSION;
+  if (evalDepth === 1) setLiveGraph(graph, registry);
   try {
     for (const nodeId of [...order, ...cyclic]) {
       const instance = nodesById.get(nodeId);
@@ -794,14 +803,14 @@ export function evaluateGraph(graph: Graph, registry: NodeRegistry, ctx: EvalCon
       // the node: a reused node costs a few lookups, not a params copy.
       let wiring = "";
       let keyed = false;
-      const memoizable = memo && def.pure === true && cyclicSet?.has(nodeId) !== true && nodeId !== ctx.liveEditNodeId;
+      const memoizable = memo && def.pure === true && cyclicSet?.has(nodeId) !== true && nodeId !== ctx.liveEditNodeId && !storeFed.has(nodeId);
       // Read before evaluating: an invalidation during the node's own evaluate still means "run again".
       const revision = memoizable ? nodeRevision(nodeId) : 0;
       if (memoizable) {
         const incoming = connectionsByToNode.get(nodeId) ?? EMPTY_CONNECTIONS;
         wiring = wiringSignature(incoming, connectionsByFromNode.get(nodeId));
         const tracks = (ctx.keyframes || graph.keyframes)?.[nodeId];
-        keyed = tracks !== undefined && Object.keys(tracks).length > 0;
+        keyed = (tracks !== undefined && Object.keys(tracks).length > 0) || drivenOf(instance) !== null;
         const entry = memoByNode.get(nodeId)?.get(slotKey);
         if (
           entry &&
@@ -852,6 +861,9 @@ export function evaluateGraph(graph: Graph, registry: NodeRegistry, ctx: EvalCon
         }
       }
 
+      const driven = drivenOf(instance);
+      if (driven) applyDriven(params, driven);
+
       const nodeConnections = connectionsByToNode.get(nodeId) ?? EMPTY_CONNECTIONS;
       const socketDefs = def.dynamicInputs ? def.dynamicInputs(nodeConnections, undefined, params) : def.inputs;
       const inputs: Record<string, unknown> = {};
@@ -878,6 +890,7 @@ export function evaluateGraph(graph: Graph, registry: NodeRegistry, ctx: EvalCon
         if (sdfOnlyOutputs) collectSdfOnlyOutputs(outgoing, nodesById, registry, sdfOnlyOutputs);
       }
 
+      let autoValue: unknown;
       for (let i = 0; i < socketDefs.length; i++) {
         const socket = socketDefs[i];
         const conn = connectionByToNodeSocket.get(`${nodeId}:${socket.id}`);
@@ -892,6 +905,11 @@ export function evaluateGraph(graph: Graph, registry: NodeRegistry, ctx: EvalCon
             fresh !== undefined ? fresh : previousFrameOutputs?.get(conn.fromNode)?.[conn.fromSocket],
             socket.type,
           );
+          // What is wired joins the ones found by themselves: a wire says "this one too".
+          if (socket.autoMany && (autoValue = readAuto(autoSession, socket)) !== undefined) inputs[socket.id] = [inputs[socket.id], ...(autoValue as unknown[])].flat();
+        } else if (socket.auto && (autoValue = readAuto(autoSession, socket)) !== undefined) {
+          connectedInputs.add(socket.id);
+          inputs[socket.id] = autoValue;
         } else {
           // Unconnected socket: evaluate keyframe interpolation if keyframes exist
           const fallback = params[socket.id];
@@ -931,6 +949,7 @@ export function evaluateGraph(graph: Graph, registry: NodeRegistry, ctx: EvalCon
           __evaluatedInputs: inputs,
         };
         results.set(nodeId, result);
+        recordProvided(autoSession, nodeId, def.outputs, result);
         if (memoizable) {
           let bySlot = memoByNode.get(nodeId);
           if (!bySlot) {
@@ -951,6 +970,7 @@ export function evaluateGraph(graph: Graph, registry: NodeRegistry, ctx: EvalCon
         profiler.recordNode(nodeId, def.type, ms, profiler.counter ? profiler.counter() - allocStart : 0);
       }
     }
+    if (evalDepth === 1) settleAuto(autoSession, graph, registry, results);
   } finally {
     evalDepth--;
   }

@@ -16,11 +16,14 @@ interface PlayheadState {
   /** Per canvas — each has its own Render node and so its own frame count. */
   frames: number[];
   evaluatedResults: Map<string, Record<string, unknown>> | null;
+  /** The clip whose own timeline is on screen, and the frame it is at (clipPlayback.ts). Null: the project's timeline. */
+  openClip: { id: string; frame: number } | null;
 }
 
 export const usePlayheadStore = create<PlayheadState>(() => ({
   frames: new Array(CANVAS_COUNT).fill(0),
   evaluatedResults: null,
+  openClip: null,
 }));
 
 export function getPlayheadFrame(canvas: number): number {
@@ -58,4 +61,21 @@ export function usePlayheadFrame(canvas: number): number {
 /** Subscribes the calling component to the latest evaluation results. */
 export function useEvaluatedResults(): Map<string, Record<string, unknown>> | null {
   return usePlayheadStore((state) => state.evaluatedResults);
+}
+
+export function openClipId(): string | null {
+  return usePlayheadStore.getState().openClip?.id ?? null;
+}
+
+export function setOpenClip(id: string | null, frame = 0): void {
+  usePlayheadStore.setState((state) => ((state.openClip?.id ?? null) === id ? state : { openClip: id === null ? null : { id, frame } }));
+}
+
+export function reportClipFrame(id: string, frame: number): void {
+  usePlayheadStore.setState((state) => (state.openClip?.id === id && state.openClip.frame !== frame ? { openClip: { id, frame } } : state));
+}
+
+/** The playhead on screen: the open clip's, else the canvas's. */
+export function useShownFrame(canvas: number): number {
+  return usePlayheadStore((state) => state.openClip?.frame ?? state.frames[canvas] ?? 0);
 }

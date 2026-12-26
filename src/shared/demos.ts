@@ -13,6 +13,8 @@ export interface DemoEntry {
   file: string;
   label: string;
   description: string;
+  /** A game: the menu also offers to play it full window (PlayWindow.tsx), without the editor around it. */
+  play?: boolean;
 }
 
 export interface DemoCategory {
@@ -21,6 +23,25 @@ export interface DemoCategory {
 }
 
 export const DEMO_CATALOG: DemoCategory[] = [
+  {
+    title: "Games",
+    demos: [
+      {
+        file: "demo_game_iceland.tsuji",
+        label: "Ce que gardent les pierres",
+        play: true,
+        description:
+          "An adventure in Iceland, in French: a geologist who has lost the taste for things follows five stones, an old friend's notebook and an arctic fox across a whole island — black beach, waterfall, geysers, glacier, a volcano waking up under the aurora. Landscape, sky, animals, story, sound and score are all nodes.",
+      },
+      {
+        file: "demo_game_timelines.tsuji",
+        label: "Le moulin",
+        play: true,
+        description:
+          "Three objects with timelines of their own, in French. The door stops at its markers, so one key opens it and closes it; the water wheel turns in a loop, as fast as the story lets it; the miller walks to the sluice and back, and a marker on his way is what sets the wheel going. Double-click a pink folder to see its keys.",
+      },
+    ],
+  },
   {
     title: "Objects",
     demos: [
@@ -816,6 +837,11 @@ export const DEMO_CATALOG: DemoCategory[] = [
         file: "demo_music_yaolanyao_arrangement.tsuji",
         label: "Yáolán Yáo",
         description: "摇篮谣, a Chinese lullaby, converted from a two-hand piano MIDI and arranged by the music nodes: its harmony as one Progression (with the modal bridge, bVI bII bV) voice-led into a glass pad, a bowed bass and a harp; a kalimba counter-melody by Counterpoint; a celesta echoing the tune; bells on the bridge, a whispered shaker — brought in and out by Sections, so the piano stays in front — press Play.",
+      },
+      {
+        file: "demo_music_jade_flow.tsuji",
+        label: "Jade Flow",
+        description: "玉流, a Chinese-inspired piece with a modern twist at 92 BPM: a kalimba theme in the yu pentatonic over an i–VI–III–VII progression, a plucked guzheng arpeggio, glass pads and tubular bells, then a modern drop — 808-style drums, a dub bass and a lead through a chip echo, plus Euclidean 5/7 hat and 5/16 percussion polymeters. The algorithmic side runs deep: seeded ornament grace notes, just-intoned pads, a retrograde harp mirror and a Markov music-box memory that reimagines the theme in the outro, with a jade sphere pulsing to the tune — press Play.",
       },
       {
         file: "demo_music_kawa_quest.tsuji",

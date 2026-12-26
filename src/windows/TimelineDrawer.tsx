@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { CATEGORY_COLOR, UNKNOWN_CATEGORY_COLOR } from "../shared/graph/categories";
 import { resolveDefinition } from "../shared/graph/groups";
 import { isTimelineZone, setInputZone } from "../shared/graph/inputZoneStore";
+import { MarkerPopover } from "./MarkerPopover";
 import { EasingType, Graph, Marker, NodeRegistry } from "../shared/graph/types";
 import {
   copyKeyframesToClipboard,
@@ -33,6 +34,8 @@ export interface TimelineDrawerProps {
   currentFrame: number;
   totalFrames: number;
   isPlaying: boolean;
+  /** The Timeline being edited, by name; the project's when there is none. */
+  clipName?: string;
   keyframesEnabled: boolean;
   graph: Graph;
   registry: NodeRegistry;
@@ -74,6 +77,8 @@ export interface TimelineDrawerProps {
   onToggleMarker?: (frame: number) => void;
   onMoveMarker?: (oldFrame: number, newFrame: number) => void;
   onRenameMarker?: (frame: number, label: string) => void;
+  /** Given for a Timeline: a double-click then opens the marker, name and actions, instead of asking for a name. */
+  onMarkerActions?: (frame: number, then: string) => void;
   evaluatedResults?: Map<string, Record<string, unknown>>;
   drawerHeight: number;
   onDrawerHeightChange: (height: number) => void;
@@ -209,6 +214,7 @@ export const TimelineDrawer: React.FC<TimelineDrawerProps> = ({
   currentFrame,
   totalFrames,
   isPlaying,
+  clipName,
   keyframesEnabled: _keyframesEnabled,
   graph,
   registry,
@@ -229,6 +235,7 @@ export const TimelineDrawer: React.FC<TimelineDrawerProps> = ({
   onToggleMarker,
   onMoveMarker: _onMoveMarker,
   onRenameMarker,
+  onMarkerActions,
   evaluatedResults,
   drawerHeight,
   onDrawerHeightChange,
@@ -262,6 +269,8 @@ export const TimelineDrawer: React.FC<TimelineDrawerProps> = ({
 
   /** Whether a keyframe drag slides the selection or retimes its spacing — see timelineDrag.ts. */
   const [dragMode, setDragMode] = useState<TimelineDragMode>("move");
+
+  const [openMarker, setOpenMarker] = useState<{ frame: number; x: number; y: number } | null>(null);
 
   // Dragging keyframes state
   const [draggingKeyframes, setDraggingKeyframes] = useState<{
@@ -791,10 +800,22 @@ export const TimelineDrawer: React.FC<TimelineDrawerProps> = ({
         }}
       />
 
+      {openMarker && onMarkerActions && markers.some((m) => m.frame === openMarker.frame) && (
+        <MarkerPopover
+          marker={markers.find((m) => m.frame === openMarker.frame)!}
+          x={openMarker.x}
+          y={openMarker.y}
+          onRename={(label) => onRenameMarker?.(openMarker.frame, label)}
+          onActions={(then) => onMarkerActions(openMarker.frame, then)}
+          onDelete={() => { onToggleMarker?.(openMarker.frame); setOpenMarker(null); }}
+          onClose={() => setOpenMarker(null)}
+        />
+      )}
       {/* --- HEADER TOOLBAR --- */}
       <div className="timeline-drawer-header">
         {/* Left Mode filter */}
         <div className="timeline-drawer-title-area">
+          {clipName && <span className="timeline-clip-name" title="These keys and markers are this Timeline's own">{clipName}</span>}
           <button
             className={`timeline-filter-btn ${viewMode === "selected" ? "active" : ""}`}
             onClick={() => setViewMode("selected")}
@@ -1141,15 +1162,17 @@ export const TimelineDrawer: React.FC<TimelineDrawerProps> = ({
               {markers.map((marker) => (
                 <div
                   key={marker.frame}
-                  className="timeline-marker-pin"
+                  className={`timeline-marker-pin ${marker.then ? "timeline-marker-acts" : ""}`}
                   style={{ left: `${marker.frame * pixelsPerFrame}px` }}
-                  title={`${marker.label ? `"${marker.label}" ` : ""}Marker at frame ${marker.frame} — double-click to label`}
+                  title={`${marker.label ? `"${marker.label}" ` : ""}Marker at frame ${marker.frame} — double-click to ${onMarkerActions ? "name it and give it actions" : "label"}`}
                   onMouseDown={(e) => {
                     e.stopPropagation();
                     onFrameChange(marker.frame);
                   }}
                   onDoubleClick={(e) => {
                     e.stopPropagation();
+                    const r = e.currentTarget.getBoundingClientRect();
+                    if (onMarkerActions) return setOpenMarker({ frame: marker.frame, x: r.left + r.width / 2, y: r.top });
                     if (!onRenameMarker) return;
                     const next = window.prompt("Marker label", marker.label ?? "");
                     if (next !== null) onRenameMarker(marker.frame, next.trim());

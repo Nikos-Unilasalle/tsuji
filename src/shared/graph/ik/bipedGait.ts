@@ -70,6 +70,8 @@ export interface BipedGaitFrame {
   dt: number;
   /** The body's forward, flat on the ground: where a landing foot points. Missing, a foot keeps pointing where it did. */
   forward?: THREE.Vector3;
+  /** Uneven ground (world up = +Y): how high the ankle of a foot standing at x, z is. Missing, the ground is the body's own plane. */
+  ankleAt?: (x: number, z: number) => number;
 }
 
 export interface BipedFootPose {
@@ -127,6 +129,7 @@ function placement(frame: BipedGaitFrame, side: 0 | 1, ahead: number): THREE.Vec
   const reach = 0.95 * frame.legLength * frame.unit;
   const away = flat(target.clone().sub(home), frame.up);
   if (away.length() > reach) target.copy(home).add(away.setLength(reach));
+  if (frame.ankleAt) target.y = frame.ankleAt(target.x, target.z);
   return target;
 }
 
@@ -187,6 +190,7 @@ export function stepBipedGait(state: BipedGaitState, frame: BipedGaitFrame): Bip
     }
 
     if (!foot.inSwing) {
+      if (frame.ankleAt) foot.planted.y = frame.ankleAt(foot.planted.x, foot.planted.z);
       foot.progress = local / duty;
       foot.target.copy(foot.planted);
       // Heel strike, rolled flat, then the heel up over the ball at push-off.
@@ -202,6 +206,8 @@ export function stepBipedGait(state: BipedGaitState, frame: BipedGaitFrame): Bip
     foot.target.copy(placement(frame, s, (1 - u) * (1 - duty) * period + duty * period * STANCE_AHEAD));
     const along = swingAlong(u, sol.runBlend, duty);
     const position = foot.liftOff.clone().lerp(foot.target, along);
+    // A bump between two footholds is stepped over, not through.
+    if (frame.ankleAt) position.y = Math.max(position.y, frame.ankleAt(position.x, position.z));
     // A runner's heel folds up toward the buttock as the thigh comes through, before the foot reaches forward.
     const kick = 0.5 * sol.clearance * unit * sol.runBlend * Math.sin(Math.PI * Math.min(1, u / 0.65));
     position.addScaledVector(up, sol.clearance * unit * swingHeight(u, sol.swingPeak) + kick);

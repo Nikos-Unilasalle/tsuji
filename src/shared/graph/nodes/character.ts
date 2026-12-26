@@ -3,11 +3,14 @@ import { NodeDefinition } from "../types";
 import { createNodeCache } from "../nodeCaches";
 import { clockInput, numberInput } from "./object";
 import { asVector3 } from "./transform";
+import { landscapeInput } from "./gameShared";
+import { sampleHeight, sampleNormal } from "../../game/landscapeField";
 import {
   CapsuleMotionState,
   DEFAULT_CAPSULE_PARAMS,
   collectColliders,
   createCapsuleState,
+  depenetrateCapsule,
   stepCapsule,
 } from "../../three/controls/capsuleController";
 
@@ -15,6 +18,11 @@ interface ControllerState extends CapsuleMotionState {
   lastTime?: number;
   /** The simulation epoch this walk was accumulated in. */
   epoch?: number;
+  /** Gentle ground stood on lately, the older first: where a bad fall is taken back to. */
+  safe?: THREE.Vector3[];
+  safeAt?: number;
+  /** As tall as it stood last frame. */
+  height?: number;
 }
 
 const controllerCache = createNodeCache<ControllerState>();
@@ -52,6 +60,10 @@ export const CAPSULE_CONTROLLER_NODE: NodeDefinition = {
     { id: "walkSpeed", label: "Walk Speed", type: "value" },
     { id: "time", label: "Time", type: "value" },
     { id: "reset", label: "Reset", type: "value" },
+    { id: "ground", label: "Ground (Landscape)", type: "any" },
+    { id: "launch", label: "Launch", type: "vector" },
+    { id: "teleport", label: "Teleport To", type: "vector" },
+    { id: "teleportNow", label: "Teleport Now", type: "value" },
   ],
   outputs: [
     { id: "position", label: "Position", type: "vector" },
@@ -60,6 +72,7 @@ export const CAPSULE_CONTROLLER_NODE: NodeDefinition = {
     { id: "velocity", label: "Velocity", type: "vector" },
     { id: "speed", label: "Speed", type: "value" },
     { id: "groundNormal", label: "Ground Normal", type: "vector" },
+    { id: "rescued", label: "Rescued", type: "value" },
   ],
   defaultParams: {
     startPosition: new THREE.Vector3(0, 2, 0),
@@ -72,10 +85,16 @@ export const CAPSULE_CONTROLLER_NODE: NodeDefinition = {
     jumpSpeed: DEFAULT_CAPSULE_PARAMS.jumpSpeed,
     maxSlope: DEFAULT_CAPSULE_PARAMS.maxSlope,
     airControl: DEFAULT_CAPSULE_PARAMS.airControl,
+    airBrake: 0,
+    coyoteTime: 0,
     iterations: DEFAULT_CAPSULE_PARAMS.iterations,
     // Falling for ever after walking off the edge of a level is a hang, not a
     // feature: below this the character is put back at its start.
     respawnBelow: -50,
+    // The lowest ground it will walk onto by itself: how deep it wades before the sea says no.
+    minGround: -1000,
+    rescueFall: 0,
+    rescueBelow: 0,
     jump: 0,
     reset: 0,
   },
@@ -87,6 +106,8 @@ export const CAPSULE_CONTROLLER_NODE: NodeDefinition = {
     { id: "acceleration", label: "Acceleration", kind: "number", step: 1, group: "Movement" },
     { id: "friction", label: "Ground Friction", kind: "number", step: 0.5, group: "Movement" },
     { id: "airControl", label: "Air Control (0–1)", kind: "number", step: 0.05, group: "Movement" },
+    { id: "airBrake", label: "Air Brake When Letting Go (0–1)", kind: "number", step: 0.05, group: "Movement" },
+    { id: "coyoteTime", label: "Late Jump Allowed (s)", kind: "number", step: 0.02, group: "Jump & Gravity" },
     { id: "gravity", label: "Gravity", kind: "number", step: 0.5, group: "Jump & Gravity" },
     { id: "jumpSpeed", label: "Jump Speed", kind: "number", step: 0.5, group: "Jump & Gravity" },
     {
@@ -99,6 +120,9 @@ export const CAPSULE_CONTROLLER_NODE: NodeDefinition = {
     },
     { id: "iterations", label: "Collision Passes", kind: "number", step: 1, group: "Solver" },
     { id: "respawnBelow", label: "Respawn Below Y", kind: "number", step: 1, group: "Solver" },
+    { id: "minGround", label: "Will Not Walk Below Ground Y (with a Landscape)", kind: "number", step: 0.1, group: "Solver" },
+    { id: "rescueFall", label: "Taken Back After Falling More Than (0 = never)", kind: "number", step: 1, group: "Solver" },
+    { id: "rescueBelow", label: "…and Landing Below Y", kind: "number", step: 0.5, group: "Solver" },
   ],
   evaluate: (inputs, params, ctx) => {
     const start = asVector3(params.startPosition, new THREE.Vector3(0, 2, 0));
@@ -121,6 +145,8 @@ export const CAPSULE_CONTROLLER_NODE: NodeDefinition = {
     const dt = first || rewound ? 0 : Math.min(0.1, Math.max(0, time - state.lastTime!));
     state.lastTime = time;
 
+    let rescued = 0;
+    let height = Math.max(0.02, numberInput(undefined, params.height, DEFAULT_CAPSULE_PARAMS.height));
     const resetting = Number(inputs.reset !== undefined ? inputs.reset : params.reset) > 0.5;
 
     if (first || rewound || staleEpoch || resetting) {
@@ -130,21 +156,42 @@ export const CAPSULE_CONTROLLER_NODE: NodeDefinition = {
       state.velocity.set(0, 0, 0);
       state.grounded = false;
       state.groundNormal.set(0, 1, 0);
+      state.safe = undefined;
     } else {
       const colliders = collectColliders(
-        inputs.collider instanceof THREE.Object3D ? inputs.collider : null,
+        inputs.collider instanceof THREE.Object3D || Array.isArray(inputs.collider) ? inputs.collider : null,
       );
+
+      const field = landscapeInput(inputs.ground);
+      // Shorter or taller from one frame to the next, the feet stay where they are; and there is no standing up under a beam.
+      const was = state.height ?? height;
+      if (height !== was) {
+        const up = state.position.clone().setY(state.position.y + (height - was) / 2);
+        const radius = Math.max(0.01, numberInput(undefined, params.radius, DEFAULT_CAPSULE_PARAMS.radius));
+        // Its head and shoulders alone: what the feet and sides touch is no reason to stay down.
+        const top = up.clone().setY(up.y + height / 2 - radius);
+        if (height > was && depenetrateCapsule(colliders, top, radius * 0.8, radius * 1.6).offset.lengthSq() > 1e-6) height = was;
+        else state.position.copy(up);
+      }
+      if (Number(inputs.teleportNow) > 0.5 && inputs.teleport instanceof THREE.Vector3) {
+        state.position.copy(inputs.teleport);
+        state.velocity.set(0, 0, 0);
+        state.safe = undefined;
+      }
+      const beforeX = state.position.x;
+      const beforeZ = state.position.z;
 
       stepCapsule(
         state,
         {
           move: asVector3(inputs.move, new THREE.Vector3()),
           jump: Number(inputs.jump !== undefined ? inputs.jump : params.jump) > 0.5,
+          impulse: inputs.launch instanceof THREE.Vector3 ? inputs.launch : undefined,
         },
         colliders,
         {
           radius: Math.max(0.01, numberInput(undefined, params.radius, DEFAULT_CAPSULE_PARAMS.radius)),
-          height: Math.max(0.02, numberInput(undefined, params.height, DEFAULT_CAPSULE_PARAMS.height)),
+          height,
           walkSpeed: Math.max(0, numberInput(inputs.walkSpeed, params.walkSpeed, DEFAULT_CAPSULE_PARAMS.walkSpeed)),
           acceleration: Math.max(0, numberInput(undefined, params.acceleration, DEFAULT_CAPSULE_PARAMS.acceleration)),
           friction: Math.max(0, numberInput(undefined, params.friction, DEFAULT_CAPSULE_PARAMS.friction)),
@@ -152,10 +199,42 @@ export const CAPSULE_CONTROLLER_NODE: NodeDefinition = {
           jumpSpeed: numberInput(undefined, params.jumpSpeed, DEFAULT_CAPSULE_PARAMS.jumpSpeed),
           maxSlope: numberInput(undefined, params.maxSlope, DEFAULT_CAPSULE_PARAMS.maxSlope),
           airControl: numberInput(undefined, params.airControl, DEFAULT_CAPSULE_PARAMS.airControl),
+          airBrake: Math.max(0, numberInput(undefined, params.airBrake, 0)),
+          coyoteTime: Math.max(0, numberInput(undefined, params.coyoteTime, 0)),
           iterations: Math.max(1, Math.min(12, numberInput(undefined, params.iterations, 4))),
         },
         dt,
+        field && { height: (x, z) => sampleHeight(field, x, z), normal: (x, z) => sampleNormal(field, x, z) },
       );
+
+      if (field) {
+        const lowest = numberInput(undefined, params.minGround, -1000);
+        const here = sampleHeight(field, state.position.x, state.position.z);
+        if (here < lowest && here < sampleHeight(field, beforeX, beforeZ)) {
+          state.position.x = beforeX;
+          state.position.z = beforeZ;
+          // The step already followed the drop: back on the surface, not under it.
+          state.position.y = Math.max(state.position.y, sampleHeight(field, beforeX, beforeZ) + height / 2);
+          state.velocity.x = 0;
+          state.velocity.z = 0;
+        }
+      }
+
+      // At the foot of a sea cliff there is no way back up: the player is put where they last stood well.
+      const rescueFall = numberInput(undefined, params.rescueFall, 0);
+      if (rescueFall > 0) {
+        const safe = state.safe?.[0];
+        const p = state.position;
+        if (safe && safe.y - p.y > rescueFall && p.y < numberInput(undefined, params.rescueBelow, 0)) {
+          p.copy(safe);
+          state.velocity.set(0, 0, 0);
+          state.safe = [safe];
+          rescued = 1;
+        } else if (state.grounded && state.groundNormal.y > 0.86 && time - (state.safeAt ?? -99) > 1) {
+          state.safe = [...(state.safe ?? []).slice(-2), p.clone()];
+          state.safeAt = time;
+        }
+      }
 
       const floor = numberInput(undefined, params.respawnBelow, -50);
       if (state.position.y < floor) {
@@ -164,13 +243,16 @@ export const CAPSULE_CONTROLLER_NODE: NodeDefinition = {
       }
     }
 
+    state.height = height;
     return {
+      height,
       position: state.position.clone(),
       matrix: new THREE.Matrix4().setPosition(state.position),
       grounded: state.grounded ? 1 : 0,
       velocity: state.velocity.clone(),
       speed: Math.hypot(state.velocity.x, state.velocity.z),
       groundNormal: state.groundNormal.clone(),
+      rescued,
     };
   },
 };

@@ -579,8 +579,8 @@
   height: 12px;
   background: #f43f5e;
   clip-path: polygon(0% 0%, 100% 0%, 100% 60%, 50% 100%, 0% 60%);
-  pointer-events: all;
-  cursor: ew-resize;
+  /* The ruler under it does the dragging; in the way, it hid the marker it stands on. */
+  pointer-events: none;
   z-index: 60;
 }
 
@@ -590,25 +590,33 @@
   top: 2px;
   width: 10px;
   height: 14px;
-  background: #a855f7;
-  clip-path: polygon(0% 0%, 100% 0%, 100% 65%, 50% 100%, 0% 65%);
   cursor: pointer;
   z-index: 45;
   transform: translateX(-50%);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
   transition: transform 0.1s ease;
+}
+
+/* The shape on its own layer: a clip on the pin itself would cut its name off. */
+.timeline-marker-pin::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #a855f7;
+  clip-path: polygon(0% 0%, 100% 0%, 100% 65%, 50% 100%, 0% 65%);
 }
 
 .timeline-marker-pin:hover {
   transform: translateX(-50%) scale(1.25);
+}
+
+.timeline-marker-pin:hover::after {
   background: #c084fc;
 }
 
 .timeline-marker-pin-label {
   position: absolute;
-  top: 16px;
-  left: 50%;
-  transform: translateX(-50%);
+  top: 1px;
+  left: 13px;
   font-size: 9px;
   font-family: monospace;
   color: #c084fc;
@@ -751,4 +759,19 @@
   font-style: italic;
   padding: 20px;
   text-align: center;
+}
+
+/* The Timeline whose keys are on screen, in the pink of its folder. */
+.timeline-clip-name {
+  max-width: 140px;
+  margin-right: 6px;
+  padding: 1px 7px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #f472b6;
+  color: #3b0a24;
+  font-size: 10px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

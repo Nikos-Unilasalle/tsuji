@@ -8,6 +8,7 @@ import type { NodeDefinition } from "../types";
  */
 export const NODE_KEYWORDS: Record<string, readonly string[]> = {
   // Geometry
+  "rig/animation-clip": ["mixamo", "fbx", "mocap", "motion capture", "recorded animation", "idle", "retarget"],
   "rig/motionbricks": ["nvidia", "motion generation", "locomotion", "walk cycle", "neural animation", "onnx", "humanoid", "robot", "soma", "unitree"],
   "attribute/expression": ["wrangle", "vex", "attribute wrangle", "point wrangle", "formula"],
   "attribute/create": ["store named attribute", "add attribute"],
@@ -75,6 +76,7 @@ export const NODE_KEYWORDS: Record<string, readonly string[]> = {
   "curve/fillet": ["round corners", "fillet"],
   "object/text": ["text", "3d text", "string to curves"],
   // Scene & appearance
+  "structure/timeline": ["movie clip", "flash", "local timeline", "animation", "loop", "keyframes"],
   "structure/group": ["subnet", "node group", "loop", "for each", "repeat zone"],
   "structure/loop-info": ["for each", "iteration", "repeat zone"],
   "utility/frame": ["frame", "comment", "note", "backdrop"],

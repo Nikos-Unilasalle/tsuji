@@ -57,6 +57,7 @@ export const GIZMO_SELECTABLE_TYPES = [
   "particles/strange-attractor",
   "particles/emitter",
   "object/raccoon",
+  "modeling/kitbash",
   "object/metaballs",
   "volume/sdf-shape",
   "volume/sdf-stack",
@@ -89,6 +90,8 @@ export const GIZMO_SELECTABLE_TYPES = [
   "rig/polypede",
   "rig/polypede-motion",
   "rig/biped-motion",
+  "rig/quadruped",
+  "rig/quadruped-motion",
   "rig/skeleton",
   // A group, but only while it renders its own container — see the guard in
   // resolveGizmoTarget, which is the part a flat type list cannot express.

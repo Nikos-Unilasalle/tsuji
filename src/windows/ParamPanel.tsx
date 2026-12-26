@@ -2,7 +2,7 @@ import { GroupHelpButton } from "./GroupHelp";
 import { ExpressionHelpButton } from "./ExpressionHelp";
 import { groupPreview } from "../shared/graph/groupPreviewStore";
 import { isKeyReservedForPlayback } from "../shared/graph/playbackKeys";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { vectorAxes } from "../shared/graph/exposedComponent";
 import { open } from "@tauri-apps/plugin-dialog";
 import { readFile, readTextFile } from "@tauri-apps/plugin-fs";
@@ -18,6 +18,10 @@ import { CurveProfileEditor } from "./CurveProfileEditor";
 import { ColorRampEditor } from "./ColorRampEditor";
 import { TopographyBandsEditor } from "./TopographyBandsEditor";
 import { SdfLayersEditor } from "./SdfLayersEditor";
+import { CARD_SCHEMAS, ScriptCards } from "./ScriptCards";
+import { StoryField } from "./StoryEditor";
+import { nodeIssues, subscribeIssues } from "../shared/graph/nodeIssues";
+import { PLAY_FROM_ACTION } from "../shared/game/storyRuntime";
 import { DragNumberInput } from "./DragNumberInput";
 import "./param-panel.css";
 import "./graph-editor.css";
@@ -90,6 +94,31 @@ function GroupPortsEditor({
       </div>
     </div>
   );
+}
+
+/** Cards of a param. The open one is kept in the node's `active` when it has one, so the view shows its handles. */
+function CardsField({ schema, text, active, param, onChange }: { schema: string; text: string; active?: number; param: string; onChange: (patch: Record<string, unknown>) => void }) {
+  const [own, setOwn] = useState(-1);
+  return (
+    <ScriptCards
+      schema={CARD_SCHEMAS[schema]}
+      text={text}
+      active={active ?? own}
+      onChange={(next, line) => {
+        if (active === undefined) setOwn(line);
+        const patch: Record<string, unknown> = {};
+        if (next !== text) patch[param] = next;
+        if (active !== undefined && line !== active) patch.active = line;
+        if (Object.keys(patch).length > 0) onChange(patch);
+      }}
+    />
+  );
+}
+
+function NodeIssues({ nodeId }: { nodeId: string }) {
+  const list = useSyncExternalStore(subscribeIssues, () => nodeIssues(nodeId));
+  if (list.length === 0) return null;
+  return <div className="param-note param-note-warn">{list.slice(0, 5).map((t) => <div key={t}>{t}</div>)}</div>;
 }
 
 interface ParamPanelProps {
@@ -678,6 +707,7 @@ export function ParamPanel({
         </div>
 
         {description && <p className="param-panel-description">{description}</p>}
+        <NodeIssues nodeId={nodeId} />
 
         <div className="param-name-section">
           <div className="param-row">
@@ -749,7 +779,7 @@ export function ParamPanel({
                   // An editor that is itself the control needs the whole row:
                   // squeezed beside a label column it loses half its width and
                   // the label ends up ellipsed to one letter.
-                  const isWideEditor = field.kind === "topography_bands" || field.kind === "sdf_layers" || (field.kind === "text" && !!field.multiline);
+                  const isWideEditor = field.kind === "topography_bands" || field.kind === "sdf_layers" || field.kind === "cards" || field.kind === "story" || (field.kind === "text" && !!field.multiline);
                   const axes = field.kind === "vector" ? vectorAxes(params[field.id]) : [];
                   const pinnedAxes = axes.filter((a) => exposedKeys?.has(`${field.id}.${a}`));
                   const isExposed = !!exposedKeys?.has(field.id) || pinnedAxes.length > 0;
@@ -906,6 +936,10 @@ export function ParamPanel({
                         />
                       )}
                       {field.kind === "sdf_layers" && <SdfLayersEditor params={params} onChange={(patch) => onChange(patch)} />}
+                      {field.kind === "cards" && CARD_SCHEMAS[field.schema] && (
+                        <CardsField schema={field.schema} text={String(params[field.id] ?? "")} active={"active" in params ? Number(params.active) : undefined} onChange={(patch) => onChange(patch)} param={field.id} />
+                      )}
+                      {field.kind === "story" && <StoryField text={String(params[field.id] ?? "")} onChange={(v) => onChange(field.id, v)} onPlayFrom={(scene) => onAction?.(nodeId, `${PLAY_FROM_ACTION}${scene}`)} />}
                       {field.kind === "color_ramp" && (
                         <ColorRampEditor
                           value={params[field.id] as any}

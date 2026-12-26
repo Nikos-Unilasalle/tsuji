@@ -35,6 +35,11 @@ import { asMoveLayout, layoutKeys } from "./nodes/input";
  */
 const KEY_CLAIMERS: Record<string, (params: Record<string, unknown>) => unknown[]> = {
   "io/keyboard": (params) => [params.key],
+  // Named in gameStory.ts and gamePlay.ts; written out so this module does not import the whole game.
+  "game/story": () => ["e", "enter", "space", "tab", "c", "arrowup", "arrowdown"],
+  "game/player": () => ["z", "q", "s", "d", "w", "a", "arrowup", "arrowdown", "arrowleft", "arrowright", "space", "shift", "e"],
+  "game/behavior": (params) => [params.crouchKey ?? "c", ...String(params.actions ?? "").split("\n").map((line) => line.split("|")[1]?.trim() ?? "")].filter(Boolean),
+  "game/pulse": (params) => [params.key ?? "f"],
   "io/move-input": (params) => {
     const keys = layoutKeys(asMoveLayout(params.layout), [
       String(params.forwardKey ?? ""),

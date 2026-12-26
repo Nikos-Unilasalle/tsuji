@@ -17,6 +17,7 @@ import { KaleidoShader } from "three/examples/jsm/shaders/KaleidoShader.js";
 import { HalftonePass } from "three/examples/jsm/postprocessing/HalftonePass.js";
 import { PostProcessConfig } from "../graph/nodes/postprocessing";
 import { DryBrushShader, DuotoneShader, FilmTextureShader, Super8Shader } from "./postShaders";
+import { FilmGradeShader } from "./filmGradeShader";
 import { createMotionBlur } from "./motionBlur";
 import { ComposerSsrPass, SsrSettings } from "./ssrPass";
 import { VolumetricPass, VolumetricSettings } from "./volumetricPass";
@@ -101,6 +102,8 @@ function instantiatePass(
       return new ShaderPass(Super8Shader);
     case "dry-brush":
       return new ShaderPass(DryBrushShader);
+    case "film-grade":
+      return new ShaderPass(FilmGradeShader);
     default:
       return null;
   }
@@ -305,6 +308,15 @@ function configurePass(
       pass.uniforms["paperColor"].value.copy(paper);
       pass.uniforms["resolution"].value.set(width, height);
       pass.uniforms["seed"].value = Number(cfg.params.seed) || 0;
+      break;
+    }
+    case "film-grade": {
+      for (const key of ["exposure", "contrast", "saturation", "warmth", "vignette", "frost", "grain"]) {
+        pass.uniforms[key].value = Number(cfg.params[key]) || 0;
+      }
+      pass.uniforms["filmic"].value = cfg.params.filmic ? 1 : 0;
+      pass.uniforms["time"].value = time;
+      pass.uniforms["aspect"].value = width / Math.max(1, height);
       break;
     }
     case "antialias": {

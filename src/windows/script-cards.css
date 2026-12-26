@@ -1,0 +1,63 @@
+/* Lines of text as cards (ScriptCards.tsx), and the story editor built of them (StoryEditor.tsx). */
+.cards { display: flex; flex-direction: column; gap: 8px; width: 100%; min-width: 0; font-size: 12px; }
+.cards button, .story-editor button { font: inherit; color: var(--chrome-text, #d6dbe1); background: var(--chrome-surface, #3b434f); border: 1px solid var(--chrome-border, #5a6472); border-radius: 5px; padding: 4px 9px; cursor: pointer; }
+.cards button:hover:not(:disabled), .story-editor button:hover:not(:disabled) { border-color: var(--accent-color, #38bdf8); }
+.cards button:disabled, .story-editor button:disabled { opacity: 0.4; cursor: default; }
+.cards button:focus-visible, .story-editor button:focus-visible { outline: 2px solid var(--accent-color, #38bdf8); outline-offset: 1px; }
+.cards-tabs { display: flex; gap: 4px; justify-content: flex-end; }
+.cards-tabs button { padding: 2px 8px; background: transparent; border-color: transparent; opacity: 0.65; }
+.cards-tabs button[aria-selected="true"] { opacity: 1; border-color: var(--chrome-border, #5a6472); }
+.cards-text { font-family: ui-monospace, monospace; white-space: pre; overflow-x: auto; }
+.cards-list { display: flex; flex-direction: column; gap: 3px; }
+.param-panel .cards-list { max-height: 46vh; overflow-y: auto; }
+.cards-list, .story-scenes, .story-main { scrollbar-width: thin; scrollbar-color: var(--chrome-border, #5a6472) transparent; }
+.cards-empty { color: var(--chrome-text-muted, #9aa3ad); padding: 6px 2px; }
+.cards-card { border: 1px solid transparent; border-radius: 6px; background: color-mix(in srgb, var(--chrome-surface, #3b434f) 60%, transparent); }
+.cards-open { border-color: var(--accent-color, #38bdf8); }
+.cards-bad { border-color: #ef4444; }
+.cards .cards-head { display: flex; align-items: center; gap: 7px; width: 100%; padding: 5px 8px; background: transparent; border: 0; text-align: left; min-width: 0; }
+.cards-dot { flex: 0 0 auto; display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+.cards-kind { flex: 0 0 auto; font-weight: 600; }
+.cards-title { color: var(--chrome-text-muted, #9aa3ad); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.cards-comment { color: var(--chrome-text-muted, #9aa3ad); font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cards-body { display: flex; flex-direction: column; gap: 6px; padding: 4px 8px 9px; }
+.cards-field { display: grid; grid-template-columns: minmax(70px, 40%) 1fr; align-items: center; gap: 8px; }
+.cards-field > span { color: var(--chrome-text-muted, #9aa3ad); }
+.cards-field-wide { grid-template-columns: 1fr; gap: 3px; }
+.cards-field select, .cards-field .param-text-input { width: 100%; min-width: 0; box-sizing: border-box; }
+.cards-tools { display: flex; gap: 4px; justify-content: flex-end; }
+.cards-path { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cards-path span { flex: 1 1 100%; color: var(--chrome-text-muted, #9aa3ad); }
+.cards .cards-add { align-self: flex-start; border-style: dashed; }
+.cards-menu { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; padding: 8px; border: 1px solid var(--chrome-border, #5a6472); border-radius: 6px; }
+.cards-menu-group { display: flex; flex-wrap: wrap; gap: 4px; }
+.cards-menu-title { flex: 1 0 100%; font-size: 11px; color: var(--chrome-text-muted, #9aa3ad); }
+.cards .cards-menu-item { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; }
+
+.story-open { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.story-open button { font: inherit; padding: 8px; border-radius: 6px; border: 1px solid var(--accent-color, #38bdf8); background: color-mix(in srgb, var(--accent-color, #38bdf8) 18%, transparent); color: inherit; cursor: pointer; }
+.story-open span { color: var(--chrome-text-muted, #9aa3ad); }
+.story-veil { position: fixed; inset: 0; z-index: 4000; background: rgba(10, 13, 18, 0.62); display: flex; align-items: center; justify-content: center; }
+.story-editor { display: grid; grid-template-rows: auto 1fr; width: min(1180px, 95vw); height: min(800px, 92vh); background: var(--chrome-bg, #2c333d); color: var(--chrome-text, #d6dbe1); border: 1px solid var(--chrome-border, #5a6472); border-radius: 10px; overflow: hidden; font-size: 13px; }
+.story-bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--chrome-border, #5a6472); }
+.story-bar h2 { margin: 0 auto 0 0; font-size: 15px; font-weight: 600; }
+.story-body { display: grid; grid-template-columns: 250px 1fr; min-height: 0; }
+.story-side { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--chrome-border, #5a6472); }
+.story-side > .param-text-input { margin: 8px; }
+.story-scenes { flex: 1; overflow-y: auto; padding: 0 6px 8px; }
+.story-editor .story-scene { display: grid; grid-template-columns: 1fr auto; width: 100%; padding: 5px 8px; border-color: transparent; background: transparent; text-align: left; }
+.story-editor .story-scene.on { background: color-mix(in srgb, var(--accent-color, #38bdf8) 20%, transparent); border-color: var(--accent-color, #38bdf8); }
+.story-scene small { grid-column: 1 / -1; color: var(--chrome-text-muted, #9aa3ad); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.story-scene b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.story-tag { font-size: 10px; color: var(--chrome-text-muted, #9aa3ad); }
+.story-main { overflow-y: auto; padding: 14px 18px 40px; min-width: 0; }
+.story-meta { display: grid; grid-template-columns: 110px 1fr; gap: 8px 12px; align-items: center; margin-bottom: 14px; max-width: 760px; }
+.story-meta .param-text-input { width: 100%; box-sizing: border-box; }
+.story-checks { display: flex; flex-wrap: wrap; gap: 14px; }
+.story-main .cards { max-width: 760px; font-size: 13px; }
+.story-main h3 { margin: 18px 0 4px; font-size: 14px; }
+.story-main p { margin: 0 0 8px; color: var(--chrome-text-muted, #9aa3ad); max-width: 70ch; }
+.story-table { display: grid; gap: 5px 8px; align-items: center; max-width: 760px; }
+.story-table .param-text-input { width: 100%; box-sizing: border-box; }
+.story-errors { margin: 0 0 12px; padding: 8px 12px; border: 1px solid #ef4444; border-radius: 6px; max-width: 760px; }
+@media (max-width: 760px) { .story-body { grid-template-columns: 1fr; grid-template-rows: 38% 1fr; } .story-side { border-right: 0; border-bottom: 1px solid var(--chrome-border, #5a6472); } }

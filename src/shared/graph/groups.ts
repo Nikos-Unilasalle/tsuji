@@ -17,6 +17,8 @@ import { Connection, Graph, NodeDefinition, NodeInstance, NodeRegistry } from ".
  */
 
 export const GROUP_TYPE = "structure/group";
+/** The palette's name for a group with its own timeline; what is placed is a GROUP_TYPE. */
+export const TIMELINE_TYPE = "structure/timeline";
 export const GROUP_INPUT_TYPE = "structure/group-input";
 export const GROUP_OUTPUT_TYPE = "structure/group-output";
 
@@ -32,6 +34,11 @@ export interface GroupPort {
   id: string;
   label: string;
   type: SocketType;
+  /**
+   * An output port whose object the outside only looks at (a camera's target): the object stays the group's own to
+   * draw. Without it, the port takes the object out of the group's scene.
+   */
+  readOnly?: boolean;
 }
 
 /**
@@ -58,6 +65,22 @@ export const GROUP_SCENE_OUTPUT: SocketDef = { id: "geometry", label: "Scene", t
  * the other end, not `any`.
  */
 export const NEW_PORT_SOCKET = "__new";
+
+export const CLIP_DESCRIPTION =
+  "An object with a timeline of its own: double-click to go inside, put the object there with its skeleton and modifiers, and key them. It loops, plays once, or waits for a Play input or a Story to say \"play door\".";
+
+/** What a group with a timeline of its own is told, and tells (clipPlayback.ts). Prefixed, so an author's port called "play" is theirs. */
+export const CLIP_INPUTS: SocketDef[] = [
+  { id: "clipPlay", label: "Play", type: "value" },
+  { id: "clipStop", label: "Stop", type: "value" },
+  { id: "clipGoTo", label: "Go to Frame", type: "value" },
+];
+export const CLIP_OUTPUTS: SocketDef[] = [
+  { id: "clipPlaying", label: "Playing", type: "value" },
+  { id: "clipFrame", label: "Frame", type: "value" },
+  { id: "clipLabel", label: "Marker", type: "text" },
+  { id: "clipFinished", label: "Finished", type: "value" },
+];
 export const NEW_PORT_SOCKET_DEF: SocketDef = { id: NEW_PORT_SOCKET, label: "+", type: "any" };
 
 function isPort(value: unknown): value is GroupPort {
@@ -70,7 +93,12 @@ function isPort(value: unknown): value is GroupPort {
 export function portsOf(instance: NodeInstance | undefined): GroupPort[] {
   const raw = instance?.params?.ports;
   if (!Array.isArray(raw)) return [];
-  return raw.filter(isPort).map((port) => ({ id: port.id, label: port.label || port.id, type: port.type }));
+  return raw.filter(isPort).map((port) => ({
+    id: port.id,
+    label: port.label || port.id,
+    type: port.type,
+    ...(port.readOnly ? { readOnly: true } : {}),
+  }));
 }
 
 function toSockets(ports: GroupPort[]): SocketDef[] {
@@ -88,8 +116,9 @@ function toSockets(ports: GroupPort[]): SocketDef[] {
  * decide which one wins, differently on different frames).
  */
 function toOwningSockets(ports: GroupPort[]): SocketDef[] {
+  const readOnly = new Set(ports.filter((port) => port.readOnly).map((port) => port.id));
   return toSockets(ports).map((socket) =>
-    socket.type === "geometry" || socket.type === "any" ? { ...socket, owns: true } : socket,
+    (socket.type === "geometry" || socket.type === "any") && !readOnly.has(socket.id) ? { ...socket, owns: true } : socket,
   );
 }
 
@@ -135,12 +164,14 @@ export function groupRendersOwnContainer(subgraph: Graph): boolean {
  * invalidate this, which is the same contract `evaluate.ts` already relies on
  * for its structural cache.
  */
-const derivedDefinitions = new WeakMap<Graph, NodeDefinition>();
+const derivedDefinitions = new WeakMap<Graph, { clip: boolean; definition: NodeDefinition }>();
 
 function deriveGroupDefinition(instance: NodeInstance, base: NodeDefinition): NodeDefinition {
   const subgraph = instance.subgraph!;
   const cached = derivedDefinitions.get(subgraph);
-  if (cached) return cached;
+  // The one thing the sockets depend on that is not inside the subgraph.
+  const clip = Number(instance.params?.timeline ?? 0) > 0;
+  if (cached?.clip === clip) return cached.definition;
 
   const outputs = toSockets(groupOutputPorts(subgraph));
   if (!outputs.some((socket) => socket.id === GROUP_SCENE_OUTPUT.id)) outputs.push(GROUP_SCENE_OUTPUT);
@@ -161,13 +192,14 @@ function deriveGroupDefinition(instance: NodeInstance, base: NodeDefinition): No
 
   const derived: NodeDefinition = {
     ...base,
+    ...(clip ? { label: "Timeline", description: CLIP_DESCRIPTION } : {}),
     // Both sides end in the empty socket: a group gains an input from the
     // outside (it shows up on Group Input inside) and an output by dragging
     // out of it (it shows up on Group Output inside).
-    inputs: [...own, ...inputs, NEW_PORT_SOCKET_DEF],
-    outputs: [...outputs, NEW_PORT_SOCKET_DEF],
+    inputs: [...own, ...(clip ? CLIP_INPUTS : []), ...inputs, NEW_PORT_SOCKET_DEF],
+    outputs: [...outputs, ...(clip ? CLIP_OUTPUTS : []), NEW_PORT_SOCKET_DEF],
   };
-  derivedDefinitions.set(subgraph, derived);
+  derivedDefinitions.set(subgraph, { clip, definition: derived });
   return derived;
 }
 

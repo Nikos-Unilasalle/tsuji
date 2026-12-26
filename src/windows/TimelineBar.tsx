@@ -1,3 +1,4 @@
+import { MarkerPopover } from "./MarkerPopover";
 import { isKeyReservedForPlayback } from "../shared/graph/playbackKeys";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { EasingType, Marker } from "../shared/graph/types";
@@ -16,6 +17,8 @@ export interface KeyframeDataAtFrame {
 interface TimelineBarProps {
   currentFrame: number;
   totalFrames: number;
+  /** The Timeline being edited, by name; the project's when there is none. */
+  clipName?: string;
   isPlaying: boolean;
   keyframesEnabled: boolean;
   selectedKeyframes?: Record<number, KeyframeDataAtFrame>;
@@ -30,6 +33,8 @@ interface TimelineBarProps {
   onToggleMarker?: (frame: number) => void;
   onMoveMarker?: (oldFrame: number, newFrame: number) => void;
   onRenameMarker?: (frame: number, label: string) => void;
+  /** Given for a Timeline: a double-click then opens the marker, name and actions, instead of asking for a name. */
+  onMarkerActions?: (frame: number, then: string) => void;
   onMoveKeyframe?: (oldFrame: number, newFrame: number) => void;
   onUpdateKeyframeEasing?: (frame: number, easeIn: EasingType, easeStrength?: number, easeBezier?: [number, number, number, number]) => void;
   onDeleteKeyframe?: (frame: number) => void;
@@ -163,6 +168,7 @@ function WaveformCanvas({
 export function TimelineBar({
   currentFrame,
   totalFrames,
+  clipName,
   isPlaying,
   keyframesEnabled,
   selectedKeyframes = {},
@@ -175,6 +181,7 @@ export function TimelineBar({
   onToggleMarker,
   onMoveMarker,
   onRenameMarker,
+  onMarkerActions,
   onMoveKeyframe,
   onUpdateKeyframeEasing,
   onDeleteKeyframe,
@@ -189,6 +196,7 @@ export function TimelineBar({
   const [hoverX, setHoverX] = useState<number>(0);
   const [isScrubbing, setIsScrubbing] = useState(false);
   const [isTimelineHovered, setIsTimelineHovered] = useState(false);
+  const [openMarker, setOpenMarker] = useState<{ frame: number; x: number; y: number } | null>(null);
   const [hoveredMarkerFrame, setHoveredMarkerFrame] = useState<number | null>(null);
   const [dragMarkerState, setDragMarkerState] = useState<{ oldFrame: number; dragFrame: number } | null>(null);
   const [dragKeyframeState, setDragKeyframeState] = useState<{ oldFrame: number; dragFrame: number } | null>(null);
@@ -476,6 +484,17 @@ export function TimelineBar({
       }}
       title="Timeline & Workspace Splitter"
     >
+      {openMarker && onMarkerActions && markers.some((m) => m.frame === openMarker.frame) && (
+        <MarkerPopover
+          marker={markers.find((m) => m.frame === openMarker.frame)!}
+          x={openMarker.x}
+          y={openMarker.y}
+          onRename={(label) => onRenameMarker?.(openMarker.frame, label)}
+          onActions={(then) => onMarkerActions(openMarker.frame, then)}
+          onDelete={() => { onToggleMarker?.(openMarker.frame); setOpenMarker(null); }}
+          onClose={() => setOpenMarker(null)}
+        />
+      )}
       <div className="timeline-bar-inner">
         {canResizeSplit && (
           <div
@@ -537,7 +556,7 @@ export function TimelineBar({
               return (
                 <div
                   key={markerFrame}
-                  className={`timeline-visual-marker ${isHovered ? "hovered" : ""} ${isDragging ? "dragging" : ""}`}
+                  className={`timeline-visual-marker ${marker.then ? "timeline-marker-acts" : ""} ${isHovered ? "hovered" : ""} ${isDragging ? "dragging" : ""}`}
                   style={{
                     left: `${markerPct}%`,
                     width: `max(6px, ${oneFramePct}%)`,
@@ -547,11 +566,13 @@ export function TimelineBar({
                   onMouseDown={(e) => handleMarkerMouseDown(e, markerFrame)}
                   onDoubleClick={(e) => {
                     e.stopPropagation();
+                    const r = e.currentTarget.getBoundingClientRect();
+                    if (onMarkerActions) return setOpenMarker({ frame: markerFrame, x: r.left + r.width / 2, y: r.top });
                     if (!onRenameMarker) return;
                     const next = window.prompt("Marker label", marker.label ?? "");
                     if (next !== null) onRenameMarker(markerFrame, next.trim());
                   }}
-                  title={`${marker.label ? `"${marker.label}" ` : ""}Marker (Frame ${displayFrame}) - Press 'm' on hover to delete, drag to move, double-click to label`}
+                  title={`${marker.label ? `"${marker.label}" ` : ""}Marker (Frame ${displayFrame}) - Press 'm' on hover to delete, drag to move, double-click to ${onMarkerActions ? "name it and give it actions" : "label"}`}
                 />
               );
             })}
@@ -619,6 +640,7 @@ export function TimelineBar({
         )}
 
         <div className="timeline-total-badge" title="Total frame count">
+          {clipName && <span className="timeline-clip-name">{clipName}</span>}
           {keyframesEnabled ? `${totalFrames} f` : "∞"}
         </div>
       </div>

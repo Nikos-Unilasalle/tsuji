@@ -346,6 +346,8 @@ export interface SolveOptions {
   maxIterations?: number;
   /** Turns the pelvis — and the hips riding on it — about itself: a walk's pelvic rotation, list and tilt. */
   pelvisRotation?: THREE.Quaternion;
+  /** Radians the chest is turned about the spine (+ toward its left), the shoulders with it. Missing: facing ahead, whatever the hips do. */
+  chestTurn?: number;
   /** Left and right wrist, in degrees: see WristTurn. Missing: the hand straight on with the forearm. */
   wrists?: WristTurn[];
   /** Left and right foot's roll: see FootRoll. Missing: the automatic roll off the ankle's height. */
@@ -433,6 +435,8 @@ export interface FootRoll {
   forward?: THREE.Vector3;
   weight?: number;
   maxToeBend?: number;
+  /** The ground under this foot, in the skeleton's space, when it is not the flat y = 0: its height there and its normal. */
+  ground?: { y: number; normal: THREE.Vector3 };
 }
 
 /** A vector of the foot's plane turned by `pitch`, toes-down positive. */
@@ -547,10 +551,17 @@ function placeFeet(skeleton: HumanSkeleton, positions: THREE.Vector3[], kneePole
       const wanted = roll.forward.clone().setY(0);
       if (wanted.lengthSq() > 1e-10) forward.lerp(wanted.normalize(), w);
     }
-    const auto = autoFootPitch(shape, ankle.y);
+    // On uneven ground the foot is rolled as if it were flat, then the whole of it is leaned onto the slope.
+    const ground = roll?.ground;
+    const level = ground ? new THREE.Vector3(ankle.x, (ankle.y - ground.y) * ground.normal.y, ankle.z) : ankle;
+    const auto = autoFootPitch(shape, level.y);
     const pitch = roll && w > 0 && Number.isFinite(roll.pitch) ? auto + (roll.pitch - auto) * w : auto;
     const maxBend = Math.min(shape.maxToeBend, roll && Number.isFinite(roll.maxToeBend) ? Math.max(0, Number(roll.maxToeBend)) : Infinity);
-    const placed = rollFoot(shape, ankle, forward, pitch, maxBend);
+    const placed = rollFoot(shape, level, forward, pitch, maxBend);
+    if (ground) {
+      const tilt = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), ground.normal);
+      for (const p of [placed.ball, placed.toes]) p.sub(level).applyQuaternion(tilt).add(ankle);
+    }
     positions[joint.ball[s]].copy(placed.ball);
     positions[joint.toes[s]].copy(placed.toes);
   }
@@ -591,6 +602,7 @@ export function solveHuman(skeleton: HumanSkeleton, controls: THREE.Vector3[], o
     tolerance: options.tolerance ?? 1e-4,
     maxIterations: options.maxIterations ?? 24,
     rootRotation: turn,
+    twists: options.chestTurn ? spineTwist(skeleton, options.chestTurn, turn) : undefined,
   }).positions;
   placeHands(skeleton, positions, [c[6], c[7]], options.wrists);
   placeFeet(skeleton, positions, [c[8], c[9]], options.feet, turn);
@@ -639,6 +651,34 @@ export function turnHead(skeleton: HumanSkeleton, positions: THREE.Vector3[], tu
   const want = face.clone().addScaledVector(dir, -face.dot(dir));
   if (swung.lengthSq() > 1e-12 && want.lengthSq() > 1e-12) twist[head] = Math.atan2(swung.clone().cross(want).dot(dir), swung.dot(want));
   return { twist, face };
+}
+
+/** The chest's turn (see SolveOptions.chestTurn) and where the head looks from there: radians, + toward the body's left. */
+export interface BodyTurns {
+  chest: number;
+  look: number;
+}
+
+/** The spine's bones turned a little more each, from the hips' own turn to the chest's. */
+function spineTwist(skeleton: HumanSkeleton, chest: number, hips: THREE.Quaternion | undefined): number[] {
+  const { joint, rig } = skeleton;
+  const from = hips ? new THREE.Euler().setFromQuaternion(hips, "YXZ").y : 0;
+  const twist = rig.joints.map(() => 0);
+  for (let i = joint.pelvis + 1; i <= joint.chest; i++) twist[i] = from + ((chest - from) * (i - joint.pelvis)) / (joint.chest - joint.pelvis);
+  return twist;
+}
+
+/** What a skin needs of a pose's turns once it is solved (with its chestTurn): each bone's twist. */
+export function bodyTwist(skeleton: HumanSkeleton, positions: THREE.Vector3[], turns: BodyTurns, hips?: THREE.Quaternion): number[] {
+  const { twist } = turnHead(skeleton, positions, new THREE.Vector3(0, turns.look, 0));
+  turnSpine(skeleton, twist, turns.chest, hips);
+  return twist;
+}
+
+/** The chest's turn added to a skin's twists: up the spine, and the neck with it. */
+export function turnSpine(skeleton: HumanSkeleton, twist: number[], chest: number, hips?: THREE.Quaternion): void {
+  spineTwist(skeleton, chest, hips).forEach((t, i) => (twist[i] += t));
+  twist[skeleton.rig.joints[skeleton.joint.head].parent] += chest;
 }
 
 // ---------------------------------------------------------------------------

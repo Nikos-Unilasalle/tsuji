@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 import { installScaleGizmoTweaks } from "./gizmoScale";
+import { openClipId, usePlayheadStore } from "../graph/playheadStore";
 import { ClockState, createClock, STEP_SECONDS, tickClock } from "../graph/clock";
 import { EvalResult, deepResultEntries, disposeEvalSession, evaluateGraph } from "../graph/evaluate";
 import { getEvalProfiler } from "../graph/evalProfiler";
@@ -41,6 +42,7 @@ import { createPointCloudHandles } from "./pointCloudHandles";
 import { mirrorSkinWeightMaps, SKIN_COMPUTE_ACTION, SKIN_NODE, skinPaintMeshes, skinPaintTargets, skinWeightMap, skinWeightMapsParams } from "../graph/nodes/skin";
 import { SkeletonHud, SkinHud } from "./RigHuds";
 import { BipedHud } from "./BipedHud";
+import { QuadrupedHud } from "./QuadrupedHud";
 import { PoseHud } from "./PoseHud";
 import { RIG_BIPED_POSE_NODE } from "../graph/nodes/bipedPose";
 import { RIG_BIPED_DANCE_NODE, type DanceInfo } from "../graph/nodes/bipedDance";
@@ -51,6 +53,9 @@ import { EuclidHud, TuningHud } from "./MusicAlgoHuds";
 import { SectionsHud } from "./SectionsHud";
 import { ProgressionHud } from "./ProgressionHud";
 import { MusicViewerOverlay } from "./MusicViewerOverlay";
+import { asLandscapeField, sampleHeight, standHeight } from "../game/landscapeField";
+import type { SkyPicture } from "../graph/nodes/gameWorld";
+import { GameHudOverlay } from "./GameHudOverlay";
 import { MixingConsoleOverlay } from "./MixingConsoleOverlay";
 import { scoreCache } from "../music/viewer/fromGraph";
 import { previewNote } from "../music/engine/bridge";
@@ -58,6 +63,7 @@ import { MUSIC_SEQUENCE_PASS_TYPES } from "../graph/nodes/musicAlgo";
 import { clockOf, isTrack, previewSoundOf, sequenceOf, type PreviewSound } from "../music/engine/description";
 import { RIG_HUMAN_NODE } from "../graph/nodes/rig";
 import { RIG_BIPED_MOTION_NODE, type BipedGaitInfo } from "../graph/nodes/bipedMotion";
+import { RIG_QUADRUPED_MOTION_NODE, type QuadrupedInfo } from "../graph/nodes/quadruped";
 import { PointsInfluenceHud } from "./PointsInfluenceHud";
 import { isRigNodeType, setInFront } from "./inFront";
 import {
@@ -113,7 +119,7 @@ import {
   materialInputSockets,
 } from "../graph/nodes/editMesh";
 import { createEditMeshHandles, polygonRegion, rectRegion } from "./editMeshHandles";
-import { findNodeWithGraph, walkNodes } from "../graph/groups";
+import { findNodeDeep, findNodeWithGraph, walkNodes } from "../graph/groups";
 import {
   createEditMeshController,
   findEditMeshNode,
@@ -340,7 +346,28 @@ function lockedObjectsIn(results: EvalResult | null | undefined): Set<THREE.Obje
   return locked;
 }
 
-function selectableNodeIdFor(object: THREE.Object3D, graph: Graph): string | null {
+/** The level a node sits on: what holds its wires, whichever group it is in. */
+function levelOf(root: Graph, nodeId: string | null | undefined): Graph {
+  return (nodeId ? findNodeWithGraph(root, nodeId)?.graph : undefined) ?? root;
+}
+
+/** The space a node in a group places itself in: its group's, which has a pose of its own. Null outside any. */
+function groupSpaceOf(object: THREE.Object3D | null): THREE.Matrix4 | null {
+  for (let o = object?.parent ?? null; o; o = o.parent) if (o.name.startsWith("group:")) return o.matrixWorld;
+  return null;
+}
+
+function selectableNodeIdFor(object: THREE.Object3D, root: Graph): string | null {
+  // With a Timeline open, a click inside it selects what is inside, as the canvas shows it.
+  const clip = openClipId();
+  const inside = clip ? findNodeDeep(root, clip)?.subgraph : undefined;
+  if (inside) {
+    for (let o: THREE.Object3D | null = object; o; o = o.parent) {
+      const id = o.userData?.nodeId;
+      if (typeof id === "string" && inside.nodes.some((n) => n.id === id)) return id;
+    }
+  }
+  const graph = root;
   let nearest: string | null = null;
   let curr: THREE.Object3D | null = object;
   while (curr) {
@@ -1000,11 +1027,18 @@ function copyLightState(src: THREE.Light, dst: THREE.Light) {
 function resolveActiveCameraResult(
   results: Map<string, Record<string, unknown>>,
   graph: Graph,
+  registry?: NodeRegistry,
 ): Record<string, unknown> | undefined {
   for (const node of walkNodes(graph)) {
     if (node.type !== CAMERA_FLY_TO_NODE.type) continue;
     const res = results.get(node.id);
     if (res && res.active !== 0 && res.active !== false) return res;
+  }
+
+  for (const node of walkNodes(graph)) {
+    if (!registry?.get(node.type)?.drivesCamera) continue;
+    const res = results.get(node.id);
+    if (res?.matrix instanceof THREE.Matrix4 && res.active) return res;
   }
 
   const cameraNodes = walkNodes(graph).filter((n) => n.type === CAMERA_NODE.type);
@@ -1048,6 +1082,11 @@ interface ViewportProps {
    * — just the rendered scene. Default false (the editor's own viewport).
    */
   outputMode?: boolean;
+  /**
+   * With outputMode: this is the only viewport of its window (the Play window), so it draws the graph's own objects
+   * instead of a fresh clone of each on every frame — clones are only there for panes that share a process.
+   */
+  exclusive?: boolean;
   /**
    * Freezes this viewport's render loop entirely — no evaluation, no draw.
    * Set on the editor panes while a video export runs: stateful nodes
@@ -1150,6 +1189,7 @@ export function Viewport({
   view2DNodeId,
   epochMs = 0,
   outputMode = false,
+  exclusive = false,
   suspended = false,
   onSelectNode,
   selectedNodeId = null,
@@ -1214,6 +1254,11 @@ export function Viewport({
 
   const currentFrameRef = useRef(currentFrame);
   currentFrameRef.current = currentFrame;
+  // What a drawing tool draws on: with a Timeline open, the frame of that one.
+  const clipFrame = usePlayheadStore((state) => state.openClip?.frame);
+  const drawnFrame = clipFrame ?? Math.max(0, currentFrame);
+  const drawnFrameRef = useRef(drawnFrame);
+  drawnFrameRef.current = drawnFrame;
   const totalFramesRef = useRef(totalFrames);
   totalFramesRef.current = totalFrames;
   const onFrameChangeRef = useRef(onFrameChange);
@@ -3547,7 +3592,7 @@ export function Viewport({
         ? graphRef.current.nodes.find((n) => n.id === selectedNodeIdRef.current && isPaintOrGreaseNode(n))
         : null;
       if (gpKeyNode) {
-        const targetFrame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+        const targetFrame = drawnFrameRef.current;
 
         if (gpToolRef.current === "polyline" && gpPolylineVerticesRef.current.length >= 2) {
           if (e.key === "Enter" || e.key === "Escape") {
@@ -3820,14 +3865,15 @@ export function Viewport({
 
         // Native object gizmo anchored directly at the pivot point
         if (object === gizmoPivotProxy && gizmoPivotProxyNodeId && gizmoPivotProxyRealObject && onTransformChangeRef.current) {
-          const node = graphRef.current.nodes.find((n) => n.id === gizmoPivotProxyNodeId);
+          const level = levelOf(graphRef.current, gizmoPivotProxyNodeId);
+          const node = level.nodes.find((n) => n.id === gizmoPivotProxyNodeId);
           if (!node) return;
           const piv =
             gizmoPivotProxyRealObject.userData && gizmoPivotProxyRealObject.userData.pivot
               ? asVector3(gizmoPivotProxyRealObject.userData.pivot, new THREE.Vector3())
               : asVector3(node.params.pivot, new THREE.Vector3());
           const targetNodeId = gizmoPivotProxyNodeId;
-          const deltaConn = graphRef.current.connections.find((c) => c.toNode === targetNodeId && c.toSocket === "matrix");
+          const deltaConn = level.connections.find((c) => c.toNode === targetNodeId && c.toSocket === "matrix");
           const upstreamNodeId = deltaConn ? deltaConn.fromNode : null;
           const upstreamResult = upstreamNodeId ? latestResults?.get(upstreamNodeId)?.matrix : undefined;
           // A node whose pose sits on top of a parent frame the graph can't
@@ -3845,6 +3891,9 @@ export function Viewport({
                 ? upstreamResult
                 : new THREE.Matrix4();
           const upstreamInv = upstream.clone().invert();
+          // The handle moves in the world, the node writes its pose in its group's space.
+          const space = publishedParent instanceof THREE.Matrix4 ? null : groupSpaceOf(gizmoPivotProxyRealObject);
+          if (space) upstreamInv.multiply(space.clone().invert());
 
           const worldMatrix = new THREE.Matrix4().compose(gizmoPivotProxy.position, gizmoPivotProxy.quaternion, gizmoPivotProxy.scale);
           const parentMatrix = upstreamInv.clone().multiply(worldMatrix);
@@ -3862,7 +3911,7 @@ export function Viewport({
           const solvedScale = parentScale.clone();
 
           const wiredSockets = new Set(
-            graphRef.current.connections.filter((c) => c.toNode === targetNodeId).map((c) => c.toSocket),
+            level.connections.filter((c) => c.toNode === targetNodeId).map((c) => c.toSocket),
           );
 
           const patch: TransformPatch = {};
@@ -4034,14 +4083,14 @@ export function Viewport({
               : null;
         const upstreamResult = upstreamNodeId ? latestResults?.get(upstreamNodeId)?.matrix : undefined;
 
-        const nodeForPivot = graphRef.current.nodes.find((n) => n.id === targetNodeId);
+        const nodeForPivot = findNodeDeep(graphRef.current, targetNodeId);
         const patch = computeGizmoWriteback({
           target: attachedGizmoTarget,
           mode: transformModeRef.current,
           object,
           upstreamMatrix: upstreamResult instanceof THREE.Matrix4 ? upstreamResult : null,
           wiredSockets: new Set(
-            graphRef.current.connections.filter((c) => c.toNode === targetNodeId).map((c) => c.toSocket),
+            levelOf(graphRef.current, targetNodeId).connections.filter((c) => c.toNode === targetNodeId).map((c) => c.toSocket),
           ),
           pivot: nodeForPivot ? asVector3(nodeForPivot.params?.pivot, new THREE.Vector3()) : undefined,
           params: nodeForPivot ? paramsWithDefaults(nodeForPivot) : undefined,
@@ -4248,7 +4297,7 @@ export function Viewport({
         ...clayRoleOf(gpNode.params),
       };
 
-      const targetFrame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+      const targetFrame = drawnFrameRef.current;
       const currentFrames = gpEditFrames(gpNode, targetFrame);
       const nextFrames = addStrokeToFrames(currentFrames, targetFrame, newStroke);
       onParamChangeRef.current?.("frames", nextFrames, gpNode.id, { coalesce: false });
@@ -4341,7 +4390,7 @@ export function Viewport({
         return;
       }
       const ray = pointerRay(clientX, clientY);
-      const frame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+      const frame = drawnFrameRef.current;
       const strokes = resolveActiveDrawing(gpEditFrames(gpNode, frame), frame)?.strokes ?? [];
       const end = nearestStrokeEnd(strokes, { x: clientX, y: clientY }, s.snapRadius, makeGpProjector(gpNode));
       const anchor = chooseAnchor(
@@ -4363,7 +4412,7 @@ export function Viewport({
     /** Shift + right-click: the 3D cursor goes to the stroke point, else the surface, under the pointer, else stays at its depth. */
     function placeGpCursor(gpNode: NonNullable<ReturnType<typeof findGpNode>>, clientX: number, clientY: number) {
       const ray = pointerRay(clientX, clientY);
-      const frame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+      const frame = drawnFrameRef.current;
       const project = makeGpProjector(gpNode);
       let best: StrokePoint | null = null;
       let bestD = 14;
@@ -4503,7 +4552,7 @@ export function Viewport({
      */
     function runGpFill(gpNode: NonNullable<ReturnType<typeof findGpNode>>, seed: { x: number; y: number }) {
       const rect = renderer.domElement.getBoundingClientRect();
-      const targetFrame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+      const targetFrame = drawnFrameRef.current;
       const drawing = resolveActiveDrawing(gpEditFrames(gpNode, targetFrame), targetFrame);
       if (!drawing || drawing.strokes.length === 0) {
         setGpToolHint("Nothing to fill — draw a closed shape first");
@@ -4564,7 +4613,7 @@ export function Viewport({
         setGpSelectionOverlay([]);
         return;
       }
-      const frame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+      const frame = drawnFrameRef.current;
       const drawing = resolveActiveDrawing(gpEditFrames(gpNode, frame), frame);
       const selected = (drawing?.strokes ?? []).filter((s) => ids.has(s.id));
       setGpSelectionOverlay(projectStrokes(gpNode, selected));
@@ -5145,7 +5194,7 @@ export function Viewport({
         if (GP_LASSO_TOOLS.has(tool)) {
           controls.enabled = false;
           const projector = makeGpProjector(gpNode);
-          const targetFrame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+          const targetFrame = drawnFrameRef.current;
           const frames = gpEditFrames(gpNode, targetFrame);
           const drawing = resolveActiveDrawing(frames, targetFrame);
 
@@ -5179,7 +5228,7 @@ export function Viewport({
         if (tool === "grab") {
           // Grab: weigh the points under the brush once, then drag them in
           // the camera-facing plane through their weighted centre.
-          const targetFrame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+          const targetFrame = drawnFrameRef.current;
           const frames = gpEditFrames(gpNode, targetFrame);
           const strokes = resolveActiveDrawing(frames, targetFrame)?.strokes ?? [];
           const radius = Number(gpNode.params.grabRadius) || 80;
@@ -5250,7 +5299,7 @@ export function Viewport({
         const ptData = gpPoint(e.clientX, e.clientY, gpNode);
         const worldPos = ptData?.pos ?? null;
 
-        gpWorkingFramesRef.current = gpEditFrames(gpNode, currentFrameRef.current >= 0 ? currentFrameRef.current : 0);
+        gpWorkingFramesRef.current = gpEditFrames(gpNode, drawnFrameRef.current);
         const bSize = Number(gpNode.params.brushSize) || 4;
         const toolRadius = Math.max(0.85, bSize * 0.1);
 
@@ -5259,7 +5308,7 @@ export function Viewport({
           const localPos = worldPos.clone().applyMatrix4(invMatrix);
           const localNormal = ptData?.normal ? ptData.normal.clone().transformDirection(invMatrix) : undefined;
           const currentFrames = gpWorkingFramesRef.current;
-          const targetFrame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+          const targetFrame = drawnFrameRef.current;
           const brush = gpBrushProbe(gpNode, e.clientX, e.clientY, localPos, toolRadius);
           if (GP_SHAPE_TOOLS.has(gpToolRef.current)) {
             // Shapes only need their anchor on press; the outline is rebuilt
@@ -5787,7 +5836,7 @@ export function Viewport({
           const a = from.pos.clone().applyMatrix4(invMatrix);
           const b = to.pos.clone().applyMatrix4(invMatrix);
           const frames = gpWorkingFramesRef.current || ((gpNode.params.frames as KeyframeDrawing[]) || []);
-          const targetFrame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+          const targetFrame = drawnFrameRef.current;
           const moved = translateStrokes(frames, targetFrame, gpSelectedStrokeIdsRef.current, {
             x: b.x - a.x,
             y: b.y - a.y,
@@ -5851,7 +5900,7 @@ export function Viewport({
           const invMatrix = getGpInverseMatrix(gpNode, latestResultsRef.current);
           const localPos = worldPos.clone().applyMatrix4(invMatrix);
           const currentFrames = gpWorkingFramesRef.current || (gpNode.params.frames as KeyframeDrawing[]) || [];
-          const targetFrame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+          const targetFrame = drawnFrameRef.current;
           const bSize = Number(gpNode.params.brushSize) || 4;
           const toolRadius = Math.max(0.85, bSize * 0.1);
           const brush = gpBrushProbe(gpNode, e.clientX, e.clientY, localPos, toolRadius);
@@ -6117,7 +6166,7 @@ export function Viewport({
         setGpLassoPreview([]);
 
         if (polygon.length >= 3) {
-          const targetFrame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+          const targetFrame = drawnFrameRef.current;
           const frames = gpEditFrames(gpNode, targetFrame);
           const projector = makeGpProjector(gpNode);
 
@@ -6258,7 +6307,7 @@ export function Viewport({
             ...clayRoleOf(gpNode.params),
           };
 
-          const targetFrame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+          const targetFrame = drawnFrameRef.current;
           const currentFrames = gpEditFrames(gpNode, targetFrame);
           const nextFrames = addStrokeToFrames(currentFrames, targetFrame, newStroke);
           onParamChangeRef.current?.("frames", nextFrames, gpNode.id);
@@ -6784,6 +6833,7 @@ export function Viewport({
 
     const backgroundBlur = createBackgroundBlur(renderer);
 
+    let framedLand = false;
     let clock: ClockState = createClock(epochMs ?? Date.now());
     // The playhead frame last seen while paused, so a scrub can be told from simply sitting still.
     let pausedFrame: number | null = null;
@@ -6995,7 +7045,7 @@ export function Viewport({
       // has been evaluated) — one frame of lag on a flight's *start* pose,
       // which is imperceptible.
       const activeCameraPose = latestResults
-        ? activeCameraPoseFrom(resolveActiveCameraResult(latestResults, graphRef.current))
+        ? activeCameraPoseFrom(resolveActiveCameraResult(latestResults, graphRef.current, registryRef.current))
         : null;
 
       let results;
@@ -7116,7 +7166,7 @@ export function Viewport({
           // output pane holds its own disposable clone instead (same rule
           // as the geometry clones further down in tick()); it needs no
           // stable identity, and copyLightState() below keeps it in sync.
-          const toAdd = outputMode ? light.clone() : light;
+          const toAdd = outputMode && !exclusive ? light.clone() : light;
           if (!toAdd.parent) {
             scene.add(toAdd);
           }
@@ -7125,7 +7175,8 @@ export function Viewport({
           }
           activeLights.set(uuid, toAdd);
 
-          if (!outputMode) {
+          // A sky's sun has no place of its own to show.
+          if (!outputMode && !results.get(nodeId)?.__picture) {
             let helper: THREE.Object3D | null = null;
             if (light instanceof THREE.DirectionalLight) {
               helper = new THREE.DirectionalLightHelper(light, 1, light.color);
@@ -7207,7 +7258,7 @@ export function Viewport({
       // scene, not for judging alignment — that judgment only means
       // anything against the actual projected output (see OutputWindow).
       // Prioritize Fly To if active or in flight, then fallback to Camera nodes.
-      const activeCameraResult = resolveActiveCameraResult(results, graphRef.current);
+      const activeCameraResult = resolveActiveCameraResult(results, graphRef.current, registryRef.current);
 
       const cameraResult = activeCameraResult;
 
@@ -7293,8 +7344,14 @@ export function Viewport({
           projectionOverridden = true;
         } else if (camera instanceof THREE.PerspectiveCamera) {
           const fov = Number(cameraResult?.fov) || camera.fov;
-          const fovChanged = camera.fov !== fov;
-          if (fovChanged) camera.fov = fov;
+          const near = Number(cameraResult?.near) || 0.1;
+          const far = Math.max(near + 0.1, Number(cameraResult?.far) || 100);
+          const fovChanged = camera.fov !== fov || camera.near !== near || camera.far !== far;
+          if (fovChanged) {
+            camera.fov = fov;
+            camera.near = near;
+            camera.far = far;
+          }
           restoreProjection();
           if (fovChanged) camera.updateProjectionMatrix();
         } else {
@@ -7415,7 +7472,7 @@ export function Viewport({
         // deep-copies the hierarchy but shares geometry/material by
         // reference — cheap, and nothing GPU-owned needs disposing when the
         // old clone is dropped.
-        desiredContents.set(nodeId, outputMode ? object.clone(true) : object);
+        desiredContents.set(nodeId, outputMode && !exclusive ? object.clone(true) : object);
       }
       sceneContents.sync(desiredContents);
       displayedContentsRef.current = desiredContents;
@@ -7473,7 +7530,7 @@ export function Viewport({
 
       const isSkeletonNode = isJointEditorNodeType(curveNode?.type);
       let ringsShown = false;
-      if (curveTarget && curveNode && curveNode.type !== EDIT_MESH_POINTS_NODE.type && curvePoints.length >= (isSkeletonNode ? 1 : 2) && !overMeshPointsCap) {
+      if (curveTarget && curveNode && curveNode.type !== EDIT_MESH_POINTS_NODE.type && curvePoints.length >= (isSkeletonNode || isParamHandleNode ? 1 : 2) && !overMeshPointsCap) {
         if (curvePointsNodeId !== curveNode.id) {
           curvePointsNodeId = curveNode.id;
           selectedPointIndices.clear();
@@ -7488,7 +7545,8 @@ export function Viewport({
         // so it has to be recomputed rather than read.
         const spaceObject = results.get(curveTarget.spaceNodeId)?.geometry;
         const spaceMatrix = new THREE.Matrix4();
-        if (spaceObject instanceof THREE.Object3D) {
+        const anchored = Boolean(isParamHandleNode && registryRef.current.get(curveNode.type)?.paramHandleDots);
+        if (spaceObject instanceof THREE.Object3D && !anchored) {
           spaceObject.updateWorldMatrix(true, false, true);
           spaceMatrix.copy(spaceObject.matrixWorld);
         }
@@ -7505,7 +7563,7 @@ export function Viewport({
         const hideStraightLine =
           isLatticeNode || curveNode?.type === "curve/from_points" || isEditMeshPointsNode || isIkControlNode(curveNode) || isSkeletonNode || isParamHandleNode;
         const isPath = isPathCurveNode(curveNode);
-        curveHandles.setLook(isPath ? "curve" : "dot", `#${poseProxyColor.getHexString()}`);
+        curveHandles.setLook(isPath ? "curve" : anchored ? "anchor" : "dot", `#${poseProxyColor.getHexString()}`);
         curveHandles.setCurvePath(isPath ? sampledCurvePath(curveNode.id, curvePoints, Boolean(curveNode.params.closed)) : null);
         curveHandles.sync(curvePoints, spaceMatrix, selectedPointIndices, frozenIndices, !hideStraightLine, camera, host.clientHeight, isParamHandleNode);
         if (isPath) {
@@ -8246,7 +8304,7 @@ export function Viewport({
             }
           }
         }
-        const gizmoTarget = targetObject ? resolveGizmoTarget(graphRef.current, selectedNodeIdRef.current!) : null;
+        const gizmoTarget = targetObject ? resolveGizmoTarget(levelOf(graphRef.current, selectedNodeIdRef.current), selectedNodeIdRef.current!) : null;
 
         if (targetObject && gizmoTarget) {
           if (gizmoTarget.kind === "native") {
@@ -8265,7 +8323,7 @@ export function Viewport({
 
             if (!transformControls?.dragging || transformControls.object !== gizmoPivotProxy) {
               targetObject.updateWorldMatrix(true, false);
-              const node = graphRef.current.nodes.find((n) => n.id === gizmoTarget.objectNodeId);
+              const node = findNodeDeep(graphRef.current, gizmoTarget.objectNodeId);
               const pivOffset =
                 targetObject.userData && targetObject.userData.pivot
                   ? asVector3(targetObject.userData.pivot, new THREE.Vector3())
@@ -8412,8 +8470,33 @@ export function Viewport({
 
       // Sync Environment & HDRI / Background Color
       const renderResult = results.get(renderNodeIdRef.current);
-      const activeEnv = resolveActiveEnvironment(results, renderNodeIdRef.current);
-      const applyEnv = outputMode || showEnvInEditorRef.current;
+      // A Living Sky brings its own light, haze and look: seen through the camera it is always the real picture, and
+      // even in the free view the studio lights step aside for it.
+      let sky: SkyPicture | null = null;
+      for (const [, res] of deepResultEntries(results)) if (res.__picture) sky = res.__picture as SkyPicture;
+      const activeEnv = sky ? null : resolveActiveEnvironment(results, renderNodeIdRef.current);
+      const applyEnv = outputMode || showEnvInEditorRef.current || (sky !== null && isCameraViewRef.current);
+      // A first landscape, and the free view left standing under it: step back to where it can be seen whole. Once only —
+      // from then on the view belongs to whoever turns it.
+      if (sky && !shouldDriveCamera && !framedLand) {
+        for (const [, res] of deepResultEntries(results)) {
+          const field = asLandscapeField(res.landscape);
+          if (!field) continue;
+          framedLand = true;
+          if (camera.position.y < sampleHeight(field, camera.position.x, camera.position.z) + 1) {
+            controls.target.set(0, standHeight(field, 0, 0), 0);
+            camera.position.set(field.size * 0.1, field.size * 0.17, field.size * 0.3);
+            controls.update();
+          }
+          break;
+        }
+      } else if (!sky) framedLand = false;
+      // The free view's own camera sees far enough for a landscape while there is one.
+      const reach = sky ? 3000 : 100;
+      if (!shouldDriveCamera && camera instanceof THREE.PerspectiveCamera && camera.far !== reach) {
+        camera.far = reach;
+        camera.updateProjectionMatrix();
+      }
       applyEnvironment(
         applyEnv ? activeEnv : null,
         { scene, bgScene, fallbackBackground: viewportBackground, ambientLight, sunLight },
@@ -8424,7 +8507,12 @@ export function Viewport({
       // Normal (non-preview) editor mode: the studio rig lights the scene
       // instead of the render's ambient + sun. The scene's own Light nodes
       // keep shining either way.
-      const workbench = !applyEnv;
+      const workbench = !applyEnv && !sky;
+      if (sky) {
+        ambientLight.visible = false;
+        sunLight.visible = false;
+        scene.environment = null;
+      }
       if (workbench) {
         ambientLight.visible = false;
         sunLight.visible = false;
@@ -8653,8 +8741,12 @@ export function Viewport({
       // Editor viewport: post-prod effects only show with the environment
       // toggle on (applyEnv); the output window always applies them.
       const postConfigs = applyEnv && Array.isArray(renderResult?.postprocess)
-        ? (renderResult.postprocess as PostProcessConfig[])
+        ? [...(renderResult.postprocess as PostProcessConfig[])]
         : [];
+      if (sky && applyEnv) {
+        if (postConfigs.length === 0) postConfigs.push(...sky.effects);
+        if (!postConfigs.some((c) => c?.type === "fog")) postConfigs.unshift(sky.fog);
+      }
 
       // Collect per-object modifier outlines for 3D meshes
       const modifierOutlineConfigs: PostProcessConfig[] = [];
@@ -8796,6 +8888,13 @@ export function Viewport({
         scene.environment = sceneReflectionProbe.update(renderer, scene, activeEnv);
       }
       const postChainActive = postChain.isActive(effectivePostConfigs, motionBlur, volumetric);
+      const samples = Number(renderResult?.msaa) || (sky ? 4 : 0);
+      if (composer.renderTarget1.samples !== samples) {
+        for (const target of [composer.renderTarget1, composer.renderTarget2]) {
+          target.dispose();
+          target.samples = samples;
+        }
+      }
       try {
         if (postChainActive) {
           postChainWasActive = true;
@@ -9846,7 +9945,7 @@ export function Viewport({
         (() => {
           const node = graph.nodes.find((n) => n.id === selectedNodeId && isPaintOrGreaseNode(n));
           if (!node || node.type !== GREASE_PENCIL_NODE.type) return null;
-          const frame = currentFrame >= 0 ? currentFrame : 0;
+          const frame = drawnFrame;
           const frames = gpEditFrames(node, frame);
           const picked = (resolveActiveDrawing(frames, frame)?.strokes ?? []).filter((st) => gpSelectedStrokeIdsRef.current.has(st.id));
           const all = (f: (st: GreaseStroke) => boolean) => picked.length > 0 && picked.every(f);
@@ -10261,7 +10360,7 @@ export function Viewport({
                   }}
                   title="Current frame"
                 >
-                  {currentFrame >= 0 ? currentFrame : 0}
+                  {drawnFrame}
                 </div>
 
                 <HudSeparator />
@@ -10465,7 +10564,7 @@ export function Viewport({
                     const currentFrames =
                       (gpNode.params.frames as KeyframeDrawing[]) || [];
                     const targetFrame =
-                      currentFrame >= 0 ? currentFrame : 0;
+                      drawnFrame;
                     // An inbetween on screen is keyed as it is (a breakdown).
                     const keyed = gpEditFrames(gpNode, targetFrame);
                     const updated =
@@ -10497,7 +10596,7 @@ export function Viewport({
                   className="viewport-hud-button"
                   onClick={() => {
                     const targetFrame =
-                      (currentFrame >= 0 ? currentFrame : 0) + 1;
+                      drawnFrame + 1;
                     const currentFrames =
                       (gpNode.params.frames as KeyframeDrawing[]) || [];
                     const updated = createBlankDrawing(
@@ -10529,7 +10628,7 @@ export function Viewport({
                   type="button"
                   className="viewport-hud-button"
                   onClick={() => {
-                    const curF = currentFrame >= 0 ? currentFrame : 0;
+                    const curF = drawnFrame;
                     const targetFrame = curF + 1;
                     const currentFrames =
                       (gpNode.params.frames as KeyframeDrawing[]) || [];
@@ -10563,7 +10662,7 @@ export function Viewport({
                   type="button"
                   className="viewport-hud-button"
                   onClick={() => {
-                    const curF = currentFrame >= 0 ? currentFrame : 0;
+                    const curF = drawnFrame;
                     const currentFrames =
                       (gpNode.params.frames as KeyframeDrawing[]) || [];
                     const updated = clearDrawingAtFrame(currentFrames, curF);
@@ -10861,6 +10960,7 @@ export function Viewport({
               (isJointEditorNodeType(n.type) ||
                 n.type === SKIN_NODE.type ||
                 n.type === RIG_BIPED_MOTION_NODE.type ||
+                n.type === RIG_QUADRUPED_MOTION_NODE.type ||
                 n.type === RIG_BIPED_POSE_NODE.type ||
                 n.type === RIG_BIPED_DANCE_NODE.type ||
                 n.type === RIG_HUMAN_NODE.type),
@@ -10893,6 +10993,15 @@ export function Viewport({
                     return names;
                   }, [])}
                 readInfo={() => (latestResultsRef.current?.get(rigNode.id)?.__danceInfo as DanceInfo | undefined) ?? null}
+                onParams={(params, nodeId) => onParamChange?.(params, nodeId)}
+              />
+            );
+          }
+          if (rigNode.type === RIG_QUADRUPED_MOTION_NODE.type) {
+            return (
+              <QuadrupedHud
+                node={rigNode}
+                readInfo={() => (latestResultsRef.current?.get(rigNode.id)?.__quadrupedInfo as QuadrupedInfo | undefined) ?? null}
                 onParams={(params, nodeId) => onParamChange?.(params, nodeId)}
               />
             );
@@ -12680,6 +12789,10 @@ export function Viewport({
           onRename={onRenameExposedParam}
           onBindMidi={onBindExposedMidi}
         />
+      )}
+
+      {(outputMode || isCameraView) && graph.nodes.some((n) => n.type === "game/story" || n.type === "game/player") && (
+        <GameHudOverlay frame={renderFrame} />
       )}
 
       {/* 2D HUD overlay — shown over the camera view whenever a render node

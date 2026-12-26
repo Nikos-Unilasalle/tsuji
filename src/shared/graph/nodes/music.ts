@@ -1001,6 +1001,12 @@ export const MUSIC_GRANULAR_NODE: NodeDefinition = {
 
 // ── Note Probe ─────────────────────────────────────────────────────────────
 
+/** Where the song is, in frames: the playhead — or, in a scene without a timeline (a game), the running clock. */
+function songFrame(ctx: { currentFrame?: number; time: number }, fps: number): number {
+  const frame = ctx.currentFrame ?? 0;
+  return frame < 0 ? ctx.time * fps : frame;
+}
+
 /**
  * Note Probe — what a sequence is playing right now, as values for the scene: computed from the sequence and the
  * playhead, not listened to, so it is exact and the same in an export.
@@ -1034,7 +1040,7 @@ export const MUSIC_NOTE_PROBE_NODE: NodeDefinition = {
     const seq = sequenceOf(inputs.music);
     const fps = Math.max(1, Number(ctx.fps) || 30);
     const startFrame = Math.round(numberInput(inputs.startFrame, params.startFrame, 0));
-    const t = Math.round((((ctx.currentFrame ?? 0) - startFrame) / fps) * PROBE_RATE);
+    const t = Math.round((songFrame(ctx, fps) - startFrame) / fps * PROBE_RATE);
     const silent = { gate: 0, trigger: 0, pitch: 0, pitch01: 0, velocity: 0, envelope: 0, count: 0, step: -1, notes: [] as number[] };
     if (!seq || t < 0) return silent;
     const sounding = notesSoundingAt(seq, PROBE_RATE, t);
@@ -1185,7 +1191,7 @@ export const MUSIC_OUT_NODE: NodeDefinition = {
     const tracks = desc.tracks;
 
     // Where the playhead puts the song: a pure function of the frame, the same live and in an export.
-    const frame = ctx.currentFrame ?? 0;
+    const frame = songFrame(ctx, fps);
     const songTime = (frame - startFrame) / fps;
     const running = (ctx.isPlaying !== false || ctx.capturing === true) && songTime >= 0;
     const clock = tracks[0]?.seq.clock ?? DEFAULT_CLOCK;

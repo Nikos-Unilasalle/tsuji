@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { DEMO_CATALOG, DemoEntry } from "../shared/demos";
 import { deserializeProject } from "../shared/graph/storage";
 import { Project } from "../shared/graph/types";
+import { openPlayWindow } from "./PlayWindow";
 import "./demos-menu.css";
 
 export interface DemosMenuProps {
@@ -175,6 +176,18 @@ export const DemosMenu: React.FC<DemosMenuProps> = ({ onLoadDemo, onError }) => 
                     >
                       <span className="demos-menu-item-label">{demo.label}</span>
                       <span className="demos-menu-item-desc">{demo.description}</span>
+                      {demo.play && (
+                        <span
+                          className="demos-menu-item-play"
+                          title="Play it full window, without the editor"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openPlayWindow(demo.file);
+                          }}
+                        >
+                          ▶ Play full window
+                        </span>
+                      )}
                       {loadingFile === demo.file && <span className="demos-menu-item-loading">…</span>}
                     </button>
                   ))}

@@ -43,7 +43,7 @@ export const NODE_DESCRIPTIONS: Record<string, string> = {
   "curve/svg": "Reads an SVG file as curves, to extrude, sweep or ink.",
   "curve/svg_mesh": "Reads an SVG file as flat filled shapes.",
   "curve/svg_solid": "Reads an SVG file as extruded solids.",
-  "object/fbx": "Loads an FBX model, with its animations.",
+  "object/fbx": "Loads an FBX model. Its animation, if it has one, is played by Animation Clip.",
   "object/frozen": "Geometry baked into the project (from a Freeze or a Bake): static, light, saved with the file.",
   "object/gltf": "Loads a glTF / GLB model, with its materials and animations.",
   "object/obj": "Loads an OBJ model.",

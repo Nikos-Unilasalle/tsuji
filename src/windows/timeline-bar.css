@@ -183,7 +183,8 @@
   box-shadow: none;
   pointer-events: auto;
   cursor: grab;
-  z-index: 26;
+  /* Above the playhead, or the marker it stands on could not be opened. */
+  z-index: 29;
 }
 
 .timeline-visual-marker::before {

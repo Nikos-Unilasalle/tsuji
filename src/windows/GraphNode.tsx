@@ -7,6 +7,7 @@ import { CATEGORY_COLOR, NodeCategory, UNKNOWN_CATEGORY_COLOR } from "../shared/
 import { GROUP_TYPE, NEW_PORT_SOCKET } from "../shared/graph/groups";
 import { getInspectorValue, subscribeInspector } from "../shared/graph/inspectorStore";
 import { isSpreadsheetTable, SPREADSHEET_TYPE } from "../shared/graph/nodes/spreadsheet";
+import { nodeIssues, subscribeIssues } from "../shared/graph/nodeIssues";
 import { SOCKET_COLOR, SocketDef } from "../shared/graph/sockets";
 import { NODE_APPLY_TRANSFORM_ACTION, NODE_FREEZE_ACTION } from "../shared/graph/nodeActions";
 import { FRAME_MIN_HEIGHT, FRAME_MIN_WIDTH, FRAME_TYPE } from "../shared/graph/nodes/frame";
@@ -21,6 +22,8 @@ export interface GraphNodeData {
   outputs: SocketDef[];
   /** How many nodes a group holds — absent on every other kind of node. */
   groupSize?: number;
+  /** The group runs on a timeline of its own. */
+  groupTimeline?: boolean;
   /** A group's folder colour (hex) — absent on every other kind of node. */
   groupColor?: string;
   /** A Frame's title and colour (hex) — absent on every other kind of node. */
@@ -124,6 +127,8 @@ function FrameNodeView({ data, selected }: { data: GraphNodeData; selected?: boo
 
 /** Folder colour a group gets until someone picks another — the macOS folder blue. */
 export const GROUP_DEFAULT_COLOR = "#5eb4ec";
+/** A Timeline's, the pink of the Time category. */
+const TIMELINE_DEFAULT_COLOR = "#f472b6";
 const GROUP_MIN_WIDTH = 120;
 const GROUP_DEFAULT_WIDTH = 180;
 /** Where the socket rows start: below the tab and the paper peeking out of the folder. */
@@ -151,6 +156,12 @@ export function groupFolderSize(
   };
 }
 
+const TimelineIcon = () => (
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M3 5h18v3H3zM3 16h18v3H3zM9 9.2v5.6l5-2.8z" />
+  </svg>
+);
+
 const FolderIcon = () => (
   <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
     <path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.38a1.5 1.5 0 0 1 1.06.44L11.5 7h8a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" />
@@ -167,8 +178,8 @@ function GroupFolderView({ data, selected }: { data: GraphNodeData; selected?: b
   const actions = useContext(FrameActionsContext);
   const nodeId = data.nodeId;
   const [colorDraft, setColorDraft] = useState<string | null>(null);
-  const color = colorDraft ?? data.groupColor ?? GROUP_DEFAULT_COLOR;
-  const name = typeof data.customName === "string" && data.customName.trim() !== "" ? data.customName : "Group";
+  const color = colorDraft ?? data.groupColor ?? (data.groupTimeline ? TIMELINE_DEFAULT_COLOR : GROUP_DEFAULT_COLOR);
+  const name = typeof data.customName === "string" && data.customName.trim() !== "" ? data.customName : data.groupTimeline ? "Timeline" : "Group";
   const rows = Math.max(data.inputs.length, data.outputs.length);
   const { minWidth, minHeight } = groupFolderSize(undefined, rows);
 
@@ -240,7 +251,7 @@ function GroupFolderView({ data, selected }: { data: GraphNodeData; selected?: b
         </div>
         {typeof data.groupSize === "number" && (
           <div className="graph-group-folder-count">
-            <FolderIcon />
+            {data.groupTimeline ? <TimelineIcon /> : <FolderIcon />}
             {data.groupSize}
           </div>
         )}
@@ -268,6 +279,13 @@ function GroupFolderView({ data, selected }: { data: GraphNodeData; selected?: b
       )}
     </>
   );
+}
+
+/** A mark on a node that has something to say to its author (nodeIssues.ts). */
+function IssueBadge({ nodeId }: { nodeId?: string }) {
+  const list = useSyncExternalStore(subscribeIssues, () => nodeIssues(nodeId ?? ""));
+  if (list.length === 0) return null;
+  return <div className="graph-node-issues" title={list.slice(0, 8).join("\n")}>{list.length}</div>;
 }
 
 const FreezeIcon = () => (
@@ -540,9 +558,9 @@ export const GraphNode = memo(function GraphNode({ data, selected }: { data: Gra
         <div className="graph-node-column">
           {data.inputs.map((socket) => (
             <div
-              className={"graph-node-socket" + (socket.id === NEW_PORT_SOCKET ? " graph-node-socket-new" : "")}
+              className={"graph-node-socket" + (socket.id === NEW_PORT_SOCKET ? " graph-node-socket-new" : "") + (socket.auto ? " graph-node-socket-auto" : "")}
               key={socket.id}
-              title={socket.id === NEW_PORT_SOCKET ? "Drop a wire here to add a port" : undefined}
+              title={socket.id === NEW_PORT_SOCKET ? "Drop a wire here to add a port" : socket.auto ? "Found by itself — wire something in only to use another one" : undefined}
             >
               <Handle
                 type="target"
@@ -590,6 +608,7 @@ export const GraphNode = memo(function GraphNode({ data, selected }: { data: Gra
         <div className="graph-node-custom-name">{data.customName}</div>
       )}
       <NodeHoverActions data={data} />
+      <IssueBadge nodeId={data.nodeId} />
     </div>
   );
 });

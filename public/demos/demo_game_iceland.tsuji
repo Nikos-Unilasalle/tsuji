@@ -1,0 +1,5393 @@
+{
+ "canvases": [
+  {
+   "nodes": [
+    {
+     "id": "histoire",
+     "type": "game/story",
+     "params": {
+      "story": "main",
+      "script": "// Ce que gardent les pierres — le script du jeu.\n// Écrit sans jamais accorder Camille au masculin ni au féminin : que chacun se glisse dans le manteau jaune.\n\nplace depart 6 240\nplace orgue -56 236\nplace hameau -22 170\nplace cascade 52 80\nplace grotte 74 65\nplace brume -58 108\nplace sortie_brume -184 16\nplace geysers -186 -16\nplace geyser1 -162 -42\nplace terrasse -153 -78\nplace belvedere -128 -104\nplace trolls -72 -141\nplace glacier -8 -150\nplace lanterne -54 -146\nplace coeur_glace 46 -190\nplace sortie_glace 98 -148\nplace gue 96 -138\nplace volcan 126 -124\nplace cratere 207 -63\nplace sources 214 112\nplace bassin 205 131\nplace cabane 219 131\n\nvar ciel.hour 9.2\nvar ciel.overcast 0.95\nvar ciel.clouds 0.9\nvar ciel.mist 0.42\nvar ciel.saturation 0.2\nvar moral 0\nvar pierres 0\nvar eclats 0\nvar vent 0.55\nvar ciel.aurora 0\nvar neige 0\nvar cendres.amount 0\nvar chaleur 100\nvar ciel.glow 0\nvar camille.shake 0\nvar ciel.rainbow 0\nvar lave 0\nvar suite \"\"\nvar essais 0\nvar porte 0\nvar renard.mode \"stay\"\nvar trolls 0\nvar lanternes 0\nvar c1 0\nvar c2 0\nvar c3 0\nvar c4 0\nvar c5 0\nvar s1 0\nvar s2 0\nvar s3 0\n\n// La musique : un thème en cinq phrases, une par pierre. Tant qu'une pierre manque, sa phrase est un silence.\nvar pad 0.5\nvar harpe 0\nvar basse 0\nvar lead 0\nvar chant 0\nvar ombre 0\nvar guerre 0\nvar farce 0\nvar tambour 0\nvar accords.numerals \"i7 VImaj7 IIImaj7 VII i7 VImaj7 iv7 VII IIImaj7 VII i7 VImaj7 iv7 IIImaj7 VImaj7 VII\"\nvar reponse 0\nvar perdu 0\nvar chute 0\nvar pieges 0\n\n// Ce que l'histoire fait bouger toute seule : « link réglage expression over secondes ».\nlink camille.slump 1 - moral over 2.5\nlink camille.walkSpeed (1 - 0.42 * neige) * (2.9 + 0.7 * moral) over 1\nlink ciel.frost max(0, (70 - chaleur) / 70) over 0.5\nlink herbe.wind vent over 2\nlink flocons.amount neige over 1\nlink fenetres.glow min(1.5, 0.45 + ciel.overcast * 0.4 + max(0, ciel.hour - 17) * 0.4)\nlink lumiere_cabane.intensity max(0, ciel.hour - 18) * 9 + 4 over 1\nlink silhouette.visible lanternes\nlink sigrun.visible pierres >= 5\nlink touche1.glow 0.12 + c1 * 1.6 over 0.07\nlink touche2.glow 0.12 + c2 * 1.6 over 0.07\nlink touche3.glow 0.12 + c3 * 1.6 over 0.07\nlink touche4.glow 0.12 + c4 * 1.6 over 0.07\nlink touche5.glow 0.12 + c5 * 1.6 over 0.07\nlink strate1.glow 0.05 + s1 * 1.5 over 0.3\nlink strate2.glow 0.05 + s2 * 1.5 over 0.3\nlink strate3.glow 0.05 + s3 * 1.5 over 0.3\nlink lanterne1.glow l1 over 0.8\nlink lanterne1.power l1 over 0.8\nlink lanterne2.glow l2 over 0.8\nlink lanterne2.power l2 over 0.8\nlink lanterne3.glow l3 over 0.8\nlink lanterne3.power l3 over 0.8\nlink lanterne4.glow l4 over 0.8\nlink lanterne4.power l4 over 0.8\nlink coulee.amount lave\nlink lac_lave.heat 0.5 + lave * 0.35\nlink fontaines.power lave\nlink panache.power 0.35 + lave * 0.6\nlink feu.intensity lave * 260 over 0.6\nlink son_vent.level 0.12 + vent * 0.28 over 2\nlink son_blizzard.level neige * 0.62 over 1\nlink son_lave.level lave * 0.8\nlink nappe.level pad * 0.2 over 1.5\nlink harpe.level harpe * 1 over 1.5\nlink basse.level basse * 0.33 over 1.5\nlink theme1.level (pierres >= 1) * lead * 1.25 over 1.5\nlink theme2.level (pierres >= 2) * lead * 1.3 over 1.5\nlink theme3.level (pierres >= 3) * lead * 1.6 over 1.5\nlink theme4.level (pierres >= 4) * lead * 1.35 over 1.5\nlink theme5.level (pierres >= 5) * lead * 1.3 over 1.5\nlink piano.level chant * 1.25 over 2\nlink cordes.level (pierres >= 3) * lead * 0.55 + chant * 0.45 over 2.5\nlink ombre.level ombre * 0.4 over 2\nlink grondement.level guerre * 0.42 over 1\nlink tambours.level guerre * 0.42 over 1\nlink coeur.level tambour * 0.75 over 1.5\nlink marimba.level farce * 1 over 1\n\n// ---------------------------------------------------------------- écran titre\n\n== title\nset ciel.saturation 0.55\nset ciel.mist 0.16\nset ciel.overcast 0.55\nset ciel.clouds 0.6\nset ciel.hour 17.2\nset pad 0.6\nset harpe 0.35\nset chant 0.75\ntitle Ce que gardent les pierres | Un voyage en Islande\ngoto title_loop\n\n== title_loop\nshot 26 262 3 -> -70 230 9 ; 2 268 2.4 -> -80 236 13 in 26 fov 46\nwait 26\nshot 84 128 7 -> 50 92 12 ; 66 122 3 -> 50 92 14 in 22 fov 50\nwait 22\nshot 60 -96 26 -> 184 -74 24 ; 80 -122 20 -> 184 -74 26 in 24 fov 44\nwait 24\ngoto title_loop\n\n// ---------------------------------------------------------------- prologue\n\n== intro\nwhen start\nlock on\nfade out 0 #07080a\nset ciel.hour 9.2\nset ciel.overcast 0.95\nset ciel.clouds 0.9\nset ciel.mist 0.5\nset ciel.saturation 0.2\nset pad 0.5\nset harpe 0\nset chant 0\nset ombre 0.3\nteleport @depart yaw 0\nwait 1\nthink Une coulée de lave noircit en une heure.\nthink Dessous, il lui faut des années pour refroidir.\nthink On peut marcher dessus et ne rien savoir.\nletterbox on\nshot 14 252 1.6 -> 7 240 1.4 ; 11 249 1.8 -> 6 239 1.5 in 16 fov 42\nfade in 4\nwait 3\nthink La voiture a rendu l'âme au bout de la piste. Je la comprends.\nmessage Inès | Ça y est, tu es là-bas ? Tu manges un peu ?\nthink Ma sœur. Je répondrai plus tard. Ça fait un an que je réponds plus tard.\nletterbox off\ncamera player 2.5\nwait 2\nlock off\nletter Carnet de Sigrún, première page | Camille, / Tu m'as écrit que tu ne savais plus à quoi servent les pierres. Dans la bouche de quelqu'un du métier, c'est un phare qui demande à quoi sert la mer. / Je ne vais pas te dire que ça va passer. On me l'a dit, à moi aussi, et j'avais envie de mordre. / J'ai laissé cinq pierres sur cette île. Ne cherche pas à aller mieux. Cherche les pierres. / La première est au pied de l'orgue, à l'ouest de la plage. — S.\nnote Première page | Sigrún a laissé cinq pierres sur l'île. « Ne cherche pas à aller mieux. Cherche les pierres. »\nobjective Rejoindre l'orgue de basalte, à l'ouest de la plage @orgue\ntoast Écouter la terre | Touche F : un écho révèle où aller, et parfois ce qui se cache.\nsave\n\n== premiere_ecoute\nwhen event ecoute\nthink Frapper le sol, écouter ce qui revient. Le seul geste qui me reste du métier.\n\n// ---------------------------------------------------------------- 1. l'orgue de basalte\n\n== orgue_arrivee\nwhen event orgue_zone\nletterbox on\nshot -40 246 2 -> -60 228 6 ; -48 243 2.6 -> -61 227 8 in 7 fov 48\nwait 4.5\nthink Des orgues basaltiques. La lave s'est rétractée en refroidissant, et la fissure a choisi l'hexagone.\nthink La forme la plus économe. Moi aussi, j'économise.\nletterbox off\ncamera player 1.5\nobjective Toucher la pierre d'écoute, au centre de l'orgue @orgue\n\n== orgue_demande [repeat]\nwhen event ecoute_pierre & porte == 0\nset suite \"\"\nlock on\naction reach\nsound listen 1 0.6\nwait 0.7\naction none\nsound stone 0.75 1\nset c1 1\nwait 0.62\nset c1 0\nsound stone 1.125 1\nset c3 1\nwait 0.62\nset c3 0\nsound stone 1 1\nset c2 1\nwait 0.62\nset c2 0\nsound stone 1.5 1\nset c5 1\nwait 0.75\nset c5 0\nlock off\nrun orgue_consigne\n\n== orgue_consigne [side]\ntoast La falaise chante | Quatre notes. Frapper les colonnes (E) dans le même ordre.\nobjective Rejouer la mélodie de la pierre sur les cinq colonnes @orgue\n\n== col1 [repeat] [side]\nwhen event col1\nsound stone 0.75 1\naction strike\nadd suite \"1\"\nset c1 1\nwait 0.45\nset c1 0\naction none\n\n== col2 [repeat] [side]\nwhen event col2\nsound stone 1 1\naction strike\nadd suite \"2\"\nset c2 1\nwait 0.45\nset c2 0\naction none\n\n== col3 [repeat] [side]\nwhen event col3\nsound stone 1.125 1\naction strike\nadd suite \"3\"\nset c3 1\nwait 0.45\nset c3 0\naction none\n\n== col4 [repeat] [side]\nwhen event col4\nsound stone 1.333 1\naction strike\nadd suite \"4\"\nset c4 1\nwait 0.45\nset c4 0\naction none\n\n== col5 [repeat] [side]\nwhen event col5\nsound stone 1.5 1\naction strike\nadd suite \"5\"\nset c5 1\nwait 0.45\nset c5 0\naction none\n\n== orgue_faux [repeat]\nwhen len(suite) >= 4 & suite != \"1325\" & porte == 0\nwait 0.6\nsound wrong 1 0.6\nset suite \"\"\nadd essais 1\nthink Non. Elle attend autre chose.\n\n== orgue_aide\nwhen essais >= 2\nthink La pierre du centre rejoue la mélodie autant de fois qu'il faut. Personne ne compte.\n\n== orgue_juste\nwhen suite == \"1325\" & porte == 0\nwait 0.7\nset porte 1\nletterbox on\nshot -44 242 3 -> -58 229 5 ; -47 240 2.4 -> -60 228 4 in 7 fov 46\nsound stone 0.75 0.8\nsound stone 1.125 0.8\nsound stone 1.5 0.8\nsound rumble 1 0.5\ntween camille.shake 0.6 0.3\nwait 2.2\ntween camille.shake 0 1.4\nthink Elle a répondu.\nthink Je crois que je viens de parler à une falaise. C'est ma plus longue conversation du mois.\nletterbox off\ncamera player 1.5\nobjective Prendre la première pierre, dans la niche ouverte @orgue\n\n== pierre1\nwhen event pierre_basalte & porte == 1\nset pierres 1\nlock on\naction reach\nsound chime 0.667 1\nwait 1.1\naction none\ntween ciel.saturation 0.42 9\ntween moral 0.18 6\ntween ciel.overcast 0.6 14\ntween ciel.mist 0.2 14\ntween ciel.hour 11 14\ntween harpe 0.55 8\ntween lead 0.7 4\ntween ombre 0 8\nletter Basalte | Elle est sortie de terre à mille cent degrés. Regarde-la : froide, lourde, tranquille. / Ses colonnes se sont formées parce qu'elle s'est fendue. C'est la fissure qui a fait l'architecture. / Je ne te dis pas que c'est joli d'être en morceaux. Je te dis que ce n'est pas la fin de la forme. / Remonte la rivière. Derrière l'eau, il y a quelqu'un qui voit double. — S.\nnote Pierre n° 1 : le basalte | « C'est la fissure qui a fait l'architecture. »\nlock off\nthink Tiens. La mousse est verte. Elle devait l'être tout à l'heure aussi.\nwait 2\nletterbox on\nsound yip 1 0.7\nshot -36 220 1.6 -> -30 208 1 ; -34 217 1.4 -> -30 208 0.9 in 6 fov 40\nwait 3\nthink Un renard polaire. Il me regarde comme si j'étais en retard.\nset renard.mode \"follow\"\nletterbox off\ncamera player 1.5\nobjective Suivre la rivière vers le nord, jusqu'à la cascade @cascade\nsave\n\n// ---------------------------------------------------------------- 2. le hameau et la cascade\n\n== hameau_vu\nwhen event hameau\nthink Des maisons de tourbe. On construisait avec le sol lui-même. L'hiver passait par-dessus.\n\n== mouton\nwhen event moutons\nsound bleat 1 0.7\nthink Ils me jugent. À raison.\n\n== chevaux\nwhen event chevaux\nthink Des chevaux islandais. S'ils quittent l'île, ils n'ont plus le droit d'y revenir. C'est la loi.\nthink Moi, on m'a laissé revenir.\n\n== cascade_vue\nwhen event cascade_zone & pierres >= 1\ntween ciel.rainbow 0.85 5\ntween ciel.overcast 0.25 9\ntween ciel.clouds 0.5 9\nletterbox on\nshot 92 132 4 -> 50 92 14 ; 82 126 3 -> 50 94 15 in 9 fov 52\nwait 5\nthink Tout un glacier qui descend, en une seule phrase.\nmessage Inès | Pas besoin de répondre. Je pense à toi, c'est tout.\nthink …\nletterbox off\ncamera player 1.8\nobjective Passer derrière la cascade @cascade\n\n== derriere\nwhen event derriere_eau\nthink Derrière l'eau, le monde continue, mais flou. Je connais cet endroit. J'y habite depuis un an.\nobjective Entrer dans la faille, derrière la cascade @grotte\n\n== pierre2\nwhen event pierre_spath\nset pierres 2\nlock on\naction reach\nsound chime 1 1\nwait 1.1\naction none\ntween ciel.saturation 0.6 9\ntween moral 0.36 6\ntween pad 0.7 6\ntween basse 0.5 10\ntween ciel.hour 13 16\nletter Spath d'Islande | Pose-le sur un mot : tu en verras deux. Ce cristal coupe la lumière en deux chemins. / On raconte que les navigateurs s'en servaient pour trouver le soleil quand il n'y avait plus que du brouillard. / Garde-le dans ta poche. Quand tu ne verras plus rien, ne force pas tes yeux. Frappe le sol, et regarde ce qui répond. / À l'ouest, il y a un champ de lave où la brume ne se lève jamais. Traverse-le. J'y ai laissé des cairns. — S.\nnote Pierre n° 2 : le spath d'Islande | Avec lui, l'écho (F) révèle les cairns cachés dans la brume.\nlock off\nthink Deux mots pour un seul. « Fatigue. Fatigue. » Bon. Il fonctionne.\nobjective Rejoindre le champ de lave, à l'ouest @brume\ntoast La pierre de soleil | L'écho (F) fait maintenant apparaître les cairns dans la brume.\nsave\n\n// ---------------------------------------------------------------- 3. le champ de lave et la brume\n\n== brume_entree\nwhen event brume_zone & pierres >= 2\ntween ciel.mist 0.93 6\ntween ciel.overcast 0.95 6\ntween ciel.saturation 0.34 6\ntween harpe 0 4\ntween basse 0.15 4\ntween lead 0.2 4\ntween ombre 0.7 5\nthink La voilà. Elle ne fait pas mal, la brume. C'est ce que personne ne comprend.\nthink Elle enlève juste la distance entre les choses, et l'envie d'y aller.\nobjective Traverser la brume de cairn en cairn (F pour les faire apparaître) @sortie_brume\n\n== brume_tot\nwhen event brume_zone & pierres < 2\nthink Une brume à couper au marteau. Sans repère, je tournerais en rond. J'ai de l'entraînement.\n\n== cairn1 [side]\nwhen event cairn1\nadd perdu 1\nsound stone 1 0.5\ntoast Un cairn | « Ici, j'ai fait demi-tour. En 1987. — S. »\n\n== cairn2 [side]\nwhen event cairn2\nadd perdu 1\nsound stone 1.125 0.5\ntoast Un cairn | « Ici aussi. En 1988. — S. »\n\n== cairn3 [side]\nwhen event cairn3\nadd perdu 1\nsound stone 1.333 0.5\ntoast Un cairn | « Ici, j'ai mangé un sandwich. C'était une bonne journée. — S. »\n\n== cairn4 [side]\nwhen event cairn4\nadd perdu 1\nsound stone 1.5 0.5\ntoast Un cairn | « Ici, j'ai arrêté de vouloir en sortir vite. — S. »\n\n== cairn5 [side]\nwhen event cairn5\nadd perdu 1\nsound stone 2 0.5\ntoast Un cairn | « Ici, on commence à sentir le soufre. Courage : ça pue, donc c'est vivant. — S. »\n\n== lueur_brume\nwhen event cairn3 & pierres == 2\nwait 2\nset lanternes 1\nthink Une lumière, là-bas. Une lanterne ? … Elle s'éloigne.\n\n== brume_sortie\nwhen event sortie_brume & pierres >= 2\nset lanternes 0\ntween ciel.mist 0.12 9\ntween ciel.overcast 0.12 12\ntween ciel.clouds 0.45 12\ntween ciel.saturation 0.72 9\ntween moral 0.48 8\ntween ciel.hour 15.6 12\ntween ciel.rainbow 0 2\ntween harpe 0.6 7\ntween basse 0.5 7\ntween lead 0.7 9\ntween ombre 0 6\nletterbox on\nshot -200 30 5 -> -178 -30 6 ; -204 18 8 -> -165 -52 11 in 10 fov 54\nwait 6\nthink Je n'ai pas vaincu la brume. J'ai marché dedans jusqu'à ce qu'il n'y en ait plus.\nletterbox off\ncamera player 2\nobjective Traverser les sources chaudes, jusqu'au premier geyser @geysers\nsave\n\n// ---------------------------------------------------------------- 4. les geysers\n\n== geysers_vus\nwhen event geysers_zone\nthink Ça siffle, ça pète, ça sent l'œuf. La planète n'a aucune éducation.\nthink Du calcaire ? Non. De la silice. Quelques millimètres par an, et ça vous fait une cathédrale.\n\n== geyser_idee\nwhen event geyser_proche & pierres >= 2\nletterbox on\nshot -172 -28 3 -> -160 -40 6 ; -174 -30 2.4 -> -159 -46 13 in 7 fov 54\nwait 4\nthink Trois geysers, trois terrasses. Sigrún, dis-moi que tu n'as pas fait ça à soixante-dix ans.\nletterbox off\ncamera player 1.5\ntoast Geyser | Quand l'eau gonfle, se tenir dessus. Oui, dessus.\nobjective Se laisser porter par le geyser jusqu'à la terrasse @geyser1\n\n== geyser_vol\nwhen event vol1\ntween moral 0.62 2\nwait 0.9\nthink AAAAAAH—\n\n== geyser_terrasse\nwhen event terrasse_zone & seen geyser_vol\nwait 0.3\nthink …J'ai ri. Est-ce que j'ai ri ?\nmessage Inès | J'ai rêvé que tu volais. N'importe quoi.\nobjective Prendre le deuxième geyser, jusqu'au plateau @terrasse\n\n== pierre3\nwhen event pierre_geyserite\nset pierres 3\nlock on\naction reach\nsound chime 0.891 1\nwait 1.1\naction none\ntween ciel.saturation 0.92 8\ntween moral 0.7 6\ntween ciel.hour 18.6 14\ntween ciel.clouds 0.6 10\ntween lead 0.75 6\ntween tambour 0.3 10\nletterbox on\nshot -122 -108 3 -> -160 -50 2 ; -124 -112 15 -> -186 -10 0 in 14 fov 56\nwait 7\nletterbox off\ncamera player 2\nletter Geysérite | Sous tes pieds, l'eau attend, bouchée par son propre poids. Elle chauffe bien au-delà de cent degrés sans bouillir. On croirait qu'il ne se passe rien. / Et puis une bulle monte, une seule, et tout lâche. / Ce n'est pas une panne, un geyser. C'est une conversation avec du retard. / Pleure si ça vient. Ris si ça vient. Ne demande pas de ticket. / Prends le col au nord avant la nuit. Et n'aie pas peur des trois qui s'y trouvent. Ils sont timides. — S.\nnote Pierre n° 3 : la geysérite | « Ce n'est pas une panne. C'est une conversation avec du retard. »\nlock off\nthink D'ici, on voit la plage. J'ai marché tout ça.\nobjective Franchir le col avant la nuit @trolls\nsave\n\n// ---------------------------------------------------------------- 5. les trolls\n\n== trolls_zone\nwhen event trolls_zone & pierres >= 3\ntween ciel.hour 20.4 14\ntween ciel.overcast 0.2 8\ntween ciel.clouds 0.35 8\ntween lead 0 5\ntween harpe 0 5\ntween basse 0.25 5\ntween tambour 0.15 4\ntween farce 0.7 6\nset trolls 1\nwait 1\nthink Trois rochers debout. La légende dit : des trolls surpris par le soleil.\nwait 6\nthink … Ils n'étaient pas plus loin, tout à l'heure ?\nsound heartbeat 1 0.8\n\n== trolls_proches\nwhen trolls == 1 & event troll_touche\nsound boom 0.7 0.25\nletterbox on\nwait 0.4\nthink Derrière moi. Une main de pierre, ouverte.\naction reach\nwait 1\naction none\nsound chime 1.335 0.8\ntoast Une bouteille thermos | Du café. Encore chaud. Un mot : « Pour le froid. — S. »\nnote Le thermos | Trouvé dans la main d'un troll. Du café encore chaud. Je n'ai pas d'explication et je n'en cherche pas.\nset trolls 2\ntween farce 0 6\ntween lead 0.6 9\ntween harpe 0.5 8\nletterbox off\nthink Merci. … Voilà que je remercie les rochers.\nthink Encore chaud. Donc quelqu'un est passé ici il y a moins d'une heure.\nobjective Gagner la bouche du glacier @glacier\nsave\n\n// ---------------------------------------------------------------- 6. le glacier\n\n== blizzard\nwhen event glacier_zone & pierres >= 3\nset trolls 3\ntween ciel.hour 21.6 10\ntween ciel.overcast 0.95 5\ntween ciel.clouds 0.9 5\ntween ciel.mist 0.88 5\ntween neige 1 5\ntween vent 1 4\ntween ciel.saturation 0.5 8\ntween harpe 0 4\ntween basse 0 4\ntween pad 0.35 4\ntween lead 0 4\ntween farce 0 3\ntween tambour 0.2 6\ntween ombre 1 6\nthink Le vent s'est levé d'un coup.\ntoast Le froid | Il gagne du terrain. Se réchauffer aux lanternes, de l'une à l'autre.\nset chaleur 100\nrate chaleur -3.4 0 100\nobjective Traverser le glacier, de lanterne en lanterne @coeur_glace\nsave\n\n== lanterne1 [side]\nwhen event lanterne1 & seen blizzard\nset l1 1\nset chaleur 100\nsound warm 1 0.9\ntoast Une lanterne | Allumée. Il y a des pas dans la neige, tout autour.\n\n== lanterne2 [side]\nwhen event lanterne2 & seen blizzard\nset l2 1\nset chaleur 100\nsound warm 1.125 0.9\n\n== lanterne3 [side]\nwhen event lanterne3 & seen blizzard\nset l3 1\nset chaleur 100\nsound warm 1.25 0.9\n\n== rechauffe [repeat] [side]\nwhen event lanterne1 | event lanterne2 | event lanterne3 | event lanterne4\nset chaleur 100\n\n== froid_alerte\nwhen seen blizzard & chaleur < 45 & chaleur > 5\nthink Je ne sens plus mes doigts. C'est presque reposant. … Non. Avancer.\n\n== froid_fin [repeat]\nwhen seen blizzard & !seen glace_abri & chaleur <= 0\nlock on\naction cold\nfade out 1.6 #dfe9f2\nwait 2.4\nset chaleur 100\nteleport @lanterne yaw -90\nwait 0.5\naction none\nfade in 2.5\nlock off\nthink Je me réveille devant une lanterne. Je ne me souviens pas d'avoir marché jusque-là.\n\n== glace_abri\nwhen event glace_coeur\nrate chaleur 0\nset chaleur 100\nset l4 1\ntween neige 0 4\ntween vent 0.2 4\ntween ciel.mist 0.12 5\ntween ciel.saturation 0.95 6\ntween pad 0.8 5\ntween harpe 0.45 6\ntween ombre 0.15 6\ntween tambour 0 4\nsound ice 1 0.8\nletterbox on\nshot 34 -188 1.8 -> 50 -190 2.4 ; 38 -189 1.9 -> 54 -190 2.2 in 8 fov 58\nwait 4.5\nthink Le cœur du glacier. Mille ans de neige, si serrée qu'il n'est resté que le bleu.\nletterbox off\ncamera player 1.5\nletter Page collée dans la glace | Regarde les traits sombres dans le mur. Ce sont des cendres. Chaque fois qu'un volcan a gâché l'année de tout le monde, la neige est retombée dessus, et le glacier a continué. / Trois éruptions : 1362, 1783, 2010. / Touche-les dans l'ordre, de la plus ancienne à la plus jeune. Rappelle-toi ta première leçon : ce qui est dessous était là avant. — S.\nobjective Toucher les trois couches de cendre, de la plus ancienne à la plus jeune @coeur_glace\nset suite \"\"\nsave\n\n== cendre1 [repeat] [side]\nwhen event strate_basse & seen glace_abri & pierres == 3 & s1 == 0\nsound ice 0.7 0.6\nset s1 1\nadd suite \"1\"\ntoast La couche du bas | 1362. L'Öræfajökull. Une cendre claire : toute une région vidée de ses fermes.\n\n== cendre2 [repeat] [side]\nwhen event strate_milieu & seen glace_abri & pierres == 3 & s2 == 0\nsound ice 1 0.6\nset s2 1\nadd suite \"2\"\ntoast La couche du milieu | 1783. Le Laki. Huit mois de feu, et des hivers sans récoltes jusqu'en Europe.\n\n== cendre3 [repeat] [side]\nwhen event strate_haute & seen glace_abri & pierres == 3 & s3 == 0\nsound ice 1.33 0.6\nset s3 1\nadd suite \"3\"\ntoast La couche du haut | 2010. L'Eyjafjallajökull. Des milliers d'avions au sol. Un printemps silencieux.\n\n== strates_faux [repeat]\nwhen len(suite) >= 3 & suite != \"123\" & seen glace_abri & pierres == 3\nwait 0.8\nsound wrong 1 0.6\nset suite \"\"\nset s1 0\nset s2 0\nset s3 0\nthink Non. Ce qui est dessous était là avant. Première leçon, premier jour.\n\n== pierre4\nwhen suite == \"123\" & seen glace_abri & pierres == 3\nwait 1\nset pierres 4\nlock on\nsound ice 0.5 1\nsound chime 1.335 1\ntween moral 0.82 6\ntween lead 0.75 6\ntween ombre 0 6\nletter Glace et cendre | Voilà ta quatrième pierre. Elle fondra dans ta poche, c'est prévu. / Tu as vu l'épaisseur des mauvaises années ? Un trait de crayon. Pas rien : un trait. On le voit encore six cents ans après. / Mais regarde tout le blanc entre. / Ton année à toi est peut-être en train de tomber en ce moment. On ne sait jamais sur le moment si c'est la cendre ou déjà la neige. — S.\nnote Pierre n° 4 : glace et cendre | Les mauvaises années : un trait de crayon. Et tout le blanc entre.\nlock off\nthink Un trait de crayon.\nthink … J'aimerais bien que quelqu'un me l'ait dit avant. Quelqu'un me l'a peut-être dit.\ntween ciel.hour 23.6 10\ntween ciel.overcast 0 14\ntween ciel.clouds 0.18 14\nobjective Sortir du glacier par l'est @sortie_glace\nsave\n\n// ---------------------------------------------------------------- 7. l'éruption\n\n== nuit\nwhen event sortie_glace & pierres >= 4\nset neige 0\ntween ciel.aurora 1 7\ntween ciel.saturation 1.05 6\ntween lead 0.8 8\ntween basse 0.5 6\nletterbox on\nshot 88 -152 2 -> 130 -160 30 ; 92 -148 2.4 -> 150 -130 34 in 12 fov 62\nwait 5\nthink Oh.\nwait 3\nthink Le Soleil a craché ça il y a deux jours. Ça vient d'arriver. Ça n'était pas pour moi, et je l'ai eu quand même.\nletterbox off\ncamera player 2\nwait 1.5\nsound rumble 1 1\ntween camille.shake 1.4 1.2\nwait 2.6\nthink Ça, ce n'est pas le vent.\ntween ciel.glow 1 3\ntween lave 1 6\ntween guerre 1 4\ntween lead 0 3\ntween harpe 0 3\ntween pad 0.45 4\ntween ombre 0.6 4\ntween cendres.amount 0.4 8\nset eruption 1\nsound boom 1 1\nletterbox on\nshot 104 -146 4 -> 142 -112 8 ; 100 -150 6 -> 146 -108 14 in 8 fov 56\nwait 3\ntween camille.shake 0.25 3\nthink Une fissure. Elle s'ouvre. Là, maintenant, devant moi.\nthink Quinze ans d'études, et je n'en avais jamais vu une seule en vrai.\nletterbox off\ncamera player 1.5\nobjective Franchir la coulée en sautant de pierre en pierre @volcan\nsave\n\n== brulure [repeat]\nwhen event lave_touche\nlock on\nadd pieges 1\nsound splash 0.5 0.8\naction cold\nfade out 0.5 #ff5a1a\nwait 0.8\nteleport @gue yaw -80\nwait 0.4\naction none\nfade in 1.2 #ff5a1a\nlock off\n\n== brulure_mot\nwhen pieges == 1 & event lave_touche\nwait 2.4\nthink Mes semelles fument. On recommence. Prendre de l'élan (Maj), sauter au bord.\n\n== brulure_mot2\nwhen pieges == 4 & event lave_touche\nwait 2.4\nthink Quatre fois. Le renard, lui, est déjà de l'autre côté. Évidemment.\n\n== montee\nwhen event montee\ntween camille.shake 0 3\nthink De la roche liquide. Il y a une heure, cet endroit n'existait pas.\nobjective Monter au bord du cratère @cratere\nsave\n\n== mi_pente\nwhen event mi_pente\nmessage Inès | Ils parlent d'une éruption aux infos. DIS-MOI QUE T'ES LOIN\nthink Euh.\n\n== cratere\nwhen event cratere_zone & pierres >= 4\nlock on\nletterbox on\ntween ciel.glow 1.4 3\nsound boom 0.8 0.6\ntween guerre 0.35 6\nshot 207 -61 5 -> 184 -74 3 ; 204 -58 13 -> 184 -74 2 in 16 fov 60\nwait 6\nthink Toutes les pierres que j'ai ramassées dans ma vie étaient vieilles.\nthink Des millions d'années, et moi qui arrivais toujours après.\nwait 1\nthink Celle-ci a dix minutes.\nletterbox off\ncamera player 2\nlock off\nobjective Ramasser la pierre la plus jeune du monde @cratere\n\n== pierre5\nwhen event pierre_neuve & seen cratere\nset pierres 5\nlock on\naction reach\nsound chime 1.782 1\nwait 1.3\naction none\ntween moral 1 6\ntween ciel.saturation 1.12 8\ntween guerre 0 5\ntween ombre 0 5\ntween pad 0.65 6\ntween harpe 0.6 6\ntween lead 0.9 5\nletter Une page blanche | (La cinquième page du carnet est vide. En bas, au crayon :) / Celle-là, je ne peux pas l'écrire. Elle n'existait pas quand j'ai rempli ce carnet. / C'est tout ce que j'avais à te dire, en fait. / Descends vers le sud. L'eau est bonne. — S.\nnote Pierre n° 5 | Encore tiède. Elle n'existait pas ce matin. La Terre n'a pas fini.\nlock off\nthink Elle est tiède.\nthink La Terre n'a pas fini. Quatre milliards et demi d'années, et elle n'a pas fini.\ntween cendres.amount 0 10\ntween lave 0.6 10\ntween tambour 0 8\nobjective Descendre vers le rivage du sud @sources\nsave\n\n// ---------------------------------------------------------------- 8. les sources, l'aube\n\n== aube\nwhen event descente & pierres >= 5\n// Les mêmes notes, posées sur d'autres accords.\nset accords.numerals \"VImaj7 IIImaj7 v7 VII VImaj7 IIImaj7 iv7 VII IIImaj7 VII VImaj7 IIImaj7 iv7 IIImaj7 VImaj7 VII\"\ntween chant 0.35 20\ntween ciel.hour 29.2 60\ntween ciel.aurora 0.35 60\ntween ciel.glow 0.4 30\ntween ciel.clouds 0.45 40\nthink Il y a une odeur de café. Je ne l'invente pas.\nobjective Suivre l'odeur du café @sources\n\n== retrouvailles\nwhen event sources_zone & pierres >= 5\nlock on\nset ciel.aurora 0.25\nletterbox on\nset renard.mode \"stay\"\nshot 200 138 2.2 -> 210 128 1.2 ; 203 137 2 -> 212 129 1.2 in 14 fov 44\nwait 2\nsay Sigrún: Tu as mis le temps. Le café, je l'ai refait trois fois.\nsay Camille: … Vous étiez là ? Tout ce temps ?\nsay Sigrún: Derrière toi, devant toi. À soixante-douze ans, on ne fait plus la course. On allume des lanternes.\nsay Camille: Je croyais… Le carnet parlait comme quelqu'un qui n'est plus là.\nsay Sigrún: Je sais. C'est mon style. Mon éditeur s'en plaint aussi.\nsay Sigrún: Assieds-toi. Alors ? Ça va mieux ?\nchoice Est-ce que ça va mieux ? | Je ne sais pas. -> rep_sais | Non. Mais j'ai vu une pierre naître. -> rep_non | Un trait de crayon. -> rep_trait\n\n== rep_sais\nset reponse 1\nsay Sigrún: Bonne réponse. Les gens qui savent me fatiguent.\ngoto fin_dialogue\n\n== rep_non\nset reponse 2\nsay Sigrún: Ah. Les deux à la fois. Voilà. C'est exactement comme ça que ça marche.\ngoto fin_dialogue\n\n== rep_trait\nset reponse 3\nsay Sigrún: … Tu l'as lu jusqu'au bout, alors. Donne-moi ta tasse, j'ai une poussière dans l'œil.\ngoto fin_dialogue\n\n== fin_dialogue\nsay Sigrún: Écoute. Ce qui t'arrive a un nom, et il y a des gens dont c'est le métier. J'en ai vu une pendant quatre ans, à Akureyri. Le mardi.\nsay Camille: Vous ?\nsay Sigrún: Moi. Les pierres, c'est pour tenir jusqu'au mardi.\nsay Sigrún: Et puis il y a cette petite qui fait vibrer ta poche depuis la plage. Ici, ça capte. Près de l'eau.\nletterbox off\ncamera player 2\nlock off\nobjective Appeler Inès, au bord du bassin @bassin\nset appel 1\nsave\n\n== appel\nwhen event telephone & appel >= 1\nlock on\nletterbox on\nset ciel.hour 29.2\ntween ciel.hour 30.6 40\ntween ciel.aurora 0 25\nshot 199 141 1.5 -> 205 132 1.4 ; 202 139 1.7 -> 206 130 1.5 in 40 fov 40\naction phone\nsound dial 1 0.8\nwait 4.2\nsay Inès: … Allô ? Camille ?!\nsay Camille: … Salut.\nsay Inès: Ça va ? T'es où ? C'est quoi ce bruit ?\nsay Camille: Un renard. Et de l'eau chaude. C'est long à expliquer.\nsay Inès: J'ai le temps.\nsay Camille: Non, ça ne va pas. Ça fait un moment que ça ne va pas. Je crois que j'ai besoin d'aide.\nsay Inès: D'accord. … D'accord. Merci de me l'avoir dit. On va s'y mettre à deux.\nsay Inès: Raconte-moi depuis le début ?\nsay Camille: Alors, c'est l'histoire d'une coulée de lave.\naction none\nwait 1\nsound chime 1.782 0.8\nsound yip 1 0.5\nshot 196 146 3 -> 222 120 4 ; 150 190 46 -> 210 60 20 in 34 fov 50\nwait 7\nfade out 6 #f6e6cf\nwait 6.5\ntween lead 0.9 3\ntween chant 0.9 3\ntween harpe 0.7 4\nfade in 5 #f6e6cf\ngoto generique\n\n== generique\nshot 150 190 46 -> 210 60 20 ; 60 300 70 -> 40 -60 20 in 60 fov 52\ncredits #Ce que gardent les pierres / Un voyage en Islande / / / Camille / Sigrún / Inès / le renard, qui n'a pas de nom / les trois du col / / / Éclats trouvés : {eclats} sur 12 / / / Le paysage, le ciel, les bêtes, les voix de la pierre et la musique / sont calculés par des nodes, dans Tsuji. / / / La dépression est une maladie. Elle se soigne. / Si la brume dure, parles-en : à quelqu'un, à un médecin. / En France, le 3114 répond jour et nuit. / / / #La Terre n'a pas fini.\nwait 46\nfade out 3 #07080a\nwait 3.5\ncredits off\nletterbox off\nset fini 1\nset appel 0\nset ciel.hour 9.5\nset ciel.aurora 0\nset ciel.overcast 0.05\nset ciel.clouds 0.4\nset ciel.mist 0.08\nset ciel.saturation 1.1\nset ciel.glow 0.3\nset lave 0.4\nset vent 0.35\nset renard.mode \"follow\"\nset chant 0\nset lead 0.7\nset harpe 0.5\naction none\nteleport @bassin yaw 200\ncamera player 0\nfade in 4\nlock off\nthink Bon. Il reste des cailloux à voir.\nobjective L'île est à toi. {12 - eclats} éclats dorment encore quelque part.\nsave\n\n== continue\nwait 1\nthink Où en étais-je ? Ah oui. Un pied, puis l'autre.\n\n// ---------------------------------------------------------------- éclats, en chemin\n\n== e_obsidienne [side]\nwhen event obsidienne\nadd eclats 1\nsound chime 1 0.6\ntoast Obsidienne ({eclats}/12) | Une lave refroidie si vite qu'elle n'a pas eu le temps de s'organiser. Coupe mieux qu'un scalpel.\nnote Obsidienne | Du verre de volcan, trop pressé pour cristalliser.\n\n== e_olivine [side]\nwhen event olivine\nadd eclats 1\nsound chime 0.891 0.6\ntoast Olivine ({eclats}/12) | Verte, venue du manteau. Il y en a des plages entières ailleurs. Et sur des météorites.\nnote Olivine | Un petit vert remonté des profondeurs.\n\n== e_jaspe [side]\nwhen event jaspe\nadd eclats 1\nsound chime 1.335 0.6\ntoast Jaspe ({eclats}/12) | Rouge brique, opaque, têtu. Pousse dans les fissures du basalte.\nnote Jaspe | Pousse dans les fissures.\n\n== e_zeolite [side]\nwhen event zeolite\nadd eclats 1\nsound chime 1.335 0.6\ntoast Zéolite ({eclats}/12) | « La pierre qui bout. » Chauffée, elle rend l'eau qu'elle gardait. Tout le monde a ses limites.\nnote Zéolite | « La pierre qui bout ».\n\n== e_ponce [side]\nwhen event ponce\nadd eclats 1\nsound chime 1.782 0.6\ntoast Pierre ponce ({eclats}/12) | Une mousse de lave. La seule pierre qui flotte.\nnote Pierre ponce | La seule pierre qui flotte.\n\n== e_calcedoine [side]\nwhen event calcedoine\nadd eclats 1\nsound chime 1 0.6\ntoast Calcédoine ({eclats}/12) | Bleu laiteux. Elle remplit les bulles que le gaz a laissées. Une façon d'habiter un vide.\nnote Calcédoine | Une façon d'habiter un vide.\n\n== e_rhyolite [side]\nwhen event rhyolite\nadd eclats 1\nsound chime 0.891 0.6\ntoast Rhyolite ({eclats}/12) | Rose, jaune, verte. Des montagnes entières qui ont l'air peintes à l'aquarelle.\nnote Rhyolite | Des montagnes à l'aquarelle.\n\n== e_soufre [side]\nwhen event soufre\nadd eclats 1\nsound chime 1.335 0.6\ntoast Soufre ({eclats}/12) | Des aiguilles jaunes au bord des fumerolles. Magnifique. Ne pas mettre dans sa poche. Trop tard.\nnote Soufre | Ma poche sent l'allumette.\n\n== e_palagonite [side]\nwhen event palagonite\nadd eclats 1\nsound chime 1.335 0.6\ntoast Palagonite ({eclats}/12) | Du verre volcanique qui a pris l'eau. On en a vu sur Mars.\nnote Palagonite | Comme sur Mars.\n\n== e_bois [side]\nwhen event surtarbrandur\nadd eclats 1\nsound chime 1.782 0.6\ntoast Surtarbrandur ({eclats}/12) | Du bois fossile : il y a dix millions d'années, l'Islande avait des séquoias.\nnote Surtarbrandur | Il y a eu des séquoias, ici.\n\n== e_gabbro [side]\nwhen event gabbro\nadd eclats 1\nsound chime 2 0.6\ntoast Gabbro ({eclats}/12) | Le même magma que le basalte. Il est juste resté au fond et il a pris son temps. De beaux cristaux.\nnote Gabbro | Le basalte qui a pris son temps.\n\n== e_plume [side]\nwhen event plume\nadd eclats 1\nsound chime 2 0.6\ntoast Une plume de macareux ({eclats}/12) | Ce n'est pas une pierre. Je la garde quand même.\nnote Une plume | Pas une pierre. Gardée quand même.\n\n== eclats_tous\nwhen eclats >= 12\nwait 3\nthink Douze. La collection complète. La Camille de huit ans en pleurerait de joie.\nthink Celle d'aujourd'hui aussi, un peu.\n\n// ---------------------------------------------------------------- petites surprises\n\n== falaise [repeat] [side]\nwhen event rescued\nfade out 0 #07080a\nfade in 1.6\nsound whoosh 0.7 0.6\n\n== falaise_mot\nwhen event rescued\nwait 1.5\nthink Mauvaise idée, la falaise. Le renard a l'air de penser pareil.\n\n== lac\nwhen event lac\nthink Un cratère plein d'eau. Il s'est mis en colère, puis il a fait un lac.\n\n== sommet_ouest\nwhen event lagon & pierres < 3\nthink Personne n'a marché ici cette semaine. Ou cette année.\n",
+      "titleScreen": true,
+      "language": "fr",
+      "save": true,
+      "journal": "Pierres : {pierres} sur 5\nÉclats : {eclats} sur 12"
+     },
+     "position": {
+      "x": 0,
+      "y": 60
+     }
+    },
+    {
+     "id": "zones",
+     "type": "game/zones",
+     "params": {
+      "zones": "orgue_zone | -52 240 17 | enter | | pierres == 0\nhameau | -26 170 13 | enter\nmoutons | -48 146 9 | enter\nchevaux | 92 140 9 | enter\ncascade_zone | 50 122 24 | enter | | pierres >= 1\nderriere_eau | 54 80 5 | enter | | pierres >= 1\nbrume_zone | -66 107 15 | enter\ncairn1 | -88 102 5 | enter | | pierres >= 2\ncairn2 | -110 86 5 | enter | | pierres >= 2\ncairn3 | -133 86 5 | enter | | pierres >= 2\ncairn4 | -150 60 5 | enter | | pierres >= 2\ncairn5 | -169 42 5 | enter | | pierres >= 2\nsortie_brume | -183 18 10 | enter | | pierres >= 2\ngeysers_zone | -186 -6 16 | enter\ngeyser_proche | -164 -34 11 | enter | | pierres >= 2\nterrasse_zone | -153 -78 14 | enter\ntrolls_zone | -101 -123 12 | enter | | pierres >= 3\nglacier_zone | -66 -143 8 | enter | | pierres >= 3\nglace_coeur | 40 -189 7 | enter | | pierres >= 3\nstrate_basse | 42.2 -192.4 2 | use | Toucher la couche du bas | pierres == 3\nstrate_milieu | 46 -192.4 2 | use | Toucher la couche du milieu | pierres == 3\nstrate_haute | 49.8 -192.4 2 | use | Toucher la couche du haut | pierres == 3\nsortie_glace | 94 -152 7 | enter | | pierres >= 4\nlave_touche | 128 -106 6.5 1.35 | enter | | eruption == 1\nlave_touche | 119 -116 7.2 1.35 | enter | | eruption == 1\nlave_touche | 112 -126 7.4 1.35 | enter | | eruption == 1\nlave_touche | 111 -137 7.4 1.35 | enter | | eruption == 1\nlave_touche | 112 -148 7 1.35 | enter | | eruption == 1\nlave_touche | 116 -160 7 1.35 | enter | | eruption == 1\nmontee | 132 -130 8 | enter | | pierres >= 4\nmi_pente | 212 -132 10 | enter | | pierres >= 4\ncratere_zone | 212 -63 9 | enter | | pierres >= 4\ndescente | 206 -12 13 | enter | | pierres >= 5\nsources_zone | 212 120 9 | enter | | pierres >= 5\ntelephone | 205 132 3.4 | use | Appeler Inès | appel >= 1\nlac | 104 196 9 | enter\nlagon | -199 -6 9 | enter"
+     },
+     "position": {
+      "x": 0,
+      "y": 270
+     }
+    },
+    {
+     "id": "echo",
+     "type": "game/pulse",
+     "params": {
+      "speed": 34,
+      "range": 150,
+      "cooldown": 1.6,
+      "event": "ecoute"
+     },
+     "position": {
+      "x": 0,
+      "y": 480
+     }
+    },
+    {
+     "id": "camille",
+     "type": "game/player",
+     "params": {
+      "name": "camille",
+      "location": {
+       "x": 6,
+       "y": 0,
+       "z": 240
+      },
+      "slump": 1,
+      "maxSlope": 49.3
+     },
+     "position": {
+      "x": 440,
+      "y": 60
+     }
+    },
+    {
+     "id": "ile",
+     "type": "game/landscape",
+     "params": {
+      "features": "base -14\nbiome sand #2f2e33 #4a484e 0 0 0.25\nbiome moss #5c6634 #3b4229 0.22 0.05 0\nbiome grass #4b5a2c #6b6f38 1 0.1 0\nbiome meadow #4e5f2e #74773c 1 0.8 0\nbiome lava #211e20 #3a3532 0 0 0 -1\nbiome mosslava #697339 #2f2c2c 0.03 0 0\nbiome sulfur #c08a45 #dccb8c 0 0 0.25\nbiome clay #a85f3a #8b8a78 0 0 0.35\nbiome snow #eef4fb #d3e2f1 0 0 0\nbiome ice #a8d2e8 #e6f4fb 0 0 0.15 1\nbiome ash #242124 #3d383a 0 0 0 -1\nbiome path #5b5145 #75685a 0 0 0\npaint grass 0 0 330 1 shape=13\nisland 0 0 286 282 1.1 0.13 0.13 shape=14\nisland 0 0 262 250 6 0.12 0.15 shape=15\nmountain 118 158 52 15 0.6 shape=16\nmountain -100 150 40 9 0.5 shape=17\nmountain 60 190 30 6 0.4 shape=18\nbowl 118 208 22 9\nnoise 2.4 0.02 4 shape=20\n# --- the sea cliff and its stacks\nterrace 19 4 4 shape=22 | -165 205, -120 222, -78 224, -52 206, -80 178, -150 176\nmountain -98 276 12 34 0.2 shape=23\nmountain -76 286 8 26 0.2 shape=24\nmountain -118 290 7 20 0.2 shape=25\n# --- the great plateau, cliffs all round\nterrace 18 4 4 shape=27 | -190 -58, -152 -46, -128 -50, -108 -78, -158 -112, -196 -92\nterrace 31 6 7 shape=28 | -122 -62, -97 20, -62 82, -18 78, 40 84, 95 78, 150 98, 200 78, 246 45, 256 -60, 205 -222, 60 -246, -90 -232, -188 -170, -172 -100\nmountain -45 -20 70 34 0.75 shape=29\nmountain -120 -190 48 42 0.75 shape=30\nmountain 110 20 60 30 0.7 shape=31\nridge 26 26 0.7 shape=32 | -60 -205, -20 -222, 20 -226\n# --- glacier\nmountain 42 -192 92 36 0.12 shape=34\n# --- volcano\nmountain 184 -74 100 78 0.16 shape=36\ncrater 184 -74 24 60 9 shape=37\n# --- lava field\nrough -140 72 66 5 0.09 shape=39\nrough 120 -120 46 3 0.1 shape=40\n# --- river and fall\ncarve 5 2.6 5 | 24 -110, 30 -40, 52 30, 52 60, 52 74\nflat 52 98 8 4.6 8\ncarve 4 1.8 6 | 52 108, 44 132, 62 166, 40 206, 52 240, 54 285\ntrail 2.8 2 1 | 34 104 6.6, 39 90 6.8, 45 81 6.9, 52 79 7, 60 80.5 7, 66 80.2 7\ntrail 2.5 1.6 1 | 62 80.6 7, 67.5 79.6 7, 71.4 75.6 7, 73.4 70 7.1, 74.4 63.5 7.2\n# --- hamlet\nflat -28 166 17 NaN 12\n# --- trail through the lava field\ntrail 3 5 0.9 | -58 108, -84 104, -104 84, -122 92, -142 78, -150 54, -172 40, -186 14\n# --- geysers\nflat -186 -18 26 8 14\nflat -160 -40 5 8 5\nflat -153 -78 13 18.5 7\nflat -129 -103 15 31 7\ntrail 3.5 8 0.8 | -128 -104 31, -104 -122, -74 -140, -40 -146, -6 -150\n# --- the way through the ice\ntrail 4.4 2 1 | -10 -150 32, 14 -168 32.5, 34 -188 33, 58 -190 33, 80 -172 32.5, 98 -148 32\nflat 46 -190 7 33 2\n# --- lava crossing and the climb\nflat 112 -132 22 32 12\nflat 209 -62 7 76 6\ntrail 4 7 1 | 225 -51 69.5, 217 -34 63, 206 -14 53, 204 10 43, 216 32 34, 228 50 28, 238 66 22, 234 92 12, 214 112 6\ntrail 3.2 6 1 | 126 -124 32, 146 -142, 178 -146, 212 -132, 232 -104 54, 236 -84 59, 232 -64 64, 225 -51 69.5, 216 -53 73.5, 209 -62 76\n# --- down to the warm shore\nflat 206 122 24 5.2 14\nbowl 205 122 9.5 1.5\ntrail 5 8 1 | 216 134 4, 234 146 5, 250 158 9\nflat 250 158 8 9 8\n# --- arrival\nflat 6 246 14 1.9 14\ntrail 3 7 0.7 | 6 240, 0 212, -16 186, -8 160, 14 132, 34 106\n\n# --- what grows\npaint meadow 60 150 62 24 shape=75\npaint meadow -30 165 40 20 shape=76\npaint meadow 214 118 34 16 shape=77\npaint moss 118 158 40 20 0.8 shape=78\npaint moss -90 150 46 22 0.8 shape=79\npaint moss 40 200 26 16 0.6 shape=80\npaint moss -210 60 40 30 shape=81\npaint moss -10 -40 105 40 shape=82\npaint moss 90 0 70 30 shape=83\npaint mosslava -140 72 62 14 shape=84\npaint sulfur -186 -18 32 12 shape=85\npaint clay -152 -70 32 12 shape=86\npaint sulfur -160 -42 12 6 0.8 shape=87\npaint moss -100 -135 36 18 shape=88\npaint snow 42 -192 88 18 shape=89\npaint snow -45 -220 60 24 0.8 shape=90\npaint ice 42 -192 58 26 shape=91\npaint ash 184 -74 100 20 shape=92\npaint ash 118 -118 48 18 shape=93\npaint lava 184 -74 34 12 shape=94\npaintheight sand -20 2.0 1.3 shape=95\npaintline path 1.1 1.2 0.85 shape=96 | 6 236, 0 212, -16 186, -8 160, 14 132, 34 106\npaintline path 1 1.2 0.7 shape=97 | -58 108, -84 104, -104 84, -122 92, -142 78, -150 54, -172 40, -186 14\npaintline path 1 1.2 0.6 shape=98 | -128 -104, -104 -122, -74 -140, -40 -146, -10 -150\npaintline path 1 1.4 0.6 shape=99 | 223 -52, 217 -34, 206 -14, 204 10, 216 32, 228 50, 238 66, 234 92, 214 112\n# --- hot pools\nbowl -199 -6 7 1.3\nbowl -177 6 5 1.1\nbowl -206 -30 5 1.0\npaintline ash 3 1.5 1 shape=104 | 61 80.6, 67.5 79.6, 71.4 75.6, 74 63\npaintline lava 2 2 0.7 shape=105 | 39 90, 45 81, 52 79, 60 80.5\npaint path 205 122 9.4 2 1 shape=106\npaint path 213 129.5 2.4 1.5 0.9 shape=107\n",
+      "size": 640,
+      "resolution": 512,
+      "seed": 3,
+      "rockSlope": 0.74,
+      "strata": 0.7,
+      "snowLine": 62,
+      "snowSoftness": 7,
+      "seaLevel": 0.2,
+      "rockA": 7234908,
+      "rockB": 4143672,
+      "lodDistance": 95
+     },
+     "position": {
+      "x": 880,
+      "y": 60
+     }
+    },
+    {
+     "id": "ciel",
+     "type": "game/sky",
+     "params": {
+      "name": "ciel",
+      "hour": 17,
+      "overcast": 0.2,
+      "clouds": 0.5,
+      "mist": 0.1,
+      "noonElevation": 36,
+      "azimuth": -12,
+      "sunStrength": 1.12,
+      "skyStrength": 1.5,
+      "clearDensity": 0.0021,
+      "mistDensity": 0.062,
+      "glowColor": 16728848,
+      "glowDirection": {
+       "x": 0.9,
+       "y": 0.12,
+       "z": -0.35
+      },
+      "shadowRange": 36,
+      "wind": 1.2,
+      "bloom": 0.32,
+      "vignette": 0.34,
+      "grain": 0.022
+     },
+     "position": {
+      "x": 880,
+      "y": 270
+     }
+    },
+    {
+     "id": "mer",
+     "type": "game/water",
+     "params": {
+      "level": 0,
+      "extent": 1500,
+      "waves": 1.0,
+      "clarity": 0.4,
+      "foamWidth": 1.3,
+      "shallow": 4164748,
+      "deep": 797500
+     },
+     "position": {
+      "x": 880,
+      "y": 480
+     }
+    },
+    {
+     "id": "herbe",
+     "type": "game/ground-cover",
+     "params": {
+      "name": "herbe",
+      "perSide": 290,
+      "area": 62,
+      "height": 0.36,
+      "width": 0.055,
+      "baseColor": 3885604,
+      "tipColor": 8292934,
+      "dryColor": 11048282,
+      "flowerA": 6637508,
+      "flowerB": 12162805
+     },
+     "position": {
+      "x": 880,
+      "y": 690
+     }
+    },
+    {
+     "id": "riviere_haut",
+     "type": "game/flow",
+     "params": {
+      "points": "24 -108 4, 30 -40 7, 42 0 8, 52 30 8, 52 58 8, 52 69 8",
+      "offset": 1.15,
+      "speed": 0.9
+     },
+     "position": {
+      "x": 880,
+      "y": 900
+     }
+    },
+    {
+     "id": "chute",
+     "type": "game/flow",
+     "params": {
+      "points": "52 27.6 66 7.6, 52 27.3 71 7.6, 52 26.2 76 7.8, 52 22.6 80.6 8.2, 52 16 84 8.8, 52 9 86.4 9.6, 52 4.2 88 10.6",
+      "speed": 1.15
+     },
+     "position": {
+      "x": 880,
+      "y": 1110
+     }
+    },
+    {
+     "id": "riviere_bas",
+     "type": "game/flow",
+     "params": {
+      "points": "52 90 15, 51 104 12, 44 132 8, 54 150 8, 62 166 9, 50 188 9, 40 206 10, 50 232 13, 53 250 18, 54 268 26",
+      "offset": 1.35,
+      "speed": 0.8
+     },
+     "position": {
+      "x": 1180,
+      "y": 60
+     }
+    },
+    {
+     "id": "coulee",
+     "type": "game/flow",
+     "params": {
+      "name": "coulee",
+      "kind": "lava",
+      "points": "142 -96 8, 128 -106 13, 119 -116 15, 112 -127 16, 111 -138 16, 112 -149 15, 117 -164 15, 122 -190 18, 128 -222 22, 132 -250 26",
+      "offset": 0.45,
+      "speed": 0.75
+     },
+     "position": {
+      "x": 1180,
+      "y": 270
+     }
+    },
+    {
+     "id": "lac_lave",
+     "type": "game/flow",
+     "params": {
+      "name": "lac_lave",
+      "kind": "lava",
+      "points": "158 61.5 -74 30, 172 61.5 -74 34, 196 61.5 -74 34, 212 61.5 -74 30",
+      "speed": 0.35
+     },
+     "position": {
+      "x": 1180,
+      "y": 480
+     }
+    },
+    {
+     "id": "bassin_chaud",
+     "type": "game/water",
+     "params": {
+      "level": 4.75,
+      "extent": 11,
+      "radius": 9.2,
+      "center": {
+       "x": 205,
+       "y": 0,
+       "z": 122
+      },
+      "waves": 0.25,
+      "clarity": 0.55,
+      "foamWidth": 0.25,
+      "shallow": 9425884,
+      "deep": 5220028,
+      "glow": 0.08
+     },
+     "position": {
+      "x": 1180,
+      "y": 690
+     }
+    },
+    {
+     "id": "source0",
+     "type": "game/water",
+     "params": {
+      "center": {
+       "x": -199,
+       "y": 0,
+       "z": -6
+      },
+      "onGround": true,
+      "level": 1.04,
+      "extent": 8.2,
+      "radius": 7.2,
+      "waves": 0.2,
+      "clarity": 0.8,
+      "foamWidth": 0.2,
+      "shallow": 5752777,
+      "deep": 1802142,
+      "glow": 0.06
+     },
+     "position": {
+      "x": 1180,
+      "y": 900
+     }
+    },
+    {
+     "id": "source1",
+     "type": "game/water",
+     "params": {
+      "center": {
+       "x": -177,
+       "y": 0,
+       "z": 6
+      },
+      "onGround": true,
+      "level": 0.84,
+      "extent": 6.2,
+      "radius": 5.2,
+      "waves": 0.2,
+      "clarity": 0.8,
+      "foamWidth": 0.2,
+      "shallow": 9099458,
+      "deep": 2792096,
+      "glow": 0.06
+     },
+     "position": {
+      "x": 1180,
+      "y": 1110
+     }
+    },
+    {
+     "id": "source2",
+     "type": "game/water",
+     "params": {
+      "center": {
+       "x": -206,
+       "y": 0,
+       "z": -30
+      },
+      "onGround": true,
+      "level": 0.74,
+      "extent": 6.2,
+      "radius": 5.2,
+      "waves": 0.2,
+      "clarity": 0.8,
+      "foamWidth": 0.2,
+      "shallow": 5223640,
+      "deep": 1335439,
+      "glow": 0.06
+     },
+     "position": {
+      "x": 1480,
+      "y": 60
+     }
+    },
+    {
+     "id": "galets_pierre",
+     "type": "modeling/kitbash",
+     "params": {
+      "shapes": "rock 0 0 0  1.5 1.05 1.25  0 20 0  #26262a seed=1 rough=0.34 detail=1 moss=#26262a",
+      "solid": false
+     },
+     "position": {
+      "x": 1920,
+      "y": 60
+     }
+    },
+    {
+     "id": "galets",
+     "type": "game/landscape-scatter",
+     "params": {
+      "seed": 1,
+      "avoid": "6 240 5, -58 235 9, -28 166 10, 0 212 3, -16 186 3, -8 160 3, 14 132 3, 34 106 3, 52 86 6, 205 122 15, 222 126 7, -160 -40 5, -156 -76 5, -128 -104 5, 112 -132 20, 209 -62 6, 74 229 9, 90 130 6",
+      "solid": true,
+      "count": 170,
+      "center": {
+       "x": 0,
+       "y": 0,
+       "z": 236
+      },
+      "radius": 120,
+      "minHeight": 0.4,
+      "maxHeight": 3.2,
+      "maxGrass": 0.3,
+      "spacing": 2.2,
+      "scaleMin": 0.25,
+      "scaleMax": 1.5,
+      "sink": 0.12
+     },
+     "position": {
+      "x": 1920,
+      "y": 270
+     }
+    },
+    {
+     "id": "rochers_pierre",
+     "type": "modeling/kitbash",
+     "params": {
+      "shapes": "rock 0 0 0  1.5 1.05 1.25  0 20 0  #4d4843 seed=2 rough=0.34 detail=2 moss=#5f7a33",
+      "solid": false
+     },
+     "position": {
+      "x": 1920,
+      "y": 480
+     }
+    },
+    {
+     "id": "rochers",
+     "type": "game/landscape-scatter",
+     "params": {
+      "seed": 2,
+      "avoid": "6 240 5, -58 235 9, -28 166 10, 0 212 3, -16 186 3, -8 160 3, 14 132 3, 34 106 3, 52 86 6, 205 122 15, 222 126 7, -160 -40 5, -156 -76 5, -128 -104 5, 112 -132 20, 209 -62 6, 74 229 9, 90 130 6",
+      "solid": true,
+      "count": 210,
+      "center": {
+       "x": 20,
+       "y": 0,
+       "z": 130
+      },
+      "radius": 150,
+      "minHeight": 3,
+      "maxHeight": 45,
+      "maxSlope": 30,
+      "minGrass": 0.1,
+      "spacing": 5,
+      "scaleMin": 0.4,
+      "scaleMax": 2.3,
+      "sink": 0.2
+     },
+     "position": {
+      "x": 1920,
+      "y": 690
+     }
+    },
+    {
+     "id": "scories_pierre",
+     "type": "modeling/kitbash",
+     "params": {
+      "shapes": "rock 0 0 0  1.5 1.05 1.25  0 20 0  #2b2729 seed=3 rough=0.34 detail=2 moss=#5d6d33",
+      "solid": false
+     },
+     "position": {
+      "x": 1920,
+      "y": 900
+     }
+    },
+    {
+     "id": "scories",
+     "type": "game/landscape-scatter",
+     "params": {
+      "seed": 3,
+      "avoid": "6 240 5, -58 235 9, -28 166 10, 0 212 3, -16 186 3, -8 160 3, 14 132 3, 34 106 3, 52 86 6, 205 122 15, 222 126 7, -160 -40 5, -156 -76 5, -128 -104 5, 112 -132 20, 209 -62 6, 74 229 9, 90 130 6",
+      "solid": true,
+      "count": 230,
+      "center": {
+       "x": -138,
+       "y": 0,
+       "z": 72
+      },
+      "radius": 66,
+      "minHeight": 2,
+      "maxSlope": 60,
+      "spacing": 2.6,
+      "scaleMin": 0.6,
+      "scaleMax": 2.8,
+      "sink": 0.25
+     },
+     "position": {
+      "x": 1920,
+      "y": 1110
+     }
+    },
+    {
+     "id": "plateau_pierre",
+     "type": "modeling/kitbash",
+     "params": {
+      "shapes": "rock 0 0 0  1.5 1.05 1.25  0 20 0  #46413d seed=4 rough=0.34 detail=2 moss=#5c7034",
+      "solid": false
+     },
+     "position": {
+      "x": 2220,
+      "y": 60
+     }
+    },
+    {
+     "id": "plateau",
+     "type": "game/landscape-scatter",
+     "params": {
+      "seed": 4,
+      "avoid": "6 240 5, -58 235 9, -28 166 10, 0 212 3, -16 186 3, -8 160 3, 14 132 3, 34 106 3, 52 86 6, 205 122 15, 222 126 7, -160 -40 5, -156 -76 5, -128 -104 5, 112 -132 20, 209 -62 6, 74 229 9, 90 130 6",
+      "solid": true,
+      "count": 150,
+      "center": {
+       "x": -40,
+       "y": 0,
+       "z": -60
+      },
+      "radius": 110,
+      "minHeight": 20,
+      "maxSlope": 34,
+      "maxGrass": 0.6,
+      "spacing": 6,
+      "scaleMin": 0.5,
+      "scaleMax": 2.4,
+      "sink": 0.2
+     },
+     "position": {
+      "x": 2220,
+      "y": 270
+     }
+    },
+    {
+     "id": "cendres_pierre",
+     "type": "modeling/kitbash",
+     "params": {
+      "shapes": "rock 0 0 0  1.5 1.05 1.25  0 20 0  #1f1c1e seed=5 rough=0.34 detail=2 moss=#1f1c1e",
+      "solid": false
+     },
+     "position": {
+      "x": 2220,
+      "y": 480
+     }
+    },
+    {
+     "id": "cendres",
+     "type": "game/landscape-scatter",
+     "params": {
+      "seed": 5,
+      "avoid": "6 240 5, -58 235 9, -28 166 10, 0 212 3, -16 186 3, -8 160 3, 14 132 3, 34 106 3, 52 86 6, 205 122 15, 222 126 7, -160 -40 5, -156 -76 5, -128 -104 5, 112 -132 20, 209 -62 6, 74 229 9, 90 130 6",
+      "solid": true,
+      "count": 230,
+      "center": {
+       "x": 176,
+       "y": 0,
+       "z": -88
+      },
+      "radius": 95,
+      "minHeight": 20,
+      "maxSlope": 42,
+      "maxGrass": 0.1,
+      "spacing": 4,
+      "scaleMin": 0.4,
+      "scaleMax": 2.6,
+      "sink": 0.2
+     },
+     "position": {
+      "x": 2220,
+      "y": 690
+     }
+    },
+    {
+     "id": "voiture_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "box 0 0.78 0  1.62 0.52 3.5  #7d8f86\nbox 0 1.02 1.25  1.5 0.12 1.0  -4 0 0  #5c6a63\nbox 0 1.38 -0.45  1.46 0.74 1.9  #7d8f86\nbox 0 1.42 0.52  1.34 0.54 0.06  -14 0 0  #33424c\nbox 0 1.42 -1.42  1.3 0.5 0.05  #33424c\nbox 0.74 1.43 -0.42  0.04 0.46 1.6  #33424c\nbox -0.74 1.43 -0.42  0.04 0.46 1.6  #33424c\nbox 0 1.78 -0.45  1.52 0.07 1.98  #dfe3de\nbox 0 0.62 1.8  1.66 0.2 0.14  #22252a\nbox 0 0.62 -1.8  1.66 0.2 0.14  #22252a\nbox 0 0.9 1.765  0.86 0.24 0.04  #22252a\ncylinder 0.6 0.9 1.76  0.24 0.05 0.24  90 0 0  #fff0c0 glow=0.6\ncylinder -0.6 0.9 1.76  0.24 0.05 0.24  90 0 0  #6a6a60\ncylinder 0 1.0 -1.92  0.62 0.2 0.62  90 0 0  #22252a\nbox 0.3 1.86 -0.5  0.12 0.1 1.8  #3a3a3a\nbox -0.3 1.86 -0.5  0.12 0.1 1.8  #3a3a3a\nbox 0.05 1.98 -0.5  1.0 0.16 0.7  4 8 0  #b8863a\ncylinder 0.74 0.36 1.12  0.74 0.26 0.74  0 0 90  #22252a\ncylinder 0.84 0.36 1.12  0.36 0.06 0.36  0 0 90  #9aa09c\ncylinder 0.74 0.36 -1.12  0.74 0.26 0.74  0 0 90  #22252a\ncylinder 0.84 0.36 -1.12  0.36 0.06 0.36  0 0 90  #9aa09c\ncylinder -0.74 0.36 1.12  0.74 0.26 0.74  0 0 90  #22252a\ncylinder -0.84 0.36 1.12  0.36 0.06 0.36  0 0 90  #9aa09c\ncylinder -0.74 0.36 -1.12  0.74 0.26 0.74  0 0 90  #22252a\ncylinder -0.84 0.36 -1.12  0.36 0.06 0.36  0 0 90  #9aa09c",
+      "solid": false
+     },
+     "position": {
+      "x": 2660,
+      "y": 60
+     }
+    },
+    {
+     "id": "voiture",
+     "type": "game/thing",
+     "params": {
+      "name": "voiture",
+      "location": {
+       "x": 9.5,
+       "y": 0.0,
+       "z": 241.5
+      },
+      "when": "use",
+      "solid": true,
+      "turn": -28,
+      "tilt": 0.6,
+      "prompt": "Regarder la voiture",
+      "radius": 3.4,
+      "then": "think Batterie morte. Un paquet de biscuits, une carte, deux cents photos de cailloux."
+     },
+     "position": {
+      "x": 2660,
+      "y": 270
+     }
+    },
+    {
+     "id": "avion_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "cylinder 0 1.05 0.6  2.5 8.6 2.5  90 0 0  #a9adac\nsphere 0 1.05 4.9  2.5 2.5 3.4  #a9adac\ncone 0 1.2 -5.6  2.5 4.0 2.5  -90 0 0  #a9adac\nbox 0 0.55 1.4  15 0.22 2.5  0 0 2.5  #a9adac\nbox 6.9 0.95 1.2  2.4 0.18 1.7  0 -10 4  #6e7271\nbox 0 2.4 -6.4  0.18 2.5 1.6  -14 0 0  #a9adac\nbox 0.4 1.6 -6.5  4.4 0.14 1.2  0 0 3  #a9adac\nbox 0 1.75 5.05  1.5 0.4 0.9  -18 0 0  #14181b\ncylinder 3 0.7 2.7  1.25 2.1 1.25  90 0 0  #6e7271\ncylinder -3 0.6 2.7  1.25 2.1 1.25  90 0 0  #6e7271\ncylinder 3 0.7 3.8  1.0 0.12 1.0  90 0 0  #1b1d1e\ncylinder -3 0.6 3.8  1.0 0.12 1.0  90 0 0  #1b1d1e\nbox -1.24 1.0 -1.2  0.1 1.5 1.0  #101315\nbox 1.24 1.35 0.2  0.05 0.34 0.42  #14181b\nbox 1.24 1.35 1.1  0.05 0.34 0.42  #14181b\nbox 1.24 1.35 2.0  0.05 0.34 0.42  #14181b\nbox 1.24 1.35 2.9  0.05 0.34 0.42  #14181b\nbox 1.24 1.35 3.8  0.05 0.34 0.42  #14181b\nbox -1.24 1.35 0.2  0.05 0.34 0.42  #14181b\nbox -1.24 1.35 1.1  0.05 0.34 0.42  #14181b\nbox -1.24 1.35 2.0  0.05 0.34 0.42  #14181b\nbox -1.24 1.35 2.9  0.05 0.34 0.42  #14181b\nbox -1.24 1.35 3.8  0.05 0.34 0.42  #14181b\nrock 2 -0.1 -2  3.2 0.8 3.2  #222226 seed=0\nrock -2.4 -0.1 3.6  3 0.8 3  #222226 seed=1\nrock 5 -0.1 2.6  2.4 0.8 2.4  #222226 seed=2\nrock -6 -0.1 1  3 0.8 3  #222226 seed=3",
+      "solid": false
+     },
+     "position": {
+      "x": 2660,
+      "y": 480
+     }
+    },
+    {
+     "id": "avion",
+     "type": "game/thing",
+     "params": {
+      "name": "avion",
+      "location": {
+       "x": 78,
+       "y": 0.0,
+       "z": 226
+      },
+      "when": "use",
+      "solid": true,
+      "turn": -62,
+      "tilt": 0.4,
+      "prompt": "Entrer dans l'avion",
+      "radius": 8,
+      "again": false,
+      "then": "think Un avion posé là depuis 1973. Tout l'équipage est rentré à pied, paraît-il.\nthink Il y a des accidents dont on se relève. C'est écrit nulle part, alors je le note.\nnote L'avion de la plage | Un DC-3 sur le sable noir. Personne n'est mort. Il est resté, les gens sont repartis."
+     },
+     "position": {
+      "x": 2660,
+      "y": 690
+     }
+    },
+    {
+     "id": "baleine_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "rock 0 0.2 -3.4  1.5 1.0 2.2  #d9d2c0 seed=4 rough=0.2\ncone 0 0.25 -5.3  1.0 2.4 0.5  -90 0 0  #cfc7b4\nsphere 0 0.12 -1.80  0.4 0.34 0.5  #d9d2c0\ncylinder 0.43 0.34 -1.80  0.13 0.87 0.13  0 0 -28  #ddd6c5 taper=0.9\ncylinder 0.58 0.87 -1.80  0.11 0.60 0.11  0 0 12  #ddd6c5 taper=0.75\ncylinder 0.43 1.23 -1.80  0.08 0.41 0.08  0 0 52  #e4decf taper=0.5\ncylinder -0.43 0.34 -1.80  0.13 0.87 0.13  0 0 28  #ddd6c5 taper=0.9\ncylinder -0.58 0.87 -1.80  0.11 0.60 0.11  0 0 -12  #ddd6c5 taper=0.75\ncylinder -0.43 1.23 -1.80  0.08 0.41 0.08  0 0 -52  #e4decf taper=0.5\nsphere 0 0.12 -1.08  0.4 0.34 0.5  #d9d2c0\ncylinder 0.57 0.47 -1.08  0.13 1.21 0.13  0 0 -28  #ddd6c5 taper=0.9\ncylinder 0.77 1.21 -1.08  0.11 0.84 0.11  0 0 12  #ddd6c5 taper=0.75\ncylinder 0.57 1.72 -1.08  0.08 0.57 0.08  0 0 52  #e4decf taper=0.5\ncylinder -0.57 0.47 -1.08  0.13 1.21 0.13  0 0 28  #ddd6c5 taper=0.9\ncylinder -0.77 1.21 -1.08  0.11 0.84 0.11  0 0 -12  #ddd6c5 taper=0.75\ncylinder -0.57 1.72 -1.08  0.08 0.57 0.08  0 0 -52  #e4decf taper=0.5\nsphere 0 0.12 -0.36  0.4 0.34 0.5  #d9d2c0\ncylinder 0.67 0.57 -0.36  0.13 1.47 0.13  0 0 -28  #ddd6c5 taper=0.9\ncylinder 0.92 1.47 -0.36  0.11 1.02 0.11  0 0 12  #ddd6c5 taper=0.75\ncylinder 0.67 2.08 -0.36  0.08 0.69 0.08  0 0 52  #e4decf taper=0.5\ncylinder -0.67 0.57 -0.36  0.13 1.47 0.13  0 0 28  #ddd6c5 taper=0.9\ncylinder -0.92 1.47 -0.36  0.11 1.02 0.11  0 0 -12  #ddd6c5 taper=0.75\ncylinder -0.67 2.08 -0.36  0.08 0.69 0.08  0 0 -52  #e4decf taper=0.5\nsphere 0 0.12 0.36  0.4 0.34 0.5  #d9d2c0\ncylinder 0.74 0.63 0.36  0.13 1.62 0.13  0 0 -28  #ddd6c5 taper=0.9\ncylinder 1.00 1.62 0.36  0.11 1.12 0.11  0 0 12  #ddd6c5 taper=0.75\ncylinder 0.74 2.29 0.36  0.08 0.76 0.08  0 0 52  #e4decf taper=0.5\ncylinder -0.74 0.63 0.36  0.13 1.62 0.13  0 0 28  #ddd6c5 taper=0.9\ncylinder -1.00 1.62 0.36  0.11 1.12 0.11  0 0 -12  #ddd6c5 taper=0.75\ncylinder -0.74 2.29 0.36  0.08 0.76 0.08  0 0 -52  #e4decf taper=0.5\nsphere 0 0.12 1.08  0.4 0.34 0.5  #d9d2c0\ncylinder 0.76 0.64 1.08  0.13 1.65 0.13  0 0 -28  #ddd6c5 taper=0.9\ncylinder 1.03 1.65 1.08  0.11 1.15 0.11  0 0 12  #ddd6c5 taper=0.75\ncylinder 0.76 2.34 1.08  0.08 0.78 0.08  0 0 52  #e4decf taper=0.5\ncylinder -0.76 0.64 1.08  0.13 1.65 0.13  0 0 28  #ddd6c5 taper=0.9\ncylinder -1.03 1.65 1.08  0.11 1.15 0.11  0 0 -12  #ddd6c5 taper=0.75\ncylinder -0.76 2.34 1.08  0.08 0.78 0.08  0 0 -52  #e4decf taper=0.5\nsphere 0 0.12 1.80  0.4 0.34 0.5  #d9d2c0\ncylinder 0.73 0.61 1.80  0.13 1.57 0.13  0 0 -28  #ddd6c5 taper=0.9\ncylinder 0.99 1.57 1.80  0.11 1.09 0.11  0 0 12  #ddd6c5 taper=0.75\ncylinder 0.73 2.22 1.80  0.08 0.74 0.08  0 0 52  #e4decf taper=0.5\ncylinder -0.73 0.61 1.80  0.13 1.57 0.13  0 0 28  #ddd6c5 taper=0.9\ncylinder -0.99 1.57 1.80  0.11 1.09 0.11  0 0 -12  #ddd6c5 taper=0.75\ncylinder -0.73 2.22 1.80  0.08 0.74 0.08  0 0 -52  #e4decf taper=0.5\nsphere 0 0.12 2.52  0.4 0.34 0.5  #d9d2c0\ncylinder 0.65 0.53 2.52  0.13 1.37 0.13  0 0 -28  #ddd6c5 taper=0.9\ncylinder 0.89 1.37 2.52  0.11 0.95 0.11  0 0 12  #ddd6c5 taper=0.75\ncylinder 0.65 1.94 2.52  0.08 0.65 0.08  0 0 52  #e4decf taper=0.5\ncylinder -0.65 0.53 2.52  0.13 1.37 0.13  0 0 28  #ddd6c5 taper=0.9\ncylinder -0.89 1.37 2.52  0.11 0.95 0.11  0 0 -12  #ddd6c5 taper=0.75\ncylinder -0.65 1.94 2.52  0.08 0.65 0.08  0 0 -52  #e4decf taper=0.5\nsphere 0 0.12 3.24  0.4 0.34 0.5  #d9d2c0\ncylinder 0.54 0.42 3.24  0.13 1.07 0.13  0 0 -28  #ddd6c5 taper=0.9\ncylinder 0.73 1.07 3.24  0.11 0.74 0.11  0 0 12  #ddd6c5 taper=0.75\ncylinder 0.54 1.51 3.24  0.08 0.50 0.08  0 0 52  #e4decf taper=0.5\ncylinder -0.54 0.42 3.24  0.13 1.07 0.13  0 0 28  #ddd6c5 taper=0.9\ncylinder -0.73 1.07 3.24  0.11 0.74 0.11  0 0 -12  #ddd6c5 taper=0.75\ncylinder -0.54 1.51 3.24  0.08 0.50 0.08  0 0 -52  #e4decf taper=0.5\nsphere 0 0.12 3.96  0.4 0.34 0.5  #d9d2c0\ncylinder 0.39 0.27 3.96  0.13 0.69 0.13  0 0 -28  #ddd6c5 taper=0.9\ncylinder 0.53 0.69 3.96  0.11 0.48 0.11  0 0 12  #ddd6c5 taper=0.75\ncylinder 0.39 0.98 3.96  0.08 0.33 0.08  0 0 52  #e4decf taper=0.5\ncylinder -0.39 0.27 3.96  0.13 0.69 0.13  0 0 28  #ddd6c5 taper=0.9\ncylinder -0.53 0.69 3.96  0.11 0.48 0.11  0 0 -12  #ddd6c5 taper=0.75\ncylinder -0.39 0.98 3.96  0.08 0.33 0.08  0 0 -52  #e4decf taper=0.5",
+      "solid": false
+     },
+     "position": {
+      "x": 2660,
+      "y": 900
+     }
+    },
+    {
+     "id": "baleine",
+     "type": "game/thing",
+     "params": {
+      "name": "baleine",
+      "location": {
+       "x": -24,
+       "y": 0.0,
+       "z": 246
+      },
+      "when": "use",
+      "solid": false,
+      "turn": 70,
+      "prompt": "Toucher les os",
+      "radius": 4.4,
+      "again": false,
+      "then": "think Des côtes de baleine. Plus grandes que moi. Le sable les rend, une tempête sur dix."
+     },
+     "position": {
+      "x": 2660,
+      "y": 1110
+     }
+    },
+    {
+     "id": "orgue_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "columns 0 -1 -5  9 3 13 1.15  #4c4744 seed=3\ncolumns -10 -1 -3.4  6.5 2 9.5 1.05  #4c4744 seed=8\ncolumns 10.5 -1 -3.4  6.5 2 10 1.1  #4c4744 seed=5\ncolumns -4.6 -0.7 2.6  1.9 0.3 1.3 0.72  #3d3936 seed=12\ncolumns 7.2 -0.7 1.6  2.2 0.3 1.7 0.74  #3d3936 seed=15\nrock 13 0 4  2.4 1.6 2  #37332f seed=7 moss=#5f6f35\nrock -14 0 3  3 2.2 2.6  #37332f seed=9 moss=#5f6f35",
+      "solid": false
+     },
+     "position": {
+      "x": 2960,
+      "y": 60
+     }
+    },
+    {
+     "id": "orgue",
+     "type": "game/thing",
+     "params": {
+      "name": "orgue",
+      "location": {
+       "x": -58,
+       "y": 0.0,
+       "z": 230
+      },
+      "when": "never",
+      "solid": true
+     },
+     "position": {
+      "x": 2960,
+      "y": 270
+     }
+    },
+    {
+     "id": "col1_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "touche1",
+      "shapes": "hex 0 1.30 0  1.0 2.6 1.0  0 30 0  #6b625b glow=0\nhex 0 2.65 0  1.06 0.1 1.06  0 30 0  #8fe0ff glow=2.4",
+      "solid": false,
+      "glow": 0.12
+     },
+     "position": {
+      "x": 2960,
+      "y": 480
+     }
+    },
+    {
+     "id": "col1",
+     "type": "game/thing",
+     "params": {
+      "name": "col1",
+      "location": {
+       "x": -62.8,
+       "y": -0.4,
+       "z": 234.2
+      },
+      "when": "use",
+      "solid": true,
+      "prompt": "Frapper",
+      "radius": 1.6,
+      "onlyIf": "porte == 0 & seen orgue_demande"
+     },
+     "position": {
+      "x": 2960,
+      "y": 690
+     }
+    },
+    {
+     "id": "col2_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "touche2",
+      "shapes": "hex 0 1.10 0  1.0 2.2 1.0  0 30 0  #6b625b glow=0\nhex 0 2.25 0  1.06 0.1 1.06  0 30 0  #8fe0ff glow=2.4",
+      "solid": false,
+      "glow": 0.12
+     },
+     "position": {
+      "x": 2960,
+      "y": 900
+     }
+    },
+    {
+     "id": "col2",
+     "type": "game/thing",
+     "params": {
+      "name": "col2",
+      "location": {
+       "x": -60.4,
+       "y": -0.4,
+       "z": 235.2
+      },
+      "when": "use",
+      "solid": true,
+      "prompt": "Frapper",
+      "radius": 1.6,
+      "onlyIf": "porte == 0 & seen orgue_demande"
+     },
+     "position": {
+      "x": 2960,
+      "y": 1110
+     }
+    },
+    {
+     "id": "col3_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "touche3",
+      "shapes": "hex 0 0.93 0  1.0 1.85 1.0  0 30 0  #6b625b glow=0\nhex 0 1.90 0  1.06 0.1 1.06  0 30 0  #8fe0ff glow=2.4",
+      "solid": false,
+      "glow": 0.12
+     },
+     "position": {
+      "x": 3260,
+      "y": 60
+     }
+    },
+    {
+     "id": "col3",
+     "type": "game/thing",
+     "params": {
+      "name": "col3",
+      "location": {
+       "x": -58,
+       "y": -0.4,
+       "z": 235.5
+      },
+      "when": "use",
+      "solid": true,
+      "prompt": "Frapper",
+      "radius": 1.6,
+      "onlyIf": "porte == 0 & seen orgue_demande"
+     },
+     "position": {
+      "x": 3260,
+      "y": 270
+     }
+    },
+    {
+     "id": "col4_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "touche4",
+      "shapes": "hex 0 0.78 0  1.0 1.55 1.0  0 30 0  #6b625b glow=0\nhex 0 1.60 0  1.06 0.1 1.06  0 30 0  #8fe0ff glow=2.4",
+      "solid": false,
+      "glow": 0.12
+     },
+     "position": {
+      "x": 3260,
+      "y": 480
+     }
+    },
+    {
+     "id": "col4",
+     "type": "game/thing",
+     "params": {
+      "name": "col4",
+      "location": {
+       "x": -55.6,
+       "y": -0.4,
+       "z": 235.2
+      },
+      "when": "use",
+      "solid": true,
+      "prompt": "Frapper",
+      "radius": 1.6,
+      "onlyIf": "porte == 0 & seen orgue_demande"
+     },
+     "position": {
+      "x": 3260,
+      "y": 690
+     }
+    },
+    {
+     "id": "col5_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "touche5",
+      "shapes": "hex 0 0.65 0  1.0 1.3 1.0  0 30 0  #6b625b glow=0\nhex 0 1.35 0  1.06 0.1 1.06  0 30 0  #8fe0ff glow=2.4",
+      "solid": false,
+      "glow": 0.12
+     },
+     "position": {
+      "x": 3260,
+      "y": 900
+     }
+    },
+    {
+     "id": "col5",
+     "type": "game/thing",
+     "params": {
+      "name": "col5",
+      "location": {
+       "x": -53.2,
+       "y": -0.4,
+       "z": 234.2
+      },
+      "when": "use",
+      "solid": true,
+      "prompt": "Frapper",
+      "radius": 1.6,
+      "onlyIf": "porte == 0 & seen orgue_demande"
+     },
+     "position": {
+      "x": 3260,
+      "y": 1110
+     }
+    },
+    {
+     "id": "ecoute_pierre_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "rock 0 0.55 0  1.0 1.6 0.85  #55504b seed=21 rough=0.22 moss=#66753a\ntorus 0 0.72 0.42  0.46 0.46 0.3  0 0 0  #8fe0ff glow=1.6 tube=0.07",
+      "solid": false
+     },
+     "position": {
+      "x": 3560,
+      "y": 60
+     }
+    },
+    {
+     "id": "ecoute_pierre",
+     "type": "game/thing",
+     "params": {
+      "name": "ecoute_pierre",
+      "location": {
+       "x": -58,
+       "y": 0.0,
+       "z": 239
+      },
+      "when": "use",
+      "solid": true,
+      "prompt": "Écouter la pierre",
+      "radius": 2.7,
+      "onlyIf": "porte == 0"
+     },
+     "position": {
+      "x": 3560,
+      "y": 270
+     }
+    },
+    {
+     "id": "niche_close_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "rock 0 1.0 0  2.3 2.5 1.5  #45403c seed=33 rough=0.2",
+      "solid": false
+     },
+     "position": {
+      "x": 3560,
+      "y": 480
+     }
+    },
+    {
+     "id": "niche_close",
+     "type": "game/thing",
+     "params": {
+      "name": "niche_close",
+      "location": {
+       "x": -58,
+       "y": 0.0,
+       "z": 231.6
+      },
+      "when": "never",
+      "solid": true,
+      "visibleIf": "porte == 0"
+     },
+     "position": {
+      "x": 3560,
+      "y": 690
+     }
+    },
+    {
+     "id": "niche_ouverte_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "rock 1.7 0.4 0.8  1.6 1.0 1.4  #45403c seed=33 rough=0.25\nrock -1.5 0.3 0.9  1.1 0.8 1.2  #45403c seed=34 rough=0.25",
+      "solid": false
+     },
+     "position": {
+      "x": 3560,
+      "y": 900
+     }
+    },
+    {
+     "id": "niche_ouverte",
+     "type": "game/thing",
+     "params": {
+      "name": "niche_ouverte",
+      "location": {
+       "x": -58,
+       "y": 0.0,
+       "z": 231.6
+      },
+      "when": "never",
+      "solid": true,
+      "visibleIf": "porte == 1"
+     },
+     "position": {
+      "x": 3560,
+      "y": 1110
+     }
+    },
+    {
+     "id": "pierre_basalte_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "rock 0 0.22 0  1.2 0.75 1.1  #4b4642 seed=61 moss=#5f6f35\ncylinder 0 0.58 0  0.62 0.05 0.62  #3a3632\nhex 0 0.78 0  0.34 0.42 0.34  #8fb6c9 glow=0.7",
+      "solid": false
+     },
+     "position": {
+      "x": 3860,
+      "y": 60
+     }
+    },
+    {
+     "id": "pierre_basalte",
+     "type": "game/thing",
+     "params": {
+      "name": "pierre_basalte",
+      "location": {
+       "x": -58,
+       "y": 0.0,
+       "z": 231.9
+      },
+      "when": "use",
+      "solid": false,
+      "visibleIf": "porte == 1 & pierres == 0",
+      "prompt": "Prendre la pierre",
+      "radius": 4.8
+     },
+     "position": {
+      "x": 3860,
+      "y": 270
+     }
+    },
+    {
+     "id": "pile0",
+     "type": "modeling/kitbash",
+     "params": {
+      "shapes": "rock 0 3.0 0  13.8 28.5 11.4  -0 0 4  #4a4542 seed=40 rough=0.3 detail=3 moss=#8b8f86\nrock 1.5 12.6 0  8.1 21.6 7.2  3 40 -4  #4a4542 seed=41 rough=0.34 detail=3 moss=#a5a89c\nrock -5.4 -4 2.4  7.2 15.0 6.0  #4a4542 seed=42 rough=0.34 detail=2 moss=#8b8f86\nrock 10.0 -0.4 1.8  1.9 2.3 2.5  #4a4542 seed=45\nrock 7.1 -0.4 6.5  2.0 2.2 2.1  #4a4542 seed=46\nrock 10.0 -0.4 1.6  2.8 1.2 2.4  #4a4542 seed=47\nrock -7.5 -0.4 -6.1  2.1 2.3 1.7  #4a4542 seed=48\nrock -8.1 -0.4 -5.5  1.6 2.4 1.6  #4a4542 seed=49",
+      "solid": false,
+      "location": {
+       "x": -98,
+       "y": 0,
+       "z": 276
+      }
+     },
+     "position": {
+      "x": 3860,
+      "y": 480
+     }
+    },
+    {
+     "id": "pile1",
+     "type": "modeling/kitbash",
+     "params": {
+      "shapes": "rock 0 1.2 0  10.6 22.8 8.7  -4 0 2  #4a4542 seed=43 rough=0.3 detail=3 moss=#8b8f86\nrock 1.1 8.9 0  6.2 17.3 5.5  3 40 -4  #4a4542 seed=44 rough=0.34 detail=3 moss=#a5a89c\nrock -4.1 -4 1.8  5.5 12.0 4.6  #4a4542 seed=45 rough=0.34 detail=2 moss=#8b8f86\nrock 4.8 -0.4 5.4  2.1 1.9 2.7  #4a4542 seed=48\nrock -7.5 -0.4 2.0  2.2 1.0 2.1  #4a4542 seed=49\nrock -5.4 -0.4 5.0  2.8 1.8 2.6  #4a4542 seed=50\nrock -7.2 -0.4 2.8  1.7 2.2 2.7  #4a4542 seed=51\nrock -5.6 -0.4 4.9  1.6 1.7 2.2  #4a4542 seed=52",
+      "solid": false,
+      "location": {
+       "x": -77,
+       "y": 0,
+       "z": 287
+      }
+     },
+     "position": {
+      "x": 3860,
+      "y": 690
+     }
+    },
+    {
+     "id": "pile2",
+     "type": "modeling/kitbash",
+     "params": {
+      "shapes": "rock 0 -0.3 0  9.2 18.1 7.6  3 0 -1  #4a4542 seed=46 rough=0.3 detail=3 moss=#8b8f86\nrock 1.0 5.8 0  5.4 13.7 4.8  3 40 -4  #4a4542 seed=47 rough=0.34 detail=3 moss=#a5a89c\nrock -3.6 -4 1.6  4.8 9.5 4.0  #4a4542 seed=48 rough=0.34 detail=2 moss=#8b8f86\nrock -5.8 -0.4 -3.2  2.8 1.3 2.2  #4a4542 seed=51\nrock -5.9 -0.4 -3.0  2.9 1.0 1.5  #4a4542 seed=52\nrock -2.9 -0.4 5.4  2.7 2.2 1.6  #4a4542 seed=53\nrock 5.9 -0.4 -2.9  2.2 2.4 2.9  #4a4542 seed=54\nrock 5.7 -0.4 3.3  3.0 1.7 1.6  #4a4542 seed=55",
+      "solid": false,
+      "location": {
+       "x": -119,
+       "y": 0,
+       "z": 291
+      }
+     },
+     "position": {
+      "x": 3860,
+      "y": 900
+     }
+    },
+    {
+     "id": "maison1_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "fenetres",
+      "shapes": "box 0 1.1 0  4.2 2.2 6.4  #5d564e\nroof 0 2.95 -0.1  5.7 2.1 6.9  #4d6a2c\nbox 0 1.25 3.23  3.7 2.5 0.14  #8d2f28\nroof 0 3.0 3.30  3.9 1.75 0.16  #8d2f28\nbox 0 1.0 3.32  0.95 1.95 0.1  #ece5d3\nbox 0 0.95 3.36  0.76 1.76 0.08  #3f5b52\nbox 1.18 1.45 3.32  0.72 0.8 0.08  #ece5d3\nbox 1.18 1.45 3.36  0.56 0.62 0.06  #ffd68c glow=1.8\nbox -1.18 1.45 3.32  0.72 0.8 0.08  #ece5d3\nbox -1.18 1.45 3.36  0.56 0.62 0.06  #ffd68c glow=1.8\nbox 0 2.95 3.40  0.5 0.56 0.06  #ffd68c glow=1.8\ncylinder 0.8 4.0 -1.2  0.42 0.9 0.42  #6a5f55\nrock 2.45 0.7 -2.70  1.1 1.57 1.35  #5d564e seed=9 moss=#4d6a2c\nrock 2.45 0.7 -1.62  1.1 1.92 1.35  #5d564e seed=10 moss=#4d6a2c\nrock 2.45 0.7 -0.54  1.1 1.88 1.35  #5d564e seed=11 moss=#4d6a2c\nrock 2.45 0.7 0.54  1.1 1.63 1.35  #5d564e seed=12 moss=#4d6a2c\nrock 2.45 0.7 1.62  1.1 1.75 1.35  #5d564e seed=13 moss=#4d6a2c\nrock 2.45 0.7 2.70  1.1 1.72 1.35  #5d564e seed=14 moss=#4d6a2c\nrock -2.45 0.7 -2.70  1.1 1.83 1.35  #5d564e seed=9 moss=#4d6a2c\nrock -2.45 0.7 -1.62  1.1 1.89 1.35  #5d564e seed=10 moss=#4d6a2c\nrock -2.45 0.7 -0.54  1.1 1.55 1.35  #5d564e seed=11 moss=#4d6a2c\nrock -2.45 0.7 0.54  1.1 1.51 1.35  #5d564e seed=12 moss=#4d6a2c\nrock -2.45 0.7 1.62  1.1 1.92 1.35  #5d564e seed=13 moss=#4d6a2c\nrock -2.45 0.7 2.70  1.1 1.72 1.35  #5d564e seed=14 moss=#4d6a2c",
+      "solid": false
+     },
+     "position": {
+      "x": 4300,
+      "y": 60
+     }
+    },
+    {
+     "id": "maison1",
+     "type": "game/thing",
+     "params": {
+      "name": "maison1",
+      "location": {
+       "x": -34,
+       "y": -0.1,
+       "z": 160
+      },
+      "when": "never",
+      "solid": true,
+      "turn": 20
+     },
+     "position": {
+      "x": 4300,
+      "y": 270
+     }
+    },
+    {
+     "id": "maison2_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "fenetres",
+      "shapes": "box 0 1.1 0  4.2 2.2 6.4  #5d564e\nroof 0 2.95 -0.1  5.7 2.1 6.9  #4d6a2c\nbox 0 1.25 3.23  3.7 2.5 0.14  #2f5d6b\nroof 0 3.0 3.30  3.9 1.75 0.16  #2f5d6b\nbox 0 1.0 3.32  0.95 1.95 0.1  #ece5d3\nbox 0 0.95 3.36  0.76 1.76 0.08  #3f5b52\nbox 1.18 1.45 3.32  0.72 0.8 0.08  #ece5d3\nbox 1.18 1.45 3.36  0.56 0.62 0.06  #ffd68c glow=1.8\nbox -1.18 1.45 3.32  0.72 0.8 0.08  #ece5d3\nbox -1.18 1.45 3.36  0.56 0.62 0.06  #ffd68c glow=1.8\nbox 0 2.95 3.40  0.5 0.56 0.06  #ffd68c glow=1.8\ncylinder 0.8 4.0 -1.2  0.42 0.9 0.42  #6a5f55\nrock 2.45 0.7 -2.70  1.1 1.98 1.35  #5d564e seed=18 moss=#4d6a2c\nrock 2.45 0.7 -1.62  1.1 1.97 1.35  #5d564e seed=19 moss=#4d6a2c\nrock 2.45 0.7 -0.54  1.1 1.53 1.35  #5d564e seed=20 moss=#4d6a2c\nrock 2.45 0.7 0.54  1.1 1.54 1.35  #5d564e seed=21 moss=#4d6a2c\nrock 2.45 0.7 1.62  1.1 1.92 1.35  #5d564e seed=22 moss=#4d6a2c\nrock 2.45 0.7 2.70  1.1 1.87 1.35  #5d564e seed=23 moss=#4d6a2c\nrock -2.45 0.7 -2.70  1.1 1.83 1.35  #5d564e seed=18 moss=#4d6a2c\nrock -2.45 0.7 -1.62  1.1 1.65 1.35  #5d564e seed=19 moss=#4d6a2c\nrock -2.45 0.7 -0.54  1.1 1.80 1.35  #5d564e seed=20 moss=#4d6a2c\nrock -2.45 0.7 0.54  1.1 1.80 1.35  #5d564e seed=21 moss=#4d6a2c\nrock -2.45 0.7 1.62  1.1 1.79 1.35  #5d564e seed=22 moss=#4d6a2c\nrock -2.45 0.7 2.70  1.1 1.58 1.35  #5d564e seed=23 moss=#4d6a2c",
+      "solid": false
+     },
+     "position": {
+      "x": 4300,
+      "y": 480
+     }
+    },
+    {
+     "id": "maison2",
+     "type": "game/thing",
+     "params": {
+      "name": "maison2",
+      "location": {
+       "x": -26.6,
+       "y": -0.1,
+       "z": 157.6
+      },
+      "when": "never",
+      "solid": true,
+      "turn": 14
+     },
+     "position": {
+      "x": 4300,
+      "y": 690
+     }
+    },
+    {
+     "id": "maison3_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "fenetres",
+      "shapes": "box 0 1.1 0  3.6 2.2 5.4  #5d564e\nroof 0 2.95 -0.1  5.1 2.1 5.9  #4d6a2c\nbox 0 1.25 2.73  3.1 2.5 0.14  #c29a3a\nroof 0 3.0 2.80  3.2 1.75 0.16  #c29a3a\nbox 0 1.0 2.82  0.95 1.95 0.1  #ece5d3\nbox 0 0.95 2.86  0.76 1.76 0.08  #3f5b52\nbox 1.18 1.45 2.82  0.72 0.8 0.08  #ece5d3\nbox 1.18 1.45 2.86  0.56 0.62 0.06  #ffd68c glow=1.8\nbox -1.18 1.45 2.82  0.72 0.8 0.08  #ece5d3\nbox -1.18 1.45 2.86  0.56 0.62 0.06  #ffd68c glow=1.8\nbox 0 2.95 2.90  0.5 0.56 0.06  #ffd68c glow=1.8\ncylinder 0.8 4.0 -1.2  0.42 0.9 0.42  #6a5f55\nrock 2.15 0.7 -2.20  1.1 1.62 1.35  #5d564e seed=27 moss=#4d6a2c\nrock 2.15 0.7 -1.32  1.1 1.77 1.35  #5d564e seed=28 moss=#4d6a2c\nrock 2.15 0.7 -0.44  1.1 1.68 1.35  #5d564e seed=29 moss=#4d6a2c\nrock 2.15 0.7 0.44  1.1 1.80 1.35  #5d564e seed=30 moss=#4d6a2c\nrock 2.15 0.7 1.32  1.1 1.81 1.35  #5d564e seed=31 moss=#4d6a2c\nrock 2.15 0.7 2.20  1.1 1.53 1.35  #5d564e seed=32 moss=#4d6a2c\nrock -2.15 0.7 -2.20  1.1 1.51 1.35  #5d564e seed=27 moss=#4d6a2c\nrock -2.15 0.7 -1.32  1.1 1.92 1.35  #5d564e seed=28 moss=#4d6a2c\nrock -2.15 0.7 -0.44  1.1 1.63 1.35  #5d564e seed=29 moss=#4d6a2c\nrock -2.15 0.7 0.44  1.1 1.62 1.35  #5d564e seed=30 moss=#4d6a2c\nrock -2.15 0.7 1.32  1.1 2.00 1.35  #5d564e seed=31 moss=#4d6a2c\nrock -2.15 0.7 2.20  1.1 1.74 1.35  #5d564e seed=32 moss=#4d6a2c",
+      "solid": false
+     },
+     "position": {
+      "x": 4300,
+      "y": 900
+     }
+    },
+    {
+     "id": "maison3",
+     "type": "game/thing",
+     "params": {
+      "name": "maison3",
+      "location": {
+       "x": -19.6,
+       "y": -0.1,
+       "z": 156.8
+      },
+      "when": "never",
+      "solid": true,
+      "turn": 6
+     },
+     "position": {
+      "x": 4300,
+      "y": 1110
+     }
+    },
+    {
+     "id": "eglise_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "fenetres",
+      "shapes": "box 0 1.5 0  3.4 3 5.4  #26282b\nroof 0 3.9 0  4.1 1.9 5.9  #4d6a2c\nbox 0 2.4 3.1  1.5 4.8 1.5  #26282b\npyramid 0 5.6 3.1  1.7 1.9 1.7  #8d2f28\nbox 0 6.9 3.1  0.08 0.8 0.08  #f0ead8\nbox 0 7.0 3.1  0.4 0.08 0.08  #f0ead8\nbox 0 1.1 3.9  0.86 1.9 0.1  #f0ead8\nbox 0 2.9 3.9  0.46 0.7 0.1  #ffd68c glow=1.8\nbox 1.73 1.7 0.8  0.06 0.9 0.5  #ffd68c glow=1.8\nbox 1.73 1.7 -1.0  0.06 0.9 0.5  #ffd68c glow=1.8\nbox -1.73 1.7 0.8  0.06 0.9 0.5  #ffd68c glow=1.8\nbox -1.73 1.7 -1.0  0.06 0.9 0.5  #ffd68c glow=1.8",
+      "solid": false
+     },
+     "position": {
+      "x": 4600,
+      "y": 60
+     }
+    },
+    {
+     "id": "eglise",
+     "type": "game/thing",
+     "params": {
+      "name": "eglise",
+      "location": {
+       "x": -40,
+       "y": -0.05,
+       "z": 178
+      },
+      "when": "never",
+      "solid": true,
+      "turn": 65
+     },
+     "position": {
+      "x": 4600,
+      "y": 270
+     }
+    },
+    {
+     "id": "elfes_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "fenetres",
+      "shapes": "rock 0 0.6 0  2.6 2.2 2.2  #4f4a45 seed=44 moss=#5f7a33 rough=0.2\nbox -0.36 0.23 1.12  0.25 0.42 0.1  #c0392b\nroof -0.36 0.52 1.1  0.36 0.18 0.24  #5a3b28\nbox -0.36 0.26 1.18  0.07 0.07 0.02  #ffe2a0 glow=2.5\nbox 0.05 0.20 1.12  0.25 0.36 0.1  #e0b23c\nroof 0.05 0.46 1.1  0.36 0.18 0.24  #5a3b28\nbox 0.05 0.22 1.18  0.07 0.07 0.02  #ffe2a0 glow=2.5\nbox 0.42 0.22 1.12  0.25 0.4 0.1  #3f7fae\nroof 0.42 0.50 1.1  0.36 0.18 0.24  #5a3b28\nbox 0.42 0.25 1.18  0.07 0.07 0.02  #ffe2a0 glow=2.5",
+      "solid": false
+     },
+     "position": {
+      "x": 4600,
+      "y": 480
+     }
+    },
+    {
+     "id": "elfes",
+     "type": "game/thing",
+     "params": {
+      "name": "elfes",
+      "location": {
+       "x": -11,
+       "y": 0.0,
+       "z": 170.4
+      },
+      "when": "use",
+      "solid": true,
+      "turn": 8,
+      "prompt": "Regarder les petites portes",
+      "radius": 4,
+      "again": false,
+      "then": "think Une porte de vingt centimètres, repeinte de frais. Pour le huldufólk, le peuple caché.\nthink Sigrún disait : « On n'y croit pas. Mais on contourne leurs rochers. »\nnote Le peuple caché | On n'y croit pas. Mais on contourne leurs rochers.\nsound chime 2 0.4"
+     },
+     "position": {
+      "x": 4600,
+      "y": 690
+     }
+    },
+    {
+     "id": "cloture_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "box 0.00 0.5 0  0.1 1.15 0.1  0 0 3  #7a6a56\nbox 1.00 0.45 0  2.0 0.07 0.05  0 0 1.5  #8a7a64\nbox 1.00 0.85 0  2.0 0.07 0.05  0 0 1.5  #8a7a64\nbox 2.00 0.5 0  0.1 1.15 0.1  0 0 -3  #7a6a56\nbox 3.00 0.45 0  2.0 0.07 0.05  0 0 -1.5  #8a7a64\nbox 3.00 0.85 0  2.0 0.07 0.05  0 0 -1.5  #8a7a64\nbox 4.00 0.5 0  0.1 1.15 0.1  0 0 3  #7a6a56\nbox 5.00 0.45 0  2.0 0.07 0.05  0 0 1.5  #8a7a64\nbox 5.00 0.85 0  2.0 0.07 0.05  0 0 1.5  #8a7a64\nbox 6.00 0.5 0  0.1 1.15 0.1  0 0 -3  #7a6a56\nbox 7.00 0.45 0  2.0 0.07 0.05  0 0 -1.5  #8a7a64\nbox 7.00 0.85 0  2.0 0.07 0.05  0 0 -1.5  #8a7a64\nbox 8.00 0.5 0  0.1 1.15 0.1  0 0 3  #7a6a56\nbox 9.00 0.45 0  2.0 0.07 0.05  0 0 1.5  #8a7a64\nbox 9.00 0.85 0  2.0 0.07 0.05  0 0 1.5  #8a7a64\nbox 10.00 0.5 0  0.1 1.15 0.1  0 0 -3  #7a6a56\nbox 11.00 0.45 0  2.0 0.07 0.05  0 0 -1.5  #8a7a64\nbox 11.00 0.85 0  2.0 0.07 0.05  0 0 -1.5  #8a7a64\nbox 12.00 0.5 0  0.1 1.15 0.1  0 0 3  #7a6a56\nbox 13.00 0.45 0  2.0 0.07 0.05  0 0 1.5  #8a7a64\nbox 13.00 0.85 0  2.0 0.07 0.05  0 0 1.5  #8a7a64\nbox 14.00 0.5 0  0.1 1.15 0.1  0 0 -3  #7a6a56\nbox 15.00 0.45 0  2.0 0.07 0.05  0 0 -1.5  #8a7a64\nbox 15.00 0.85 0  2.0 0.07 0.05  0 0 -1.5  #8a7a64\nbox 16.00 0.5 0  0.1 1.15 0.1  0 0 3  #7a6a56",
+      "solid": false
+     },
+     "position": {
+      "x": 4600,
+      "y": 900
+     }
+    },
+    {
+     "id": "cloture",
+     "type": "game/thing",
+     "params": {
+      "name": "cloture",
+      "location": {
+       "x": -64,
+       "y": 0.0,
+       "z": 158
+      },
+      "when": "never",
+      "solid": true,
+      "turn": -8
+     },
+     "position": {
+      "x": 4600,
+      "y": 1110
+     }
+    },
+    {
+     "id": "pont_rochers_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "rock 0 0 0  5 3.4 4  #45403c seed=51 moss=#55702f rough=0.25\nrock 5.5 -0.4 1.5  3 2.2 2.6  #45403c seed=52 moss=#55702f",
+      "solid": false
+     },
+     "position": {
+      "x": 4900,
+      "y": 60
+     }
+    },
+    {
+     "id": "pont_rochers",
+     "type": "game/thing",
+     "params": {
+      "name": "pont_rochers",
+      "location": {
+       "x": 64,
+       "y": 0.0,
+       "z": 96
+      },
+      "when": "never",
+      "solid": true
+     },
+     "position": {
+      "x": 4900,
+      "y": 270
+     }
+    },
+    {
+     "id": "rochers_chute_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "rock 0 0 0  5.5 4 4.4  #3c3835 seed=53 moss=#55702f rough=0.25\nrock 2.6 -0.6 2.6  2.4 1.6 2.2  #3c3835 seed=54 moss=#55702f",
+      "solid": false
+     },
+     "position": {
+      "x": 4900,
+      "y": 480
+     }
+    },
+    {
+     "id": "rochers_chute",
+     "type": "game/thing",
+     "params": {
+      "name": "rochers_chute",
+      "location": {
+       "x": 40.5,
+       "y": 0.0,
+       "z": 97
+      },
+      "when": "never",
+      "solid": true
+     },
+     "position": {
+      "x": 4900,
+      "y": 690
+     }
+    },
+    {
+     "id": "faille",
+     "type": "modeling/cave-tunnel",
+     "params": {
+      "solid": true,
+      "points": "62.5 80.6 3.6, 67.5 79.6 3.3, 71.4 75.6 3.2, 73.4 70 3.5, 74.2 65 3.7",
+      "arc": 230,
+      "lift": 1.0,
+      "thickness": 1.6,
+      "roughness": 0.3,
+      "outer": 4143671,
+      "inner": 6053222,
+      "glow": 0.16,
+      "shininess": 30,
+      "seed": 5
+     },
+     "position": {
+      "x": 4900,
+      "y": 900
+     }
+    },
+    {
+     "id": "spath1_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "crystal -0.34 -0.1 -0.33  0.22 1.33 0.22  -16 0 16  #dff4ff glow=0.8 tip=0.28\ncrystal 0.44 -0.1 -0.17  0.22 1.47 0.22  -8 0 -21  #dff4ff glow=0.8 tip=0.28\ncrystal 0.29 -0.1 0.05  0.22 1.73 0.22  3 0 -14  #dff4ff glow=0.8 tip=0.28\ncrystal -0.34 -0.1 -0.46  0.22 0.54 0.22  -22 0 16  #dff4ff glow=0.8 tip=0.28\ncrystal -0.15 -0.1 0.03  0.22 1.36 0.22  1 0 7  #dff4ff glow=0.8 tip=0.28\ncrystal -0.01 -0.1 -0.00  0.22 1.00 0.22  -0 0 0  #dff4ff glow=0.8 tip=0.28\ncrystal -0.11 -0.1 0.58  0.22 1.17 0.22  27 0 5  #dff4ff glow=0.8 tip=0.28\ncrystal 0.27 -0.1 0.43  0.22 0.60 0.22  20 0 -13  #dff4ff glow=0.8 tip=0.28\ncrystal -0.06 -0.1 -0.05  0.22 0.64 0.22  -3 0 3  #dff4ff glow=0.8 tip=0.28",
+      "solid": false
+     },
+     "position": {
+      "x": 4900,
+      "y": 1110
+     }
+    },
+    {
+     "id": "spath1",
+     "type": "game/thing",
+     "params": {
+      "name": "spath1",
+      "location": {
+       "x": 72.2,
+       "y": 0.0,
+       "z": 63.4
+      },
+      "when": "never",
+      "solid": false
+     },
+     "position": {
+      "x": 5200,
+      "y": 60
+     }
+    },
+    {
+     "id": "spath2_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "crystal 0.08 -0.1 0.53  0.20 0.47 0.20  29 0 -4  #cfeeff glow=0.8 tip=0.28\ncrystal -0.01 -0.1 -0.05  0.20 0.89 0.20  -2 0 1  #cfeeff glow=0.8 tip=0.28\ncrystal 0.12 -0.1 -0.00  0.20 1.33 0.20  -0 0 -6  #cfeeff glow=0.8 tip=0.28\ncrystal -0.25 -0.1 0.06  0.20 1.03 0.20  4 0 13  #cfeeff glow=0.8 tip=0.28\ncrystal 0.17 -0.1 0.43  0.20 0.47 0.20  24 0 -9  #cfeeff glow=0.8 tip=0.28\ncrystal 0.00 -0.1 0.01  0.20 0.94 0.20  1 0 -0  #cfeeff glow=0.8 tip=0.28\ncrystal -0.42 -0.1 0.28  0.20 0.70 0.20  15 0 23  #cfeeff glow=0.8 tip=0.28\ncrystal 0.11 -0.1 0.09  0.20 1.72 0.20  5 0 -6  #cfeeff glow=0.8 tip=0.28",
+      "solid": false
+     },
+     "position": {
+      "x": 5200,
+      "y": 270
+     }
+    },
+    {
+     "id": "spath2",
+     "type": "game/thing",
+     "params": {
+      "name": "spath2",
+      "location": {
+       "x": 76.4,
+       "y": 0.0,
+       "z": 65.8
+      },
+      "when": "never",
+      "solid": false
+     },
+     "position": {
+      "x": 5200,
+      "y": 480
+     }
+    },
+    {
+     "id": "pierre_spath_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "rock 0 0.22 0  1.2 0.75 1.1  #4b4642 seed=61 moss=#5f6f35\ncylinder 0 0.58 0  0.62 0.05 0.62  #3a3632\ncrystal 0 0.6 0  0.3 0.62 0.3  0 20 0  #eafaff glow=1.6 tip=0.2\ncrystal 0.13 0.6 0.06  0.18 0.36 0.18  -14 60 -18  #eafaff glow=1.6\ncrystal -0.13 0.6 0.0  0.16 0.32 0.16  8 10 20  #eafaff glow=1.6",
+      "solid": false
+     },
+     "position": {
+      "x": 5200,
+      "y": 690
+     }
+    },
+    {
+     "id": "pierre_spath",
+     "type": "game/thing",
+     "params": {
+      "name": "pierre_spath",
+      "location": {
+       "x": 74.2,
+       "y": 0.0,
+       "z": 64.4
+      },
+      "when": "use",
+      "solid": false,
+      "visibleIf": "pierres == 1",
+      "prompt": "Prendre le cristal",
+      "radius": 3.7
+     },
+     "position": {
+      "x": 5200,
+      "y": 900
+     }
+    },
+    {
+     "id": "cairns_modele",
+     "type": "modeling/kitbash",
+     "params": {
+      "shapes": "rock -0.04 0.17 0.04  1.05 0.46 0.97  0 137 0  #6a635b seed=10 rough=0.18\nrock -0.03 0.45 -0.00  0.93 0.43 0.86  0 81 0  #6a635b seed=11 rough=0.18\nrock 0.02 0.72 0.03  0.81 0.41 0.75  0 17 0  #6a635b seed=12 rough=0.18\nrock -0.06 0.97 0.04  0.69 0.38 0.63  0 78 0  #6a635b seed=13 rough=0.18\nrock 0.03 1.20 -0.06  0.57 0.35 0.52  0 80 0  #6a635b seed=14 rough=0.18\nrock 0.03 1.41 -0.03  0.45 0.32 0.41  0 170 0  #6a635b seed=15 rough=0.18\nrock 0.05 1.61 -0.06  0.33 0.30 0.30  0 5 0  #6a635b seed=16 rough=0.18\ncrystal 0 1.64 0  0.16 0.42 0.16  #9fe6ff glow=2.6",
+      "solid": false
+     },
+     "position": {
+      "x": 5640,
+      "y": 60
+     }
+    },
+    {
+     "id": "cairns",
+     "type": "game/pickups",
+     "params": {
+      "items": "cairn_1 -86 103 0 ?\ncairn_2 -108 85 0 ?\ncairn_3 -134 85 0 ?\ncairn_4 -151 61 0 ?\ncairn_5 -170 41 0 ?",
+      "radius": 0,
+      "bob": 0,
+      "spin": 0
+     },
+     "position": {
+      "x": 5640,
+      "y": 270
+     }
+    },
+    {
+     "id": "lanterne_brume_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "box 0 0.85 0  0.09 1.7 0.09  #4b3b2e\nbox 0.2 1.66 0  0.5 0.07 0.07  #4b3b2e\nbox 0.4 1.55 0  0.03 0.2 0.03  #2c2c2c\nhex 0.4 1.28 0  0.26 0.34 0.26  #ffbe5c glow=4\ncone 0.4 1.51 0  0.36 0.14 0.36  #2c2c2c\ncylinder 0.4 1.09 0  0.3 0.05 0.3  #2c2c2c\nrock 0 0.05 0  0.8 0.4 0.7  #5a5550 seed=3\nrock 0.35 0.02 0.25  0.5 0.3 0.4  #5a5550 seed=5",
+      "solid": false
+     },
+     "position": {
+      "x": 5640,
+      "y": 480
+     }
+    },
+    {
+     "id": "lanterne_brume",
+     "type": "game/thing",
+     "params": {
+      "name": "lanterne_brume",
+      "location": {
+       "x": -158,
+       "y": 0.0,
+       "z": 47
+      },
+      "when": "never",
+      "solid": false,
+      "visibleIf": "lanternes == 1"
+     },
+     "position": {
+      "x": 5640,
+      "y": 690
+     }
+    },
+    {
+     "id": "silhouette",
+     "type": "game/avatar",
+     "params": {
+      "name": "silhouette",
+      "location": {
+       "x": -157,
+       "y": 0,
+       "z": 47.6
+      },
+      "looksAtPlayer": false,
+      "visible": 0,
+      "coat": 3752783,
+      "hat": 5529966,
+      "pack": 2896956,
+      "turn": 200
+     },
+     "position": {
+      "x": 5640,
+      "y": 900
+     }
+    },
+    {
+     "id": "terrier_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "rock 0 1.1 -0.6  4.4 3.0 3.2  #4a4541 seed=81 moss=#5f7a33 rough=0.24\nsphere 0 0.55 0.75  1.5 1.3 0.6  #0c0a0a\nrock 1.3 0.2 1.0  1.0 0.7 0.8  #4a4541 seed=83\nrock -1.4 0.2 0.9  0.9 0.6 0.8  #4a4541 seed=85",
+      "solid": false
+     },
+     "position": {
+      "x": 5640,
+      "y": 1110
+     }
+    },
+    {
+     "id": "terrier",
+     "type": "game/thing",
+     "params": {
+      "name": "terrier",
+      "location": {
+       "x": -112,
+       "y": 0.0,
+       "z": 160.6
+      },
+      "when": "never",
+      "solid": true
+     },
+     "position": {
+      "x": 5940,
+      "y": 60
+     }
+    },
+    {
+     "id": "raton_forme",
+     "type": "object/raccoon",
+     "params": {
+      "color": 8747890,
+      "roughness": 0.95,
+      "metalness": 0
+     },
+     "position": {
+      "x": 5940,
+      "y": 270
+     }
+    },
+    {
+     "id": "raton",
+     "type": "game/thing",
+     "params": {
+      "name": "raton",
+      "location": {
+       "x": -112,
+       "y": 0.32,
+       "z": 161.5
+      },
+      "when": "use",
+      "solid": false,
+      "size": 0.55,
+      "prompt": "Regarder dans le terrier",
+      "radius": 3.8,
+      "again": false,
+      "then": "sound chime 2 0.7\nthink Un raton laveur. En Islande. … Je ne pose plus de questions.\nnote Le raton laveur | Espèce absente d'Islande. Il a eu l'air aussi surpris que moi."
+     },
+     "position": {
+      "x": 5940,
+      "y": 480
+     }
+    },
+    {
+     "id": "geyser1",
+     "type": "game/plume",
+     "params": {
+      "name": "",
+      "preset": "geyser",
+      "location": {
+       "x": -160,
+       "y": 0.1,
+       "z": -40
+      },
+      "event": "vol1",
+      "period": 9,
+      "burst": 3.2,
+      "phase": 0,
+      "launchSpeed": 27,
+      "launchRadius": 2.3,
+      "launchDirection": {
+       "x": 2.4,
+       "y": 0,
+       "z": -8.6
+      }
+     },
+     "position": {
+      "x": 6380,
+      "y": 60
+     }
+    },
+    {
+     "id": "geyser2",
+     "type": "game/plume",
+     "params": {
+      "name": "",
+      "preset": "geyser",
+      "location": {
+       "x": -156,
+       "y": 0.1,
+       "z": -76
+      },
+      "event": "vol2",
+      "period": 9,
+      "burst": 3.2,
+      "phase": 4.5,
+      "launchSpeed": 30,
+      "launchRadius": 2.3,
+      "launchDirection": {
+       "x": 9.8,
+       "y": 0,
+       "z": -9.4
+      },
+      "seed": 2
+     },
+     "position": {
+      "x": 6380,
+      "y": 270
+     }
+    },
+    {
+     "id": "geyser3",
+     "type": "game/plume",
+     "params": {
+      "name": "",
+      "preset": "geyser",
+      "location": {
+       "x": -200,
+       "y": 0.1,
+       "z": -22
+      },
+      "period": 14,
+      "burst": 4,
+      "phase": 3,
+      "size": 1.3,
+      "seed": 3
+     },
+     "position": {
+      "x": 6380,
+      "y": 480
+     }
+    },
+    {
+     "id": "vasque1_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "rock 2.50 0 0.00  1.44 0.5 1.24  #c99a5a seed=20\nrock 2.25 0 1.08  1.06 0.5 1.22  #d8c69a seed=21\nrock 1.56 0 1.95  1.42 0.5 1.19  #c99a5a seed=22\nrock 0.56 0 2.44  0.92 0.5 1.10  #d8c69a seed=23\nrock -0.56 0 2.44  0.96 0.5 1.06  #e6dcc0 seed=24\nrock -1.56 0 1.95  1.15 0.5 1.00  #b87a4a seed=25\nrock -2.25 0 1.08  1.10 0.5 0.95  #e6dcc0 seed=26\nrock -2.50 0 0.00  1.14 0.5 1.00  #c99a5a seed=27\nrock -2.25 0 -1.08  0.92 0.5 0.95  #c99a5a seed=28\nrock -1.56 0 -1.95  1.05 0.5 1.28  #b87a4a seed=29\nrock -0.56 0 -2.44  1.31 0.5 0.98  #d8c69a seed=30\nrock 0.56 0 -2.44  1.44 0.5 1.03  #c99a5a seed=31\nrock 1.56 0 -1.95  1.42 0.5 1.01  #c99a5a seed=32\nrock 2.25 0 -1.09  0.93 0.5 1.30  #b87a4a seed=33",
+      "solid": false
+     },
+     "position": {
+      "x": 6380,
+      "y": 690
+     }
+    },
+    {
+     "id": "vasque1",
+     "type": "game/thing",
+     "params": {
+      "name": "vasque1",
+      "location": {
+       "x": -160,
+       "y": 0.0,
+       "z": -40
+      },
+      "when": "never",
+      "solid": false
+     },
+     "position": {
+      "x": 6380,
+      "y": 900
+     }
+    },
+    {
+     "id": "souffle1",
+     "type": "sound/effect",
+     "params": {
+      "kind": "whoosh",
+      "volume": 1.1,
+      "spatial": true,
+      "innerRadius": 8,
+      "outerRadius": 70
+     },
+     "position": {
+      "x": 6380,
+      "y": 1110
+     }
+    },
+    {
+     "id": "vasque2_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "rock 2.50 0 0.00  1.18 0.5 1.34  #d8c69a seed=40\nrock 2.25 0 1.08  1.05 0.5 1.23  #c99a5a seed=41\nrock 1.56 0 1.95  0.98 0.5 1.07  #e6dcc0 seed=42\nrock 0.56 0 2.44  1.39 0.5 1.16  #c99a5a seed=43\nrock -0.56 0 2.44  0.94 0.5 1.00  #e6dcc0 seed=44\nrock -1.56 0 1.95  1.41 0.5 0.93  #b87a4a seed=45\nrock -2.25 0 1.08  0.97 0.5 1.38  #c99a5a seed=46\nrock -2.50 0 0.00  1.37 0.5 1.24  #d8c69a seed=47\nrock -2.25 0 -1.08  1.14 0.5 0.92  #b87a4a seed=48\nrock -1.56 0 -1.95  1.34 0.5 1.07  #c99a5a seed=49\nrock -0.56 0 -2.44  1.09 0.5 1.16  #b87a4a seed=50\nrock 0.56 0 -2.44  1.18 0.5 1.39  #c99a5a seed=51\nrock 1.56 0 -1.95  1.20 0.5 1.16  #c99a5a seed=52\nrock 2.25 0 -1.09  1.25 0.5 1.20  #d8c69a seed=53",
+      "solid": false
+     },
+     "position": {
+      "x": 6680,
+      "y": 60
+     }
+    },
+    {
+     "id": "vasque2",
+     "type": "game/thing",
+     "params": {
+      "name": "vasque2",
+      "location": {
+       "x": -156,
+       "y": 0.0,
+       "z": -76
+      },
+      "when": "never",
+      "solid": false
+     },
+     "position": {
+      "x": 6680,
+      "y": 270
+     }
+    },
+    {
+     "id": "souffle2",
+     "type": "sound/effect",
+     "params": {
+      "kind": "whoosh",
+      "volume": 1.1,
+      "spatial": true,
+      "innerRadius": 8,
+      "outerRadius": 70
+     },
+     "position": {
+      "x": 6680,
+      "y": 480
+     }
+    },
+    {
+     "id": "vasque3_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "rock 2.50 0 0.00  1.08 0.5 1.19  #b87a4a seed=60\nrock 2.25 0 1.08  1.04 0.5 1.14  #b87a4a seed=61\nrock 1.56 0 1.95  1.49 0.5 0.92  #d8c69a seed=62\nrock 0.56 0 2.44  1.30 0.5 0.99  #e6dcc0 seed=63\nrock -0.56 0 2.44  0.93 0.5 1.22  #d8c69a seed=64\nrock -1.56 0 1.95  1.15 0.5 1.26  #c99a5a seed=65\nrock -2.25 0 1.08  1.08 0.5 1.21  #c99a5a seed=66\nrock -2.50 0 0.00  1.21 0.5 1.18  #d8c69a seed=67\nrock -2.25 0 -1.08  1.26 0.5 0.95  #b87a4a seed=68\nrock -1.56 0 -1.95  0.99 0.5 1.38  #c99a5a seed=69\nrock -0.56 0 -2.44  1.08 0.5 1.02  #b87a4a seed=70\nrock 0.56 0 -2.44  0.94 0.5 1.01  #b87a4a seed=71\nrock 1.56 0 -1.95  1.44 0.5 1.00  #c99a5a seed=72\nrock 2.25 0 -1.09  1.25 0.5 1.38  #b87a4a seed=73",
+      "solid": false
+     },
+     "position": {
+      "x": 6680,
+      "y": 690
+     }
+    },
+    {
+     "id": "vasque3",
+     "type": "game/thing",
+     "params": {
+      "name": "vasque3",
+      "location": {
+       "x": -200,
+       "y": 0.0,
+       "z": -22
+      },
+      "when": "never",
+      "solid": false
+     },
+     "position": {
+      "x": 6680,
+      "y": 900
+     }
+    },
+    {
+     "id": "souffle3",
+     "type": "sound/effect",
+     "params": {
+      "kind": "whoosh",
+      "volume": 1.1,
+      "spatial": true,
+      "innerRadius": 8,
+      "outerRadius": 70
+     },
+     "position": {
+      "x": 6680,
+      "y": 1110
+     }
+    },
+    {
+     "id": "fumerolle0_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "cone 0 0.35 0  2.6 1.1 2.6  #c9a35a\nrock 0.5 0.5 0.2  0.9 0.7 0.8  #e8d27a seed=2\nrock -0.4 0.55 -0.2  0.8 0.6 0.7  #d2b05a seed=6\ncylinder 0 0.86 0  0.5 0.1 0.5  #1c1613",
+      "solid": false
+     },
+     "position": {
+      "x": 6980,
+      "y": 60
+     }
+    },
+    {
+     "id": "fumerolle0",
+     "type": "game/thing",
+     "params": {
+      "name": "fumerolle0",
+      "location": {
+       "x": -190,
+       "y": 0.0,
+       "z": -34
+      },
+      "when": "never",
+      "solid": true,
+      "size": 1.0
+     },
+     "position": {
+      "x": 6980,
+      "y": 270
+     }
+    },
+    {
+     "id": "vapeur0",
+     "type": "game/plume",
+     "params": {
+      "name": "",
+      "preset": "steam",
+      "location": {
+       "x": -190,
+       "y": 0.8,
+       "z": -34
+      },
+      "size": 1.0,
+      "seed": 5,
+      "count": 46
+     },
+     "position": {
+      "x": 6980,
+      "y": 480
+     }
+    },
+    {
+     "id": "fumerolle1_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "cone 0 0.35 0  2.6 1.1 2.6  #c9a35a\nrock 0.5 0.5 0.2  0.9 0.7 0.8  #e8d27a seed=2\nrock -0.4 0.55 -0.2  0.8 0.6 0.7  #d2b05a seed=6\ncylinder 0 0.86 0  0.5 0.1 0.5  #1c1613",
+      "solid": false
+     },
+     "position": {
+      "x": 6980,
+      "y": 690
+     }
+    },
+    {
+     "id": "fumerolle1",
+     "type": "game/thing",
+     "params": {
+      "name": "fumerolle1",
+      "location": {
+       "x": -172,
+       "y": 0.0,
+       "z": -14
+      },
+      "when": "never",
+      "solid": true,
+      "size": 0.8
+     },
+     "position": {
+      "x": 6980,
+      "y": 900
+     }
+    },
+    {
+     "id": "vapeur1",
+     "type": "game/plume",
+     "params": {
+      "name": "",
+      "preset": "steam",
+      "location": {
+       "x": -172,
+       "y": 0.8,
+       "z": -14
+      },
+      "size": 0.8,
+      "seed": 6,
+      "count": 46
+     },
+     "position": {
+      "x": 6980,
+      "y": 1110
+     }
+    },
+    {
+     "id": "fumerolle2_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "cone 0 0.35 0  2.6 1.1 2.6  #c9a35a\nrock 0.5 0.5 0.2  0.9 0.7 0.8  #e8d27a seed=2\nrock -0.4 0.55 -0.2  0.8 0.6 0.7  #d2b05a seed=6\ncylinder 0 0.86 0  0.5 0.1 0.5  #1c1613",
+      "solid": false
+     },
+     "position": {
+      "x": 7280,
+      "y": 60
+     }
+    },
+    {
+     "id": "fumerolle2",
+     "type": "game/thing",
+     "params": {
+      "name": "fumerolle2",
+      "location": {
+       "x": -196,
+       "y": 0.0,
+       "z": 4
+      },
+      "when": "never",
+      "solid": true,
+      "size": 0.9
+     },
+     "position": {
+      "x": 7280,
+      "y": 270
+     }
+    },
+    {
+     "id": "vapeur2",
+     "type": "game/plume",
+     "params": {
+      "name": "",
+      "preset": "steam",
+      "location": {
+       "x": -196,
+       "y": 0.8,
+       "z": 4
+      },
+      "size": 0.9,
+      "seed": 7,
+      "count": 46
+     },
+     "position": {
+      "x": 7280,
+      "y": 480
+     }
+    },
+    {
+     "id": "fumerolle3_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "cone 0 0.35 0  2.6 1.1 2.6  #c9a35a\nrock 0.5 0.5 0.2  0.9 0.7 0.8  #e8d27a seed=2\nrock -0.4 0.55 -0.2  0.8 0.6 0.7  #d2b05a seed=6\ncylinder 0 0.86 0  0.5 0.1 0.5  #1c1613",
+      "solid": false
+     },
+     "position": {
+      "x": 7280,
+      "y": 690
+     }
+    },
+    {
+     "id": "fumerolle3",
+     "type": "game/thing",
+     "params": {
+      "name": "fumerolle3",
+      "location": {
+       "x": -181,
+       "y": 0.0,
+       "z": -24
+      },
+      "when": "never",
+      "solid": true,
+      "size": 0.7
+     },
+     "position": {
+      "x": 7280,
+      "y": 900
+     }
+    },
+    {
+     "id": "vapeur3",
+     "type": "game/plume",
+     "params": {
+      "name": "",
+      "preset": "steam",
+      "location": {
+       "x": -181,
+       "y": 0.8,
+       "z": -24
+      },
+      "size": 0.7,
+      "seed": 8,
+      "count": 46
+     },
+     "position": {
+      "x": 7280,
+      "y": 1110
+     }
+    },
+    {
+     "id": "fumerolle4_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "cone 0 0.35 0  2.6 1.1 2.6  #c9a35a\nrock 0.5 0.5 0.2  0.9 0.7 0.8  #e8d27a seed=2\nrock -0.4 0.55 -0.2  0.8 0.6 0.7  #d2b05a seed=6\ncylinder 0 0.86 0  0.5 0.1 0.5  #1c1613",
+      "solid": false
+     },
+     "position": {
+      "x": 7580,
+      "y": 60
+     }
+    },
+    {
+     "id": "fumerolle4",
+     "type": "game/thing",
+     "params": {
+      "name": "fumerolle4",
+      "location": {
+       "x": -146,
+       "y": 0.0,
+       "z": -70
+      },
+      "when": "never",
+      "solid": true,
+      "size": 0.8
+     },
+     "position": {
+      "x": 7580,
+      "y": 270
+     }
+    },
+    {
+     "id": "vapeur4",
+     "type": "game/plume",
+     "params": {
+      "name": "",
+      "preset": "steam",
+      "location": {
+       "x": -146,
+       "y": 0.8,
+       "z": -70
+      },
+      "size": 0.8,
+      "seed": 9,
+      "count": 46
+     },
+     "position": {
+      "x": 7580,
+      "y": 480
+     }
+    },
+    {
+     "id": "fumerolle5_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "cone 0 0.35 0  2.6 1.1 2.6  #c9a35a\nrock 0.5 0.5 0.2  0.9 0.7 0.8  #e8d27a seed=2\nrock -0.4 0.55 -0.2  0.8 0.6 0.7  #d2b05a seed=6\ncylinder 0 0.86 0  0.5 0.1 0.5  #1c1613",
+      "solid": false
+     },
+     "position": {
+      "x": 7580,
+      "y": 690
+     }
+    },
+    {
+     "id": "fumerolle5",
+     "type": "game/thing",
+     "params": {
+      "name": "fumerolle5",
+      "location": {
+       "x": -164,
+       "y": 0.0,
+       "z": -84
+      },
+      "when": "never",
+      "solid": true,
+      "size": 0.7
+     },
+     "position": {
+      "x": 7580,
+      "y": 900
+     }
+    },
+    {
+     "id": "vapeur5",
+     "type": "game/plume",
+     "params": {
+      "name": "",
+      "preset": "steam",
+      "location": {
+       "x": -164,
+       "y": 0.8,
+       "z": -84
+      },
+      "size": 0.7,
+      "seed": 10,
+      "count": 46
+     },
+     "position": {
+      "x": 7580,
+      "y": 1110
+     }
+    },
+    {
+     "id": "vapeur_lagon",
+     "type": "game/plume",
+     "params": {
+      "name": "",
+      "preset": "steam",
+      "location": {
+       "x": -199,
+       "y": 0.5,
+       "z": -6
+      },
+      "size": 1.3,
+      "seed": 30,
+      "radius": 5,
+      "count": 60
+     },
+     "position": {
+      "x": 7880,
+      "y": 60
+     }
+    },
+    {
+     "id": "passerelle_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "box 0 0.18 0.00  1.5 0.07 0.36  0 -0.8 0  #8b7a63\nbox 0 0.18 -0.42  1.5 0.07 0.36  0 0.7 0  #7d6d58\nbox 0 0.18 -0.84  1.5 0.07 0.36  0 -1.0 0  #8b7a63\nbox 0 0.18 -1.26  1.5 0.07 0.36  0 -1.4 0  #958469\nbox 0 0.18 -1.68  1.5 0.07 0.36  0 1.3 0  #8b7a63\nbox 0 0.18 -2.10  1.5 0.07 0.36  0 -0.8 0  #958469\nbox 0 0.18 -2.52  1.5 0.07 0.36  0 -0.4 0  #8b7a63\nbox 0 0.18 -2.94  1.5 0.07 0.36  0 1.0 0  #7d6d58\nbox 0 0.18 -3.36  1.5 0.07 0.36  0 -0.9 0  #8b7a63\nbox 0 0.18 -3.78  1.5 0.07 0.36  0 1.0 0  #7d6d58\nbox 0 0.18 -4.20  1.5 0.07 0.36  0 0.9 0  #8b7a63\nbox 0 0.18 -4.62  1.5 0.07 0.36  0 -1.0 0  #7d6d58\nbox 0 0.18 -5.04  1.5 0.07 0.36  0 0.4 0  #958469\nbox 0 0.18 -5.46  1.5 0.07 0.36  0 1.4 0  #7d6d58\nbox 0 0.18 -5.88  1.5 0.07 0.36  0 -1.2 0  #958469\nbox 0 0.18 -6.30  1.5 0.07 0.36  0 -0.5 0  #7d6d58\nbox 0 0.18 -6.72  1.5 0.07 0.36  0 0.0 0  #8b7a63\nbox 0 0.18 -7.14  1.5 0.07 0.36  0 -0.8 0  #7d6d58\nbox 0 0.18 -7.56  1.5 0.07 0.36  0 -1.2 0  #958469\nbox 0 0.18 -7.98  1.5 0.07 0.36  0 1.0 0  #8b7a63\nbox 0 0.18 -8.40  1.5 0.07 0.36  0 1.2 0  #958469\nbox 0 0.18 -8.82  1.5 0.07 0.36  0 0.6 0  #7d6d58\nbox 0 0.18 -9.24  1.5 0.07 0.36  0 1.0 0  #958469\nbox 0 0.18 -9.66  1.5 0.07 0.36  0 -0.9 0  #7d6d58\nbox 0 0.18 -10.08  1.5 0.07 0.36  0 0.3 0  #7d6d58\nbox 0 0.18 -10.50  1.5 0.07 0.36  0 -0.1 0  #8b7a63\nbox 0 0.18 -10.92  1.5 0.07 0.36  0 -0.6 0  #8b7a63\nbox 0 0.18 -11.34  1.5 0.07 0.36  0 -1.3 0  #7d6d58\nbox 0 0.18 -11.76  1.5 0.07 0.36  0 0.4 0  #7d6d58\nbox 0 0.18 -12.18  1.5 0.07 0.36  0 0.1 0  #958469",
+      "solid": false
+     },
+     "position": {
+      "x": 7880,
+      "y": 270
+     }
+    },
+    {
+     "id": "passerelle",
+     "type": "game/thing",
+     "params": {
+      "name": "passerelle",
+      "location": {
+       "x": -187,
+       "y": 0.0,
+       "z": 8
+      },
+      "when": "never",
+      "solid": false,
+      "turn": -4
+     },
+     "position": {
+      "x": 7880,
+      "y": 480
+     }
+    },
+    {
+     "id": "pierre_geyserite_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "rock 0 0.22 0  1.2 0.75 1.1  #4b4642 seed=61 moss=#5f6f35\ncylinder 0 0.58 0  0.62 0.05 0.62  #3a3632\nrock 0 0.78 0  0.46 0.42 0.42  #f3ead8 glow=0.7 seed=17",
+      "solid": false
+     },
+     "position": {
+      "x": 7880,
+      "y": 690
+     }
+    },
+    {
+     "id": "pierre_geyserite",
+     "type": "game/thing",
+     "params": {
+      "name": "pierre_geyserite",
+      "location": {
+       "x": -128,
+       "y": 0.0,
+       "z": -104
+      },
+      "when": "use",
+      "solid": false,
+      "visibleIf": "pierres == 2",
+      "prompt": "Prendre la pierre",
+      "radius": 2.6
+     },
+     "position": {
+      "x": 7880,
+      "y": 900
+     }
+    },
+    {
+     "id": "troll1_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "shapes": "rock 0 1.5 0  2.0 2.9 1.6  #5a534c seed=100 rough=0.24 moss=#5f6f35\nrock 0 3.15 0.35  1.35 1.35 1.3  #5a534c seed=101 rough=0.22 moss=#5f6f35\nrock 0 3.1 1.05  0.42 0.62 0.55  #5a534c seed=102\nbox 0 3.42 0.98  0.95 0.16 0.24  8 0 0  #5a534c\nsphere 0.26 3.28 0.98  0.13 0.1 0.1  #ffd27a glow=1.6\nsphere -0.26 3.28 0.98  0.13 0.1 0.1  #ffd27a glow=1.6\nrock 0.65 0.4 0.15  0.95 1.1 1.0  #5a534c seed=103\nrock -0.65 0.4 0.1  0.95 1.1 1.0  #5a534c seed=104\nrock -1.15 1.7 0.1  0.75 1.9 0.75  0 0 -10  #5a534c seed=105 moss=#5f6f35\nrock 1.0 1.95 0.75  0.7 0.7 1.8  12 0 0  #5a534c seed=106 moss=#5f6f35\nrock 0.95 1.75 1.6  0.62 0.4 0.62  #5a534c seed=107\ncylinder 0.95 2.14 1.62  0.2 0.46 0.2  #3f8f8a\ncylinder 0.95 2.42 1.62  0.17 0.12 0.17  #e9e2d2",
+      "solid": false
+     },
+     "position": {
+      "x": 8320,
+      "y": 60
+     }
+    },
+    {
+     "id": "troll1",
+     "type": "game/unseen-mover",
+     "params": {
+      "start": {
+       "x": -90,
+       "y": 0,
+       "z": -118
+      },
+      "turn": 200,
+      "speed": 4.2,
+      "stopAt": 9.2,
+      "radius": 2.2,
+      "leash": 34,
+      "onlyIf": "trolls == 1",
+      "event": "troll_touche"
+     },
+     "position": {
+      "x": 8320,
+      "y": 270
+     }
+    },
+    {
+     "id": "troll2_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "shapes": "rock 0 1.5 0  2.0 2.9 1.6  #5a534c seed=110 rough=0.24 moss=#5f6f35\nrock 0 3.15 0.35  1.35 1.35 1.3  #5a534c seed=111 rough=0.22 moss=#5f6f35\nrock 0 3.1 1.05  0.42 0.62 0.55  #5a534c seed=112\nbox 0 3.42 0.98  0.95 0.16 0.24  8 0 0  #5a534c\nsphere 0.26 3.28 0.98  0.13 0.1 0.1  #ffd27a glow=1.6\nsphere -0.26 3.28 0.98  0.13 0.1 0.1  #ffd27a glow=1.6\nrock 0.65 0.4 0.15  0.95 1.1 1.0  #5a534c seed=113\nrock -0.65 0.4 0.1  0.95 1.1 1.0  #5a534c seed=114\nrock -1.15 1.7 0.1  0.75 1.9 0.75  0 0 -10  #5a534c seed=115 moss=#5f6f35\nrock 1.15 1.7 0.1  0.75 1.9 0.75  0 0 10  #5a534c seed=116 moss=#5f6f35",
+      "solid": false
+     },
+     "position": {
+      "x": 8320,
+      "y": 480
+     }
+    },
+    {
+     "id": "troll2",
+     "type": "game/unseen-mover",
+     "params": {
+      "start": {
+       "x": -78,
+       "y": 0,
+       "z": -122
+      },
+      "turn": 230,
+      "speed": 1.8,
+      "stopAt": 10.5,
+      "radius": 2.2,
+      "leash": 20,
+      "onlyIf": "trolls == 1",
+      "event": "troll_autre"
+     },
+     "position": {
+      "x": 8320,
+      "y": 690
+     }
+    },
+    {
+     "id": "troll3_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "shapes": "rock 0 1.5 0  2.0 2.9 1.6  #5a534c seed=120 rough=0.24 moss=#5f6f35\nrock 0 3.15 0.35  1.35 1.35 1.3  #5a534c seed=121 rough=0.22 moss=#5f6f35\nrock 0 3.1 1.05  0.42 0.62 0.55  #5a534c seed=122\nbox 0 3.42 0.98  0.95 0.16 0.24  8 0 0  #5a534c\nsphere 0.26 3.28 0.98  0.13 0.1 0.1  #ffd27a glow=1.6\nsphere -0.26 3.28 0.98  0.13 0.1 0.1  #ffd27a glow=1.6\nrock 0.65 0.4 0.15  0.95 1.1 1.0  #5a534c seed=123\nrock -0.65 0.4 0.1  0.95 1.1 1.0  #5a534c seed=124\nrock -1.15 1.7 0.1  0.75 1.9 0.75  0 0 -10  #5a534c seed=125 moss=#5f6f35\nrock 1.15 1.7 0.1  0.75 1.9 0.75  0 0 10  #5a534c seed=126 moss=#5f6f35",
+      "solid": false
+     },
+     "position": {
+      "x": 8320,
+      "y": 900
+     }
+    },
+    {
+     "id": "troll3",
+     "type": "game/unseen-mover",
+     "params": {
+      "start": {
+       "x": -104,
+       "y": 0,
+       "z": -136
+      },
+      "turn": 330,
+      "speed": 1.8,
+      "stopAt": 10.5,
+      "radius": 2.2,
+      "leash": 20,
+      "onlyIf": "trolls == 1",
+      "event": "troll_autre"
+     },
+     "position": {
+      "x": 8320,
+      "y": 1110
+     }
+    },
+    {
+     "id": "lanterne1_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "lanterne1",
+      "shapes": "box 0 0.85 0  0.09 1.7 0.09  #4b3b2e\nbox 0.2 1.66 0  0.5 0.07 0.07  #4b3b2e\nbox 0.4 1.55 0  0.03 0.2 0.03  #2c2c2c\nhex 0.4 1.28 0  0.26 0.34 0.26  #ffbe5c glow=4\ncone 0.4 1.51 0  0.36 0.14 0.36  #2c2c2c\ncylinder 0.4 1.09 0  0.3 0.05 0.3  #2c2c2c\nrock 0 0.05 0  0.8 0.4 0.7  #5a5550 seed=3\nrock 0.35 0.02 0.25  0.5 0.3 0.4  #5a5550 seed=5",
+      "solid": false,
+      "glow": 0
+     },
+     "position": {
+      "x": 8620,
+      "y": 60
+     }
+    },
+    {
+     "id": "lanterne1",
+     "type": "game/thing",
+     "params": {
+      "name": "lanterne1",
+      "location": {
+       "x": -52,
+       "y": 0.0,
+       "z": -149
+      },
+      "when": "near",
+      "solid": false,
+      "radius": 4
+     },
+     "position": {
+      "x": 8620,
+      "y": 270
+     }
+    },
+    {
+     "id": "braises1",
+     "type": "game/plume",
+     "params": {
+      "name": "lanterne1",
+      "preset": "fireflies",
+      "location": {
+       "x": -52,
+       "y": 1.0,
+       "z": -149
+      },
+      "power": 0,
+      "radius": 1.6,
+      "count": 26,
+      "seed": 3
+     },
+     "position": {
+      "x": 8620,
+      "y": 480
+     }
+    },
+    {
+     "id": "lanterne2_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "lanterne2",
+      "shapes": "box 0 0.85 0  0.09 1.7 0.09  #4b3b2e\nbox 0.2 1.66 0  0.5 0.07 0.07  #4b3b2e\nbox 0.4 1.55 0  0.03 0.2 0.03  #2c2c2c\nhex 0.4 1.28 0  0.26 0.34 0.26  #ffbe5c glow=4\ncone 0.4 1.51 0  0.36 0.14 0.36  #2c2c2c\ncylinder 0.4 1.09 0  0.3 0.05 0.3  #2c2c2c\nrock 0 0.05 0  0.8 0.4 0.7  #5a5550 seed=3\nrock 0.35 0.02 0.25  0.5 0.3 0.4  #5a5550 seed=5",
+      "solid": false,
+      "glow": 0
+     },
+     "position": {
+      "x": 8620,
+      "y": 690
+     }
+    },
+    {
+     "id": "lanterne2",
+     "type": "game/thing",
+     "params": {
+      "name": "lanterne2",
+      "location": {
+       "x": -34,
+       "y": 0.0,
+       "z": -138
+      },
+      "when": "near",
+      "solid": false,
+      "radius": 4
+     },
+     "position": {
+      "x": 8620,
+      "y": 900
+     }
+    },
+    {
+     "id": "braises2",
+     "type": "game/plume",
+     "params": {
+      "name": "lanterne2",
+      "preset": "fireflies",
+      "location": {
+       "x": -34,
+       "y": 1.0,
+       "z": -138
+      },
+      "power": 0,
+      "radius": 1.6,
+      "count": 26,
+      "seed": 4
+     },
+     "position": {
+      "x": 8620,
+      "y": 1110
+     }
+    },
+    {
+     "id": "lanterne3_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "lanterne3",
+      "shapes": "box 0 0.85 0  0.09 1.7 0.09  #4b3b2e\nbox 0.2 1.66 0  0.5 0.07 0.07  #4b3b2e\nbox 0.4 1.55 0  0.03 0.2 0.03  #2c2c2c\nhex 0.4 1.28 0  0.26 0.34 0.26  #ffbe5c glow=4\ncone 0.4 1.51 0  0.36 0.14 0.36  #2c2c2c\ncylinder 0.4 1.09 0  0.3 0.05 0.3  #2c2c2c\nrock 0 0.05 0  0.8 0.4 0.7  #5a5550 seed=3\nrock 0.35 0.02 0.25  0.5 0.3 0.4  #5a5550 seed=5",
+      "solid": false,
+      "glow": 0
+     },
+     "position": {
+      "x": 8920,
+      "y": 60
+     }
+    },
+    {
+     "id": "lanterne3",
+     "type": "game/thing",
+     "params": {
+      "name": "lanterne3",
+      "location": {
+       "x": -12,
+       "y": 0.0,
+       "z": -154.5
+      },
+      "when": "near",
+      "solid": false,
+      "radius": 4.5
+     },
+     "position": {
+      "x": 8920,
+      "y": 270
+     }
+    },
+    {
+     "id": "braises3",
+     "type": "game/plume",
+     "params": {
+      "name": "lanterne3",
+      "preset": "fireflies",
+      "location": {
+       "x": -12,
+       "y": 1.0,
+       "z": -154.5
+      },
+      "power": 0,
+      "radius": 1.6,
+      "count": 26,
+      "seed": 5
+     },
+     "position": {
+      "x": 8920,
+      "y": 480
+     }
+    },
+    {
+     "id": "lanterne4_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "lanterne4",
+      "shapes": "box 0 0.85 0  0.09 1.7 0.09  #4b3b2e\nbox 0.2 1.66 0  0.5 0.07 0.07  #4b3b2e\nbox 0.4 1.55 0  0.03 0.2 0.03  #2c2c2c\nhex 0.4 1.28 0  0.26 0.34 0.26  #ffbe5c glow=4\ncone 0.4 1.51 0  0.36 0.14 0.36  #2c2c2c\ncylinder 0.4 1.09 0  0.3 0.05 0.3  #2c2c2c\nrock 0 0.05 0  0.8 0.4 0.7  #5a5550 seed=3\nrock 0.35 0.02 0.25  0.5 0.3 0.4  #5a5550 seed=5",
+      "solid": false,
+      "glow": 0
+     },
+     "position": {
+      "x": 8920,
+      "y": 690
+     }
+    },
+    {
+     "id": "lanterne4",
+     "type": "game/thing",
+     "params": {
+      "name": "lanterne4",
+      "location": {
+       "x": 36.5,
+       "y": 0.0,
+       "z": -187.5
+      },
+      "when": "near",
+      "solid": false,
+      "radius": 7
+     },
+     "position": {
+      "x": 8920,
+      "y": 900
+     }
+    },
+    {
+     "id": "braises4",
+     "type": "game/plume",
+     "params": {
+      "name": "lanterne4",
+      "preset": "fireflies",
+      "location": {
+       "x": 36.5,
+       "y": 1.0,
+       "z": -187.5
+      },
+      "power": 0,
+      "radius": 1.6,
+      "count": 26,
+      "seed": 6
+     },
+     "position": {
+      "x": 8920,
+      "y": 1110
+     }
+    },
+    {
+     "id": "grotte_glace",
+     "type": "modeling/cave-tunnel",
+     "params": {
+      "solid": true,
+      "points": "-11 -149.5 5.4, 4 -160 5.6, 14 -168 5.8, 34 -188 6.4, 46 -190.6 7.4, 58 -190 6.4, 80 -172 5.8, 92 -157 5.4",
+      "arc": 225,
+      "lift": 1.1,
+      "thickness": 2.6,
+      "roughness": 0.22,
+      "outer": 14544117,
+      "inner": 3118032,
+      "glow": 0.5,
+      "shininess": 90,
+      "seed": 9
+     },
+     "position": {
+      "x": 9220,
+      "y": 60
+     }
+    },
+    {
+     "id": "mur_cendre_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "rock 0 1.6 0  19.0 16.0 3.0  #8fc9e6 seed=70 rough=0.05 detail=4 glow=0.16",
+      "solid": false
+     },
+     "position": {
+      "x": 9220,
+      "y": 270
+     }
+    },
+    {
+     "id": "mur_cendre",
+     "type": "game/thing",
+     "params": {
+      "name": "mur_cendre",
+      "location": {
+       "x": 46,
+       "y": 0.0,
+       "z": -194.6
+      },
+      "when": "never",
+      "solid": true
+     },
+     "position": {
+      "x": 9220,
+      "y": 480
+     }
+    },
+    {
+     "id": "strate1_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "strate1",
+      "shapes": "box -3.50 0.81 1.37  0.56 0.13 0.16  0 -4 4.4  #e2dccd glow=1.0\nbox -3.00 0.84 1.39  0.56 0.17 0.16  0 -3 0.7  #e2dccd glow=1.0\nbox -2.50 0.83 1.42  0.56 0.09 0.16  0 -3 -3.3  #e2dccd glow=1.0\nbox -2.00 0.78 1.44  0.56 0.13 0.16  0 -2 -5.7  #e2dccd glow=1.0\nbox -1.50 0.71 1.45  0.56 0.17 0.16  0 -1 -5.5  #e2dccd glow=1.0\nbox -1.00 0.67 1.46  0.56 0.09 0.16  0 -1 -2.7  #e2dccd glow=1.0\nbox -0.50 0.66 1.47  0.56 0.13 0.16  0 -0 1.4  #e2dccd glow=1.0\nbox 0.00 0.70 1.47  0.56 0.17 0.16  0 0 4.8  #e2dccd glow=1.0\nbox 0.50 0.76 1.47  0.56 0.09 0.16  0 0 6.0  #e2dccd glow=1.0\nbox 1.00 0.81 1.46  0.56 0.13 0.16  0 1 4.3  #e2dccd glow=1.0\nbox 1.50 0.84 1.45  0.56 0.17 0.16  0 1 0.6  #e2dccd glow=1.0\nbox 2.00 0.82 1.44  0.56 0.09 0.16  0 2 -3.4  #e2dccd glow=1.0\nbox 2.50 0.77 1.42  0.56 0.13 0.16  0 3 -5.8  #e2dccd glow=1.0\nbox 3.00 0.71 1.39  0.56 0.17 0.16  0 3 -5.5  #e2dccd glow=1.0\nbox 3.50 0.67 1.36  0.56 0.08 0.16  0 4 -2.6  #e2dccd glow=1.0",
+      "solid": false,
+      "glow": 0.05
+     },
+     "position": {
+      "x": 9220,
+      "y": 690
+     }
+    },
+    {
+     "id": "strate1",
+     "type": "game/thing",
+     "params": {
+      "name": "strate1",
+      "location": {
+       "x": 46,
+       "y": 0.0,
+       "z": -193.6
+      },
+      "when": "never",
+      "solid": false
+     },
+     "position": {
+      "x": 9220,
+      "y": 900
+     }
+    },
+    {
+     "id": "strate2_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "strate2",
+      "shapes": "box -3.50 1.84 1.37  0.56 0.13 0.16  0 -4 -1.1  #4a4038 glow=1.0\nbox -3.00 1.81 1.40  0.56 0.17 0.16  0 -3 -4.6  #4a4038 glow=1.0\nbox -2.50 1.75 1.43  0.56 0.09 0.16  0 -3 -6.0  #4a4038 glow=1.0\nbox -2.00 1.69 1.44  0.56 0.13 0.16  0 -2 -4.6  #4a4038 glow=1.0\nbox -1.50 1.66 1.46  0.56 0.17 0.16  0 -1 -1.0  #4a4038 glow=1.0\nbox -1.00 1.67 1.47  0.56 0.09 0.16  0 -1 3.1  #4a4038 glow=1.0\nbox -0.50 1.72 1.48  0.56 0.13 0.16  0 -0 5.7  #4a4038 glow=1.0\nbox 0.00 1.78 1.48  0.56 0.17 0.16  0 0 5.6  #4a4038 glow=1.0\nbox 0.50 1.83 1.47  0.56 0.09 0.16  0 0 2.9  #4a4038 glow=1.0\nbox 1.00 1.84 1.47  0.56 0.13 0.16  0 1 -1.2  #4a4038 glow=1.0\nbox 1.50 1.81 1.46  0.56 0.17 0.16  0 1 -4.7  #4a4038 glow=1.0\nbox 2.00 1.75 1.44  0.56 0.09 0.16  0 2 -6.0  #4a4038 glow=1.0\nbox 2.50 1.69 1.43  0.56 0.13 0.16  0 3 -4.5  #4a4038 glow=1.0\nbox 3.00 1.66 1.40  0.56 0.17 0.16  0 3 -0.9  #4a4038 glow=1.0\nbox 3.50 1.67 1.37  0.56 0.08 0.16  0 4 3.2  #4a4038 glow=1.0",
+      "solid": false,
+      "glow": 0.05
+     },
+     "position": {
+      "x": 9220,
+      "y": 1110
+     }
+    },
+    {
+     "id": "strate2",
+     "type": "game/thing",
+     "params": {
+      "name": "strate2",
+      "location": {
+       "x": 46,
+       "y": 0.0,
+       "z": -193.6
+      },
+      "when": "never",
+      "solid": false
+     },
+     "position": {
+      "x": 9520,
+      "y": 60
+     }
+    },
+    {
+     "id": "strate3_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "strate3",
+      "shapes": "box -3.50 2.78 1.36  0.56 0.13 0.16  0 -4 -5.5  #6f7176 glow=1.0\nbox -3.00 2.72 1.39  0.56 0.17 0.16  0 -3 -5.7  #6f7176 glow=1.0\nbox -2.50 2.67 1.41  0.56 0.09 0.16  0 -3 -3.2  #6f7176 glow=1.0\nbox -2.00 2.66 1.43  0.56 0.13 0.16  0 -2 0.8  #6f7176 glow=1.0\nbox -1.50 2.69 1.45  0.56 0.17 0.16  0 -1 4.5  #6f7176 glow=1.0\nbox -1.00 2.75 1.45  0.56 0.09 0.16  0 -1 6.0  #6f7176 glow=1.0\nbox -0.50 2.81 1.46  0.56 0.13 0.16  0 -0 4.7  #6f7176 glow=1.0\nbox 0.00 2.84 1.46  0.56 0.17 0.16  0 0 1.2  #6f7176 glow=1.0\nbox 0.50 2.83 1.46  0.56 0.09 0.16  0 0 -2.9  #6f7176 glow=1.0\nbox 1.00 2.78 1.45  0.56 0.13 0.16  0 1 -5.6  #6f7176 glow=1.0\nbox 1.50 2.72 1.44  0.56 0.17 0.16  0 1 -5.7  #6f7176 glow=1.0\nbox 2.00 2.67 1.43  0.56 0.09 0.16  0 2 -3.1  #6f7176 glow=1.0\nbox 2.50 2.66 1.41  0.56 0.13 0.16  0 3 0.9  #6f7176 glow=1.0\nbox 3.00 2.69 1.39  0.56 0.17 0.16  0 3 4.5  #6f7176 glow=1.0\nbox 3.50 2.75 1.36  0.56 0.08 0.16  0 4 6.0  #6f7176 glow=1.0",
+      "solid": false,
+      "glow": 0.05
+     },
+     "position": {
+      "x": 9520,
+      "y": 270
+     }
+    },
+    {
+     "id": "strate3",
+     "type": "game/thing",
+     "params": {
+      "name": "strate3",
+      "location": {
+       "x": 46,
+       "y": 0.0,
+       "z": -193.6
+      },
+      "when": "never",
+      "solid": false
+     },
+     "position": {
+      "x": 9520,
+      "y": 480
+     }
+    },
+    {
+     "id": "glaces0_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "crystal 0.45 -0.1 -0.31  0.28 1.68 0.28  -12 0 -17  #bfeaff glow=0.55 tip=0.28\ncrystal 0.17 -0.1 -0.12  0.28 1.85 0.28  -4 0 -7  #bfeaff glow=0.55 tip=0.28\ncrystal 0.58 -0.1 -0.39  0.28 1.26 0.28  -15 0 -22  #bfeaff glow=0.55 tip=0.28\ncrystal 0.16 -0.1 0.29  0.28 2.30 0.28  11 0 -6  #bfeaff glow=0.55 tip=0.28\ncrystal 0.20 -0.1 0.15  0.28 2.32 0.28  6 0 -8  #bfeaff glow=0.55 tip=0.28\ncrystal -0.16 -0.1 0.05  0.28 1.33 0.28  2 0 6  #bfeaff glow=0.55 tip=0.28\ncrystal 0.22 -0.1 -0.15  0.28 1.44 0.28  -6 0 -9  #bfeaff glow=0.55 tip=0.28\ncrystal -0.45 -0.1 -0.46  0.28 1.21 0.28  -18 0 17  #bfeaff glow=0.55 tip=0.28\ncrystal 0.40 -0.1 0.22  0.28 0.70 0.28  9 0 -15  #bfeaff glow=0.55 tip=0.28",
+      "solid": false
+     },
+     "position": {
+      "x": 9520,
+      "y": 690
+     }
+    },
+    {
+     "id": "glaces0",
+     "type": "game/thing",
+     "params": {
+      "name": "glaces0",
+      "location": {
+       "x": 26,
+       "y": 0.0,
+       "z": -183
+      },
+      "when": "never",
+      "solid": false
+     },
+     "position": {
+      "x": 9520,
+      "y": 900
+     }
+    },
+    {
+     "id": "glaces1_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "crystal 0.34 -0.1 0.57  0.34 1.79 0.34  18 0 -11  #bfeaff glow=0.55 tip=0.28\ncrystal -0.21 -0.1 0.03  0.34 2.59 0.34  1 0 7  #bfeaff glow=0.55 tip=0.28\ncrystal 0.17 -0.1 -0.46  0.34 1.73 0.34  -15 0 -6  #bfeaff glow=0.55 tip=0.28\ncrystal 0.00 -0.1 0.00  0.34 1.86 0.34  0 0 -0  #bfeaff glow=0.55 tip=0.28\ncrystal -0.06 -0.1 -0.03  0.34 2.76 0.34  -1 0 2  #bfeaff glow=0.55 tip=0.28\ncrystal 0.03 -0.1 0.22  0.34 1.00 0.34  7 0 -1  #bfeaff glow=0.55 tip=0.28\ncrystal 0.71 -0.1 -0.01  0.34 2.13 0.34  -0 0 -22  #bfeaff glow=0.55 tip=0.28\ncrystal -0.02 -0.1 -0.02  0.34 1.74 0.34  -1 0 1  #bfeaff glow=0.55 tip=0.28\ncrystal -0.11 -0.1 0.00  0.34 3.05 0.34  0 0 4  #bfeaff glow=0.55 tip=0.28",
+      "solid": false
+     },
+     "position": {
+      "x": 9520,
+      "y": 1110
+     }
+    },
+    {
+     "id": "glaces1",
+     "type": "game/thing",
+     "params": {
+      "name": "glaces1",
+      "location": {
+       "x": 38,
+       "y": 0.0,
+       "z": -193.4
+      },
+      "when": "never",
+      "solid": false
+     },
+     "position": {
+      "x": 9820,
+      "y": 60
+     }
+    },
+    {
+     "id": "glaces2_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "crystal 0.12 -0.1 -0.03  0.31 0.92 0.31  -1 0 -4  #bfeaff glow=0.55 tip=0.28\ncrystal 0.16 -0.1 -0.00  0.31 1.09 0.31  -0 0 -6  #bfeaff glow=0.55 tip=0.28\ncrystal -0.18 -0.1 -0.25  0.31 2.42 0.31  -9 0 6  #bfeaff glow=0.55 tip=0.28\ncrystal 0.10 -0.1 0.84  0.31 0.99 0.31  29 0 -3  #bfeaff glow=0.55 tip=0.28\ncrystal -0.66 -0.1 -0.49  0.31 1.49 0.31  -17 0 23  #bfeaff glow=0.55 tip=0.28\ncrystal 0.55 -0.1 -0.29  0.31 0.74 0.31  -10 0 -19  #bfeaff glow=0.55 tip=0.28\ncrystal 0.38 -0.1 -0.35  0.31 1.21 0.31  -12 0 -13  #bfeaff glow=0.55 tip=0.28\ncrystal 0.28 -0.1 0.70  0.31 1.42 0.31  24 0 -10  #bfeaff glow=0.55 tip=0.28\ncrystal 0.63 -0.1 -0.26  0.31 2.04 0.31  -9 0 -22  #bfeaff glow=0.55 tip=0.28",
+      "solid": false
+     },
+     "position": {
+      "x": 9820,
+      "y": 270
+     }
+    },
+    {
+     "id": "glaces2",
+     "type": "game/thing",
+     "params": {
+      "name": "glaces2",
+      "location": {
+       "x": 57,
+       "y": 0.0,
+       "z": -193.4
+      },
+      "when": "never",
+      "solid": false
+     },
+     "position": {
+      "x": 9820,
+      "y": 480
+     }
+    },
+    {
+     "id": "glaces3_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "crystal 0.67 -0.1 -0.35  0.28 1.58 0.28  -13 0 -26  #bfeaff glow=0.55 tip=0.28\ncrystal 0.41 -0.1 0.24  0.28 1.26 0.28  9 0 -16  #bfeaff glow=0.55 tip=0.28\ncrystal -0.10 -0.1 -0.02  0.28 1.15 0.28  -1 0 4  #bfeaff glow=0.55 tip=0.28\ncrystal -0.17 -0.1 0.06  0.28 1.56 0.28  2 0 6  #bfeaff glow=0.55 tip=0.28\ncrystal 0.07 -0.1 0.01  0.28 2.13 0.28  0 0 -3  #bfeaff glow=0.55 tip=0.28\ncrystal -0.36 -0.1 0.20  0.28 1.79 0.28  7 0 14  #bfeaff glow=0.55 tip=0.28\ncrystal -0.03 -0.1 0.04  0.28 2.29 0.28  1 0 1  #bfeaff glow=0.55 tip=0.28\ncrystal -0.45 -0.1 -0.28  0.28 1.50 0.28  -11 0 17  #bfeaff glow=0.55 tip=0.28\ncrystal 0.29 -0.1 -0.05  0.28 1.97 0.28  -2 0 -11  #bfeaff glow=0.55 tip=0.28",
+      "solid": false
+     },
+     "position": {
+      "x": 9820,
+      "y": 690
+     }
+    },
+    {
+     "id": "glaces3",
+     "type": "game/thing",
+     "params": {
+      "name": "glaces3",
+      "location": {
+       "x": 68,
+       "y": 0.0,
+       "z": -180
+      },
+      "when": "never",
+      "solid": false
+     },
+     "position": {
+      "x": 9820,
+      "y": 900
+     }
+    },
+    {
+     "id": "glaces4_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "crystal -0.14 -0.1 -0.59  0.25 0.71 0.25  -25 0 6  #bfeaff glow=0.55 tip=0.28\ncrystal 0.14 -0.1 -0.00  0.25 1.77 0.25  -0 0 -6  #bfeaff glow=0.55 tip=0.28\ncrystal 0.46 -0.1 0.30  0.25 0.71 0.25  13 0 -19  #bfeaff glow=0.55 tip=0.28\ncrystal -0.14 -0.1 -0.50  0.25 1.48 0.25  -21 0 6  #bfeaff glow=0.55 tip=0.28\ncrystal -0.58 -0.1 0.23  0.25 1.61 0.25  10 0 25  #bfeaff glow=0.55 tip=0.28\ncrystal 0.28 -0.1 0.25  0.25 1.91 0.25  10 0 -12  #bfeaff glow=0.55 tip=0.28\ncrystal -0.02 -0.1 -0.32  0.25 1.05 0.25  -13 0 1  #bfeaff glow=0.55 tip=0.28\ncrystal 0.06 -0.1 -0.02  0.25 2.00 0.25  -1 0 -2  #bfeaff glow=0.55 tip=0.28\ncrystal 0.06 -0.1 -0.09  0.25 1.24 0.25  -4 0 -3  #bfeaff glow=0.55 tip=0.28",
+      "solid": false
+     },
+     "position": {
+      "x": 9820,
+      "y": 1110
+     }
+    },
+    {
+     "id": "glaces4",
+     "type": "game/thing",
+     "params": {
+      "name": "glaces4",
+      "location": {
+       "x": 8,
+       "y": 0.0,
+       "z": -161
+      },
+      "when": "never",
+      "solid": false
+     },
+     "position": {
+      "x": 10120,
+      "y": 60
+     }
+    },
+    {
+     "id": "flocons",
+     "type": "game/weather",
+     "params": {
+      "name": "flocons",
+      "kind": "snow",
+      "amount": 0,
+      "count": 14000,
+      "wind": {
+       "x": 9,
+       "y": 0,
+       "z": 5
+      },
+      "size": 1.1,
+      "speed": 1.7
+     },
+     "position": {
+      "x": 10120,
+      "y": 270
+     }
+    },
+    {
+     "id": "gue0_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "rock 0 0.1 0  3.0 1.9 2.9  #2a2628 seed=90 rough=0.1\ncylinder 0 0.92 0  2.4 0.3 2.4  #3a3537",
+      "solid": false
+     },
+     "position": {
+      "x": 10560,
+      "y": 60
+     }
+    },
+    {
+     "id": "gue0",
+     "type": "game/thing",
+     "params": {
+      "name": "gue0",
+      "location": {
+       "x": 105,
+       "y": -0.05,
+       "z": -133.4
+      },
+      "when": "never",
+      "solid": true
+     },
+     "position": {
+      "x": 10560,
+      "y": 270
+     }
+    },
+    {
+     "id": "gue1_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "rock 0 0.1 0  3.0 1.9 2.9  #2a2628 seed=91 rough=0.1\ncylinder 0 0.92 0  2.4 0.3 2.4  #3a3537",
+      "solid": false
+     },
+     "position": {
+      "x": 10560,
+      "y": 480
+     }
+    },
+    {
+     "id": "gue1",
+     "type": "game/thing",
+     "params": {
+      "name": "gue1",
+      "location": {
+       "x": 109.1,
+       "y": -0.05,
+       "z": -131.4
+      },
+      "when": "never",
+      "solid": true
+     },
+     "position": {
+      "x": 10560,
+      "y": 690
+     }
+    },
+    {
+     "id": "gue2_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "rock 0 0.1 0  3.0 1.9 2.9  #2a2628 seed=92 rough=0.1\ncylinder 0 0.92 0  2.4 0.3 2.4  #3a3537",
+      "solid": false
+     },
+     "position": {
+      "x": 10560,
+      "y": 900
+     }
+    },
+    {
+     "id": "gue2",
+     "type": "game/thing",
+     "params": {
+      "name": "gue2",
+      "location": {
+       "x": 113.2,
+       "y": -0.05,
+       "z": -132.6
+      },
+      "when": "never",
+      "solid": true
+     },
+     "position": {
+      "x": 10560,
+      "y": 1110
+     }
+    },
+    {
+     "id": "gue3_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "rock 0 0.1 0  3.0 1.9 2.9  #2a2628 seed=93 rough=0.1\ncylinder 0 0.92 0  2.4 0.3 2.4  #3a3537",
+      "solid": false
+     },
+     "position": {
+      "x": 10860,
+      "y": 60
+     }
+    },
+    {
+     "id": "gue3",
+     "type": "game/thing",
+     "params": {
+      "name": "gue3",
+      "location": {
+       "x": 117.2,
+       "y": -0.05,
+       "z": -130
+      },
+      "when": "never",
+      "solid": true
+     },
+     "position": {
+      "x": 10860,
+      "y": 270
+     }
+    },
+    {
+     "id": "fontaine0",
+     "type": "game/plume",
+     "params": {
+      "name": "fontaines",
+      "preset": "lava",
+      "location": {
+       "x": 143,
+       "y": 0.2,
+       "z": -96
+      },
+      "size": 1.0,
+      "seed": 40,
+      "count": 300
+     },
+     "position": {
+      "x": 10860,
+      "y": 480
+     }
+    },
+    {
+     "id": "fontaine1",
+     "type": "game/plume",
+     "params": {
+      "name": "fontaines",
+      "preset": "lava",
+      "location": {
+       "x": 137,
+       "y": 0.2,
+       "z": -101
+      },
+      "size": 0.7,
+      "seed": 41,
+      "count": 300
+     },
+     "position": {
+      "x": 10860,
+      "y": 690
+     }
+    },
+    {
+     "id": "fontaine2",
+     "type": "game/plume",
+     "params": {
+      "name": "fontaines",
+      "preset": "lava",
+      "location": {
+       "x": 149,
+       "y": 0.2,
+       "z": -90
+      },
+      "size": 0.75,
+      "seed": 42,
+      "count": 300
+     },
+     "position": {
+      "x": 10860,
+      "y": 900
+     }
+    },
+    {
+     "id": "fontaine_cratere",
+     "type": "game/plume",
+     "params": {
+      "name": "fontaines",
+      "preset": "lava",
+      "location": {
+       "x": 184,
+       "y": 5,
+       "z": -74
+      },
+      "size": 1.7,
+      "seed": 50,
+      "count": 420
+     },
+     "position": {
+      "x": 10860,
+      "y": 1110
+     }
+    },
+    {
+     "id": "panache",
+     "type": "game/plume",
+     "params": {
+      "name": "panache",
+      "preset": "smoke",
+      "location": {
+       "x": 184,
+       "y": 14,
+       "z": -74
+      },
+      "size": 1.4,
+      "seed": 51,
+      "wind": {
+       "x": 3,
+       "y": 0,
+       "z": -1.5
+      }
+     },
+     "position": {
+      "x": 11160,
+      "y": 60
+     }
+    },
+    {
+     "id": "braises_gue",
+     "type": "game/plume",
+     "params": {
+      "name": "fontaines",
+      "preset": "embers",
+      "location": {
+       "x": 112,
+       "y": 0.6,
+       "z": -132
+      },
+      "radius": 13,
+      "count": 240,
+      "seed": 52
+     },
+     "position": {
+      "x": 11160,
+      "y": 270
+     }
+    },
+    {
+     "id": "vapeur_gue",
+     "type": "game/plume",
+     "params": {
+      "name": "fontaines",
+      "preset": "smoke",
+      "location": {
+       "x": 124,
+       "y": 2,
+       "z": -205
+      },
+      "size": 0.8,
+      "seed": 53,
+      "colorA": 13223110,
+      "colorB": 14868706
+     },
+     "position": {
+      "x": 11160,
+      "y": 480
+     }
+    },
+    {
+     "id": "cendres_air",
+     "type": "game/weather",
+     "params": {
+      "name": "cendres",
+      "kind": "ash",
+      "amount": 0,
+      "count": 2600,
+      "wind": {
+       "x": 1.2,
+       "y": 0,
+       "z": 0.6
+      },
+      "seed": 7
+     },
+     "position": {
+      "x": 11160,
+      "y": 690
+     }
+    },
+    {
+     "id": "pierre_neuve_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "rock 0 0.22 0  1.2 0.75 1.1  #4b4642 seed=61 moss=#5f6f35\ncylinder 0 0.58 0  0.62 0.05 0.62  #3a3632\nrock 0 0.78 0  0.46 0.42 0.42  #ff6a2a glow=1.5 seed=17",
+      "solid": false
+     },
+     "position": {
+      "x": 11160,
+      "y": 900
+     }
+    },
+    {
+     "id": "pierre_neuve",
+     "type": "game/thing",
+     "params": {
+      "name": "pierre_neuve",
+      "location": {
+       "x": 207,
+       "y": 0.0,
+       "z": -63
+      },
+      "when": "use",
+      "solid": false,
+      "visibleIf": "pierres == 4",
+      "prompt": "Ramasser la pierre",
+      "radius": 3.4,
+      "onlyIf": "seen cratere"
+     },
+     "position": {
+      "x": 11160,
+      "y": 1110
+     }
+    },
+    {
+     "id": "feu",
+     "type": "light/point",
+     "params": {
+      "name": "feu",
+      "location": {
+       "x": 120,
+       "y": 40,
+       "z": -118
+      },
+      "color": 16738852,
+      "intensity": 0,
+      "distance": 75,
+      "decay": 1.6,
+      "castShadow": 0
+     },
+     "position": {
+      "x": 11460,
+      "y": 60
+     }
+    },
+    {
+     "id": "cabane_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "fenetres",
+      "shapes": "box 0 1.25 0  5.2 2.5 4.0  #5a3d2a\nroof 0 3.2 0  4.9 1.7 6.0  0 90 0  #4d6a2c\nbox 0 0.1 2.9  5.4 0.2 2.0  #7c6950\nbox -0.9 1.05 2.03  0.95 1.95 0.08  #b0392e\nbox 1.1 1.35 2.03  1.3 1.0 0.08  #ece5d3\nbox 1.1 1.35 2.07  1.12 0.82 0.06  #ffd08a glow=2.4\nbox -2.63 1.4 0  0.06 0.9 1.2  #ffd08a glow=2.4\ncylinder 1.7 3.9 -0.8  0.34 1.3 0.34  #54504b\nbox 2.5 1.1 3.7  0.1 2.1 0.1  #3a281c\nbox -2.5 1.1 3.7  0.1 2.1 0.1  #3a281c\nbox 0 2.12 3.7  5.2 0.1 0.1  #3a281c\nsphere -2.2 1.95 3.7  0.2 0.26 0.2  #ffb84d glow=3\nsphere -1.1 1.95 3.7  0.2 0.26 0.2  #ffb84d glow=3\nsphere 0 1.95 3.7  0.2 0.26 0.2  #ffb84d glow=3\nsphere 1.1 1.95 3.7  0.2 0.26 0.2  #ffb84d glow=3\nsphere 2.2 1.95 3.7  0.2 0.26 0.2  #ffb84d glow=3\nbox -3.4 0.5 1.4  1.2 1.0 1.8  #8a6a48\ncylinder 3.3 0.45 1.2  0.9 0.9 0.9  #6c5038",
+      "solid": false
+     },
+     "position": {
+      "x": 11900,
+      "y": 60
+     }
+    },
+    {
+     "id": "cabane",
+     "type": "game/thing",
+     "params": {
+      "name": "cabane",
+      "location": {
+       "x": 224,
+       "y": 0.0,
+       "z": 126
+      },
+      "when": "never",
+      "solid": true,
+      "turn": -72
+     },
+     "position": {
+      "x": 11900,
+      "y": 270
+     }
+    },
+    {
+     "id": "table_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "",
+      "shapes": "box 0 0.72 0  1.5 0.08 0.8  #8a6d4d\nbox 0.6 0.35 0  0.08 0.7 0.6  #6c543a\nbox -0.6 0.35 0  0.08 0.7 0.6  #6c543a\nbox 0 0.42 0.85  1.5 0.07 0.34  #8a6d4d\nbox 0.6 0.2 0.85  0.08 0.4 0.3  #6c543a\nbox -0.6 0.2 0.85  0.08 0.4 0.3  #6c543a\ncylinder -0.35 0.92 0.05  0.18 0.32 0.18  #37506a\ncylinder 0.1 0.82 0.18  0.1 0.12 0.1  #e9e2d2\ncylinder 0.4 0.82 -0.1  0.1 0.12 0.1  #b23a34\nbox 0.1 0.78 -0.2  0.3 0.04 0.2  0 20 0  #c9a15a",
+      "solid": false
+     },
+     "position": {
+      "x": 11900,
+      "y": 480
+     }
+    },
+    {
+     "id": "table",
+     "type": "game/thing",
+     "params": {
+      "name": "table",
+      "location": {
+       "x": 213,
+       "y": 0.0,
+       "z": 129.4
+      },
+      "when": "never",
+      "solid": true,
+      "turn": 30
+     },
+     "position": {
+      "x": 11900,
+      "y": 690
+     }
+    },
+    {
+     "id": "tour_phare_forme",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "fenetres",
+      "shapes": "cylinder 0 3.2 0  3.4 6.4 3.4  #d2452f taper=0.86\ncylinder 0 7.4 0  2.9 2.0 2.9  #f2ead9 taper=0.94\ncylinder 0 9.4 0  2.7 2.0 2.7  #d2452f taper=0.94\ncylinder 0 10.55 0  3.5 0.3 3.5  #2e3034\ncylinder 0 11.5 0  1.7 1.6 1.7  #ffe6a8 glow=3\ncone 0 12.8 0  2.4 1.1 2.4  #2e3034\nbox 0 1.1 1.68  0.9 2.1 0.2  #2e3034\ntorus 0 11.1 0  3.3 3.3 3.3  90 0 0  #2e3034 tube=0.02\nbox 3.2 1.1 -1  3.2 2.2 2.6  #f2ead9\nroof 3.2 2.9 -1  3.1 1.4 3.6  0 90 0  #d2452f",
+      "solid": false
+     },
+     "position": {
+      "x": 11900,
+      "y": 900
+     }
+    },
+    {
+     "id": "tour_phare",
+     "type": "game/thing",
+     "params": {
+      "name": "tour_phare",
+      "location": {
+       "x": 251,
+       "y": 0.0,
+       "z": 159
+      },
+      "when": "never",
+      "solid": true,
+      "turn": -60
+     },
+     "position": {
+      "x": 11900,
+      "y": 1110
+     }
+    },
+    {
+     "id": "phare_vue",
+     "type": "game/thing",
+     "params": {
+      "name": "phare",
+      "location": {
+       "x": 247,
+       "y": 0.0,
+       "z": 153
+      },
+      "when": "use",
+      "solid": false,
+      "prompt": "Regarder le phare",
+      "radius": 5,
+      "again": false,
+      "then": "think Le phare tourne même quand personne ne le regarde. Surtout quand personne ne le regarde."
+     },
+     "position": {
+      "x": 12200,
+      "y": 60
+     }
+    },
+    {
+     "id": "vapeur_bassin",
+     "type": "game/plume",
+     "params": {
+      "name": "",
+      "preset": "steam",
+      "location": {
+       "x": 205,
+       "y": 0.4,
+       "z": 122
+      },
+      "radius": 6,
+      "size": 1.2,
+      "count": 60,
+      "seed": 60
+     },
+     "position": {
+      "x": 12200,
+      "y": 270
+     }
+    },
+    {
+     "id": "embruns",
+     "type": "game/plume",
+     "params": {
+      "name": "",
+      "preset": "spray",
+      "location": {
+       "x": 52,
+       "y": 0.5,
+       "z": 93
+      },
+      "count": 140,
+      "radius": 4.2,
+      "size": 1.3,
+      "seed": 64
+     },
+     "position": {
+      "x": 12200,
+      "y": 480
+     }
+    },
+    {
+     "id": "lucioles",
+     "type": "game/plume",
+     "params": {
+      "name": "",
+      "preset": "fireflies",
+      "location": {
+       "x": 209,
+       "y": 0.8,
+       "z": 126
+      },
+      "radius": 11,
+      "count": 60,
+      "seed": 61
+     },
+     "position": {
+      "x": 12200,
+      "y": 690
+     }
+    },
+    {
+     "id": "sigrun",
+     "type": "game/avatar",
+     "params": {
+      "name": "sigrun",
+      "location": {
+       "x": 212.4,
+       "y": 0,
+       "z": 131.2
+      },
+      "visible": 0,
+      "turn": -130,
+      "backpack": false,
+      "size": 0.94,
+      "coat": 4153215,
+      "trim": 15261904,
+      "trousers": 4865334,
+      "boots": 3024675,
+      "hat": 14262586,
+      "skin": 15253408,
+      "hair": 15328992
+     },
+     "position": {
+      "x": 12200,
+      "y": 900
+     }
+    },
+    {
+     "id": "lumiere_cabane",
+     "type": "light/point",
+     "params": {
+      "name": "lumiere_cabane",
+      "location": {
+       "x": 214,
+       "y": 8.2,
+       "z": 128
+      },
+      "color": 16756838,
+      "intensity": 4,
+      "distance": 34,
+      "decay": 1.5,
+      "castShadow": 0
+     },
+     "position": {
+      "x": 12200,
+      "y": 1110
+     }
+    },
+    {
+     "id": "lumiere_faille",
+     "type": "light/point",
+     "params": {
+      "location": {
+       "x": 73.6,
+       "y": 9.4,
+       "z": 67
+      },
+      "color": 13625855,
+      "intensity": 16,
+      "distance": 15,
+      "decay": 1.5,
+      "castShadow": 0
+     },
+     "position": {
+      "x": 12500,
+      "y": 60
+     }
+    },
+    {
+     "id": "lumiere_glace",
+     "type": "light/point",
+     "params": {
+      "location": {
+       "x": 45,
+       "y": 36.4,
+       "z": -188.5
+      },
+      "color": 10148607,
+      "intensity": 30,
+      "distance": 26,
+      "decay": 1.4,
+      "castShadow": 0
+     },
+     "position": {
+      "x": 12500,
+      "y": 270
+     }
+    },
+    {
+     "id": "renard",
+     "type": "game/creature",
+     "params": {
+      "name": "renard",
+      "mode": "stay",
+      "species": "fox",
+      "home": {
+       "x": -30,
+       "y": 0,
+       "z": 208
+      },
+      "distance": 4.2,
+      "colorA": 15262942,
+      "colorB": 16777215,
+      "size": 1.25,
+      "seed": 4
+     },
+     "position": {
+      "x": 12940,
+      "y": 60
+     }
+    },
+    {
+     "id": "moutons",
+     "type": "game/creature",
+     "params": {
+      "species": "sheep",
+      "mode": "wander",
+      "count": 8,
+      "home": {
+       "x": -50,
+       "y": 0,
+       "z": 146
+      },
+      "range": 13,
+      "shy": 3.4,
+      "colorA": 15328214,
+      "colorB": 13616820,
+      "seed": 2
+     },
+     "position": {
+      "x": 12940,
+      "y": 270
+     }
+    },
+    {
+     "id": "chevaux",
+     "type": "game/creature",
+     "params": {
+      "species": "horse",
+      "mode": "wander",
+      "count": 4,
+      "home": {
+       "x": 93,
+       "y": 0,
+       "z": 138
+      },
+      "range": 13,
+      "shy": 0,
+      "colorA": 8014638,
+      "colorB": 15060899,
+      "variety": 0.4,
+      "seed": 7
+     },
+     "position": {
+      "x": 12940,
+      "y": 480
+     }
+    },
+    {
+     "id": "oiseaux0",
+     "type": "game/birds",
+     "params": {
+      "position": {
+       "x": -96,
+       "y": 26,
+       "z": 268
+      },
+      "radius": 34,
+      "count": 46,
+      "height": 9,
+      "color": 15856886,
+      "size": 1.0,
+      "seed": 1
+     },
+     "position": {
+      "x": 12940,
+      "y": 690
+     }
+    },
+    {
+     "id": "oiseaux1",
+     "type": "game/birds",
+     "params": {
+      "position": {
+       "x": 40,
+       "y": 30,
+       "z": 236
+      },
+      "radius": 60,
+      "count": 14,
+      "height": 9,
+      "color": 15856886,
+      "size": 1.1,
+      "seed": 2
+     },
+     "position": {
+      "x": 12940,
+      "y": 900
+     }
+    },
+    {
+     "id": "oiseaux2",
+     "type": "game/birds",
+     "params": {
+      "position": {
+       "x": 250,
+       "y": 15,
+       "z": 166
+      },
+      "radius": 22,
+      "count": 34,
+      "height": 9,
+      "color": 2369067,
+      "size": 0.7,
+      "seed": 3
+     },
+     "position": {
+      "x": 12940,
+      "y": 1110
+     }
+    },
+    {
+     "id": "oiseaux3",
+     "type": "game/birds",
+     "params": {
+      "position": {
+       "x": 56,
+       "y": 44,
+       "z": 74
+      },
+      "radius": 26,
+      "count": 12,
+      "height": 9,
+      "color": 15856886,
+      "size": 0.9,
+      "seed": 4
+     },
+     "position": {
+      "x": 13240,
+      "y": 60
+     }
+    },
+    {
+     "id": "oiseaux4",
+     "type": "game/birds",
+     "params": {
+      "position": {
+       "x": -60,
+       "y": 62,
+       "z": -30
+      },
+      "radius": 40,
+      "count": 7,
+      "height": 9,
+      "color": 1710622,
+      "size": 1.3,
+      "seed": 5
+     },
+     "position": {
+      "x": 13240,
+      "y": 270
+     }
+    },
+    {
+     "id": "eclat",
+     "type": "modeling/kitbash",
+     "params": {
+      "shapes": "crystal 0 -0.2 0  0.16 0.5 0.16  8 0 6  #ffe9a8 glow=1.6\ncrystal 0.07 -0.18 0.04  0.1 0.32 0.1  -10 40 -20  #fff6d6 glow=1.6\ncrystal -0.07 -0.18 0.02  0.1 0.28 0.1  14 80 24  #ffd98a glow=1.6",
+      "solid": false
+     },
+     "position": {
+      "x": 13240,
+      "y": 480
+     }
+    },
+    {
+     "id": "eclats",
+     "type": "game/pickups",
+     "params": {
+      "radius": 1.7,
+      "height": 0.95,
+      "items": "olivine 84 233\nponce -30 243.5\njaspe -47 229\nsurtarbrandur 44 214\nzeolite 70.6 77 1.0\ncalcedoine 101 203\npalagonite -126 58 1.2 ?\nsoufre -190 -31.4 1.3\nrhyolite -161 -70\ngabbro 78 -174.4 0.9 ?\nobsidienne 226 -108\nplume 247 163"
+     },
+     "position": {
+      "x": 13240,
+      "y": 690
+     }
+    },
+    {
+     "id": "son_vent",
+     "type": "sound/ambience",
+     "params": {
+      "name": "son_vent",
+      "kind": "wind",
+      "level": 0.2
+     },
+     "position": {
+      "x": 13680,
+      "y": 60
+     }
+    },
+    {
+     "id": "son_blizzard",
+     "type": "sound/ambience",
+     "params": {
+      "name": "son_blizzard",
+      "kind": "blizzard",
+      "level": 0
+     },
+     "position": {
+      "x": 13680,
+      "y": 270
+     }
+    },
+    {
+     "id": "son_mer",
+     "type": "sound/ambience",
+     "params": {
+      "kind": "sea",
+      "level": 0.6,
+      "spatial": true,
+      "position": {
+       "x": 10,
+       "y": 2,
+       "z": 268
+      },
+      "innerRadius": 26,
+      "outerRadius": 120
+     },
+     "position": {
+      "x": 13680,
+      "y": 480
+     }
+    },
+    {
+     "id": "son_mer2",
+     "type": "sound/ambience",
+     "params": {
+      "kind": "sea",
+      "level": 0.4,
+      "spatial": true,
+      "position": {
+       "x": 252,
+       "y": 2,
+       "z": 170
+      },
+      "innerRadius": 14,
+      "outerRadius": 80
+     },
+     "position": {
+      "x": 13680,
+      "y": 690
+     }
+    },
+    {
+     "id": "son_chute",
+     "type": "sound/ambience",
+     "params": {
+      "kind": "waterfall",
+      "level": 0.62,
+      "spatial": true,
+      "position": {
+       "x": 52,
+       "y": 9,
+       "z": 88
+      },
+      "innerRadius": 10,
+      "outerRadius": 85
+     },
+     "position": {
+      "x": 13680,
+      "y": 900
+     }
+    },
+    {
+     "id": "son_riviere",
+     "type": "sound/ambience",
+     "params": {
+      "kind": "river",
+      "level": 0.34,
+      "spatial": true,
+      "position": {
+       "x": 56,
+       "y": 5,
+       "z": 158
+      },
+      "innerRadius": 8,
+      "outerRadius": 42
+     },
+     "position": {
+      "x": 13680,
+      "y": 1110
+     }
+    },
+    {
+     "id": "son_soufre",
+     "type": "sound/ambience",
+     "params": {
+      "kind": "steam",
+      "level": 0.6,
+      "spatial": true,
+      "position": {
+       "x": -186,
+       "y": 9,
+       "z": -20
+      },
+      "innerRadius": 14,
+      "outerRadius": 60
+     },
+     "position": {
+      "x": 13980,
+      "y": 60
+     }
+    },
+    {
+     "id": "son_boue",
+     "type": "sound/ambience",
+     "params": {
+      "kind": "mud",
+      "level": 0.5,
+      "spatial": true,
+      "position": {
+       "x": -197,
+       "y": 8,
+       "z": -10
+      },
+      "innerRadius": 5,
+      "outerRadius": 30
+     },
+     "position": {
+      "x": 13980,
+      "y": 270
+     }
+    },
+    {
+     "id": "son_grotte",
+     "type": "sound/ambience",
+     "params": {
+      "kind": "cave",
+      "level": 0.6,
+      "spatial": true,
+      "position": {
+       "x": 46,
+       "y": 34,
+       "z": -188
+      },
+      "innerRadius": 24,
+      "outerRadius": 62
+     },
+     "position": {
+      "x": 13980,
+      "y": 480
+     }
+    },
+    {
+     "id": "son_foyer",
+     "type": "sound/ambience",
+     "params": {
+      "kind": "fire",
+      "level": 0.5,
+      "spatial": true,
+      "position": {
+       "x": 212,
+       "y": 6,
+       "z": 128
+      },
+      "innerRadius": 5,
+      "outerRadius": 26
+     },
+     "position": {
+      "x": 13980,
+      "y": 690
+     }
+    },
+    {
+     "id": "son_lave",
+     "type": "sound/ambience",
+     "params": {
+      "name": "son_lave",
+      "kind": "lava",
+      "level": 0,
+      "spatial": true,
+      "position": {
+       "x": 118,
+       "y": 33,
+       "z": -124
+      },
+      "innerRadius": 16,
+      "outerRadius": 130
+     },
+     "position": {
+      "x": 13980,
+      "y": 900
+     }
+    },
+    {
+     "id": "tempo",
+     "type": "music/clock",
+     "params": {
+      "bpm": 66,
+      "swing": 0,
+      "stepsPerBeat": "4"
+     },
+     "position": {
+      "x": 14420,
+      "y": 60
+     }
+    },
+    {
+     "id": "accords",
+     "type": "music/progression",
+     "params": {
+      "name": "accords",
+      "root": "D",
+      "mode": "minor",
+      "source": "written",
+      "numerals": "i7 VImaj7 IIImaj7 VII i7 VImaj7 iv7 VII IIImaj7 VII i7 VImaj7 iv7 IIImaj7 VImaj7 VII",
+      "chordLength": 16,
+      "center": 60,
+      "velocity": 0.55
+     },
+     "position": {
+      "x": 14420,
+      "y": 270
+     }
+    },
+    {
+     "id": "voix",
+     "type": "music/voice-leading",
+     "params": {
+      "voices": 4,
+      "low": 50,
+      "high": 69
+     },
+     "position": {
+      "x": 14420,
+      "y": 480
+     }
+    },
+    {
+     "id": "nappe",
+     "type": "music/fm-voice",
+     "params": {
+      "name": "nappe",
+      "preset": "SLOOP · GLASS PAD",
+      "reverbSend": 0.65,
+      "delaySend": 0.05
+     },
+     "position": {
+      "x": 14420,
+      "y": 690
+     }
+    },
+    {
+     "id": "harpe_arp",
+     "type": "music/arp",
+     "params": {
+      "mode": "updown",
+      "rate": "1/8",
+      "octaves": 2,
+      "gate": 0.8
+     },
+     "position": {
+      "x": 14420,
+      "y": 900
+     }
+    },
+    {
+     "id": "harpe_souffle",
+     "type": "music/sections",
+     "params": {
+      "bars": "x*3 . x*3 . x*3 . x*5 .",
+      "barLength": 16,
+      "restart": false
+     },
+     "position": {
+      "x": 14420,
+      "y": 1110
+     }
+    },
+    {
+     "id": "harpe",
+     "type": "music/fm-voice",
+     "params": {
+      "name": "harpe",
+      "preset": "SLOOP · HARP",
+      "reverbSend": 0.5,
+      "delaySend": 0.3,
+      "pan": -0.25
+     },
+     "position": {
+      "x": 14720,
+      "y": 60
+     }
+    },
+    {
+     "id": "basse",
+     "type": "music/fm-voice",
+     "params": {
+      "name": "basse",
+      "preset": "Dub Bass",
+      "voices": 2,
+      "reverbSend": 0.12
+     },
+     "position": {
+      "x": 14720,
+      "y": 270
+     }
+    },
+    {
+     "id": "theme1_notes",
+     "type": "music/pattern",
+     "params": {
+      "steps": "A4@.6~4 .*3 D5@.7~4 .*3 F5@.85~6 .*5 E5@.6~2 . D5@.75~8 .*7 C5@.6~4 .*3 D5@.65~4 .*3 C5@.6~12 .*223",
+      "length": "256"
+     },
+     "position": {
+      "x": 14720,
+      "y": 480
+     }
+    },
+    {
+     "id": "theme1",
+     "type": "music/fm-voice",
+     "params": {
+      "name": "theme1",
+      "level": 0,
+      "preset": "SLOOP · KALIMBA",
+      "reverbSend": 0.55,
+      "delaySend": 0.3,
+      "pan": 0.2
+     },
+     "position": {
+      "x": 14720,
+      "y": 690
+     }
+    },
+    {
+     "id": "theme2_notes",
+     "type": "music/pattern",
+     "params": {
+      "steps": ".*64 A4@.6~4 .*3 D5@.7~4 .*3 F5@.8~6 .*5 G5@.65~2 . A5@.9~8 .*7 G5@.7~4 .*3 F5@.65~4 .*3 G5@.8~8 .*7 D5@.6~4 .*3 F5@.6~4 .*3 E5@.65~12 .*143",
+      "length": "256"
+     },
+     "position": {
+      "x": 14720,
+      "y": 900
+     }
+    },
+    {
+     "id": "theme2",
+     "type": "music/fm-voice",
+     "params": {
+      "name": "theme2",
+      "level": 0,
+      "preset": "SLOOP · CELESTA",
+      "reverbSend": 0.55,
+      "delaySend": 0.3,
+      "pan": 0.3
+     },
+     "position": {
+      "x": 14720,
+      "y": 1110
+     }
+    },
+    {
+     "id": "theme3_notes",
+     "type": "music/pattern",
+     "params": {
+      "steps": ".*128 A5@.8~6 .*5 G5@.6~2 . F5@.75~8 .*7 G5@.75~8 .*7 E5@.6~8 .*103",
+      "length": "256"
+     },
+     "position": {
+      "x": 15020,
+      "y": 60
+     }
+    },
+    {
+     "id": "theme3",
+     "type": "music/fm-voice",
+     "params": {
+      "name": "theme3",
+      "level": 0,
+      "preset": "SLOOP · HARP",
+      "reverbSend": 0.55,
+      "delaySend": 0.3,
+      "pan": -0.1
+     },
+     "position": {
+      "x": 15020,
+      "y": 270
+     }
+    },
+    {
+     "id": "theme4_notes",
+     "type": "music/pattern",
+     "params": {
+      "steps": ".*160 F5@.75~4 .*3 E5@.65~4 .*3 D5@.75~8 .*7 D5@.65~4 .*3 C5@.6~4 .*3 A4@.7~8 .*71",
+      "length": "256"
+     },
+     "position": {
+      "x": 15020,
+      "y": 480
+     }
+    },
+    {
+     "id": "theme4",
+     "type": "music/fm-voice",
+     "params": {
+      "name": "theme4",
+      "level": 0,
+      "preset": "SLOOP · GLOCKEN",
+      "reverbSend": 0.55,
+      "delaySend": 0.3,
+      "pan": 0.35
+     },
+     "position": {
+      "x": 15020,
+      "y": 690
+     }
+    },
+    {
+     "id": "theme5_notes",
+     "type": "music/pattern",
+     "params": {
+      "steps": ".*192 Bb4@.6~4 .*3 D5@.7~4 .*3 G5@.85~8 .*7 A5@.85~6 .*5 Bb5@.7~2 . C6@1~8 .*7 Bb5@.85~4 .*3 A5@.75~4 .*3 F5@.75~8 .*7 G5@.7~8 .*7 E5@.6~6 .*7",
+      "length": "256"
+     },
+     "position": {
+      "x": 15020,
+      "y": 900
+     }
+    },
+    {
+     "id": "theme5",
+     "type": "music/fm-voice",
+     "params": {
+      "name": "theme5",
+      "level": 0,
+      "preset": "SLOOP · FM GRAND",
+      "reverbSend": 0.55,
+      "delaySend": 0.3,
+      "pan": 0.1
+     },
+     "position": {
+      "x": 15020,
+      "y": 1110
+     }
+    },
+    {
+     "id": "piano_notes",
+     "type": "music/pattern",
+     "params": {
+      "steps": "A4@.6~4 .*3 D5@.7~4 .*3 F5@.85~6 .*5 E5@.6~2 . D5@.75~8 .*7 C5@.6~4 .*3 D5@.65~4 .*3 C5@.6~12 .*31 A4@.6~4 .*3 D5@.7~4 .*3 F5@.8~6 .*5 G5@.65~2 . A5@.9~8 .*7 G5@.7~4 .*3 F5@.65~4 .*3 G5@.8~8 .*7 D5@.6~4 .*3 F5@.6~4 .*3 E5@.65~12 .*15 A5@.8~6 .*5 G5@.6~2 . F5@.75~8 .*7 G5@.75~8 .*7 E5@.6~8 .*7 F5@.75~4 .*3 E5@.65~4 .*3 D5@.75~8 .*7 D5@.65~4 .*3 C5@.6~4 .*3 A4@.7~8 .*7 Bb4@.6~4 .*3 D5@.7~4 .*3 G5@.85~8 .*7 A5@.85~6 .*5 Bb5@.7~2 . C6@1~8 .*7 Bb5@.85~4 .*3 A5@.75~4 .*3 F5@.75~8 .*7 G5@.7~8 .*7 E5@.6~6 .*7",
+      "length": "256"
+     },
+     "position": {
+      "x": 15320,
+      "y": 60
+     }
+    },
+    {
+     "id": "piano",
+     "type": "music/fm-voice",
+     "params": {
+      "name": "piano",
+      "level": 0,
+      "preset": "SLOOP · FM GRAND",
+      "transpose": -12,
+      "reverbSend": 0.45,
+      "delaySend": 0.12,
+      "pan": -0.05
+     },
+     "position": {
+      "x": 15320,
+      "y": 270
+     }
+    },
+    {
+     "id": "cordes_notes",
+     "type": "music/pattern",
+     "params": {
+      "steps": "F4@.6~16 .*15 F4@.6~16 .*15 A4@.6~16 .*15 G4@.6~16 .*15 F4@.6~16 .*15 F4@.6~16 .*15 Bb4@.6~16 .*15 G4@.6~16 .*15 A4@.6~16 .*15 G4@.6~16 .*15 F4@.6~16 .*15 F4@.6~16 .*15 G4@.6~16 .*15 A4@.6~16 .*15 D5@.6~16 .*15 C5@.6~16 .*15",
+      "length": "256"
+     },
+     "position": {
+      "x": 15320,
+      "y": 480
+     }
+    },
+    {
+     "id": "cordes",
+     "type": "music/fm-voice",
+     "params": {
+      "name": "cordes",
+      "level": 0,
+      "preset": "Pad",
+      "reverbSend": 0.6,
+      "pan": 0.15
+     },
+     "position": {
+      "x": 15320,
+      "y": 690
+     }
+    },
+    {
+     "id": "ombre_notes",
+     "type": "music/pattern",
+     "params": {
+      "steps": "D2+A2@.7~64 .*63 D2+Eb3@.45~32 .*31 D2+A2@.6~32 .*31",
+      "length": "128"
+     },
+     "position": {
+      "x": 15320,
+      "y": 900
+     }
+    },
+    {
+     "id": "ombre",
+     "type": "music/wavetable-voice",
+     "params": {
+      "name": "ombre",
+      "level": 0,
+      "preset": "Vocal Drone",
+      "reverbSend": 0.6
+     },
+     "position": {
+      "x": 15320,
+      "y": 1110
+     }
+    },
+    {
+     "id": "grondement_notes",
+     "type": "music/pattern",
+     "params": {
+      "steps": "D2@.9 . D2@.4 . F2@.7 . D2@.4 . C2@.7 . D2@.4 . A1@.8 . C2@.5 .",
+      "length": "16"
+     },
+     "position": {
+      "x": 15620,
+      "y": 60
+     }
+    },
+    {
+     "id": "grondement",
+     "type": "music/fm-voice",
+     "params": {
+      "name": "grondement",
+      "level": 0,
+      "preset": "SLOOP · FM BASS",
+      "reverbSend": 0.15
+     },
+     "position": {
+      "x": 15620,
+      "y": 270
+     }
+    },
+    {
+     "id": "tambours_notes",
+     "type": "music/pattern",
+     "params": {
+      "steps": "tomlow@1 . . tomlow@.5 . . tomhigh@.7 . tomlow@.9 . . tomlow@.45 tomhigh@.5 . tomhigh@.7 . kick+tomlow@1 . . tomlow@.5 . . tomhigh@.7 . tomlow@.9 . tomlow@.5 . snare@.5 . snare@.65 tomhigh@.6",
+      "length": "32"
+     },
+     "position": {
+      "x": 15620,
+      "y": 480
+     }
+    },
+    {
+     "id": "tambours",
+     "type": "music/drum-kit",
+     "params": {
+      "name": "tambours",
+      "level": 0,
+      "tune": -4,
+      "decay": 1.4,
+      "reverbSend": 0.3
+     },
+     "position": {
+      "x": 15620,
+      "y": 690
+     }
+    },
+    {
+     "id": "coeur_notes",
+     "type": "music/pattern",
+     "params": {
+      "steps": "kick@.9 . . . . . kick@.45 . . . . . . . . . kick@.8 . . . . . . . . . kick@.5 . . . . .",
+      "length": "32"
+     },
+     "position": {
+      "x": 15620,
+      "y": 900
+     }
+    },
+    {
+     "id": "coeur",
+     "type": "music/drum-kit",
+     "params": {
+      "name": "coeur",
+      "level": 0,
+      "tune": -5,
+      "decay": 1.6,
+      "reverbSend": 0.35
+     },
+     "position": {
+      "x": 15620,
+      "y": 1110
+     }
+    },
+    {
+     "id": "marimba_notes",
+     "type": "music/pattern",
+     "params": {
+      "steps": "D4@.8 . . A4@.5 . . D4@.6 . F4@.7 . E4@.5 . D4@.7 . . . C4@.7 . . G4@.5 . . C4@.6 . E4@.6 . D4@.5 . C4@.6 . A3@.5 .",
+      "length": "32"
+     },
+     "position": {
+      "x": 15920,
+      "y": 60
+     }
+    },
+    {
+     "id": "marimba",
+     "type": "music/fm-voice",
+     "params": {
+      "name": "marimba",
+      "level": 0,
+      "preset": "Felucca · MARIMBA",
+      "reverbSend": 0.3,
+      "delaySend": 0.15,
+      "pan": -0.15
+     },
+     "position": {
+      "x": 15920,
+      "y": 270
+     }
+    },
+    {
+     "id": "sortie_musique",
+     "type": "music/out",
+     "params": {
+      "master": 0.85,
+      "delayBeats": "0.75",
+      "delayFeedback": 0.4,
+      "delayLevel": 0.45,
+      "reverbSize": 0.9,
+      "reverbDamp": 0.55,
+      "reverbLevel": 0.6
+     },
+     "position": {
+      "x": 15920,
+      "y": 480
+     }
+    },
+    {
+     "id": "rendu",
+     "type": "render",
+     "params": {
+      "timelineEnabled": false,
+      "frameCount": 0,
+      "fps": 60,
+      "resolutionPreset": "16:9 (1920x1080)",
+      "msaa": 4
+     },
+     "position": {
+      "x": 16360,
+      "y": 60
+     }
+    },
+    {
+     "id": "cadre0",
+     "type": "utility/frame",
+     "params": {
+      "title": "L'histoire",
+      "color": 16096779,
+      "width": 320,
+      "height": 710
+     },
+     "position": {
+      "x": -30,
+      "y": 0
+     }
+    },
+    {
+     "id": "cadre1",
+     "type": "utility/frame",
+     "params": {
+      "title": "Camille",
+      "color": 2278750,
+      "width": 320,
+      "height": 290
+     },
+     "position": {
+      "x": 410,
+      "y": 0
+     }
+    },
+    {
+     "id": "cadre2",
+     "type": "utility/frame",
+     "params": {
+      "title": "L'île",
+      "color": 1357990,
+      "width": 920,
+      "height": 1340
+     },
+     "position": {
+      "x": 850,
+      "y": 0
+     }
+    },
+    {
+     "id": "cadre3",
+     "type": "utility/frame",
+     "params": {
+      "title": "Éboulis",
+      "color": 1357990,
+      "width": 620,
+      "height": 1340
+     },
+     "position": {
+      "x": 1890,
+      "y": 0
+     }
+    },
+    {
+     "id": "cadre4",
+     "type": "utility/frame",
+     "params": {
+      "title": "La plage et l'orgue",
+      "color": 6583435,
+      "width": 1520,
+      "height": 1340
+     },
+     "position": {
+      "x": 2630,
+      "y": 0
+     }
+    },
+    {
+     "id": "cadre5",
+     "type": "utility/frame",
+     "params": {
+      "title": "Le hameau et la cascade",
+      "color": 8702998,
+      "width": 1220,
+      "height": 1340
+     },
+     "position": {
+      "x": 4270,
+      "y": 0
+     }
+    },
+    {
+     "id": "cadre6",
+     "type": "utility/frame",
+     "params": {
+      "title": "Le champ de lave",
+      "color": 7041664,
+      "width": 620,
+      "height": 1340
+     },
+     "position": {
+      "x": 5610,
+      "y": 0
+     }
+    },
+    {
+     "id": "cadre7",
+     "type": "utility/frame",
+     "params": {
+      "title": "Les geysers",
+      "color": 16347926,
+      "width": 1820,
+      "height": 1340
+     },
+     "position": {
+      "x": 6350,
+      "y": 0
+     }
+    },
+    {
+     "id": "cadre8",
+     "type": "utility/frame",
+     "params": {
+      "title": "Le col et le glacier",
+      "color": 3718648,
+      "width": 2120,
+      "height": 1340
+     },
+     "position": {
+      "x": 8290,
+      "y": 0
+     }
+    },
+    {
+     "id": "cadre9",
+     "type": "utility/frame",
+     "params": {
+      "title": "Le volcan",
+      "color": 15680580,
+      "width": 1220,
+      "height": 1340
+     },
+     "position": {
+      "x": 10530,
+      "y": 0
+     }
+    },
+    {
+     "id": "cadre10",
+     "type": "utility/frame",
+     "params": {
+      "title": "Le rivage tiède",
+      "color": 16498468,
+      "width": 920,
+      "height": 1340
+     },
+     "position": {
+      "x": 11870,
+      "y": 0
+     }
+    },
+    {
+     "id": "cadre11",
+     "type": "utility/frame",
+     "params": {
+      "title": "Les vivants",
+      "color": 15485081,
+      "width": 620,
+      "height": 1340
+     },
+     "position": {
+      "x": 12910,
+      "y": 0
+     }
+    },
+    {
+     "id": "cadre12",
+     "type": "utility/frame",
+     "params": {
+      "title": "Sons",
+      "color": 16007006,
+      "width": 620,
+      "height": 1340
+     },
+     "position": {
+      "x": 13650,
+      "y": 0
+     }
+    },
+    {
+     "id": "cadre13",
+     "type": "utility/frame",
+     "params": {
+      "title": "Musique",
+      "color": 16622767,
+      "width": 1820,
+      "height": 1340
+     },
+     "position": {
+      "x": 14390,
+      "y": 0
+     }
+    },
+    {
+     "id": "cadre14",
+     "type": "utility/frame",
+     "params": {
+      "title": "L'image",
+      "color": 16347926,
+      "width": 320,
+      "height": 290
+     },
+     "position": {
+      "x": 16330,
+      "y": 0
+     }
+    }
+   ],
+   "connections": [
+    {
+     "id": "galets_pierre.geometry->galets.geometry",
+     "fromNode": "galets_pierre",
+     "fromSocket": "geometry",
+     "toNode": "galets",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "rochers_pierre.geometry->rochers.geometry",
+     "fromNode": "rochers_pierre",
+     "fromSocket": "geometry",
+     "toNode": "rochers",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "scories_pierre.geometry->scories.geometry",
+     "fromNode": "scories_pierre",
+     "fromSocket": "geometry",
+     "toNode": "scories",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "plateau_pierre.geometry->plateau.geometry",
+     "fromNode": "plateau_pierre",
+     "fromSocket": "geometry",
+     "toNode": "plateau",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "cendres_pierre.geometry->cendres.geometry",
+     "fromNode": "cendres_pierre",
+     "fromSocket": "geometry",
+     "toNode": "cendres",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "voiture_forme.geometry->voiture.geometry",
+     "fromNode": "voiture_forme",
+     "fromSocket": "geometry",
+     "toNode": "voiture",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "avion_forme.geometry->avion.geometry",
+     "fromNode": "avion_forme",
+     "fromSocket": "geometry",
+     "toNode": "avion",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "baleine_forme.geometry->baleine.geometry",
+     "fromNode": "baleine_forme",
+     "fromSocket": "geometry",
+     "toNode": "baleine",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "orgue_forme.geometry->orgue.geometry",
+     "fromNode": "orgue_forme",
+     "fromSocket": "geometry",
+     "toNode": "orgue",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "col1_forme.geometry->col1.geometry",
+     "fromNode": "col1_forme",
+     "fromSocket": "geometry",
+     "toNode": "col1",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "col2_forme.geometry->col2.geometry",
+     "fromNode": "col2_forme",
+     "fromSocket": "geometry",
+     "toNode": "col2",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "col3_forme.geometry->col3.geometry",
+     "fromNode": "col3_forme",
+     "fromSocket": "geometry",
+     "toNode": "col3",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "col4_forme.geometry->col4.geometry",
+     "fromNode": "col4_forme",
+     "fromSocket": "geometry",
+     "toNode": "col4",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "col5_forme.geometry->col5.geometry",
+     "fromNode": "col5_forme",
+     "fromSocket": "geometry",
+     "toNode": "col5",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "ecoute_pierre_forme.geometry->ecoute_pierre.geometry",
+     "fromNode": "ecoute_pierre_forme",
+     "fromSocket": "geometry",
+     "toNode": "ecoute_pierre",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "niche_close_forme.geometry->niche_close.geometry",
+     "fromNode": "niche_close_forme",
+     "fromSocket": "geometry",
+     "toNode": "niche_close",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "niche_ouverte_forme.geometry->niche_ouverte.geometry",
+     "fromNode": "niche_ouverte_forme",
+     "fromSocket": "geometry",
+     "toNode": "niche_ouverte",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "pierre_basalte_forme.geometry->pierre_basalte.geometry",
+     "fromNode": "pierre_basalte_forme",
+     "fromSocket": "geometry",
+     "toNode": "pierre_basalte",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "maison1_forme.geometry->maison1.geometry",
+     "fromNode": "maison1_forme",
+     "fromSocket": "geometry",
+     "toNode": "maison1",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "maison2_forme.geometry->maison2.geometry",
+     "fromNode": "maison2_forme",
+     "fromSocket": "geometry",
+     "toNode": "maison2",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "maison3_forme.geometry->maison3.geometry",
+     "fromNode": "maison3_forme",
+     "fromSocket": "geometry",
+     "toNode": "maison3",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "eglise_forme.geometry->eglise.geometry",
+     "fromNode": "eglise_forme",
+     "fromSocket": "geometry",
+     "toNode": "eglise",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "elfes_forme.geometry->elfes.geometry",
+     "fromNode": "elfes_forme",
+     "fromSocket": "geometry",
+     "toNode": "elfes",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "cloture_forme.geometry->cloture.geometry",
+     "fromNode": "cloture_forme",
+     "fromSocket": "geometry",
+     "toNode": "cloture",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "pont_rochers_forme.geometry->pont_rochers.geometry",
+     "fromNode": "pont_rochers_forme",
+     "fromSocket": "geometry",
+     "toNode": "pont_rochers",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "rochers_chute_forme.geometry->rochers_chute.geometry",
+     "fromNode": "rochers_chute_forme",
+     "fromSocket": "geometry",
+     "toNode": "rochers_chute",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "spath1_forme.geometry->spath1.geometry",
+     "fromNode": "spath1_forme",
+     "fromSocket": "geometry",
+     "toNode": "spath1",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "spath2_forme.geometry->spath2.geometry",
+     "fromNode": "spath2_forme",
+     "fromSocket": "geometry",
+     "toNode": "spath2",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "pierre_spath_forme.geometry->pierre_spath.geometry",
+     "fromNode": "pierre_spath_forme",
+     "fromSocket": "geometry",
+     "toNode": "pierre_spath",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "cairns_modele.geometry->cairns.geometry",
+     "fromNode": "cairns_modele",
+     "fromSocket": "geometry",
+     "toNode": "cairns",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "lanterne_brume_forme.geometry->lanterne_brume.geometry",
+     "fromNode": "lanterne_brume_forme",
+     "fromSocket": "geometry",
+     "toNode": "lanterne_brume",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "terrier_forme.geometry->terrier.geometry",
+     "fromNode": "terrier_forme",
+     "fromSocket": "geometry",
+     "toNode": "terrier",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "raton_forme.geometry->raton.geometry",
+     "fromNode": "raton_forme",
+     "fromSocket": "geometry",
+     "toNode": "raton",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "vasque1_forme.geometry->vasque1.geometry",
+     "fromNode": "vasque1_forme",
+     "fromSocket": "geometry",
+     "toNode": "vasque1",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "geyser1.eruption->souffle1.trigger",
+     "fromNode": "geyser1",
+     "fromSocket": "eruption",
+     "toNode": "souffle1",
+     "toSocket": "trigger"
+    },
+    {
+     "id": "vasque1.position->souffle1.position",
+     "fromNode": "vasque1",
+     "fromSocket": "position",
+     "toNode": "souffle1",
+     "toSocket": "position"
+    },
+    {
+     "id": "vasque2_forme.geometry->vasque2.geometry",
+     "fromNode": "vasque2_forme",
+     "fromSocket": "geometry",
+     "toNode": "vasque2",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "geyser2.eruption->souffle2.trigger",
+     "fromNode": "geyser2",
+     "fromSocket": "eruption",
+     "toNode": "souffle2",
+     "toSocket": "trigger"
+    },
+    {
+     "id": "vasque2.position->souffle2.position",
+     "fromNode": "vasque2",
+     "fromSocket": "position",
+     "toNode": "souffle2",
+     "toSocket": "position"
+    },
+    {
+     "id": "vasque3_forme.geometry->vasque3.geometry",
+     "fromNode": "vasque3_forme",
+     "fromSocket": "geometry",
+     "toNode": "vasque3",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "geyser3.eruption->souffle3.trigger",
+     "fromNode": "geyser3",
+     "fromSocket": "eruption",
+     "toNode": "souffle3",
+     "toSocket": "trigger"
+    },
+    {
+     "id": "vasque3.position->souffle3.position",
+     "fromNode": "vasque3",
+     "fromSocket": "position",
+     "toNode": "souffle3",
+     "toSocket": "position"
+    },
+    {
+     "id": "fumerolle0_forme.geometry->fumerolle0.geometry",
+     "fromNode": "fumerolle0_forme",
+     "fromSocket": "geometry",
+     "toNode": "fumerolle0",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "fumerolle1_forme.geometry->fumerolle1.geometry",
+     "fromNode": "fumerolle1_forme",
+     "fromSocket": "geometry",
+     "toNode": "fumerolle1",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "fumerolle2_forme.geometry->fumerolle2.geometry",
+     "fromNode": "fumerolle2_forme",
+     "fromSocket": "geometry",
+     "toNode": "fumerolle2",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "fumerolle3_forme.geometry->fumerolle3.geometry",
+     "fromNode": "fumerolle3_forme",
+     "fromSocket": "geometry",
+     "toNode": "fumerolle3",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "fumerolle4_forme.geometry->fumerolle4.geometry",
+     "fromNode": "fumerolle4_forme",
+     "fromSocket": "geometry",
+     "toNode": "fumerolle4",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "fumerolle5_forme.geometry->fumerolle5.geometry",
+     "fromNode": "fumerolle5_forme",
+     "fromSocket": "geometry",
+     "toNode": "fumerolle5",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "passerelle_forme.geometry->passerelle.geometry",
+     "fromNode": "passerelle_forme",
+     "fromSocket": "geometry",
+     "toNode": "passerelle",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "pierre_geyserite_forme.geometry->pierre_geyserite.geometry",
+     "fromNode": "pierre_geyserite_forme",
+     "fromSocket": "geometry",
+     "toNode": "pierre_geyserite",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "troll1_forme.geometry->troll1.geometry",
+     "fromNode": "troll1_forme",
+     "fromSocket": "geometry",
+     "toNode": "troll1",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "troll2_forme.geometry->troll2.geometry",
+     "fromNode": "troll2_forme",
+     "fromSocket": "geometry",
+     "toNode": "troll2",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "troll3_forme.geometry->troll3.geometry",
+     "fromNode": "troll3_forme",
+     "fromSocket": "geometry",
+     "toNode": "troll3",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "lanterne1_forme.geometry->lanterne1.geometry",
+     "fromNode": "lanterne1_forme",
+     "fromSocket": "geometry",
+     "toNode": "lanterne1",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "lanterne2_forme.geometry->lanterne2.geometry",
+     "fromNode": "lanterne2_forme",
+     "fromSocket": "geometry",
+     "toNode": "lanterne2",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "lanterne3_forme.geometry->lanterne3.geometry",
+     "fromNode": "lanterne3_forme",
+     "fromSocket": "geometry",
+     "toNode": "lanterne3",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "lanterne4_forme.geometry->lanterne4.geometry",
+     "fromNode": "lanterne4_forme",
+     "fromSocket": "geometry",
+     "toNode": "lanterne4",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "mur_cendre_forme.geometry->mur_cendre.geometry",
+     "fromNode": "mur_cendre_forme",
+     "fromSocket": "geometry",
+     "toNode": "mur_cendre",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "strate1_forme.geometry->strate1.geometry",
+     "fromNode": "strate1_forme",
+     "fromSocket": "geometry",
+     "toNode": "strate1",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "strate2_forme.geometry->strate2.geometry",
+     "fromNode": "strate2_forme",
+     "fromSocket": "geometry",
+     "toNode": "strate2",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "strate3_forme.geometry->strate3.geometry",
+     "fromNode": "strate3_forme",
+     "fromSocket": "geometry",
+     "toNode": "strate3",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "glaces0_forme.geometry->glaces0.geometry",
+     "fromNode": "glaces0_forme",
+     "fromSocket": "geometry",
+     "toNode": "glaces0",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "glaces1_forme.geometry->glaces1.geometry",
+     "fromNode": "glaces1_forme",
+     "fromSocket": "geometry",
+     "toNode": "glaces1",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "glaces2_forme.geometry->glaces2.geometry",
+     "fromNode": "glaces2_forme",
+     "fromSocket": "geometry",
+     "toNode": "glaces2",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "glaces3_forme.geometry->glaces3.geometry",
+     "fromNode": "glaces3_forme",
+     "fromSocket": "geometry",
+     "toNode": "glaces3",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "glaces4_forme.geometry->glaces4.geometry",
+     "fromNode": "glaces4_forme",
+     "fromSocket": "geometry",
+     "toNode": "glaces4",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "gue0_forme.geometry->gue0.geometry",
+     "fromNode": "gue0_forme",
+     "fromSocket": "geometry",
+     "toNode": "gue0",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "gue1_forme.geometry->gue1.geometry",
+     "fromNode": "gue1_forme",
+     "fromSocket": "geometry",
+     "toNode": "gue1",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "gue2_forme.geometry->gue2.geometry",
+     "fromNode": "gue2_forme",
+     "fromSocket": "geometry",
+     "toNode": "gue2",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "gue3_forme.geometry->gue3.geometry",
+     "fromNode": "gue3_forme",
+     "fromSocket": "geometry",
+     "toNode": "gue3",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "pierre_neuve_forme.geometry->pierre_neuve.geometry",
+     "fromNode": "pierre_neuve_forme",
+     "fromSocket": "geometry",
+     "toNode": "pierre_neuve",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "cabane_forme.geometry->cabane.geometry",
+     "fromNode": "cabane_forme",
+     "fromSocket": "geometry",
+     "toNode": "cabane",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "table_forme.geometry->table.geometry",
+     "fromNode": "table_forme",
+     "fromSocket": "geometry",
+     "toNode": "table",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "tour_phare_forme.geometry->tour_phare.geometry",
+     "fromNode": "tour_phare_forme",
+     "fromSocket": "geometry",
+     "toNode": "tour_phare",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "eclat.geometry->eclats.geometry",
+     "fromNode": "eclat",
+     "fromSocket": "geometry",
+     "toNode": "eclats",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "tempo.clock->accords.clock",
+     "fromNode": "tempo",
+     "fromSocket": "clock",
+     "toNode": "accords",
+     "toSocket": "clock"
+    },
+    {
+     "id": "accords.chords->voix.sequence",
+     "fromNode": "accords",
+     "fromSocket": "chords",
+     "toNode": "voix",
+     "toSocket": "sequence"
+    },
+    {
+     "id": "voix.sequence->nappe.sequence",
+     "fromNode": "voix",
+     "fromSocket": "sequence",
+     "toNode": "nappe",
+     "toSocket": "sequence"
+    },
+    {
+     "id": "voix.sequence->harpe_arp.sequence",
+     "fromNode": "voix",
+     "fromSocket": "sequence",
+     "toNode": "harpe_arp",
+     "toSocket": "sequence"
+    },
+    {
+     "id": "harpe_arp.sequence->harpe_souffle.sequence",
+     "fromNode": "harpe_arp",
+     "fromSocket": "sequence",
+     "toNode": "harpe_souffle",
+     "toSocket": "sequence"
+    },
+    {
+     "id": "harpe_souffle.sequence->harpe.sequence",
+     "fromNode": "harpe_souffle",
+     "fromSocket": "sequence",
+     "toNode": "harpe",
+     "toSocket": "sequence"
+    },
+    {
+     "id": "accords.bass->basse.sequence",
+     "fromNode": "accords",
+     "fromSocket": "bass",
+     "toNode": "basse",
+     "toSocket": "sequence"
+    },
+    {
+     "id": "tempo.clock->theme1_notes.clock",
+     "fromNode": "tempo",
+     "fromSocket": "clock",
+     "toNode": "theme1_notes",
+     "toSocket": "clock"
+    },
+    {
+     "id": "theme1_notes.sequence->theme1.sequence",
+     "fromNode": "theme1_notes",
+     "fromSocket": "sequence",
+     "toNode": "theme1",
+     "toSocket": "sequence"
+    },
+    {
+     "id": "tempo.clock->theme2_notes.clock",
+     "fromNode": "tempo",
+     "fromSocket": "clock",
+     "toNode": "theme2_notes",
+     "toSocket": "clock"
+    },
+    {
+     "id": "theme2_notes.sequence->theme2.sequence",
+     "fromNode": "theme2_notes",
+     "fromSocket": "sequence",
+     "toNode": "theme2",
+     "toSocket": "sequence"
+    },
+    {
+     "id": "tempo.clock->theme3_notes.clock",
+     "fromNode": "tempo",
+     "fromSocket": "clock",
+     "toNode": "theme3_notes",
+     "toSocket": "clock"
+    },
+    {
+     "id": "theme3_notes.sequence->theme3.sequence",
+     "fromNode": "theme3_notes",
+     "fromSocket": "sequence",
+     "toNode": "theme3",
+     "toSocket": "sequence"
+    },
+    {
+     "id": "tempo.clock->theme4_notes.clock",
+     "fromNode": "tempo",
+     "fromSocket": "clock",
+     "toNode": "theme4_notes",
+     "toSocket": "clock"
+    },
+    {
+     "id": "theme4_notes.sequence->theme4.sequence",
+     "fromNode": "theme4_notes",
+     "fromSocket": "sequence",
+     "toNode": "theme4",
+     "toSocket": "sequence"
+    },
+    {
+     "id": "tempo.clock->theme5_notes.clock",
+     "fromNode": "tempo",
+     "fromSocket": "clock",
+     "toNode": "theme5_notes",
+     "toSocket": "clock"
+    },
+    {
+     "id": "theme5_notes.sequence->theme5.sequence",
+     "fromNode": "theme5_notes",
+     "fromSocket": "sequence",
+     "toNode": "theme5",
+     "toSocket": "sequence"
+    },
+    {
+     "id": "tempo.clock->piano_notes.clock",
+     "fromNode": "tempo",
+     "fromSocket": "clock",
+     "toNode": "piano_notes",
+     "toSocket": "clock"
+    },
+    {
+     "id": "piano_notes.sequence->piano.sequence",
+     "fromNode": "piano_notes",
+     "fromSocket": "sequence",
+     "toNode": "piano",
+     "toSocket": "sequence"
+    },
+    {
+     "id": "tempo.clock->cordes_notes.clock",
+     "fromNode": "tempo",
+     "fromSocket": "clock",
+     "toNode": "cordes_notes",
+     "toSocket": "clock"
+    },
+    {
+     "id": "cordes_notes.sequence->cordes.sequence",
+     "fromNode": "cordes_notes",
+     "fromSocket": "sequence",
+     "toNode": "cordes",
+     "toSocket": "sequence"
+    },
+    {
+     "id": "tempo.clock->ombre_notes.clock",
+     "fromNode": "tempo",
+     "fromSocket": "clock",
+     "toNode": "ombre_notes",
+     "toSocket": "clock"
+    },
+    {
+     "id": "ombre_notes.sequence->ombre.sequence",
+     "fromNode": "ombre_notes",
+     "fromSocket": "sequence",
+     "toNode": "ombre",
+     "toSocket": "sequence"
+    },
+    {
+     "id": "tempo.clock->grondement_notes.clock",
+     "fromNode": "tempo",
+     "fromSocket": "clock",
+     "toNode": "grondement_notes",
+     "toSocket": "clock"
+    },
+    {
+     "id": "grondement_notes.sequence->grondement.sequence",
+     "fromNode": "grondement_notes",
+     "fromSocket": "sequence",
+     "toNode": "grondement",
+     "toSocket": "sequence"
+    },
+    {
+     "id": "tempo.clock->tambours_notes.clock",
+     "fromNode": "tempo",
+     "fromSocket": "clock",
+     "toNode": "tambours_notes",
+     "toSocket": "clock"
+    },
+    {
+     "id": "tambours_notes.sequence->tambours.sequence",
+     "fromNode": "tambours_notes",
+     "fromSocket": "sequence",
+     "toNode": "tambours",
+     "toSocket": "sequence"
+    },
+    {
+     "id": "tempo.clock->coeur_notes.clock",
+     "fromNode": "tempo",
+     "fromSocket": "clock",
+     "toNode": "coeur_notes",
+     "toSocket": "clock"
+    },
+    {
+     "id": "coeur_notes.sequence->coeur.sequence",
+     "fromNode": "coeur_notes",
+     "fromSocket": "sequence",
+     "toNode": "coeur",
+     "toSocket": "sequence"
+    },
+    {
+     "id": "tempo.clock->marimba_notes.clock",
+     "fromNode": "tempo",
+     "fromSocket": "clock",
+     "toNode": "marimba_notes",
+     "toSocket": "clock"
+    },
+    {
+     "id": "marimba_notes.sequence->marimba.sequence",
+     "fromNode": "marimba_notes",
+     "fromSocket": "sequence",
+     "toNode": "marimba",
+     "toSocket": "sequence"
+    },
+    {
+     "id": "nappe.track->sortie_musique.track0",
+     "fromNode": "nappe",
+     "fromSocket": "track",
+     "toNode": "sortie_musique",
+     "toSocket": "track0"
+    },
+    {
+     "id": "harpe.track->sortie_musique.track1",
+     "fromNode": "harpe",
+     "fromSocket": "track",
+     "toNode": "sortie_musique",
+     "toSocket": "track1"
+    },
+    {
+     "id": "basse.track->sortie_musique.track2",
+     "fromNode": "basse",
+     "fromSocket": "track",
+     "toNode": "sortie_musique",
+     "toSocket": "track2"
+    },
+    {
+     "id": "theme1.track->sortie_musique.track3",
+     "fromNode": "theme1",
+     "fromSocket": "track",
+     "toNode": "sortie_musique",
+     "toSocket": "track3"
+    },
+    {
+     "id": "theme2.track->sortie_musique.track4",
+     "fromNode": "theme2",
+     "fromSocket": "track",
+     "toNode": "sortie_musique",
+     "toSocket": "track4"
+    },
+    {
+     "id": "theme3.track->sortie_musique.track5",
+     "fromNode": "theme3",
+     "fromSocket": "track",
+     "toNode": "sortie_musique",
+     "toSocket": "track5"
+    },
+    {
+     "id": "theme4.track->sortie_musique.track6",
+     "fromNode": "theme4",
+     "fromSocket": "track",
+     "toNode": "sortie_musique",
+     "toSocket": "track6"
+    },
+    {
+     "id": "theme5.track->sortie_musique.track7",
+     "fromNode": "theme5",
+     "fromSocket": "track",
+     "toNode": "sortie_musique",
+     "toSocket": "track7"
+    },
+    {
+     "id": "piano.track->sortie_musique.track8",
+     "fromNode": "piano",
+     "fromSocket": "track",
+     "toNode": "sortie_musique",
+     "toSocket": "track8"
+    },
+    {
+     "id": "cordes.track->sortie_musique.track9",
+     "fromNode": "cordes",
+     "fromSocket": "track",
+     "toNode": "sortie_musique",
+     "toSocket": "track9"
+    },
+    {
+     "id": "ombre.track->sortie_musique.track10",
+     "fromNode": "ombre",
+     "fromSocket": "track",
+     "toNode": "sortie_musique",
+     "toSocket": "track10"
+    },
+    {
+     "id": "grondement.track->sortie_musique.track11",
+     "fromNode": "grondement",
+     "fromSocket": "track",
+     "toNode": "sortie_musique",
+     "toSocket": "track11"
+    },
+    {
+     "id": "tambours.track->sortie_musique.track12",
+     "fromNode": "tambours",
+     "fromSocket": "track",
+     "toNode": "sortie_musique",
+     "toSocket": "track12"
+    },
+    {
+     "id": "coeur.track->sortie_musique.track13",
+     "fromNode": "coeur",
+     "fromSocket": "track",
+     "toNode": "sortie_musique",
+     "toSocket": "track13"
+    },
+    {
+     "id": "marimba.track->sortie_musique.track14",
+     "fromNode": "marimba",
+     "fromSocket": "track",
+     "toNode": "sortie_musique",
+     "toSocket": "track14"
+    }
+   ],
+   "keyframes": {},
+   "markers": [],
+   "exposedParams": []
+  },
+  {
+   "nodes": [],
+   "connections": [],
+   "keyframes": {},
+   "markers": [],
+   "exposedParams": []
+  },
+  {
+   "nodes": [],
+   "connections": [],
+   "keyframes": {},
+   "markers": [],
+   "exposedParams": []
+  },
+  {
+   "nodes": [],
+   "connections": [],
+   "keyframes": {},
+   "markers": [],
+   "exposedParams": []
+  },
+  {
+   "nodes": [],
+   "connections": [],
+   "keyframes": {},
+   "markers": [],
+   "exposedParams": []
+  },
+  {
+   "nodes": [],
+   "connections": [],
+   "keyframes": {},
+   "markers": [],
+   "exposedParams": []
+  }
+ ],
+ "activeCanvas": 0,
+ "keyframeEasing": "arrival",
+ "rotationModel": "modes"
+}

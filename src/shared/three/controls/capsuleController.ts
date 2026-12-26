@@ -40,6 +40,13 @@ export interface CapsuleParams {
   maxSlope: number;
   /** How much control the character keeps in the air, 0–1. */
   airControl: number;
+  /**
+   * How hard the character stops in the air once nothing is pushed, 0–1. At 0 a jump carries on until it lands;
+   * above, letting go drops you where you meant to. A launch (a spring, a geyser) is never braked.
+   */
+  airBrake?: number;
+  /** Seconds after walking off an edge during which a jump still counts: thumbs are later than eyes. */
+  coyoteTime?: number;
   /** Depenetration passes per frame. More is more robust in tight corners. */
   iterations: number;
 }
@@ -62,6 +69,10 @@ export interface CapsuleMotionState {
   velocity: THREE.Vector3;
   grounded: boolean;
   groundNormal: THREE.Vector3;
+  /** Thrown rather than jumping: true from an impulse until the next landing. */
+  thrown?: boolean;
+  /** Seconds since the ground was last underfoot, for coyoteTime; a jump spends it. */
+  airTime?: number;
 }
 
 export function createCapsuleState(position = new THREE.Vector3()): CapsuleMotionState {
@@ -159,8 +170,10 @@ export interface CapsuleCollider {
  * it after — see `getBoundsTree`, which rebuilds only when vertices actually
  * changed.
  */
-export function collectColliders(root: THREE.Object3D | null | undefined): CapsuleCollider[] {
+export function collectColliders(root: THREE.Object3D | readonly unknown[] | null | undefined): CapsuleCollider[] {
   if (!root) return [];
+  if (Array.isArray(root)) return root.flatMap((r) => (r instanceof THREE.Object3D && r.visible && !r.userData.inHand ? collectColliders(r) : []));
+  if (!(root instanceof THREE.Object3D)) return [];
   // `getBoundsTree` calls a prototype method that the BVH patch installs. The
   // viewport installs it on mount, but a headless evaluation never goes
   // through the viewport — and this is idempotent, so asking here costs a
@@ -168,7 +181,8 @@ export function collectColliders(root: THREE.Object3D | null | undefined): Capsu
   initBvhRaycast();
   const colliders: CapsuleCollider[] = [];
 
-  root.updateWorldMatrix(true, true);
+  // Forced: a node that writes its matrix by hand does not always say so, and three.js would leave the obstacle where it was.
+  root.updateWorldMatrix(true, true, true);
   root.traverse((child) => {
     const mesh = child as THREE.Mesh;
     if (!mesh.isMesh || !mesh.geometry?.attributes?.position) return;
@@ -293,13 +307,26 @@ export function depenetrateCapsule(
 /* One frame                                                                  */
 /* -------------------------------------------------------------------------- */
 
+/** Ground known as a function rather than as triangles: a height field, read directly instead of through a BVH. */
+export interface HeightGround {
+  height(x: number, z: number): number;
+  normal(x: number, z: number): THREE.Vector3;
+}
+
+/** How far below its feet a walking character still finds the ground, so a downhill path is walked and not hopped. */
+const SNAP_DOWN = 0.45;
+
 export interface CapsuleInput {
   /** Desired movement on the ground plane. Length 0–1; longer is clamped. */
   move: THREE.Vector3;
   jump: boolean;
+  /** Added to the velocity at once: a spring, a geyser. */
+  impulse?: THREE.Vector3;
 }
 
 const _target = new THREE.Vector3();
+
+const MAX_SUBSTEPS = 8;
 
 /**
  * Advances the character one frame: intent, gravity, move, then push back out.
@@ -314,8 +341,26 @@ export function stepCapsule(
   colliders: CapsuleCollider[],
   params: CapsuleParams,
   dt: number,
+  ground?: HeightGround | null,
 ): CapsuleMotionState {
   if (dt <= 0) return state;
+  // On a slow machine one frame of running is longer than the body is thick: taken whole, it lands inside a rock and stays there.
+  const reach = (Math.max(state.velocity.length(), params.walkSpeed, input.jump ? params.jumpSpeed : 0) + (input.impulse?.length() ?? 0) + params.gravity * dt) * dt;
+  const steps = colliders.length > 0 ? Math.min(MAX_SUBSTEPS, Math.max(1, Math.ceil(reach / params.radius))) : 1;
+  for (let i = 0; i < steps; i++) advanceCapsule(state, i === 0 ? input : { move: input.move, jump: false }, colliders, params, dt / steps, ground);
+  return state;
+}
+
+function advanceCapsule(
+  state: CapsuleMotionState,
+  input: CapsuleInput,
+  colliders: CapsuleCollider[],
+  params: CapsuleParams,
+  dt: number,
+  ground?: HeightGround | null,
+): CapsuleMotionState {
+  const wasGrounded = state.grounded;
+  let airborne = false;
 
   const control = state.grounded ? 1 : THREE.MathUtils.clamp(params.airControl, 0, 1);
 
@@ -329,14 +374,28 @@ export function stepCapsule(
     accelerateHorizontal(state.velocity, _target, params.acceleration * control, dt);
   } else if (state.grounded) {
     applyFriction(state.velocity, params.friction, dt);
+  } else if (params.airBrake && !state.thrown) {
+    accelerateHorizontal(state.velocity, _target, params.acceleration * params.airBrake, dt);
   }
 
-  if (input.jump && state.grounded) {
+  if (input.jump && (state.grounded || (state.airTime ?? Infinity) < (params.coyoteTime ?? 0))) {
+    state.airTime = Infinity;
     state.velocity.y = params.jumpSpeed;
     state.grounded = false;
+    airborne = true;
+  }
+  if (input.impulse && input.impulse.lengthSq() > 0) {
+    // Upward it replaces a fall rather than fighting it, or landing on a spring would waste the spring.
+    if (input.impulse.y > 0) state.velocity.y = Math.max(0, state.velocity.y);
+    state.velocity.add(input.impulse);
+    state.thrown = true;
+    airborne = true;
   }
 
-  state.velocity.y -= params.gravity * dt;
+  // At rest, weight presses straight into the ground: pulled straight down instead, a body left alone creeps downhill.
+  const resting = state.grounded && !airborne && _target.lengthSq() <= 1e-8;
+  if (resting) state.velocity.addScaledVector(state.groundNormal, -params.gravity * dt);
+  else state.velocity.y -= params.gravity * dt;
   state.position.addScaledVector(state.velocity, dt);
 
   let grounded = false;
@@ -345,9 +404,22 @@ export function stepCapsule(
   const iterations = Math.max(1, Math.floor(params.iterations));
   for (let i = 0; i < iterations; i++) {
     const { offset, normal } = depenetrateCapsule(colliders, state.position, params.radius, params.height);
-    if (offset.lengthSq() < 1e-12) break;
-
-    state.position.add(offset);
+    let touched = offset.lengthSq() >= 1e-12;
+    if (touched) state.position.add(offset);
+    if (ground) {
+      const n = ground.normal(state.position.x, state.position.z);
+      const above = (state.position.y - Math.max(0, params.height / 2 - params.radius) - ground.height(state.position.x, state.position.z)) * n.y;
+      if (above < params.radius) {
+        state.position.addScaledVector(n, params.radius - above);
+        touched = true;
+        if (isWalkable(n, params.maxSlope)) {
+          grounded = true;
+          groundNormal.copy(n);
+        }
+        slideAlong(state.velocity, n);
+      }
+    }
+    if (!touched) break;
 
     if (normal) {
       if (isWalkable(normal, params.maxSlope)) {
@@ -358,6 +430,19 @@ export function stepCapsule(
     }
   }
 
+  if (ground && !grounded && wasGrounded && !airborne && state.velocity.y <= 0) {
+    const n = ground.normal(state.position.x, state.position.z);
+    const gap = state.position.y - params.height / 2 - ground.height(state.position.x, state.position.z);
+    if (gap < SNAP_DOWN && isWalkable(n, params.maxSlope)) {
+      state.position.y -= Math.max(0, gap - params.radius * (1 / n.y - 1));
+      state.velocity.y = 0;
+      grounded = true;
+      groundNormal.copy(n);
+    }
+  }
+
+  if (grounded) state.thrown = false;
+  state.airTime = grounded ? 0 : (state.airTime ?? Infinity) + dt;
   state.grounded = grounded;
   state.groundNormal.copy(groundNormal);
 

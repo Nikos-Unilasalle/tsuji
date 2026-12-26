@@ -34,7 +34,10 @@ import {
   setGraphClipboard,
 } from "../shared/graph/clipboard";
 import { cloneKeyframes, cloneParams, cloneParamValue, newNodeParams } from "../shared/graph/cloneGraph";
-import { groupSelection, materializeNewPort, ungroupNode } from "../shared/graph/groupSelection";
+import { moveIntoGroup, whyNotIntoGroup } from "../shared/graph/moveIntoGroup";
+import type { CanvasMatch } from "../shared/graph/searchCanvas";
+import { isClip } from "../shared/graph/clipPlayback";
+import { emptyTimeline, groupSelection, materializeNewPort, ungroupNode, withWhatServesOnly } from "../shared/graph/groupSelection";
 import {
   boundaryNodes,
   collectAllNodeIds,
@@ -44,6 +47,8 @@ import {
   graphAtPath,
   isGroupInstance,
   replaceGraphAtPath,
+  TIMELINE_TYPE,
+  updateNodeDeep,
   resolveDefinition,
 } from "../shared/graph/groups";
 import { findCompatibleSocket, segmentIntersectsRect } from "../shared/graph/insertOnWire";
@@ -69,6 +74,7 @@ import { canApplyTransform, resetActionOf } from "../shared/graph/nodeActions";
 import { NodePalette } from "./NodePalette";
 import { QuickAddToolbar } from "./QuickAddToolbar";
 import { NodeSearchModal } from "./NodeSearchModal";
+import { CanvasSearch } from "./CanvasSearch";
 import "./graph-editor.css";
 
 /** Yellow spawn cursor crosshair (#f2c14e matching scalar sockets) */
@@ -141,7 +147,7 @@ function groupFlowProps(instance: NodeInstance, rows: number): Partial<Node<Grap
 function groupData(instance: NodeInstance): Partial<GraphNodeData> {
   if (instance.type !== GROUP_TYPE) return {};
   const color = instance.params?.folderColor;
-  return typeof color === "string" && color ? { groupColor: color } : {};
+  return { groupColor: typeof color === "string" && color ? color : undefined, groupTimeline: isClip(instance) };
 }
 
 /** What a group holds, not counting its own Group Input/Output. */
@@ -403,6 +409,8 @@ interface GraphEditorProps {
   onSelectCanvas?: (index: number) => void;
   /** The icons under a node on hover — Freeze, Reset (see nodeActions.ts). Omit to hide them. */
   onNodeAction?: (nodeId: string, action: string) => void;
+  /** The innermost Timeline the canvas is showing the inside of, or null: whose keys the timeline bar edits. */
+  onOpenClip?: (clipId: string | null) => void;
 }
 
 function GraphEditorContent({
@@ -417,6 +425,7 @@ function GraphEditorContent({
   activeCanvas = 0,
   emptyCanvases,
   onSelectCanvas,
+  onOpenClip,
 }: GraphEditorProps) {
   const { screenToFlowPosition } = useReactFlow();
 
@@ -439,6 +448,17 @@ function GraphEditorContent({
   useEffect(() => {
     if (graphPath.length > 0 && !graphAtPath(rootGraph, graphPath)) setGraphPath([]);
   }, [rootGraph, graphPath]);
+
+  let openClip: string | null = null;
+  for (let i = 1, level: Graph | undefined = rootGraph; i <= graphPath.length && level; i++) {
+    const node: NodeInstance | undefined = level.nodes.find((n) => n.id === graphPath[i - 1]);
+    if (isClip(node)) openClip = graphPath[i - 1];
+    level = node?.subgraph;
+  }
+  useEffect(() => {
+    onOpenClip?.(openClip);
+    return () => onOpenClip?.(null);
+  }, [openClip, onOpenClip]);
 
   const onGraphChange = useCallback(
     (next: Graph) => {
@@ -921,8 +941,43 @@ function GraphEditorContent({
     [commit, edges, graph, nodes, onGraphChange, registry, screenToFlowPosition, setEdges, setNodes],
   );
 
+  /** The folder under the cursor while nodes are dragged, and why it won't take them if it won't. */
+  const [dropTarget, setDropTarget] = useState<{ groupId: string; refusal: string | null } | null>(null);
+
+  /** The group whose folder is drawn at this point of the screen — the topmost one. */
+  const groupAtPoint = (event: unknown, except: ReadonlySet<string>): string | null => {
+    const touch = event && typeof event === "object" && "changedTouches" in event ? (event as TouchEvent).changedTouches[0] : (event as MouseEvent | null);
+    if (!touch || typeof touch.clientX !== "number") return null;
+    const at = screenToFlowPosition({ x: touch.clientX, y: touch.clientY }, { snapToGrid: false });
+    for (let i = nodes.length - 1; i >= 0; i--) {
+      const n = nodes[i];
+      if (n.data.nodeType !== GROUP_TYPE || except.has(n.id)) continue;
+      const width = n.width ?? n.measured?.width ?? DEFAULT_NODE_WIDTH;
+      const height = n.height ?? n.measured?.height ?? DEFAULT_NODE_HEIGHT;
+      if (at.x >= n.position.x && at.x <= n.position.x + width && at.y >= n.position.y && at.y <= n.position.y + height) return n.id;
+    }
+    return null;
+  };
+
+  /** Shift inserts on a wire instead, and a Comment Frame is laid over what it surrounds: neither is aimed at a folder. */
+  const dropTargetOf = (event: unknown, dragged: Node<GraphNodeData>, all: Node<GraphNodeData>[]) => {
+    if (dragged.data.nodeType === FRAME_TYPE || (event as MouseEvent | null)?.shiftKey) return null;
+    const ids = new Set([dragged.id, ...all.map((n) => n.id)]);
+    const groupId = groupAtPoint(event, ids);
+    return groupId ? { groupId, refusal: whyNotIntoGroup(graph, [...ids], groupId) } : null;
+  };
+
+  const onNodeDrag = useCallback(
+    (event: unknown, draggedNode: Node<GraphNodeData>, draggedNodes?: Node<GraphNodeData>[]) => {
+      const next = dropTargetOf(event, draggedNode, draggedNodes ?? []);
+      setDropTarget((prev) => (prev?.groupId === next?.groupId && prev?.refusal === next?.refusal ? prev : next));
+    },
+    [graph, nodes],
+  );
+
   const onNodeDragStop = useCallback(
     (event: unknown, draggedNode: Node<GraphNodeData>, draggedNodes?: Node<GraphNodeData>[]) => {
+      setDropTarget(null);
       if (event instanceof MouseEvent && event.shiftKey) {
         const nodesById = new Map(nodes.map((n) => [n.id, n]));
         const dimensionsOf = (n: Node<GraphNodeData>) => ({
@@ -991,9 +1046,18 @@ function GraphEditorContent({
         const newPos = draggedMap.get(n.id);
         return newPos ? { ...n, position: { x: newPos.x, y: newPos.y } } : n;
       });
+      const target = dropTargetOf(event, draggedNode, allDragged);
+      const folded = target && !target.refusal ? moveIntoGroup({ ...graph, nodes: updatedNodes }, [...draggedMap.keys()], target.groupId, registry, randomId) : null;
+      if (target && folded) {
+        selectedIdsRef.current = new Set([target.groupId]);
+        onGraphChange?.(folded);
+        onSelectNode(target.groupId);
+        onSelectNodes?.([target.groupId]);
+        return;
+      }
       onGraphChange?.(toGraph(updatedNodes, nodes, edges, graph.keyframes, graph.markers, graph.exposedParams));
     },
-    [commit, edges, graph.keyframes, graph.markers, graph.nodes, nodes, onGraphChange, registry, setEdges, setNodes],
+    [commit, edges, graph, nodes, onGraphChange, onSelectNode, onSelectNodes, registry, setEdges, setNodes],
   );
 
   const isMountedRef = useRef(false);
@@ -1073,6 +1137,16 @@ function GraphEditorContent({
               y: currentSpawnPos.y - frameSize(def.defaultParams).height / 2,
             }
           : { x: currentSpawnPos.x - DEFAULT_NODE_WIDTH / 2, y: currentSpawnPos.y - DEFAULT_NODE_HEIGHT / 2 };
+
+      if (type === TIMELINE_TYPE) {
+        const timeline = emptyTimeline(position, randomId);
+        selectedIdsRef.current = new Set([timeline.id]);
+        onGraphChange?.({ ...graph, nodes: [...graph.nodes, timeline] });
+        onSelectNode(timeline.id);
+        onSelectNodes?.([timeline.id]);
+        setPendingWireConnection(null);
+        return;
+      }
 
       const instance: NodeInstance = {
         id,
@@ -1457,6 +1531,20 @@ function GraphEditorContent({
     onSelectNodes?.([result.groupId]);
   }, [getSelectedNodeInstances, graph, onGraphChange, onSelectNode, onSelectNodes, registry]);
 
+  /** The selection, and what serves nothing else, in a Timeline: a group with a playhead of its own. A group already there just gets one. */
+  const makeTimeline = useCallback(() => {
+    const selected = getSelectedNodeInstances();
+    const only = selected.length === 1 && isGroupInstance(selected[0]) ? selected[0].id : null;
+    const result = only ? { graph, groupId: only } : groupSelection(graph, withWhatServesOnly(graph, selected.map((n) => n.id), registry), registry, randomId);
+    if (!result) return;
+    selectedIdsRef.current = new Set([result.groupId]);
+    onGraphChange?.(
+      updateNodeDeep(result.graph, result.groupId, (n) => ({ ...n, params: { ...n.params, timeline: true, ...(only ? {} : { name: "Timeline" }) } })),
+    );
+    onSelectNode(result.groupId);
+    onSelectNodes?.([result.groupId]);
+  }, [getSelectedNodeInstances, graph, onGraphChange, onSelectNode, onSelectNodes, registry]);
+
   /** Cmd+Shift+G — every selected group spills its contents back into this level. */
   /**
    * Ungroups these groups and selects what spills out of them (ids are kept;
@@ -1536,7 +1624,8 @@ function GraphEditorContent({
 
       if (isCmdOrCtrl && code === "KeyG") {
         e.preventDefault();
-        if (isShift) ungroupSelected();
+        if (e.altKey) makeTimeline();
+        else if (isShift) ungroupSelected();
         else groupSelected();
       } else if (isCmdOrCtrl && isShift && code === "KeyM") {
         e.preventDefault();
@@ -1588,6 +1677,7 @@ function GraphEditorContent({
     copySelected,
     duplicateSelected,
     groupSelected,
+    makeTimeline,
     ungroupSelected,
     edges,
     nodes,
@@ -1736,6 +1826,47 @@ function GraphEditorContent({
     const timer = setTimeout(() => fitView({ padding: 0.25, duration: 300 }), 30);
     return () => clearTimeout(timer);
   }, [graphPath, fitView]);
+
+  const [canvasSearchOpen, setCanvasSearchOpen] = useState(false);
+  useEffect(() => {
+    const handleFind = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "f") return;
+      e.preventDefault();
+      setCanvasSearchOpen(true);
+      document.querySelector<HTMLInputElement>(".canvas-search-input")?.select();
+    };
+    window.addEventListener("keydown", handleFind);
+    return () => window.removeEventListener("keydown", handleFind);
+  }, []);
+
+  /** Opens the level a node sits on, selects it and brings it to the middle. */
+  const goToNode = (match: CanvasMatch) => {
+    const node = graphAtPath(rootGraph, match.path)?.nodes.find((n) => n.id === match.nodeId);
+    if (!node) return;
+    selectedIdsRef.current = new Set([node.id]);
+    const pathKey = match.path.join("/");
+    if (pathKey === graphPath.join("/")) {
+      setNodes((all) => all.map((n) => (n.selected === (n.id === node.id) ? n : { ...n, selected: n.id === node.id })));
+    } else {
+      // Centred on the node below, rather than framing the whole level.
+      framedPathRef.current = pathKey;
+      setGraphPath(match.path);
+    }
+    onSelectNode(node.id);
+    onSelectNodes?.([node.id]);
+    const { width, height } =
+      node.type === FRAME_TYPE
+        ? frameSize(node.params)
+        : node.type === GROUP_TYPE
+          ? groupFolderSize(node.params, 0)
+          : { width: DEFAULT_NODE_WIDTH, height: DEFAULT_NODE_HEIGHT };
+    const pane = canvasPaneRef.current?.getBoundingClientRect();
+    const fits = pane ? Math.min(pane.width / (width * 1.2), pane.height / (height * 1.2)) : 1;
+    void setCenter(node.position.x + width / 2, node.position.y + height / 2, {
+      zoom: Math.min(fits, Math.max(0.8, Math.min(1.2, getViewport().zoom))),
+      duration: 300,
+    });
+  };
 
   // "F" frames the selected node — only while the mouse is actually over
   // this canvas, so pressing F with the cursor over the 3D viewport (its own
@@ -1915,6 +2046,7 @@ function GraphEditorContent({
   const stableIsValidConnection = useStableHandler(isValidConnection);
   const stableOnEdgeContextMenu = useStableHandler(onEdgeContextMenu);
   const stableOnEdgeClick = useStableHandler(onEdgeClick);
+  const stableOnNodeDrag = useStableHandler(onNodeDrag);
   const stableOnNodeDragStop = useStableHandler(onNodeDragStop);
   const stableOnNodeDoubleClick = useStableHandler(onNodeDoubleClick);
   const onNodeContextMenu = useStableHandler((event: React.MouseEvent, node: Node<GraphNodeData>) => {
@@ -1929,6 +2061,18 @@ function GraphEditorContent({
     clearLongPress();
     setContextMenu({ x: event.clientX, y: event.clientY, type: "canvas" });
   });
+
+  const drawnNodes = useMemo(
+    () =>
+      dropTarget
+        ? nodes.map((n) =>
+            n.id === dropTarget.groupId
+              ? { ...n, className: `${n.className ?? ""} ${dropTarget.refusal ? "graph-group-refuses" : "graph-group-receives"}` }
+              : n,
+          )
+        : nodes,
+    [nodes, dropTarget],
+  );
 
   return (
     <FrameActionsContext.Provider value={frameActions}>
@@ -1976,9 +2120,13 @@ function GraphEditorContent({
             }}
           />
         )}
-        <QuickAddToolbar onAddNode={addNode} onOpenSearch={() => setSearchModalOpen(true)} />
+        <QuickAddToolbar
+          onAddNode={addNode}
+          onOpenSearch={() => setSearchModalOpen(true)}
+          onFind={() => setCanvasSearchOpen((open) => !open)}
+        />
         <ReactFlow
-          nodes={nodes}
+          nodes={drawnNodes}
           edges={edges}
           nodeTypes={NODE_TYPES}
           onNodesChange={stableOnNodesChange}
@@ -1996,6 +2144,7 @@ function GraphEditorContent({
           onEdgeClick={stableOnEdgeClick}
           onNodeContextMenu={onNodeContextMenu}
           onPaneContextMenu={onPaneContextMenu}
+          onNodeDrag={stableOnNodeDrag}
           onNodeDragStop={stableOnNodeDragStop}
           onNodeClick={onNodeClick}
           onNodeDoubleClick={stableOnNodeDoubleClick}
@@ -2035,6 +2184,20 @@ function GraphEditorContent({
               </span>
             ))}
           </div>
+        )}
+        {dropTarget && (
+          <div className={"graph-drop-hint" + (dropTarget.refusal ? " graph-drop-hint-refused" : "")}>
+            {dropTarget.refusal ?? "Drop to put it in this group"}
+          </div>
+        )}
+        {canvasSearchOpen && (
+          <CanvasSearch
+            graph={rootGraph}
+            registry={registry}
+            currentPath={graphPath}
+            onGoTo={goToNode}
+            onClose={() => setCanvasSearchOpen(false)}
+          />
         )}
         {canvasCount && onSelectCanvas ? (
           <div className="canvas-selector">
@@ -2103,6 +2266,20 @@ function GraphEditorContent({
                     <span>Teleport</span>
                   </button>
                 )}
+                {!isClip(graph.nodes.find((n) => n.id === contextMenu.nodeId)) && (
+                  <button
+                    type="button"
+                    className="graph-context-menu-item"
+                    title="Puts this and the nodes that serve only it in a group with its own timeline: its keys play, loop and stop apart from the project's"
+                    onClick={() => {
+                      makeTimeline();
+                      setContextMenu(null);
+                    }}
+                  >
+                    <span>Make Timeline</span>
+                    <span className="graph-context-menu-shortcut">Ctrl+Alt+G</span>
+                  </button>
+                )}
                 {isGroupInstance(graph.nodes.find((n) => n.id === contextMenu.nodeId)) && (
                   <button
                     type="button"
@@ -2156,6 +2333,17 @@ function GraphEditorContent({
                 >
                   <span>Add Node...</span>
                   <span className="graph-context-menu-shortcut">Space</span>
+                </button>
+                <button
+                  type="button"
+                  className="graph-context-menu-item"
+                  onClick={() => {
+                    setCanvasSearchOpen(true);
+                    setContextMenu(null);
+                  }}
+                >
+                  <span>Find Node...</span>
+                  <span className="graph-context-menu-shortcut">Ctrl+F</span>
                 </button>
               </>
             )}

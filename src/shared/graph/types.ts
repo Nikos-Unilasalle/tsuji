@@ -121,6 +121,8 @@ export interface EvalContext {
   fps?: number;
   /** Active animation current frame index. */
   currentFrame?: number;
+  /** The clip this is evaluated in (clipPlayback.ts): `currentFrame` and `markers` are then its own, `time` still the project's. */
+  clipId?: string;
   /** Active keyframe store. */
   keyframes?: KeyframeStore;
   /**
@@ -318,6 +320,10 @@ type ParamFieldBase =
    * (`layers`, `active`, `solo`).
    */
   | { id: string; label: string; kind: "sdf_layers"; group?: string }
+  /** A text of one thing per line, edited as cards (game/cards): `schema` says what a line is made of. */
+  | { id: string; label: string; kind: "cards"; schema: string; group?: string }
+  /** A whole story: opens the story editor (StoryEditor.tsx). */
+  | { id: string; label: string; kind: "story"; group?: string }
   | {
       id: string;
       label: string;
@@ -437,6 +443,11 @@ export interface NodeDefinition {
   /** Handles that may also be turned with the rotate gizmo (all three axes); the rest stay translate-only. */
   paramHandleRotates?: (index: number) => boolean;
   /**
+   * Draw a dot on each handle, for a node whose own geometry does not already show where they are. Such handles are
+   * places in the world: the pose of the node's object does not move them.
+   */
+  paramHandleDots?: boolean;
+  /**
    * The directions handle `index` can be dragged along, in the node's own
    * space: the gizmo shows only those arrows (translate only, local axes).
    * Omitted: all three.
@@ -459,6 +470,11 @@ export interface NodeDefinition {
    * freezes the node, so only set it after checking every ctx read.
    */
   pure?: boolean;
+  /**
+   * The node is a camera without being a Camera node: it outputs `matrix`, `fov` and `active`, and while it is active
+   * it wins over the scene's Camera nodes (a Fly To still comes first).
+   */
+  drivesCamera?: boolean;
   /** The node outputs an SDF object: the evaluator fills EvalContext.sdfOnlyOutputs for it. */
   sdfSource?: boolean;
   /**
@@ -601,6 +617,8 @@ export interface ExposedParamRef {
 export interface Marker {
   frame: number;
   label?: string;
+  /** On a Timeline's own timeline: what happens as its playhead gets here, one step per line (game/cards/markerCards.ts). */
+  then?: string;
 }
 
 export interface Graph {

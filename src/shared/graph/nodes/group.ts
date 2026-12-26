@@ -1,10 +1,12 @@
 import * as THREE from "three";
 import { evaluateGraph } from "../evaluate";
 import { composeNativeMatrix } from "./transform";
-import { boundaryNodes, GROUP_INPUT_TYPE, GROUP_OUTPUT_TYPE, GROUP_TYPE, groupRendersOwnContainer, portsOf } from "../groups";
+import { boundaryNodes, CLIP_DESCRIPTION, CLIP_INPUTS, CLIP_OUTPUTS, GROUP_INPUT_TYPE, GROUP_OUTPUT_TYPE, GROUP_SCENE_OUTPUT, GROUP_TYPE, TIMELINE_TYPE, groupRendersOwnContainer, portsOf } from "../groups";
 import { createNodeCache } from "../nodeCaches";
 import { resolveSceneRoots } from "../sceneRoots";
 import { EvalContext, Graph, NodeDefinition, ParamFieldDef } from "../types";
+import { advanceClip, CLIP_PLAYS, clipLength, isClip, type ClipPlays } from "../clipPlayback";
+import { tellMarker } from "../../game/markerActions";
 import { evaluateGroupLoop, LOOP_DEFAULTS, LOOP_PARAM_FIELDS } from "./groupLoop";
 
 /**
@@ -94,6 +96,17 @@ const POSED_PARAM_FIELDS: ParamFieldDef[] = [
   { id: "scale", label: "Scale", kind: "vector", group: "Transform" },
 ];
 
+const TIMELINE_FIELDS: ParamFieldDef[] = [
+  { id: "timeline", label: "Has Its Own Timeline", kind: "boolean", group: "Timeline" },
+  { id: "clipLength", label: "Length (frames)", kind: "number", step: 1, group: "Timeline", showIf: { timeline: [true, 1] } },
+  { id: "clipPlays", label: "Plays", kind: "select", options: [...CLIP_PLAYS], optionLabels: ["In a Loop", "Once", "Back and Forth"], group: "Timeline", showIf: { timeline: [true, 1] } },
+  { id: "clipAutoplay", label: "Starts by Itself", kind: "boolean", group: "Timeline", showIf: { timeline: [true, 1] } },
+  { id: "clipSpeed", label: "Speed (negative: backwards)", kind: "number", step: 0.1, group: "Timeline", showIf: { timeline: [true, 1] } },
+  { id: "clipPlayFrom", label: "Play Input Starts at Marker", kind: "text", group: "Timeline", showIf: { timeline: [true, 1] } },
+];
+
+export const CLIP_DEFAULTS = { timeline: false, clipLength: 60, clipPlays: "loop", clipAutoplay: true, clipSpeed: 1, clipPlayFrom: "" };
+
 export const GROUP_NODE: NodeDefinition = {
   type: GROUP_TYPE,
   label: "Group",
@@ -114,8 +127,9 @@ export const GROUP_NODE: NodeDefinition = {
     rotation: new THREE.Vector3(0, 0, 0),
     scale: new THREE.Vector3(1, 1, 1),
     ...LOOP_DEFAULTS,
+    ...CLIP_DEFAULTS,
   },
-  paramFields: [...POSED_PARAM_FIELDS, ...LOOP_PARAM_FIELDS],
+  paramFields: [...POSED_PARAM_FIELDS, ...TIMELINE_FIELDS, ...LOOP_PARAM_FIELDS],
   /**
    * The pose is only real while the group renders its own container. A group
    * that hands an interior object out through a `geometry` port doesn't place
@@ -124,8 +138,9 @@ export const GROUP_NODE: NodeDefinition = {
    */
   dynamicParamFields: (instance) =>
     !instance.subgraph || groupRendersOwnContainer(instance.subgraph)
-      ? [...POSED_PARAM_FIELDS, ...LOOP_PARAM_FIELDS]
+      ? [...POSED_PARAM_FIELDS, ...TIMELINE_FIELDS, ...LOOP_PARAM_FIELDS]
       : [
+          ...TIMELINE_FIELDS,
           ...LOOP_PARAM_FIELDS,
           { id: "name", label: "Name", kind: "text" },
           { id: "visible", label: "Visible", kind: "boolean" },
@@ -136,7 +151,8 @@ export const GROUP_NODE: NodeDefinition = {
             kind: "note",
           },
         ],
-  evaluate: (inputs, params, ctx) => {
+  evaluate: (inputs, params, outerCtx) => {
+    let ctx = outerCtx;
     const subgraph = ctx.instance?.subgraph;
     if (!subgraph || !ctx.registry) return {};
 
@@ -153,6 +169,29 @@ export const GROUP_NODE: NodeDefinition = {
     // become its parent's carried-over frame either.
     const evalScope = ctx.evalScope ? `${ctx.evalScope}/${ctx.nodeId}` : ctx.nodeId;
 
+    // A timeline of its own: the interior reads its keyframes at the clip's frame, and its own markers.
+    let clip: Record<string, unknown> | undefined;
+    if (isClip(ctx.instance)) {
+      const markers = subgraph.markers ?? [];
+      const speed = Number(params.clipSpeed);
+      const at = advanceClip(
+        ctx.nodeId,
+        {
+          length: clipLength(params),
+          plays: CLIP_PLAYS.includes(params.clipPlays as ClipPlays) ? (params.clipPlays as ClipPlays) : "loop",
+          autoplay: Number(params.clipAutoplay ?? 1) > 0,
+          speed: Number.isFinite(speed) ? speed : 1,
+          playFrom: String(params.clipPlayFrom ?? "").trim(),
+          markers,
+        },
+        { play: inputs.clipPlay, stop: inputs.clipStop, goTo: ctx.connectedInputs?.has("clipGoTo") ? inputs.clipGoTo : undefined },
+        ctx,
+      );
+      for (const steps of at.said) tellMarker(ctx.nodeId, steps, ctx.isPlaying === true);
+      clip = { clipPlaying: at.playing ? 1 : 0, clipFrame: at.frame, clipLabel: at.label, clipFinished: at.finished ? 1 : 0 };
+      ctx = { ...ctx, currentFrame: at.frame, markers, clipId: ctx.nodeId };
+    }
+
     // ctx.keyframes rides through untouched: keys are stored on the document
     // that owns the timeline, keyed by node id, and grouping does not change
     // a node's id. An interior node stays animated by exactly the keys it had
@@ -160,10 +199,11 @@ export const GROUP_NODE: NodeDefinition = {
     // A looping group runs its interior several times (see groupLoop.ts).
     const looped = evaluateGroupLoop(subgraph, inputs, params, ctx, evalScope);
     if (looped) {
-      lastOutputs.set(ctx.nodeId, looped);
-      return looped;
+      const all = clip ? { ...looped, ...clip } : looped;
+      lastOutputs.set(ctx.nodeId, all);
+      return all;
     }
-    const results = evaluateGraph(subgraph, ctx.registry, {
+    const results = evaluateGraph(subgraph, ctx.registry!, {
       ...ctx,
       nodeId: "",
       instance: undefined,
@@ -173,7 +213,7 @@ export const GROUP_NODE: NodeDefinition = {
 
     // The interior's results, for EvalResultMap to reach nodes inside the
     // group by id (an Edit Mesh being edited in here, for one).
-    const outputs: Record<string, unknown> = { __subResults: results };
+    const outputs: Record<string, unknown> = { __subResults: results, ...clip };
     const output = boundaryNodes(subgraph).output;
     if (output) {
       const produced = results.get(output.id) ?? {};
@@ -208,6 +248,22 @@ export const GROUP_NODE: NodeDefinition = {
     lastOutputs.set(ctx.nodeId, outputs);
     return outputs;
   },
+};
+
+/**
+ * What the palette and the search offer as "Timeline". Placed, it is a group with its timeline on (GraphEditor's addNode):
+ * a graph never holds this type.
+ */
+export const TIMELINE_NODE: NodeDefinition = {
+  type: TIMELINE_TYPE,
+  label: "Timeline",
+  category: "time",
+  description: CLIP_DESCRIPTION,
+  inputs: CLIP_INPUTS,
+  outputs: [GROUP_SCENE_OUTPUT, ...CLIP_OUTPUTS],
+  defaultParams: { ...GROUP_NODE.defaultParams, name: "Timeline", timeline: true },
+  paramFields: GROUP_NODE.paramFields,
+  evaluate: () => ({}),
 };
 
 export const GROUP_INPUT_NODE: NodeDefinition = {

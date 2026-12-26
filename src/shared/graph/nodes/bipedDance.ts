@@ -447,6 +447,9 @@ export const RIG_BIPED_DANCE_NODE: NodeDefinition = {
     drawGhost(ctx.nodeId, group, ghost, skeleton, data.thickness);
     publishRig(group, parentsOf(skeleton.rig), skeleton.rig.rest, positions, group.matrix, skeleton.names, now.twist, bindPoseOf(source, skeleton.rig.rest));
     group.userData.humanRig = data;
+    // For a game's figure: this is how it stands (see game/humanFigure.ts), and how it walks is still the walk wired in.
+    group.userData.stance = true;
+    group.userData.gait = source?.userData.gait;
     group.userData.humanPose = { controls: finalControls, pelvisRotation: finalRotation, feet: now.feet, matrix: group.matrix.clone() } satisfies HumanPose;
     group.updateMatrixWorld(true);
     const world = positions.map((p) => p.clone().applyMatrix4(group.matrix));

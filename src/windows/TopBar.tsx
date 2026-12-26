@@ -25,6 +25,7 @@ import { ExportSource, ShareMenu } from "./ShareMenu";
 import { DownloadMenu } from "./DownloadMenu";
 import { PreferencesModal } from "./PreferencesModal";
 import { AboutModal } from "./AboutModal";
+import { createGameStarterProject } from "../shared/graph/gameStarter";
 import { createStarterProject } from "../shared/graph/starterGraph";
 import "./top-bar.css";
 
@@ -33,7 +34,7 @@ export interface TopBarProps {
   project: Project;
   onLoadProject: (project: Project, filename?: string) => void;
   /** Fired when New starts an empty project: the workspace goes back to its defaults (timeline hidden, vertical layout). */
-  onNewProject?: () => void;
+  onNewProject?: (kind?: "game") => void;
   /** Fired after files were read in for the project (browser: from a folder the user chose) so the views pick them up. */
   onFilesLoaded?: () => void;
   /** Fired after a Save/Save As/Incremental Save actually wrote a file — clears the unsaved-changes guard in App. */
@@ -302,6 +303,14 @@ export const TopBar: React.FC<TopBarProps> = ({
     showToast("New project created!");
   };
 
+  const handleNewGame = () => {
+    if (project.canvases.some((canvas) => canvas.nodes.length > 0) && !window.confirm("Start a new game? Unsaved changes will be lost.")) return;
+    onLoadProject(createGameStarterProject(), "my_game_v1.tsuji");
+    onFilenameChange("my_game_v1.tsuji", null);
+    onNewProject?.("game");
+    showToast("A small game to start from. Press Play.");
+  };
+
   // 1. LOAD GRAPH — native Tauri open dialog
   const handleLoadClick = async () => {
     try {
@@ -399,6 +408,12 @@ export const TopBar: React.FC<TopBarProps> = ({
             <polyline points="14 2 14 8 20 8" />
             <line x1="12" y1="18" x2="12" y2="12" />
             <line x1="9" y1="15" x2="15" y2="15" />
+          </svg>
+        </button>
+        <button className="top-bar-button top-bar-button-icon-only" onClick={handleNewGame} title="New game — an island, a player and a story to start from">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M7 7h10a5 5 0 0 1 4.9 4l.9 4.3a2.6 2.6 0 0 1-4.5 2.2L16 15H8l-2.3 2.5a2.6 2.6 0 0 1-4.5-2.2L2.100 11A5 5 0 0 1 7 7z" />
+            <path d="M7.500 9.500v3M6 11h3M15.500 10.500h.01M17.500 12h.01" />
           </svg>
         </button>
 

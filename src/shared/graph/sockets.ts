@@ -79,6 +79,18 @@ export interface SocketDef {
   label: string;
   type: SocketType;
   /**
+   * Inputs: left unwired, this socket finds the node whose output `provides` the same thing (see autoWiring.ts).
+   * `autoLate` reads last frame's value — for two nodes that need each other. `autoMany` gets a list of all of them.
+   */
+  auto?: string;
+  autoLate?: boolean;
+  autoMany?: boolean;
+  /** Outputs: what this is, for the `auto` inputs that look for one. `providesIf` names a param that has to be on. */
+  provides?: string;
+  /** Only for want of a better one: a Terrain is the ground of a game that has no Landscape. */
+  providesLast?: boolean;
+  providesIf?: string;
+  /**
    * Input sockets only: this node takes ownership of the geometry wired into
    * it — it reparents, clones, deforms or passes on the object, and is from
    * then on responsible for putting it on screen. The source node stops

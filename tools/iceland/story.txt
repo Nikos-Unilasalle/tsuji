@@ -1,0 +1,1084 @@
+// Ce que gardent les pierres — le script du jeu.
+// Écrit sans jamais accorder Camille au masculin ni au féminin : que chacun se glisse dans le manteau jaune.
+
+place depart 6 240
+place orgue -56 236
+place hameau -22 170
+place cascade 52 80
+place grotte 74 65
+place brume -58 108
+place sortie_brume -184 16
+place geysers -186 -16
+place geyser1 -162 -42
+place terrasse -153 -78
+place belvedere -128 -104
+place trolls -72 -141
+place glacier -8 -150
+place lanterne -54 -146
+place coeur_glace 46 -190
+place sortie_glace 98 -148
+place gue 96 -138
+place volcan 126 -124
+place cratere 207 -63
+place sources 214 112
+place bassin 205 131
+place cabane 219 131
+
+var ciel.hour 9.2
+var ciel.overcast 0.95
+var ciel.clouds 0.9
+var ciel.mist 0.42
+var ciel.saturation 0.2
+var moral 0
+var pierres 0
+var eclats 0
+var vent 0.55
+var ciel.aurora 0
+var neige 0
+var cendres.amount 0
+var chaleur 100
+var ciel.glow 0
+var camille.shake 0
+var ciel.rainbow 0
+var lave 0
+var suite ""
+var essais 0
+var porte 0
+var renard.mode "stay"
+var trolls 0
+var lanternes 0
+var c1 0
+var c2 0
+var c3 0
+var c4 0
+var c5 0
+var s1 0
+var s2 0
+var s3 0
+
+// La musique : un thème en cinq phrases, une par pierre. Tant qu'une pierre manque, sa phrase est un silence.
+var pad 0.5
+var harpe 0
+var basse 0
+var lead 0
+var chant 0
+var ombre 0
+var guerre 0
+var farce 0
+var tambour 0
+var accords.numerals "i7 VImaj7 IIImaj7 VII i7 VImaj7 iv7 VII IIImaj7 VII i7 VImaj7 iv7 IIImaj7 VImaj7 VII"
+var reponse 0
+var perdu 0
+var chute 0
+var pieges 0
+
+// Ce que l'histoire fait bouger toute seule : « link réglage expression over secondes ».
+link camille.slump 1 - moral over 2.5
+link camille.walkSpeed (1 - 0.42 * neige) * (2.9 + 0.7 * moral) over 1
+link ciel.frost max(0, (70 - chaleur) / 70) over 0.5
+link herbe.wind vent over 2
+link flocons.amount neige over 1
+link fenetres.glow min(1.5, 0.45 + ciel.overcast * 0.4 + max(0, ciel.hour - 17) * 0.4)
+link lumiere_cabane.intensity max(0, ciel.hour - 18) * 9 + 4 over 1
+link silhouette.visible lanternes
+link sigrun.visible pierres >= 5
+link touche1.glow 0.12 + c1 * 1.6 over 0.07
+link touche2.glow 0.12 + c2 * 1.6 over 0.07
+link touche3.glow 0.12 + c3 * 1.6 over 0.07
+link touche4.glow 0.12 + c4 * 1.6 over 0.07
+link touche5.glow 0.12 + c5 * 1.6 over 0.07
+link strate1.glow 0.05 + s1 * 1.5 over 0.3
+link strate2.glow 0.05 + s2 * 1.5 over 0.3
+link strate3.glow 0.05 + s3 * 1.5 over 0.3
+link lanterne1.glow l1 over 0.8
+link lanterne1.power l1 over 0.8
+link lanterne2.glow l2 over 0.8
+link lanterne2.power l2 over 0.8
+link lanterne3.glow l3 over 0.8
+link lanterne3.power l3 over 0.8
+link lanterne4.glow l4 over 0.8
+link lanterne4.power l4 over 0.8
+link coulee.amount lave
+link lac_lave.heat 0.5 + lave * 0.35
+link fontaines.power lave
+link panache.power 0.35 + lave * 0.6
+link feu.intensity lave * 260 over 0.6
+link son_vent.level 0.12 + vent * 0.28 over 2
+link son_blizzard.level neige * 0.62 over 1
+link son_lave.level lave * 0.8
+link nappe.level pad * 0.2 over 1.5
+link harpe.level harpe * 1 over 1.5
+link basse.level basse * 0.33 over 1.5
+link theme1.level (pierres >= 1) * lead * 1.25 over 1.5
+link theme2.level (pierres >= 2) * lead * 1.3 over 1.5
+link theme3.level (pierres >= 3) * lead * 1.6 over 1.5
+link theme4.level (pierres >= 4) * lead * 1.35 over 1.5
+link theme5.level (pierres >= 5) * lead * 1.3 over 1.5
+link piano.level chant * 1.25 over 2
+link cordes.level (pierres >= 3) * lead * 0.55 + chant * 0.45 over 2.5
+link ombre.level ombre * 0.4 over 2
+link grondement.level guerre * 0.42 over 1
+link tambours.level guerre * 0.42 over 1
+link coeur.level tambour * 0.75 over 1.5
+link marimba.level farce * 1 over 1
+
+// ---------------------------------------------------------------- écran titre
+
+== title
+set ciel.saturation 0.55
+set ciel.mist 0.16
+set ciel.overcast 0.55
+set ciel.clouds 0.6
+set ciel.hour 17.2
+set pad 0.6
+set harpe 0.35
+set chant 0.75
+title Ce que gardent les pierres | Un voyage en Islande
+goto title_loop
+
+== title_loop
+shot 26 262 3 -> -70 230 9 ; 2 268 2.4 -> -80 236 13 in 26 fov 46
+wait 26
+shot 84 128 7 -> 50 92 12 ; 66 122 3 -> 50 92 14 in 22 fov 50
+wait 22
+shot 60 -96 26 -> 184 -74 24 ; 80 -122 20 -> 184 -74 26 in 24 fov 44
+wait 24
+goto title_loop
+
+// ---------------------------------------------------------------- prologue
+
+== intro
+when start
+lock on
+fade out 0 #07080a
+set ciel.hour 9.2
+set ciel.overcast 0.95
+set ciel.clouds 0.9
+set ciel.mist 0.5
+set ciel.saturation 0.2
+set pad 0.5
+set harpe 0
+set chant 0
+set ombre 0.3
+teleport @depart yaw 0
+wait 1
+think Une coulée de lave noircit en une heure.
+think Dessous, il lui faut des années pour refroidir.
+think On peut marcher dessus et ne rien savoir.
+letterbox on
+shot 14 252 1.6 -> 7 240 1.4 ; 11 249 1.8 -> 6 239 1.5 in 16 fov 42
+fade in 4
+wait 3
+think La voiture a rendu l'âme au bout de la piste. Je la comprends.
+message Inès | Ça y est, tu es là-bas ? Tu manges un peu ?
+think Ma sœur. Je répondrai plus tard. Ça fait un an que je réponds plus tard.
+letterbox off
+camera player 2.5
+wait 2
+lock off
+letter Carnet de Sigrún, première page | Camille, / Tu m'as écrit que tu ne savais plus à quoi servent les pierres. Dans la bouche de quelqu'un du métier, c'est un phare qui demande à quoi sert la mer. / Je ne vais pas te dire que ça va passer. On me l'a dit, à moi aussi, et j'avais envie de mordre. / J'ai laissé cinq pierres sur cette île. Ne cherche pas à aller mieux. Cherche les pierres. / La première est au pied de l'orgue, à l'ouest de la plage. — S.
+note Première page | Sigrún a laissé cinq pierres sur l'île. « Ne cherche pas à aller mieux. Cherche les pierres. »
+objective Rejoindre l'orgue de basalte, à l'ouest de la plage @orgue
+toast Écouter la terre | Touche F : un écho révèle où aller, et parfois ce qui se cache.
+save
+
+== premiere_ecoute
+when event ecoute
+think Frapper le sol, écouter ce qui revient. Le seul geste qui me reste du métier.
+
+// ---------------------------------------------------------------- 1. l'orgue de basalte
+
+== orgue_arrivee
+when event orgue_zone
+letterbox on
+shot -40 246 2 -> -60 228 6 ; -48 243 2.6 -> -61 227 8 in 7 fov 48
+wait 4.5
+think Des orgues basaltiques. La lave s'est rétractée en refroidissant, et la fissure a choisi l'hexagone.
+think La forme la plus économe. Moi aussi, j'économise.
+letterbox off
+camera player 1.5
+objective Toucher la pierre d'écoute, au centre de l'orgue @orgue
+
+== orgue_demande [repeat]
+when event ecoute_pierre & porte == 0
+set suite ""
+lock on
+action reach
+sound listen 1 0.6
+wait 0.7
+action none
+sound stone 0.75 1
+set c1 1
+wait 0.62
+set c1 0
+sound stone 1.125 1
+set c3 1
+wait 0.62
+set c3 0
+sound stone 1 1
+set c2 1
+wait 0.62
+set c2 0
+sound stone 1.5 1
+set c5 1
+wait 0.75
+set c5 0
+lock off
+run orgue_consigne
+
+== orgue_consigne [side]
+toast La falaise chante | Quatre notes. Frapper les colonnes (E) dans le même ordre.
+objective Rejouer la mélodie de la pierre sur les cinq colonnes @orgue
+
+== col1 [repeat] [side]
+when event col1
+sound stone 0.75 1
+action strike
+add suite "1"
+set c1 1
+wait 0.45
+set c1 0
+action none
+
+== col2 [repeat] [side]
+when event col2
+sound stone 1 1
+action strike
+add suite "2"
+set c2 1
+wait 0.45
+set c2 0
+action none
+
+== col3 [repeat] [side]
+when event col3
+sound stone 1.125 1
+action strike
+add suite "3"
+set c3 1
+wait 0.45
+set c3 0
+action none
+
+== col4 [repeat] [side]
+when event col4
+sound stone 1.333 1
+action strike
+add suite "4"
+set c4 1
+wait 0.45
+set c4 0
+action none
+
+== col5 [repeat] [side]
+when event col5
+sound stone 1.5 1
+action strike
+add suite "5"
+set c5 1
+wait 0.45
+set c5 0
+action none
+
+== orgue_faux [repeat]
+when len(suite) >= 4 & suite != "1325" & porte == 0
+wait 0.6
+sound wrong 1 0.6
+set suite ""
+add essais 1
+think Non. Elle attend autre chose.
+
+== orgue_aide
+when essais >= 2
+think La pierre du centre rejoue la mélodie autant de fois qu'il faut. Personne ne compte.
+
+== orgue_juste
+when suite == "1325" & porte == 0
+wait 0.7
+set porte 1
+letterbox on
+shot -44 242 3 -> -58 229 5 ; -47 240 2.4 -> -60 228 4 in 7 fov 46
+sound stone 0.75 0.8
+sound stone 1.125 0.8
+sound stone 1.5 0.8
+sound rumble 1 0.5
+tween camille.shake 0.6 0.3
+wait 2.2
+tween camille.shake 0 1.4
+think Elle a répondu.
+think Je crois que je viens de parler à une falaise. C'est ma plus longue conversation du mois.
+letterbox off
+camera player 1.5
+objective Prendre la première pierre, dans la niche ouverte @orgue
+
+== pierre1
+when event pierre_basalte & porte == 1
+set pierres 1
+lock on
+action reach
+sound chime 0.667 1
+wait 1.1
+action none
+tween ciel.saturation 0.42 9
+tween moral 0.18 6
+tween ciel.overcast 0.6 14
+tween ciel.mist 0.2 14
+tween ciel.hour 11 14
+tween harpe 0.55 8
+tween lead 0.7 4
+tween ombre 0 8
+letter Basalte | Elle est sortie de terre à mille cent degrés. Regarde-la : froide, lourde, tranquille. / Ses colonnes se sont formées parce qu'elle s'est fendue. C'est la fissure qui a fait l'architecture. / Je ne te dis pas que c'est joli d'être en morceaux. Je te dis que ce n'est pas la fin de la forme. / Remonte la rivière. Derrière l'eau, il y a quelqu'un qui voit double. — S.
+note Pierre n° 1 : le basalte | « C'est la fissure qui a fait l'architecture. »
+lock off
+think Tiens. La mousse est verte. Elle devait l'être tout à l'heure aussi.
+wait 2
+letterbox on
+sound yip 1 0.7
+shot -36 220 1.6 -> -30 208 1 ; -34 217 1.4 -> -30 208 0.9 in 6 fov 40
+wait 3
+think Un renard polaire. Il me regarde comme si j'étais en retard.
+set renard.mode "follow"
+letterbox off
+camera player 1.5
+objective Suivre la rivière vers le nord, jusqu'à la cascade @cascade
+save
+
+// ---------------------------------------------------------------- 2. le hameau et la cascade
+
+== hameau_vu
+when event hameau
+think Des maisons de tourbe. On construisait avec le sol lui-même. L'hiver passait par-dessus.
+
+== mouton
+when event moutons
+sound bleat 1 0.7
+think Ils me jugent. À raison.
+
+== chevaux
+when event chevaux
+think Des chevaux islandais. S'ils quittent l'île, ils n'ont plus le droit d'y revenir. C'est la loi.
+think Moi, on m'a laissé revenir.
+
+== cascade_vue
+when event cascade_zone & pierres >= 1
+tween ciel.rainbow 0.85 5
+tween ciel.overcast 0.25 9
+tween ciel.clouds 0.5 9
+letterbox on
+shot 92 132 4 -> 50 92 14 ; 82 126 3 -> 50 94 15 in 9 fov 52
+wait 5
+think Tout un glacier qui descend, en une seule phrase.
+message Inès | Pas besoin de répondre. Je pense à toi, c'est tout.
+think …
+letterbox off
+camera player 1.8
+objective Passer derrière la cascade @cascade
+
+== derriere
+when event derriere_eau
+think Derrière l'eau, le monde continue, mais flou. Je connais cet endroit. J'y habite depuis un an.
+objective Entrer dans la faille, derrière la cascade @grotte
+
+== pierre2
+when event pierre_spath
+set pierres 2
+lock on
+action reach
+sound chime 1 1
+wait 1.1
+action none
+tween ciel.saturation 0.6 9
+tween moral 0.36 6
+tween pad 0.7 6
+tween basse 0.5 10
+tween ciel.hour 13 16
+letter Spath d'Islande | Pose-le sur un mot : tu en verras deux. Ce cristal coupe la lumière en deux chemins. / On raconte que les navigateurs s'en servaient pour trouver le soleil quand il n'y avait plus que du brouillard. / Garde-le dans ta poche. Quand tu ne verras plus rien, ne force pas tes yeux. Frappe le sol, et regarde ce qui répond. / À l'ouest, il y a un champ de lave où la brume ne se lève jamais. Traverse-le. J'y ai laissé des cairns. — S.
+note Pierre n° 2 : le spath d'Islande | Avec lui, l'écho (F) révèle les cairns cachés dans la brume.
+lock off
+think Deux mots pour un seul. « Fatigue. Fatigue. » Bon. Il fonctionne.
+objective Rejoindre le champ de lave, à l'ouest @brume
+toast La pierre de soleil | L'écho (F) fait maintenant apparaître les cairns dans la brume.
+save
+
+// ---------------------------------------------------------------- 3. le champ de lave et la brume
+
+== brume_entree
+when event brume_zone & pierres >= 2
+tween ciel.mist 0.93 6
+tween ciel.overcast 0.95 6
+tween ciel.saturation 0.34 6
+tween harpe 0 4
+tween basse 0.15 4
+tween lead 0.2 4
+tween ombre 0.7 5
+think La voilà. Elle ne fait pas mal, la brume. C'est ce que personne ne comprend.
+think Elle enlève juste la distance entre les choses, et l'envie d'y aller.
+objective Traverser la brume de cairn en cairn (F pour les faire apparaître) @sortie_brume
+
+== brume_tot
+when event brume_zone & pierres < 2
+think Une brume à couper au marteau. Sans repère, je tournerais en rond. J'ai de l'entraînement.
+
+== cairn1 [side]
+when event cairn1
+add perdu 1
+sound stone 1 0.5
+toast Un cairn | « Ici, j'ai fait demi-tour. En 1987. — S. »
+
+== cairn2 [side]
+when event cairn2
+add perdu 1
+sound stone 1.125 0.5
+toast Un cairn | « Ici aussi. En 1988. — S. »
+
+== cairn3 [side]
+when event cairn3
+add perdu 1
+sound stone 1.333 0.5
+toast Un cairn | « Ici, j'ai mangé un sandwich. C'était une bonne journée. — S. »
+
+== cairn4 [side]
+when event cairn4
+add perdu 1
+sound stone 1.5 0.5
+toast Un cairn | « Ici, j'ai arrêté de vouloir en sortir vite. — S. »
+
+== cairn5 [side]
+when event cairn5
+add perdu 1
+sound stone 2 0.5
+toast Un cairn | « Ici, on commence à sentir le soufre. Courage : ça pue, donc c'est vivant. — S. »
+
+== lueur_brume
+when event cairn3 & pierres == 2
+wait 2
+set lanternes 1
+think Une lumière, là-bas. Une lanterne ? … Elle s'éloigne.
+
+== brume_sortie
+when event sortie_brume & pierres >= 2
+set lanternes 0
+tween ciel.mist 0.12 9
+tween ciel.overcast 0.12 12
+tween ciel.clouds 0.45 12
+tween ciel.saturation 0.72 9
+tween moral 0.48 8
+tween ciel.hour 15.6 12
+tween ciel.rainbow 0 2
+tween harpe 0.6 7
+tween basse 0.5 7
+tween lead 0.7 9
+tween ombre 0 6
+letterbox on
+shot -200 30 5 -> -178 -30 6 ; -204 18 8 -> -165 -52 11 in 10 fov 54
+wait 6
+think Je n'ai pas vaincu la brume. J'ai marché dedans jusqu'à ce qu'il n'y en ait plus.
+letterbox off
+camera player 2
+objective Traverser les sources chaudes, jusqu'au premier geyser @geysers
+save
+
+// ---------------------------------------------------------------- 4. les geysers
+
+== geysers_vus
+when event geysers_zone
+think Ça siffle, ça pète, ça sent l'œuf. La planète n'a aucune éducation.
+think Du calcaire ? Non. De la silice. Quelques millimètres par an, et ça vous fait une cathédrale.
+
+== geyser_idee
+when event geyser_proche & pierres >= 2
+letterbox on
+shot -172 -28 3 -> -160 -40 6 ; -174 -30 2.4 -> -159 -46 13 in 7 fov 54
+wait 4
+think Trois geysers, trois terrasses. Sigrún, dis-moi que tu n'as pas fait ça à soixante-dix ans.
+letterbox off
+camera player 1.5
+toast Geyser | Quand l'eau gonfle, se tenir dessus. Oui, dessus.
+objective Se laisser porter par le geyser jusqu'à la terrasse @geyser1
+
+== geyser_vol
+when event vol1
+tween moral 0.62 2
+wait 0.9
+think AAAAAAH—
+
+== geyser_terrasse
+when event terrasse_zone & seen geyser_vol
+wait 0.3
+think …J'ai ri. Est-ce que j'ai ri ?
+message Inès | J'ai rêvé que tu volais. N'importe quoi.
+objective Prendre le deuxième geyser, jusqu'au plateau @terrasse
+
+== pierre3
+when event pierre_geyserite
+set pierres 3
+lock on
+action reach
+sound chime 0.891 1
+wait 1.1
+action none
+tween ciel.saturation 0.92 8
+tween moral 0.7 6
+tween ciel.hour 18.6 14
+tween ciel.clouds 0.6 10
+tween lead 0.75 6
+tween tambour 0.3 10
+letterbox on
+shot -122 -108 3 -> -160 -50 2 ; -124 -112 15 -> -186 -10 0 in 14 fov 56
+wait 7
+letterbox off
+camera player 2
+letter Geysérite | Sous tes pieds, l'eau attend, bouchée par son propre poids. Elle chauffe bien au-delà de cent degrés sans bouillir. On croirait qu'il ne se passe rien. / Et puis une bulle monte, une seule, et tout lâche. / Ce n'est pas une panne, un geyser. C'est une conversation avec du retard. / Pleure si ça vient. Ris si ça vient. Ne demande pas de ticket. / Prends le col au nord avant la nuit. Et n'aie pas peur des trois qui s'y trouvent. Ils sont timides. — S.
+note Pierre n° 3 : la geysérite | « Ce n'est pas une panne. C'est une conversation avec du retard. »
+lock off
+think D'ici, on voit la plage. J'ai marché tout ça.
+objective Franchir le col avant la nuit @trolls
+save
+
+// ---------------------------------------------------------------- 5. les trolls
+
+== trolls_zone
+when event trolls_zone & pierres >= 3
+tween ciel.hour 20.4 14
+tween ciel.overcast 0.2 8
+tween ciel.clouds 0.35 8
+tween lead 0 5
+tween harpe 0 5
+tween basse 0.25 5
+tween tambour 0.15 4
+tween farce 0.7 6
+set trolls 1
+wait 1
+think Trois rochers debout. La légende dit : des trolls surpris par le soleil.
+wait 6
+think … Ils n'étaient pas plus loin, tout à l'heure ?
+sound heartbeat 1 0.8
+
+== trolls_proches
+when trolls == 1 & event troll_touche
+sound boom 0.7 0.25
+letterbox on
+wait 0.4
+think Derrière moi. Une main de pierre, ouverte.
+action reach
+wait 1
+action none
+sound chime 1.335 0.8
+toast Une bouteille thermos | Du café. Encore chaud. Un mot : « Pour le froid. — S. »
+note Le thermos | Trouvé dans la main d'un troll. Du café encore chaud. Je n'ai pas d'explication et je n'en cherche pas.
+set trolls 2
+tween farce 0 6
+tween lead 0.6 9
+tween harpe 0.5 8
+letterbox off
+think Merci. … Voilà que je remercie les rochers.
+think Encore chaud. Donc quelqu'un est passé ici il y a moins d'une heure.
+objective Gagner la bouche du glacier @glacier
+save
+
+// ---------------------------------------------------------------- 6. le glacier
+
+== blizzard
+when event glacier_zone & pierres >= 3
+set trolls 3
+tween ciel.hour 21.6 10
+tween ciel.overcast 0.95 5
+tween ciel.clouds 0.9 5
+tween ciel.mist 0.88 5
+tween neige 1 5
+tween vent 1 4
+tween ciel.saturation 0.5 8
+tween harpe 0 4
+tween basse 0 4
+tween pad 0.35 4
+tween lead 0 4
+tween farce 0 3
+tween tambour 0.2 6
+tween ombre 1 6
+think Le vent s'est levé d'un coup.
+toast Le froid | Il gagne du terrain. Se réchauffer aux lanternes, de l'une à l'autre.
+set chaleur 100
+rate chaleur -3.4 0 100
+objective Traverser le glacier, de lanterne en lanterne @coeur_glace
+save
+
+== lanterne1 [side]
+when event lanterne1 & seen blizzard
+set l1 1
+set chaleur 100
+sound warm 1 0.9
+toast Une lanterne | Allumée. Il y a des pas dans la neige, tout autour.
+
+== lanterne2 [side]
+when event lanterne2 & seen blizzard
+set l2 1
+set chaleur 100
+sound warm 1.125 0.9
+
+== lanterne3 [side]
+when event lanterne3 & seen blizzard
+set l3 1
+set chaleur 100
+sound warm 1.25 0.9
+
+== rechauffe [repeat] [side]
+when event lanterne1 | event lanterne2 | event lanterne3 | event lanterne4
+set chaleur 100
+
+== froid_alerte
+when seen blizzard & chaleur < 45 & chaleur > 5
+think Je ne sens plus mes doigts. C'est presque reposant. … Non. Avancer.
+
+== froid_fin [repeat]
+when seen blizzard & !seen glace_abri & chaleur <= 0
+lock on
+action cold
+fade out 1.6 #dfe9f2
+wait 2.4
+set chaleur 100
+teleport @lanterne yaw -90
+wait 0.5
+action none
+fade in 2.5
+lock off
+think Je me réveille devant une lanterne. Je ne me souviens pas d'avoir marché jusque-là.
+
+== glace_abri
+when event glace_coeur
+rate chaleur 0
+set chaleur 100
+set l4 1
+tween neige 0 4
+tween vent 0.2 4
+tween ciel.mist 0.12 5
+tween ciel.saturation 0.95 6
+tween pad 0.8 5
+tween harpe 0.45 6
+tween ombre 0.15 6
+tween tambour 0 4
+sound ice 1 0.8
+letterbox on
+shot 34 -188 1.8 -> 50 -190 2.4 ; 38 -189 1.9 -> 54 -190 2.2 in 8 fov 58
+wait 4.5
+think Le cœur du glacier. Mille ans de neige, si serrée qu'il n'est resté que le bleu.
+letterbox off
+camera player 1.5
+letter Page collée dans la glace | Regarde les traits sombres dans le mur. Ce sont des cendres. Chaque fois qu'un volcan a gâché l'année de tout le monde, la neige est retombée dessus, et le glacier a continué. / Trois éruptions : 1362, 1783, 2010. / Touche-les dans l'ordre, de la plus ancienne à la plus jeune. Rappelle-toi ta première leçon : ce qui est dessous était là avant. — S.
+objective Toucher les trois couches de cendre, de la plus ancienne à la plus jeune @coeur_glace
+set suite ""
+save
+
+== cendre1 [repeat] [side]
+when event strate_basse & seen glace_abri & pierres == 3 & s1 == 0
+sound ice 0.7 0.6
+set s1 1
+add suite "1"
+toast La couche du bas | 1362. L'Öræfajökull. Une cendre claire : toute une région vidée de ses fermes.
+
+== cendre2 [repeat] [side]
+when event strate_milieu & seen glace_abri & pierres == 3 & s2 == 0
+sound ice 1 0.6
+set s2 1
+add suite "2"
+toast La couche du milieu | 1783. Le Laki. Huit mois de feu, et des hivers sans récoltes jusqu'en Europe.
+
+== cendre3 [repeat] [side]
+when event strate_haute & seen glace_abri & pierres == 3 & s3 == 0
+sound ice 1.33 0.6
+set s3 1
+add suite "3"
+toast La couche du haut | 2010. L'Eyjafjallajökull. Des milliers d'avions au sol. Un printemps silencieux.
+
+== strates_faux [repeat]
+when len(suite) >= 3 & suite != "123" & seen glace_abri & pierres == 3
+wait 0.8
+sound wrong 1 0.6
+set suite ""
+set s1 0
+set s2 0
+set s3 0
+think Non. Ce qui est dessous était là avant. Première leçon, premier jour.
+
+== pierre4
+when suite == "123" & seen glace_abri & pierres == 3
+wait 1
+set pierres 4
+lock on
+sound ice 0.5 1
+sound chime 1.335 1
+tween moral 0.82 6
+tween lead 0.75 6
+tween ombre 0 6
+letter Glace et cendre | Voilà ta quatrième pierre. Elle fondra dans ta poche, c'est prévu. / Tu as vu l'épaisseur des mauvaises années ? Un trait de crayon. Pas rien : un trait. On le voit encore six cents ans après. / Mais regarde tout le blanc entre. / Ton année à toi est peut-être en train de tomber en ce moment. On ne sait jamais sur le moment si c'est la cendre ou déjà la neige. — S.
+note Pierre n° 4 : glace et cendre | Les mauvaises années : un trait de crayon. Et tout le blanc entre.
+lock off
+think Un trait de crayon.
+think … J'aimerais bien que quelqu'un me l'ait dit avant. Quelqu'un me l'a peut-être dit.
+tween ciel.hour 23.6 10
+tween ciel.overcast 0 14
+tween ciel.clouds 0.18 14
+objective Sortir du glacier par l'est @sortie_glace
+save
+
+// ---------------------------------------------------------------- 7. l'éruption
+
+== nuit
+when event sortie_glace & pierres >= 4
+set neige 0
+tween ciel.aurora 1 7
+tween ciel.saturation 1.05 6
+tween lead 0.8 8
+tween basse 0.5 6
+letterbox on
+shot 88 -152 2 -> 130 -160 30 ; 92 -148 2.4 -> 150 -130 34 in 12 fov 62
+wait 5
+think Oh.
+wait 3
+think Le Soleil a craché ça il y a deux jours. Ça vient d'arriver. Ça n'était pas pour moi, et je l'ai eu quand même.
+letterbox off
+camera player 2
+wait 1.5
+sound rumble 1 1
+tween camille.shake 1.4 1.2
+wait 2.6
+think Ça, ce n'est pas le vent.
+tween ciel.glow 1 3
+tween lave 1 6
+tween guerre 1 4
+tween lead 0 3
+tween harpe 0 3
+tween pad 0.45 4
+tween ombre 0.6 4
+tween cendres.amount 0.4 8
+set eruption 1
+sound boom 1 1
+letterbox on
+shot 104 -146 4 -> 142 -112 8 ; 100 -150 6 -> 146 -108 14 in 8 fov 56
+wait 3
+tween camille.shake 0.25 3
+think Une fissure. Elle s'ouvre. Là, maintenant, devant moi.
+think Quinze ans d'études, et je n'en avais jamais vu une seule en vrai.
+letterbox off
+camera player 1.5
+objective Franchir la coulée en sautant de pierre en pierre @volcan
+save
+
+== brulure [repeat]
+when event lave_touche
+lock on
+add pieges 1
+sound splash 0.5 0.8
+action cold
+fade out 0.5 #ff5a1a
+wait 0.8
+teleport @gue yaw -80
+wait 0.4
+action none
+fade in 1.2 #ff5a1a
+lock off
+
+== brulure_mot
+when pieges == 1 & event lave_touche
+wait 2.4
+think Mes semelles fument. On recommence. Prendre de l'élan (Maj), sauter au bord.
+
+== brulure_mot2
+when pieges == 4 & event lave_touche
+wait 2.4
+think Quatre fois. Le renard, lui, est déjà de l'autre côté. Évidemment.
+
+== montee
+when event montee
+tween camille.shake 0 3
+think De la roche liquide. Il y a une heure, cet endroit n'existait pas.
+objective Monter au bord du cratère @cratere
+save
+
+== mi_pente
+when event mi_pente
+message Inès | Ils parlent d'une éruption aux infos. DIS-MOI QUE T'ES LOIN
+think Euh.
+
+== cratere
+when event cratere_zone & pierres >= 4
+lock on
+letterbox on
+tween ciel.glow 1.4 3
+sound boom 0.8 0.6
+tween guerre 0.35 6
+shot 207 -61 5 -> 184 -74 3 ; 204 -58 13 -> 184 -74 2 in 16 fov 60
+wait 6
+think Toutes les pierres que j'ai ramassées dans ma vie étaient vieilles.
+think Des millions d'années, et moi qui arrivais toujours après.
+wait 1
+think Celle-ci a dix minutes.
+letterbox off
+camera player 2
+lock off
+objective Ramasser la pierre la plus jeune du monde @cratere
+
+== pierre5
+when event pierre_neuve & seen cratere
+set pierres 5
+lock on
+action reach
+sound chime 1.782 1
+wait 1.3
+action none
+tween moral 1 6
+tween ciel.saturation 1.12 8
+tween guerre 0 5
+tween ombre 0 5
+tween pad 0.65 6
+tween harpe 0.6 6
+tween lead 0.9 5
+letter Une page blanche | (La cinquième page du carnet est vide. En bas, au crayon :) / Celle-là, je ne peux pas l'écrire. Elle n'existait pas quand j'ai rempli ce carnet. / C'est tout ce que j'avais à te dire, en fait. / Descends vers le sud. L'eau est bonne. — S.
+note Pierre n° 5 | Encore tiède. Elle n'existait pas ce matin. La Terre n'a pas fini.
+lock off
+think Elle est tiède.
+think La Terre n'a pas fini. Quatre milliards et demi d'années, et elle n'a pas fini.
+tween cendres.amount 0 10
+tween lave 0.6 10
+tween tambour 0 8
+objective Descendre vers le rivage du sud @sources
+save
+
+// ---------------------------------------------------------------- 8. les sources, l'aube
+
+== aube
+when event descente & pierres >= 5
+// Les mêmes notes, posées sur d'autres accords.
+set accords.numerals "VImaj7 IIImaj7 v7 VII VImaj7 IIImaj7 iv7 VII IIImaj7 VII VImaj7 IIImaj7 iv7 IIImaj7 VImaj7 VII"
+tween chant 0.35 20
+tween ciel.hour 29.2 60
+tween ciel.aurora 0.35 60
+tween ciel.glow 0.4 30
+tween ciel.clouds 0.45 40
+think Il y a une odeur de café. Je ne l'invente pas.
+objective Suivre l'odeur du café @sources
+
+== retrouvailles
+when event sources_zone & pierres >= 5
+lock on
+set ciel.aurora 0.25
+letterbox on
+set renard.mode "stay"
+shot 200 138 2.2 -> 210 128 1.2 ; 203 137 2 -> 212 129 1.2 in 14 fov 44
+wait 2
+say Sigrún: Tu as mis le temps. Le café, je l'ai refait trois fois.
+say Camille: … Vous étiez là ? Tout ce temps ?
+say Sigrún: Derrière toi, devant toi. À soixante-douze ans, on ne fait plus la course. On allume des lanternes.
+say Camille: Je croyais… Le carnet parlait comme quelqu'un qui n'est plus là.
+say Sigrún: Je sais. C'est mon style. Mon éditeur s'en plaint aussi.
+say Sigrún: Assieds-toi. Alors ? Ça va mieux ?
+choice Est-ce que ça va mieux ? | Je ne sais pas. -> rep_sais | Non. Mais j'ai vu une pierre naître. -> rep_non | Un trait de crayon. -> rep_trait
+
+== rep_sais
+set reponse 1
+say Sigrún: Bonne réponse. Les gens qui savent me fatiguent.
+goto fin_dialogue
+
+== rep_non
+set reponse 2
+say Sigrún: Ah. Les deux à la fois. Voilà. C'est exactement comme ça que ça marche.
+goto fin_dialogue
+
+== rep_trait
+set reponse 3
+say Sigrún: … Tu l'as lu jusqu'au bout, alors. Donne-moi ta tasse, j'ai une poussière dans l'œil.
+goto fin_dialogue
+
+== fin_dialogue
+say Sigrún: Écoute. Ce qui t'arrive a un nom, et il y a des gens dont c'est le métier. J'en ai vu une pendant quatre ans, à Akureyri. Le mardi.
+say Camille: Vous ?
+say Sigrún: Moi. Les pierres, c'est pour tenir jusqu'au mardi.
+say Sigrún: Et puis il y a cette petite qui fait vibrer ta poche depuis la plage. Ici, ça capte. Près de l'eau.
+letterbox off
+camera player 2
+lock off
+objective Appeler Inès, au bord du bassin @bassin
+set appel 1
+save
+
+== appel
+when event telephone & appel >= 1
+lock on
+letterbox on
+set ciel.hour 29.2
+tween ciel.hour 30.6 40
+tween ciel.aurora 0 25
+shot 199 141 1.5 -> 205 132 1.4 ; 202 139 1.7 -> 206 130 1.5 in 40 fov 40
+action phone
+sound dial 1 0.8
+wait 4.2
+say Inès: … Allô ? Camille ?!
+say Camille: … Salut.
+say Inès: Ça va ? T'es où ? C'est quoi ce bruit ?
+say Camille: Un renard. Et de l'eau chaude. C'est long à expliquer.
+say Inès: J'ai le temps.
+say Camille: Non, ça ne va pas. Ça fait un moment que ça ne va pas. Je crois que j'ai besoin d'aide.
+say Inès: D'accord. … D'accord. Merci de me l'avoir dit. On va s'y mettre à deux.
+say Inès: Raconte-moi depuis le début ?
+say Camille: Alors, c'est l'histoire d'une coulée de lave.
+action none
+wait 1
+sound chime 1.782 0.8
+sound yip 1 0.5
+shot 196 146 3 -> 222 120 4 ; 150 190 46 -> 210 60 20 in 34 fov 50
+wait 7
+fade out 6 #f6e6cf
+wait 6.5
+tween lead 0.9 3
+tween chant 0.9 3
+tween harpe 0.7 4
+fade in 5 #f6e6cf
+goto generique
+
+== generique
+shot 150 190 46 -> 210 60 20 ; 60 300 70 -> 40 -60 20 in 60 fov 52
+credits #Ce que gardent les pierres / Un voyage en Islande / / / Camille / Sigrún / Inès / le renard, qui n'a pas de nom / les trois du col / / / Éclats trouvés : {eclats} sur 12 / / / Le paysage, le ciel, les bêtes, les voix de la pierre et la musique / sont calculés par des nodes, dans Tsuji. / / / La dépression est une maladie. Elle se soigne. / Si la brume dure, parles-en : à quelqu'un, à un médecin. / En France, le 3114 répond jour et nuit. / / / #La Terre n'a pas fini.
+wait 46
+fade out 3 #07080a
+wait 3.5
+credits off
+letterbox off
+set fini 1
+set appel 0
+set ciel.hour 9.5
+set ciel.aurora 0
+set ciel.overcast 0.05
+set ciel.clouds 0.4
+set ciel.mist 0.08
+set ciel.saturation 1.1
+set ciel.glow 0.3
+set lave 0.4
+set vent 0.35
+set renard.mode "follow"
+set chant 0
+set lead 0.7
+set harpe 0.5
+action none
+teleport @bassin yaw 200
+camera player 0
+fade in 4
+lock off
+think Bon. Il reste des cailloux à voir.
+objective L'île est à toi. {12 - eclats} éclats dorment encore quelque part.
+save
+
+== continue
+wait 1
+think Où en étais-je ? Ah oui. Un pied, puis l'autre.
+
+// ---------------------------------------------------------------- éclats, en chemin
+
+== e_obsidienne [side]
+when event obsidienne
+add eclats 1
+sound chime 1 0.6
+toast Obsidienne ({eclats}/12) | Une lave refroidie si vite qu'elle n'a pas eu le temps de s'organiser. Coupe mieux qu'un scalpel.
+note Obsidienne | Du verre de volcan, trop pressé pour cristalliser.
+
+== e_olivine [side]
+when event olivine
+add eclats 1
+sound chime 0.891 0.6
+toast Olivine ({eclats}/12) | Verte, venue du manteau. Il y en a des plages entières ailleurs. Et sur des météorites.
+note Olivine | Un petit vert remonté des profondeurs.
+
+== e_jaspe [side]
+when event jaspe
+add eclats 1
+sound chime 1.335 0.6
+toast Jaspe ({eclats}/12) | Rouge brique, opaque, têtu. Pousse dans les fissures du basalte.
+note Jaspe | Pousse dans les fissures.
+
+== e_zeolite [side]
+when event zeolite
+add eclats 1
+sound chime 1.335 0.6
+toast Zéolite ({eclats}/12) | « La pierre qui bout. » Chauffée, elle rend l'eau qu'elle gardait. Tout le monde a ses limites.
+note Zéolite | « La pierre qui bout ».
+
+== e_ponce [side]
+when event ponce
+add eclats 1
+sound chime 1.782 0.6
+toast Pierre ponce ({eclats}/12) | Une mousse de lave. La seule pierre qui flotte.
+note Pierre ponce | La seule pierre qui flotte.
+
+== e_calcedoine [side]
+when event calcedoine
+add eclats 1
+sound chime 1 0.6
+toast Calcédoine ({eclats}/12) | Bleu laiteux. Elle remplit les bulles que le gaz a laissées. Une façon d'habiter un vide.
+note Calcédoine | Une façon d'habiter un vide.
+
+== e_rhyolite [side]
+when event rhyolite
+add eclats 1
+sound chime 0.891 0.6
+toast Rhyolite ({eclats}/12) | Rose, jaune, verte. Des montagnes entières qui ont l'air peintes à l'aquarelle.
+note Rhyolite | Des montagnes à l'aquarelle.
+
+== e_soufre [side]
+when event soufre
+add eclats 1
+sound chime 1.335 0.6
+toast Soufre ({eclats}/12) | Des aiguilles jaunes au bord des fumerolles. Magnifique. Ne pas mettre dans sa poche. Trop tard.
+note Soufre | Ma poche sent l'allumette.
+
+== e_palagonite [side]
+when event palagonite
+add eclats 1
+sound chime 1.335 0.6
+toast Palagonite ({eclats}/12) | Du verre volcanique qui a pris l'eau. On en a vu sur Mars.
+note Palagonite | Comme sur Mars.
+
+== e_bois [side]
+when event surtarbrandur
+add eclats 1
+sound chime 1.782 0.6
+toast Surtarbrandur ({eclats}/12) | Du bois fossile : il y a dix millions d'années, l'Islande avait des séquoias.
+note Surtarbrandur | Il y a eu des séquoias, ici.
+
+== e_gabbro [side]
+when event gabbro
+add eclats 1
+sound chime 2 0.6
+toast Gabbro ({eclats}/12) | Le même magma que le basalte. Il est juste resté au fond et il a pris son temps. De beaux cristaux.
+note Gabbro | Le basalte qui a pris son temps.
+
+== e_plume [side]
+when event plume
+add eclats 1
+sound chime 2 0.6
+toast Une plume de macareux ({eclats}/12) | Ce n'est pas une pierre. Je la garde quand même.
+note Une plume | Pas une pierre. Gardée quand même.
+
+== eclats_tous
+when eclats >= 12
+wait 3
+think Douze. La collection complète. La Camille de huit ans en pleurerait de joie.
+think Celle d'aujourd'hui aussi, un peu.
+
+// ---------------------------------------------------------------- petites surprises
+
+== falaise [repeat] [side]
+when event rescued
+fade out 0 #07080a
+fade in 1.6
+sound whoosh 0.7 0.6
+
+== falaise_mot
+when event rescued
+wait 1.5
+think Mauvaise idée, la falaise. Le renard a l'air de penser pareil.
+
+== lac
+when event lac
+think Un cratère plein d'eau. Il s'est mis en colère, puis il a fait un lac.
+
+== sommet_ouest
+when event lagon & pierres < 3
+think Personne n'a marché ici cette semaine. Ou cette année.
