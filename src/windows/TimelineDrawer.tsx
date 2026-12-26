@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { CATEGORY_COLOR, UNKNOWN_CATEGORY_COLOR } from "../shared/graph/categories";
 import { resolveDefinition } from "../shared/graph/groups";
 import { isTimelineZone, setInputZone } from "../shared/graph/inputZoneStore";
+import { SequenceLane, type SequenceTools } from "./SequenceLane";
 import { MarkerPopover } from "./MarkerPopover";
 import { EasingType, Graph, Marker, NodeRegistry } from "../shared/graph/types";
 import {
@@ -36,6 +37,9 @@ export interface TimelineDrawerProps {
   isPlaying: boolean;
   /** The Timeline being edited, by name; the project's when there is none. */
   clipName?: string;
+  /** Every change is keyed at the playhead. */
+  autoKey?: boolean;
+  onToggleAutoKey?: () => void;
   keyframesEnabled: boolean;
   graph: Graph;
   registry: NodeRegistry;
@@ -79,6 +83,8 @@ export interface TimelineDrawerProps {
   onRenameMarker?: (frame: number, label: string) => void;
   /** Given for a Timeline: a double-click then opens the marker, name and actions, instead of asking for a name. */
   onMarkerActions?: (frame: number, then: string) => void;
+  /** The open Timeline's sequences and what can be done with them; none for the project's timeline. */
+  sequenceTools?: SequenceTools;
   evaluatedResults?: Map<string, Record<string, unknown>>;
   drawerHeight: number;
   onDrawerHeightChange: (height: number) => void;
@@ -215,6 +221,8 @@ export const TimelineDrawer: React.FC<TimelineDrawerProps> = ({
   totalFrames,
   isPlaying,
   clipName,
+  autoKey,
+  onToggleAutoKey,
   keyframesEnabled: _keyframesEnabled,
   graph,
   registry,
@@ -236,6 +244,7 @@ export const TimelineDrawer: React.FC<TimelineDrawerProps> = ({
   onMoveMarker: _onMoveMarker,
   onRenameMarker,
   onMarkerActions,
+  sequenceTools,
   evaluatedResults,
   drawerHeight,
   onDrawerHeightChange,
@@ -283,6 +292,7 @@ export const TimelineDrawer: React.FC<TimelineDrawerProps> = ({
   // Refs
   const gridViewportRef = useRef<HTMLDivElement>(null);
   const rulerRef = useRef<HTMLDivElement>(null);
+  const sequencesRef = useRef<HTMLDivElement>(null);
   const motionGraphScrollRef = useRef<HTMLDivElement>(null);
   // Off by default: opening the Timeline should land on the dope sheet (the
   // track list everyone starts from), not on the curve editor. The Graph
@@ -347,6 +357,7 @@ export const TimelineDrawer: React.FC<TimelineDrawerProps> = ({
   const onGridScroll = () => {
     const left = gridViewportRef.current?.scrollLeft ?? 0;
     if (rulerRef.current) rulerRef.current.scrollLeft = left;
+    if (sequencesRef.current) sequencesRef.current.scrollLeft = left;
     if (motionGraphScrollRef.current) motionGraphScrollRef.current.scrollLeft = left;
   };
 
@@ -868,6 +879,17 @@ export const TimelineDrawer: React.FC<TimelineDrawerProps> = ({
             ⏭
           </button>
 
+          {onToggleAutoKey && (<button
+            type="button"
+            className={`timeline-autokey${autoKey ? " active" : ""}`}
+            aria-pressed={autoKey}
+            aria-label="Auto-key"
+            onClick={onToggleAutoKey}
+            title={autoKey ? "Auto-key is on: every change is keyed at the playhead — click to turn it off" : "Auto-key: key every change at the playhead"}
+          >
+            ●
+          </button>)}
+
           {/* Timecode & Frame Input */}
           <div className="timeline-timecode-box">
             <DragNumberInput
@@ -1043,6 +1065,8 @@ export const TimelineDrawer: React.FC<TimelineDrawerProps> = ({
             <span style={{ fontSize: 10 }}>{displayedNodes.length} track(s)</span>
           </div>
 
+          {sequenceTools && <div className="sequence-lane-title">Sequences</div>}
+
           <div className="timeline-tracks-list">
             {displayedNodes.length === 0 ? (
               <div className="timeline-empty-message">
@@ -1186,6 +1210,10 @@ export const TimelineDrawer: React.FC<TimelineDrawerProps> = ({
               <div className="timeline-playhead-head" style={{ left: `${currentFrame * pixelsPerFrame - 6}px` }} />
             </div>
           </div>
+
+          {sequenceTools && (
+            <SequenceLane {...sequenceTools} length={totalFrames} pixelsPerFrame={pixelsPerFrame} width={totalContentWidth} scrollRef={sequencesRef} onFrameChange={onFrameChange} />
+          )}
 
           {/* Dope Sheet Grid Matrix Viewport */}
           <div

@@ -1,3 +1,4 @@
+import { clipSequences, sequenceSocket } from "./clipSequences";
 import { SocketDef, SocketType } from "./sockets";
 import { Connection, Graph, NodeDefinition, NodeInstance, NodeRegistry } from "./types";
 
@@ -75,6 +76,12 @@ export const CLIP_INPUTS: SocketDef[] = [
   { id: "clipStop", label: "Stop", type: "value" },
   { id: "clipGoTo", label: "Go to Frame", type: "value" },
 ];
+/** Those, and one Play for each sequence of this clip. */
+function clipInputs(subgraph: Graph): SocketDef[] {
+  const sequences = clipSequences(subgraph.markers ?? [], Infinity).map((s): SocketDef => ({ id: sequenceSocket(s.key), label: `Play ${s.label}`, type: "value" }));
+  return [CLIP_INPUTS[0], ...sequences, ...CLIP_INPUTS.slice(1)];
+}
+
 export const CLIP_OUTPUTS: SocketDef[] = [
   { id: "clipPlaying", label: "Playing", type: "value" },
   { id: "clipFrame", label: "Frame", type: "value" },
@@ -196,7 +203,7 @@ function deriveGroupDefinition(instance: NodeInstance, base: NodeDefinition): No
     // Both sides end in the empty socket: a group gains an input from the
     // outside (it shows up on Group Input inside) and an output by dragging
     // out of it (it shows up on Group Output inside).
-    inputs: [...own, ...(clip ? CLIP_INPUTS : []), ...inputs, NEW_PORT_SOCKET_DEF],
+    inputs: [...own, ...(clip ? clipInputs(subgraph) : []), ...inputs, NEW_PORT_SOCKET_DEF],
     outputs: [...outputs, ...(clip ? CLIP_OUTPUTS : []), NEW_PORT_SOCKET_DEF],
   };
   derivedDefinitions.set(subgraph, { clip, definition: derived });

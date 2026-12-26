@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { evalExpr, isTrue, type ExprScope, type StoryValue } from "./storyExpr";
-import type { ClipRequest } from "../graph/clipPlayback";
+import { readClipOrder, type ClipRequest } from "../graph/clipOrders";
 import type { StoryBeat, StoryPlace, StoryProgram } from "./storyScript";
 
 /** What the screen has to show, as plain data. The overlay draws it; nothing in here knows about the DOM. */
@@ -212,10 +212,9 @@ export class StoryRuntime {
   }
 
   private tellClip(kind: "play" | "pause", text: string, settled = false): void {
-    const [name, ...rest] = text.split(/\s+/).filter(Boolean);
-    if (!name) return;
-    const loop = rest[rest.length - 1] === "loop";
-    const request: ClipRequest = { kind, label: (loop ? rest.slice(0, -1) : rest).join(" "), loop };
+    const order = readClipOrder(kind, text);
+    if (!order) return;
+    const { name, request } = order;
     this.clips.set(name, request);
     this.hooks.clip?.(name, settled ? { ...request, settled } : request);
   }

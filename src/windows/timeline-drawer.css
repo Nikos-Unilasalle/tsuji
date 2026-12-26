@@ -775,3 +775,25 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* One line, however narrow the window: the clip's name gives way first. */
+.timeline-drawer-title-area,
+.timeline-drawer-transport,
+.timeline-filter-btn,
+.timeline-timecode-box {
+  white-space: nowrap;
+}
+
+.timeline-drawer-transport,
+.timeline-filter-btn {
+  flex-shrink: 0;
+}
+
+.timeline-drawer-title-area {
+  min-width: 0;
+}
+
+.timeline-drawer-actions {
+  min-width: 0;
+  overflow: hidden;
+}

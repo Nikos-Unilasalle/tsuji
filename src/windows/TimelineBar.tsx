@@ -1,3 +1,5 @@
+import type { ClipSequence } from "../shared/graph/clipSequences";
+import { sequenceColor } from "./SequenceLane";
 import { MarkerPopover } from "./MarkerPopover";
 import { isKeyReservedForPlayback } from "../shared/graph/playbackKeys";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -19,6 +21,9 @@ interface TimelineBarProps {
   totalFrames: number;
   /** The Timeline being edited, by name; the project's when there is none. */
   clipName?: string;
+  /** Every change is keyed at the playhead. */
+  autoKey?: boolean;
+  onToggleAutoKey?: () => void;
   isPlaying: boolean;
   keyframesEnabled: boolean;
   selectedKeyframes?: Record<number, KeyframeDataAtFrame>;
@@ -35,6 +40,7 @@ interface TimelineBarProps {
   onRenameMarker?: (frame: number, label: string) => void;
   /** Given for a Timeline: a double-click then opens the marker, name and actions, instead of asking for a name. */
   onMarkerActions?: (frame: number, then: string) => void;
+  sequences?: ClipSequence[];
   onMoveKeyframe?: (oldFrame: number, newFrame: number) => void;
   onUpdateKeyframeEasing?: (frame: number, easeIn: EasingType, easeStrength?: number, easeBezier?: [number, number, number, number]) => void;
   onDeleteKeyframe?: (frame: number) => void;
@@ -169,6 +175,8 @@ export function TimelineBar({
   currentFrame,
   totalFrames,
   clipName,
+  autoKey,
+  onToggleAutoKey,
   isPlaying,
   keyframesEnabled,
   selectedKeyframes = {},
@@ -182,6 +190,7 @@ export function TimelineBar({
   onMoveMarker,
   onRenameMarker,
   onMarkerActions,
+  sequences = [],
   onMoveKeyframe,
   onUpdateKeyframeEasing,
   onDeleteKeyframe,
@@ -541,6 +550,10 @@ export function TimelineBar({
           />
           <div className="timeline-track-fill" style={{ width: `${progressPct}%` }} />
 
+          {totalFrames > 1 && sequences.map((s, i) => (
+            <div key={s.key} className="timeline-bar-sequence" style={{ left: `${(s.start / (totalFrames - 1)) * 100}%`, width: `${((s.end - s.start) / (totalFrames - 1)) * 100}%`, background: sequenceColor(i) }} />
+          ))}
+
           {/* Visual markers */}
           {keyframesEnabled &&
             totalFrames > 0 &&
@@ -621,6 +634,17 @@ export function TimelineBar({
             />
           )}
         </div>
+
+        {keyframesEnabled && onToggleAutoKey && (<button
+            type="button"
+            className={`timeline-autokey${autoKey ? " active" : ""}`}
+            aria-pressed={autoKey}
+            aria-label="Auto-key"
+            onClick={onToggleAutoKey}
+            title={autoKey ? "Auto-key is on: every change is keyed at the playhead — click to turn it off" : "Auto-key: key every change at the playhead"}
+          >
+            ●
+          </button>)}
 
         {onToggleDrawer && (
           <button

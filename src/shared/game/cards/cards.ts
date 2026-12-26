@@ -20,7 +20,7 @@ export interface CardField {
   optionLabels?: readonly string[];
   placeholder?: string;
   /** Names worth offering while typing: beats, places, events, variables, sounds, settings… */
-  from?: "beats" | "places" | "events" | "vars" | "sounds" | "knobs" | "biomes" | "notes" | "gestures" | "clips" | "markers";
+  from?: "beats" | "places" | "events" | "vars" | "sounds" | "knobs" | "biomes" | "notes" | "gestures" | "clips" | "markers" | "sequences";
 }
 
 export interface CardHandle {

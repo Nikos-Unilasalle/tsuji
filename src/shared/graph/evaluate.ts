@@ -8,7 +8,7 @@ import { isNodeAwaiting, nodeRevision } from "./nodeInvalidation";
 import { applyBakedTransform, applyPoseSockets } from "./poseSockets";
 import { coerceInput } from "./socketCoercion";
 import { isTeleport, teleportSource } from "./nodes/teleport";
-import { Connection, EasingType, EvalContext, Graph, Keyframe, KeyframeStore, NodeDefinition, NodeInstance, NodeRegistry } from "./types";
+import { ClipFade, Connection, EasingType, EvalContext, Graph, Keyframe, KeyframeStore, NodeDefinition, NodeInstance, NodeRegistry } from "./types";
 
 export interface TopoResult {
   /** Node ids in dependency order — safe to evaluate front to back. */
@@ -338,6 +338,41 @@ export function evaluateKeyframeValue(
   }
 
   return fallbackValue;
+}
+
+const angleParams = new WeakMap<NodeDefinition, Set<string>>();
+
+/** The settings of a type that are angles: half a turn too many is the same pose, and a fade must not travel it. */
+function anglesOf(def: NodeDefinition): Set<string> {
+  let ids = angleParams.get(def);
+  if (!ids) {
+    ids = new Set(["rotation", ...(def.paramFields ?? []).filter((f) => "degrees" in f && f.degrees).map((f) => f.id)]);
+    angleParams.set(def, ids);
+  }
+  return ids;
+}
+
+const TURN = Math.PI * 2;
+const nearestTurn = (from: number, to: number): number => from + Math.round((to - from) / TURN) * TURN;
+
+/** Between two poses of a setting. What has no in-between — a word, a drawing of another shape — is the new one at once. */
+function mixValues(from: any, to: any, weight: number, angle: boolean): any {
+  if (typeof from === "number" && typeof to === "number") return interpolateValue(angle ? nearestTurn(from, to) : from, to, weight, "linear");
+  if (from instanceof THREE.Vector3 && to instanceof THREE.Vector3) {
+    const start = angle ? new THREE.Vector3(nearestTurn(from.x, to.x), nearestTurn(from.y, to.y), nearestTurn(from.z, to.z)) : from;
+    return interpolateValue(start, to, weight, "linear");
+  }
+  if (Array.isArray(from) && Array.isArray(to)) return from.length === to.length ? to.map((v, i) => mixValues(from[i], v, weight, false)) : to;
+  if (typeof from === "object" && typeof to === "object" && from !== null && to !== null && (("x" in from && "x" in to) || ("r" in from && "r" in to))) return interpolateValue(from, to, weight, "linear");
+  return to;
+}
+
+/** evaluateKeyframeValue, for a node in a Timeline that may be fading from one sequence to another. */
+function keyedValue(store: KeyframeStore | undefined, nodeId: string, param: string, frame: number, fallback: any, fade: ClipFade | undefined, def: NodeDefinition): any {
+  const value = evaluateKeyframeValue(store, nodeId, param, frame, fallback);
+  if (!fade || !store?.[nodeId] || frame < 0) return value;
+  const from = keyedValue(store, nodeId, param, fade.from.frame, fallback, fade.from.fade, def);
+  return mixValues(from, value, fade.weight, anglesOf(def).has(param));
 }
 
 /**
@@ -857,7 +892,7 @@ export function evaluateGraph(graph: Graph, registry: NodeRegistry, ctx: EvalCon
       if (kfStore && frame >= 0 && kfStore[nodeId]) {
         for (const paramKey of Object.keys(params)) {
           if ((def.type === "curve/grease-pencil" || def.type === "curve/paint-on-geometry") && paramKey === "frames") continue;
-          params[paramKey] = evaluateKeyframeValue(kfStore, nodeId, paramKey, frame, params[paramKey]);
+          params[paramKey] = keyedValue(kfStore, nodeId, paramKey, frame, params[paramKey], ctx.clipFade, def);
         }
       }
 
@@ -913,13 +948,7 @@ export function evaluateGraph(graph: Graph, registry: NodeRegistry, ctx: EvalCon
         } else {
           // Unconnected socket: evaluate keyframe interpolation if keyframes exist
           const fallback = params[socket.id];
-          inputs[socket.id] = evaluateKeyframeValue(
-            ctx.keyframes || graph.keyframes,
-            nodeId,
-            socket.id,
-            ctx.currentFrame ?? -1,
-            fallback,
-          );
+          inputs[socket.id] = keyedValue(ctx.keyframes || graph.keyframes, nodeId, socket.id, ctx.currentFrame ?? -1, fallback, ctx.clipFade, def);
         }
       }
 

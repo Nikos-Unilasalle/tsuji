@@ -1,3 +1,5 @@
+import { readClipOrder } from "./clipOrders";
+import { clipSequences, sequenceFrame } from "./clipSequences";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { askClips, clipHolding, frameForNode, nodesOnTimeline, scrubClip } from "./clipPlayback";
@@ -273,6 +275,163 @@ describe("a marker with actions", () => {
     expect(cards.map((c) => c.kind?.label)).toEqual(["Stop here", "Go to a marker", "Sound"]);
     expect(cards.map((c) => c.kind!.write(c.values))).toEqual(["stop", "goto open", "sound chime 1 1"]);
     expect(deserializeGraph(serializeGraph(scene({}, door)), DEFAULT_REGISTRY).nodes[0].subgraph?.markers).toEqual(door);
+  });
+});
+
+describe("a Timeline's sequences", () => {
+  const markers: Marker[] = [{ frame: 0, label: "wait", id: "w" }, { frame: 2, label: "Walk on", loop: true, id: "k" }, { frame: 3, then: "sound step" }, { frame: 5, label: "wave" }];
+
+  it("go from a named marker to the next named one, whatever is said on the way", () => {
+    expect(clipSequences(markers, 11)).toEqual([
+      { key: "w", label: "wait", start: 0, end: 2, span: 2, loop: false, ownEnd: false },
+      { key: "k", label: "Walk on", start: 2, end: 5, span: 3, loop: true, ownEnd: false },
+      { key: "wave", label: "wave", start: 5, end: 10, span: 6, loop: false, ownEnd: null },
+    ]);
+    // Past the end of the clip there is nothing to play; two of a name make one.
+    expect(clipSequences([...markers, { frame: 7, label: "wave" }], 5).map((q) => q.key)).toEqual(["w", "k"]);
+    expect(clipSequences([{ frame: 0, label: "a" }, { frame: 4, label: "a" }], 9)).toHaveLength(1);
+  });
+
+  it("end on the next one's pose, or on their own", () => {
+    const own = markers.map((m) => (m.label ? { ...m, loop: undefined, ownEnd: true } : m));
+    expect(clipSequences(own, 11).map((q) => [q.end, q.ownEnd])).toEqual([[1, true], [4, true], [10, null]]);
+    // One frame long, it is that frame.
+    expect(clipSequences([{ frame: 3, label: "a", ownEnd: true }, { frame: 4, label: "b" }], 9)[0].end).toBe(3);
+    for (const [ownEnd, x] of [[true, 4], [undefined, 5]] as const) {
+      disposeNodeCaches(["clip"]);
+      const list: Marker[] = [{ frame: 0, label: "greet", ownEnd }, { frame: 5, label: "walk", then: "sound step" }];
+      const p = player(scene({ clipAutoplay: false }, list));
+      p.run();
+      askClips("door", { kind: "play", label: "greet" });
+      expect(p.play(12)).toMatchObject({ x, playing: 0, finished: 1, label: ownEnd ? "greet" : "walk" });
+      askClips("door", { kind: "play", label: "greet", settled: true });
+      expect(p.play(1).x).toBe(x);
+      expect(deserializeGraph(serializeGraph(scene({}, list)), DEFAULT_REGISTRY).nodes[0].subgraph?.markers?.[0].ownEnd).toBe(ownEnd);
+    }
+  });
+
+  it("have a Play each, that a new name leaves wired", () => {
+    const names = (list: Marker[]) => resolveDefinition(scene({}, list).nodes[0], DEFAULT_REGISTRY)!.inputs.filter((i) => i.id.startsWith("clipPlay")).map((i) => [i.id, i.label]);
+    expect(names(markers)).toEqual([["clipPlay", "Play"], ["clipPlay:w", "Play wait"], ["clipPlay:k", "Play Walk on"], ["clipPlay:wave", "Play wave"]]);
+    expect(names(markers.map((k) => (k.id === "k" ? { ...k, label: "run" } : k)))).toContainEqual(["clipPlay:k", "Play run"]);
+  });
+
+  it("play from their own input, once or round and round", () => {
+    const at = (walk: number, wave: number) =>
+      scene({ clipAutoplay: false }, markers, [node("walk", "value/constant", { value: walk }), node("waveIn", "value/constant", { value: wave })], [
+        { id: "1", fromNode: "walk", fromSocket: "out", toNode: "clip", toSocket: "clipPlay:k" },
+        { id: "2", fromNode: "waveIn", fromSocket: "out", toNode: "clip", toSocket: "clipPlay:wave" },
+      ]);
+    const p = player(at(0, 0));
+    expect(p.play(3)).toMatchObject({ x: 0, playing: 0 });
+    p.set(at(1, 0));
+    const seen = Array.from({ length: 12 }, () => p.play(1).x);
+    expect([...new Set(seen)].sort()).toEqual([2, 3, 4]);
+    expect(p.run().playing).toBe(1);
+    // The other one takes over, and ends; the first, still held, does not start again by itself.
+    p.set(at(1, 1));
+    expect(p.play(12)).toMatchObject({ x: 10, playing: 0, finished: 1 });
+    p.set(at(0, 1));
+    p.play(1);
+    p.set(at(1, 1));
+    expect(p.play(2).playing).toBe(1);
+  });
+
+  it("are previewed at the frames they would play", () => {
+    const [wait, walk] = clipSequences(markers, 11);
+    expect([0, 1.5, 9].map((f) => sequenceFrame(wait, f, false))).toEqual([{ frame: 0, ended: false }, { frame: 1, ended: false }, { frame: 2, ended: true }]);
+    expect([0, 2, 3, 4].map((f) => sequenceFrame(walk, f, false).frame)).toEqual([2, 4, 2, 3]);
+    expect([0, 1, 5].map((f) => sequenceFrame(wait, f, true).frame)).toEqual([2, 1, 0]);
+  });
+
+  it("are saved with their loop and their wires' name", () => {
+    expect(deserializeGraph(serializeGraph(scene({}, markers)), DEFAULT_REGISTRY).nodes[0].subgraph?.markers).toEqual(markers);
+  });
+});
+
+describe("a fade between sequences", () => {
+  // x is the frame: from 9 to the sequence that starts at 2.
+  const markers: Marker[] = [{ frame: 2, label: "low" }, { frame: 6, label: "high" }];
+  const at9 = (params: Record<string, unknown> = {}) => {
+    const p = player(scene({ clipAutoplay: false, clipSpeed: 1, ...params }, markers));
+    askClipsAfter(p, { kind: "play", label: "high", fade: 0 }, 3);
+    return p;
+  };
+  const askClipsAfter = (p: ReturnType<typeof player>, r: Parameters<typeof askClips>[1], frames: number) => {
+    p.run();
+    askClips("door", r);
+    return p.play(frames);
+  };
+
+  it("leaves from what is on screen and arrives in so many seconds, the sequence going on meanwhile", () => {
+    const p = at9();
+    expect(p.run().x).toBe(9);
+    askClips("door", { kind: "play", label: "low", fade: 0.2 });
+    const seen = Array.from({ length: 7 }, () => (p.run({ dt: 1 / 30 }), p.run().x));
+    expect(seen[0]).toBeGreaterThan(7.5);
+    expect(seen[2]).toBeCloseTo((9 + 5) / 2, 1);
+    // Six frames is the fifth of a second; the sequence itself was over in four.
+    expect(seen.slice(5)).toEqual([6, 6]);
+    expect([...seen].sort((a, b) => b - a)).toEqual(seen);
+  });
+
+  it("is the Timeline's own setting, unless the order says otherwise", () => {
+    const set = at9({ clipFade: 0.2 });
+    askClips("door", { kind: "play", label: "low" });
+    expect(set.play(1).x).toBeGreaterThan(7.5);
+    disposeNodeCaches(["clip"]);
+    const cut = at9({ clipFade: 0.2 });
+    askClips("door", { kind: "play", label: "low", fade: 0 });
+    expect(cut.play(1).x).toBe(3);
+  });
+
+  it("cut short by another, goes on from where it was", () => {
+    const p = at9();
+    askClips("door", { kind: "play", label: "low", fade: 0.4 });
+    const halfway = p.play(5).x;
+    askClips("door", { kind: "play", label: "high", fade: 0.4 });
+    const next = p.play(1).x;
+    expect(Math.abs(next - halfway)).toBeLessThan(0.6);
+    expect(p.play(14).x).toBe(10);
+  });
+
+  it("waits with a paused Timeline, and is forgotten by a scrub or a saved game", () => {
+    const p = at9();
+    askClips("door", { kind: "play", label: "low", fade: 0.4 });
+    p.play(4);
+    askClips("door", { kind: "pause" });
+    const held = p.play(1).x;
+    expect(p.play(9).x).toBe(held);
+    askClips("door", { kind: "play", label: "low", fade: 0.4, settled: true });
+    expect(p.play(1).x).toBe(6);
+    askClips("door", { kind: "play", label: "high", fade: 0.4 });
+    p.play(2);
+    scrubClip("clip", 4);
+    expect(p.run({ isPlaying: false }).x).toBe(4);
+  });
+
+  it("turns the short way round", () => {
+    const linear = (frame: number, value: number) => ({ frame, value, easeIn: "linear" as const });
+    const graph = scene({ clipAutoplay: false, clipLength: 21 }, [{ frame: 0, label: "a" }, { frame: 10, label: "b" }]);
+    // Nearly a full turn at frame 10, none at 0: the same pose but for a tenth.
+    graph.keyframes = { box: { "rotation.y": [linear(0, 0), linear(9, 0), linear(10, Math.PI * 2 - 0.1), linear(20, Math.PI * 2 - 0.1)] } };
+    const p = player(graph);
+    askClipsAfter(p, { kind: "play", label: "b", fade: 0 }, 1);
+    askClips("door", { kind: "play", label: "a", fade: 0.2 });
+    p.play(3);
+    const object = (p.last("clip")!.__subResults as Map<string, Record<string, unknown>>).get("box")!.geometry as THREE.Object3D;
+    const turned = new THREE.Quaternion().setFromRotationMatrix(object.matrix).angleTo(new THREE.Quaternion());
+    expect(turned).toBeLessThan(0.11);
+  });
+
+  it("is said in the Story's words", () => {
+    expect(readClipOrder("play", "hero walk on loop in 0.3")).toEqual({ name: "hero", request: { kind: "play", label: "walk on", loop: true, fade: 0.3 } });
+    expect(readClipOrder("play", "hero in .5 loop")?.request).toEqual({ kind: "play", label: "", loop: true, fade: 0.5 });
+    expect(readClipOrder("play", "hero walk in")?.request.label).toBe("walk in");
+    for (const line of ["play hero walk loop in 0.3", "play hero walk in 0", "play hero"]) {
+      const [card] = readCards(MARKER_CARDS, line);
+      expect(card.kind!.write(card.values)).toBe(line);
+    }
   });
 });
 

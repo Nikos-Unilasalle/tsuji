@@ -4,9 +4,10 @@ import { composeNativeMatrix } from "./transform";
 import { boundaryNodes, CLIP_DESCRIPTION, CLIP_INPUTS, CLIP_OUTPUTS, GROUP_INPUT_TYPE, GROUP_OUTPUT_TYPE, GROUP_SCENE_OUTPUT, GROUP_TYPE, TIMELINE_TYPE, groupRendersOwnContainer, portsOf } from "../groups";
 import { createNodeCache } from "../nodeCaches";
 import { resolveSceneRoots } from "../sceneRoots";
-import { EvalContext, Graph, NodeDefinition, ParamFieldDef } from "../types";
+import { EvalContext, Graph, NodeDefinition, NodeInstance, ParamFieldDef } from "../types";
 import { advanceClip, CLIP_PLAYS, clipLength, isClip, type ClipPlays } from "../clipPlayback";
 import { tellMarker } from "../../game/markerActions";
+import { clipSequences, sequenceSocket } from "../clipSequences";
 import { evaluateGroupLoop, LOOP_DEFAULTS, LOOP_PARAM_FIELDS } from "./groupLoop";
 
 /**
@@ -102,10 +103,20 @@ const TIMELINE_FIELDS: ParamFieldDef[] = [
   { id: "clipPlays", label: "Plays", kind: "select", options: [...CLIP_PLAYS], optionLabels: ["In a Loop", "Once", "Back and Forth"], group: "Timeline", showIf: { timeline: [true, 1] } },
   { id: "clipAutoplay", label: "Starts by Itself", kind: "boolean", group: "Timeline", showIf: { timeline: [true, 1] } },
   { id: "clipSpeed", label: "Speed (negative: backwards)", kind: "number", step: 0.1, group: "Timeline", showIf: { timeline: [true, 1] } },
+  { id: "clipFade", label: "Fade Between Sequences (s)", kind: "number", step: 0.05, group: "Timeline", showIf: { timeline: [true, 1] } },
   { id: "clipPlayFrom", label: "Play Input Starts at Marker", kind: "text", group: "Timeline", showIf: { timeline: [true, 1] } },
 ];
 
-export const CLIP_DEFAULTS = { timeline: false, clipLength: 60, clipPlays: "loop", clipAutoplay: true, clipSpeed: 1, clipPlayFrom: "" };
+/** With the sequences this clip has, to pick from. */
+function timelineFields(instance: NodeInstance): ParamFieldDef[] {
+  const names = clipSequences(instance.subgraph?.markers ?? [], Infinity).map((s) => s.label);
+  // One that is gone stays in the list, or the panel would show another in its place.
+  const kept = String(instance.params.clipPlayFrom ?? "");
+  const options = ["", ...names, ...(kept && !names.includes(kept) ? [kept] : [])];
+  return TIMELINE_FIELDS.map((f) => (f.id === "clipPlayFrom" ? { ...f, label: "Play Input Plays", kind: "select", options, optionLabels: options.map((o) => o || "All of it") } : f));
+}
+
+export const CLIP_DEFAULTS = { timeline: false, clipLength: 60, clipPlays: "loop", clipAutoplay: true, clipSpeed: 1, clipFade: 0, clipPlayFrom: "" };
 
 export const GROUP_NODE: NodeDefinition = {
   type: GROUP_TYPE,
@@ -138,9 +149,9 @@ export const GROUP_NODE: NodeDefinition = {
    */
   dynamicParamFields: (instance) =>
     !instance.subgraph || groupRendersOwnContainer(instance.subgraph)
-      ? [...POSED_PARAM_FIELDS, ...TIMELINE_FIELDS, ...LOOP_PARAM_FIELDS]
+      ? [...POSED_PARAM_FIELDS, ...timelineFields(instance), ...LOOP_PARAM_FIELDS]
       : [
-          ...TIMELINE_FIELDS,
+          ...timelineFields(instance),
           ...LOOP_PARAM_FIELDS,
           { id: "name", label: "Name", kind: "text" },
           { id: "visible", label: "Visible", kind: "boolean" },
@@ -182,14 +193,15 @@ export const GROUP_NODE: NodeDefinition = {
           autoplay: Number(params.clipAutoplay ?? 1) > 0,
           speed: Number.isFinite(speed) ? speed : 1,
           playFrom: String(params.clipPlayFrom ?? "").trim(),
+          fade: Math.max(0, Number(params.clipFade) || 0),
           markers,
         },
-        { play: inputs.clipPlay, stop: inputs.clipStop, goTo: ctx.connectedInputs?.has("clipGoTo") ? inputs.clipGoTo : undefined },
+        { play: inputs.clipPlay, sequence: (key) => inputs[sequenceSocket(key)], stop: inputs.clipStop, goTo: ctx.connectedInputs?.has("clipGoTo") ? inputs.clipGoTo : undefined },
         ctx,
       );
       for (const steps of at.said) tellMarker(ctx.nodeId, steps, ctx.isPlaying === true);
       clip = { clipPlaying: at.playing ? 1 : 0, clipFrame: at.frame, clipLabel: at.label, clipFinished: at.finished ? 1 : 0 };
-      ctx = { ...ctx, currentFrame: at.frame, markers, clipId: ctx.nodeId };
+      ctx = { ...ctx, currentFrame: at.frame, markers, clipId: ctx.nodeId, clipFade: at.fade };
     }
 
     // ctx.keyframes rides through untouched: keys are stored on the document

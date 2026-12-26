@@ -1,5 +1,6 @@
 import { liveGraph, nodeRef, refSlug } from "../graph/drivenParams";
 import { isClip } from "../graph/clipPlayback";
+import { clipSequences } from "../graph/clipSequences";
 import { openClipId } from "../graph/playheadStore";
 import { walkNodes } from "../graph/groups";
 import type { NodeInstance } from "../graph/types";
@@ -68,7 +69,7 @@ export function knobs(): { address: string; label: string }[] {
   return [...out].map(([address, label]) => ({ address, label }));
 }
 
-export type NameSource = "beats" | "places" | "events" | "vars" | "sounds" | "knobs" | "biomes" | "notes" | "gestures" | "clips" | "markers";
+export type NameSource = "beats" | "places" | "events" | "vars" | "sounds" | "knobs" | "biomes" | "notes" | "gestures" | "clips" | "markers" | "sequences";
 
 /** Suggestions for a field that names something. */
 export function namesFor(source: NameSource): { value: string; label?: string }[] {
@@ -87,6 +88,8 @@ export function namesFor(source: NameSource): { value: string; label?: string }[
       return unique(stories().flatMap((d) => [...d.vars.map((v) => v.name), ...d.scenes.map((s) => `seen ${s.name}`)]));
     case "sounds":
       return unique([...SOUND_EFFECT_NAMES]);
+    case "sequences":
+      return gameNodes().filter(isClip).flatMap((n) => clipSequences(n.subgraph?.markers ?? [], Infinity).map((s) => ({ value: s.label, label: nodeRef(n) })));
     case "markers": {
       // Those of the timeline on screen: the only place one is asked for.
       const open = openClipId();

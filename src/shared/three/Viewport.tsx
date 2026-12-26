@@ -3,9 +3,10 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 import { installScaleGizmoTweaks } from "./gizmoScale";
+import { frameForNode } from "../graph/clipPlayback";
 import { openClipId, usePlayheadStore } from "../graph/playheadStore";
 import { ClockState, createClock, STEP_SECONDS, tickClock } from "../graph/clock";
-import { EvalResult, deepResultEntries, disposeEvalSession, evaluateGraph } from "../graph/evaluate";
+import { EvalResult, deepResultEntries, disposeEvalSession, evaluateGraph, evaluateKeyframeValue } from "../graph/evaluate";
 import { getEvalProfiler } from "../graph/evalProfiler";
 import { copyTextureToCanvas, textureSize } from "../graph/gpuTexture";
 import { CAMERA_FLY_TO_NODE, CAMERA_NODE } from "../graph/nodes/camera";
@@ -679,12 +680,18 @@ function resolvePointerPoint(
     return onPlane ? { pos: onPlane } : null;
   }
 
+  // Where the drawing stands in the world: in a group, that is not what its own Location says.
+  const own = node.params.location instanceof THREE.Vector3 ? node.params.location : undefined;
+  const drawn = latestResults?.get(node.id)?.geometry;
+  const space = drawn instanceof THREE.Object3D ? groupSpaceOf(drawn) : null;
+  const origin = space ? (own ?? new THREE.Vector3()).clone().applyMatrix4(space) : own;
+
   const worldPos = projectScreenToDrawingPlane(clientX, clientY, {
     camera,
     domElement,
-    elevationY: node.params.location instanceof THREE.Vector3 ? node.params.location.y : 0,
+    elevationY: origin?.y ?? 0,
     mode2D,
-    objectPosition: node.params.location instanceof THREE.Vector3 ? node.params.location : undefined,
+    objectPosition: origin,
   });
 
   return worldPos ? { pos: worldPos } : null;
@@ -1786,6 +1793,24 @@ export function Viewport({
   );
   const graphRef = useRef(graph);
   graphRef.current = graph;
+  /**
+   * The node whose points are being edited, whichever group it is in, with the points it shows at the playhead: a
+   * keyed pose is dragged from where it is, not from where it was last edited.
+   */
+  const pointsNode = (id: string | null | undefined): NodeInstance | undefined => {
+    const root = graphRef.current;
+    const node = id ? findNodeDeep(root, id) : undefined;
+    const tracks = node && root.keyframes?.[node.id];
+    const keyed = tracks ? ["pointsList", "pointOffsets"].filter((k) => tracks[k]?.length) : [];
+    if (!node || keyed.length === 0) return node;
+    const frame = frameForNode(root, node.id, currentFrameRef.current);
+    return { ...node, params: { ...node.params, ...Object.fromEntries(keyed.map((k) => [k, evaluateKeyframeValue(root.keyframes, node.id, k, frame, node.params[k])])) } };
+  };
+  /** The drawing one is on, whichever group it is in: a Timeline holds drawings of its own. */
+  const selectedPaintNode = (): NodeInstance | undefined => {
+    const node = selectedNodeIdRef.current ? findNodeDeep(graphRef.current, selectedNodeIdRef.current) : undefined;
+    return isPaintOrGreaseNode(node) ? node : undefined;
+  };
   const registryRef = useRef(registry);
   registryRef.current = registry;
   /** Reads the ref, so the closures the effects keep from the first render stay current. */
@@ -1831,7 +1856,7 @@ export function Viewport({
     setInternalTransformMode(next);
     onTransformModeChange?.(next);
     const selNode = selectedNodeIdRef.current
-      ? graphRef.current.nodes.find((n) => n.id === selectedNodeIdRef.current)
+      ? findNodeDeep(graphRef.current, selectedNodeIdRef.current)
       : null;
     if (isPaintOrGreaseNode(selNode)) {
       setGpTool("select");
@@ -2763,7 +2788,7 @@ export function Viewport({
 
     /** A Skeleton palette operation (or its D key) on the joints picked now. One result, one undo step. */
     function runSkeletonOp(op: SkeletonOp): boolean {
-      const node = graphRef.current.nodes.find((n) => n.id === curvePointsNodeId);
+      const node = pointsNode(curvePointsNodeId);
       if (!node || !isJointEditorNodeType(node.type) || !onTransformChangeRef.current) return false;
       const result = skeletonOp(op, node.params, Array.from(selectedPointIndices));
       if (!result) return false;
@@ -2779,7 +2804,7 @@ export function Viewport({
 
     /** The path curve whose handles show — not a lattice, mesh points, IK controls, a skeleton or param handles. */
     function editedPathNode() {
-      const node = graphRef.current.nodes.find((n) => n.id === curvePointsNodeId);
+      const node = pointsNode(curvePointsNodeId);
       return node && isPathCurveNode(node) ? node : null;
     }
 
@@ -2858,7 +2883,7 @@ export function Viewport({
 
     function startJointGrab(): boolean {
       if (jointGrab || !raycaster) return false;
-      const node = graphRef.current.nodes.find((n) => n.id === curvePointsNodeId);
+      const node = pointsNode(curvePointsNodeId);
       if (!node || !isJointEditorNodeType(node.type) || !onTransformChangeRef.current || selectedPointIndices.size === 0) return false;
       const handle = curveHandles.handleAt(Array.from(selectedPointIndices).pop() ?? 0);
       const space = handle?.parent?.matrixWorld.clone() ?? new THREE.Matrix4();
@@ -2967,7 +2992,7 @@ export function Viewport({
 
     function updateJointGrab(clientX: number, clientY: number) {
       if (!jointGrab) return;
-      const node = graphRef.current.nodes.find((n) => n.id === jointGrab!.nodeId);
+      const node = pointsNode(jointGrab!.nodeId);
       const hit = rayHit(clientX, clientY, jointGrab.plane);
       if (!node || !hit) return;
       const pointsList = isJointEditorNodeType(node.type) ? readSkeleton(node.params).points : toPointVectors(node.params.pointsList);
@@ -2989,7 +3014,7 @@ export function Viewport({
 
     /** The joint editor whose handles show, if any. */
     function editedJointNode() {
-      const node = graphRef.current.nodes.find((n) => n.id === curvePointsNodeId);
+      const node = pointsNode(curvePointsNodeId);
       return node && isJointEditorNodeType(node.type) ? node : null;
     }
 
@@ -3090,7 +3115,7 @@ export function Viewport({
 
     function updateRadiusGrab(clientX: number, clientY: number) {
       if (!radiusGrab) return;
-      const node = graphRef.current.nodes.find((n) => n.id === radiusGrab!.nodeId);
+      const node = pointsNode(radiusGrab!.nodeId);
       if (!node) return;
       const factor = Math.hypot(clientX - radiusGrab.center.x, clientY - radiusGrab.center.y) / radiusGrab.startDist;
       onTransformChangeRef.current?.(node.id, { radii: scaleJointRadii(node.params, radiusGrab.start, radiusGrab.picked, factor) } as TransformPatch);
@@ -3286,21 +3311,21 @@ export function Viewport({
     /** The axes a picked param handle may move along, or null for any other gizmo target. */
     function paramHandleAxesFor(object: THREE.Object3D): ("x" | "y" | "z")[] | null {
       if (!object.userData?.isCurvePointHandle || !curvePointsNodeId) return null;
-      const node = graphRef.current.nodes.find((n) => n.id === curvePointsNodeId);
+      const node = pointsNode(curvePointsNodeId);
       const def = node ? registryRef.current.get(node.type) : undefined;
       if (!def?.paramHandles) return null;
       return def.paramHandleAxes && node ? def.paramHandleAxes(object.userData.pointIndex as number, node.params) : ["x", "y", "z"];
     }
 
     function paramHandleRotatesFor(object: THREE.Object3D): boolean {
-      const node = graphRef.current.nodes.find((n) => n.id === curvePointsNodeId);
+      const node = pointsNode(curvePointsNodeId);
       const rotates = node ? registryRef.current.get(node.type)?.paramHandleRotates : undefined;
       return Boolean(rotates?.(object.userData.pointIndex as number));
     }
 
     function editPickedCurvePoint(operation: "insert" | "remove"): boolean {
       if (selectedPointIndices.size === 0 || !curvePointsNodeId) return false;
-      const node = graphRef.current.nodes.find((n) => n.id === curvePointsNodeId);
+      const node = pointsNode(curvePointsNodeId);
       if (!node || !onTransformChangeRef.current) return false;
       // A skeleton keeps parents with its joints: D deletes; E extrudes a child (startJointGrab).
       if (isJointEditorNodeType(node.type)) return operation === "remove" && runSkeletonOp("delete");
@@ -3589,7 +3614,7 @@ export function Viewport({
       // Grease Pencil tool gestures: finish a polyline, drop a lasso
       // selection, delete the selected strokes.
       const gpKeyNode = selectedNodeIdRef.current
-        ? graphRef.current.nodes.find((n) => n.id === selectedNodeIdRef.current && isPaintOrGreaseNode(n))
+        ? selectedPaintNode()
         : null;
       if (gpKeyNode) {
         const targetFrame = drawnFrameRef.current;
@@ -3631,7 +3656,7 @@ export function Viewport({
       const bigger = e.key === "]" || e.key === "}";
       if (smaller || bigger) {
         const brushNode = selectedNodeIdRef.current
-          ? graphRef.current.nodes.find(
+          ? levelOf(graphRef.current, selectedNodeIdRef.current).nodes.find(
               (n) =>
                 n.id === selectedNodeIdRef.current &&
                 (isTerrainNode(n) ||
@@ -3702,7 +3727,7 @@ export function Viewport({
         if (event.value) {
           onTransformStartRef.current?.();
           // A param handle works every patch out from the params the drag started on.
-          const startNode = transformControls.object?.userData?.isCurvePointHandle ? graphRef.current.nodes.find((n) => n.id === curvePointsNodeId) : undefined;
+          const startNode = transformControls.object?.userData?.isCurvePointHandle ? pointsNode(curvePointsNodeId) : undefined;
           paramHandleDragStart = startNode && hasParamHandles(startNode) ? { ...startNode.params } : null;
           if (transformControls.object?.userData?.isCurveCentroidHandle) {
             const centroid = transformControls.object;
@@ -3710,7 +3735,7 @@ export function Viewport({
             dragStartCentroidQuat.copy(centroid.quaternion);
             dragStartCentroidScale.copy(centroid.scale);
             dragStartPointPositions.clear();
-            const node = graphRef.current.nodes.find((n) => n.id === curvePointsNodeId);
+            const node = pointsNode(curvePointsNodeId);
             const rawList = Array.isArray(node?.params.pointsList) ? node!.params.pointsList : [];
             selectedPointIndices.forEach((idx) => {
               const handle = curveHandles.handleAt(idx);
@@ -3950,7 +3975,7 @@ export function Viewport({
         // `pointsList` stores, so it goes back verbatim.
         if (object.userData?.isCurvePointHandle) {
           const pointIdx = object.userData.pointIndex as number;
-          const node = graphRef.current.nodes.find((n) => n.id === curvePointsNodeId);
+          const node = pointsNode(curvePointsNodeId);
           if (!node || !onTransformChangeRef.current) return;
           // A param handle: the node says which params put it where it was dropped.
           const toParams = registryRef.current.get(node.type)?.paramHandles;
@@ -4000,7 +4025,7 @@ export function Viewport({
         // Multi-point centroid drag: applies relative translation, rotation, and scaling
         // around the selection center to all selected control points simultaneously.
         if (object.userData?.isCurveCentroidHandle) {
-          const node = graphRef.current.nodes.find((n) => n.id === curvePointsNodeId);
+          const node = pointsNode(curvePointsNodeId);
           if (!node || !onTransformChangeRef.current) return;
           // Param handles each mean something different: there is no moving several at once.
           if (hasParamHandles(node)) return;
@@ -4466,7 +4491,7 @@ export function Viewport({
         clientX,
         clientY,
         gpNode,
-        graphRef.current,
+        levelOf(graphRef.current, gpNode.id),
         latestResultsRef.current,
         camera,
         renderer.domElement,
@@ -4641,7 +4666,7 @@ export function Viewport({
 
     function findGpNode() {
       return selectedNodeIdRef.current
-        ? graphRef.current.nodes.find((n) => n.id === selectedNodeIdRef.current && isPaintOrGreaseNode(n)) ?? null
+        ? selectedPaintNode() ?? null
         : null;
     }
 
@@ -4853,7 +4878,7 @@ export function Viewport({
       const isMarqueeModifier = e.metaKey;
 
       const gpNode = selectedNodeIdRef.current
-        ? graphRef.current.nodes.find((n) => n.id === selectedNodeIdRef.current && isPaintOrGreaseNode(n))
+        ? selectedPaintNode()
         : null;
 
       // Grease Pencil: Shift + right-click places the 3D cursor. Any other
@@ -5809,7 +5834,7 @@ export function Viewport({
       }
 
       const gpNode = selectedNodeIdRef.current
-        ? graphRef.current.nodes.find((n) => n.id === selectedNodeIdRef.current && isPaintOrGreaseNode(n))
+        ? selectedPaintNode()
         : null;
 
       // Grab brush: its ring follows the pointer; a drag pulls the weighted points.
@@ -6135,7 +6160,7 @@ export function Viewport({
       }
 
       const gpNode = selectedNodeIdRef.current
-        ? graphRef.current.nodes.find((n) => n.id === selectedNodeIdRef.current && isPaintOrGreaseNode(n))
+        ? selectedPaintNode()
         : null;
 
       // End of a Grab drag.
@@ -7374,9 +7399,7 @@ export function Viewport({
         // frame regardless of pointer state, and would otherwise flip
         // `enabled` back to true mid-drag within one frame of the
         // 'dragging-changed' listener turning it off.
-        const selectedGpNode = graphRef.current.nodes.find(
-          (n) => n.id === selectedNodeIdRef.current && isPaintOrGreaseNode(n),
-        );
+        const selectedGpNode = selectedPaintNode();
         if (!selectedGpNode && isGpDrawingRef.current) {
           isGpDrawingRef.current = false;
           setIsGpDrawing(false);
@@ -7487,8 +7510,8 @@ export function Viewport({
       // Curve control-point handles for the selected curve, drawn through the
       // world matrix of whatever object draws that curve so they track the
       // tube when it is moved, rotated or scaled.
-      const curveTarget = outputMode ? null : resolveCurveEditTarget(graphRef.current, selectedNodeIdRef.current, hasParamHandles);
-      const curveNode = curveTarget ? graphRef.current.nodes.find((n) => n.id === curveTarget.pointsNodeId) : undefined;
+      const curveTarget = outputMode ? null : resolveCurveEditTarget(levelOf(graphRef.current, selectedNodeIdRef.current), selectedNodeIdRef.current, hasParamHandles);
+      const curveNode = curveTarget ? pointsNode(curveTarget.pointsNodeId) : undefined;
       // Handles that edit a node's params (Biped Motion's gait): placed by the node, every frame.
       const isParamHandleNode = curveNode ? hasParamHandles(curveNode) : false;
       // A lattice's handles go on its *deformed* cage, not on the raw stored
@@ -7549,6 +7572,10 @@ export function Viewport({
         if (spaceObject instanceof THREE.Object3D && !anchored) {
           spaceObject.updateWorldMatrix(true, false, true);
           spaceMatrix.copy(spaceObject.matrixWorld);
+        } else if (spaceObject instanceof THREE.Object3D) {
+          // Drawn where the node says, whatever pose its object has — but still in its group's space.
+          const group = groupSpaceOf(spaceObject);
+          if (group) spaceMatrix.copy(group);
         }
 
         const isDraggingHandle =
@@ -7621,10 +7648,10 @@ export function Viewport({
       // "In Front": inside a mesh it would otherwise be hidden by the very
       // mesh it moves. A selected Skin brings the rig wired into it forward too.
       const frontIds = new Set<string>();
-      const frontSelected = !outputMode ? graphRef.current.nodes.find((n) => n.id === selectedNodeIdRef.current) : undefined;
+      const frontSelected = !outputMode && selectedNodeIdRef.current ? findNodeDeep(graphRef.current, selectedNodeIdRef.current) : undefined;
       if (frontSelected && isRigNodeType(frontSelected.type)) frontIds.add(frontSelected.id);
       if (frontSelected?.type === SKIN_NODE.type) {
-        for (const c of graphRef.current.connections) if (c.toNode === frontSelected.id && c.toSocket === "rig") frontIds.add(c.fromNode);
+        for (const c of levelOf(graphRef.current, frontSelected.id).connections) if (c.toNode === frontSelected.id && c.toSocket === "rig") frontIds.add(c.fromNode);
       }
       for (const id of [...rigsInFront]) {
         if (frontIds.has(id)) continue;
@@ -8251,7 +8278,7 @@ export function Viewport({
         for (const parked of [...gizmoAnchorScene.children]) gizmoAnchorScene.remove(parked);
       } else if (transformControls && !transformControls.dragging) {
         const isGp = selectedNodeIdRef.current
-          ? isPaintOrGreaseNode(graphRef.current.nodes.find((n) => n.id === selectedNodeIdRef.current))
+          ? selectedPaintNode() !== undefined
           : false;
         if (selectedNodeIdRef.current) {
           // The selected node's own result first — it is the authoritative
@@ -9694,11 +9721,11 @@ export function Viewport({
               points={gpLivePreview.map((p) => `${p.screenX},${p.screenY}`).join(" ")}
               fill={
                 parseColorHex(
-                  graph.nodes.find((n) => n.id === selectedNodeId)?.params.fillColor,
+                  selectedPaintNode()?.params.fillColor,
                   "",
                 ) ||
                 parseColorHex(
-                  graph.nodes.find((n) => n.id === selectedNodeId)?.params.activeColor,
+                  selectedPaintNode()?.params.activeColor,
                   "#38bdf8",
                 )
               }
@@ -9709,11 +9736,11 @@ export function Viewport({
             points={gpLivePreview.map((p) => `${p.screenX},${p.screenY}`).join(" ")}
             fill="none"
             stroke={parseColorHex(
-              graph.nodes.find((n) => n.id === selectedNodeId)?.params.activeColor,
+              selectedPaintNode()?.params.activeColor,
               "#38bdf8",
             )}
             strokeWidth={
-              Number(graph.nodes.find((n) => n.id === selectedNodeId)?.params.brushSize) || 4
+              Number(selectedPaintNode()?.params.brushSize) || 4
             }
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -9782,7 +9809,7 @@ export function Viewport({
         gpGrabSlider &&
         selectedNodeId &&
         (() => {
-          const node = graph.nodes.find((n) => n.id === selectedNodeId && n.type === GREASE_PENCIL_NODE.type);
+          const node = levelOf(graph, selectedNodeId).nodes.find((n) => n.id === selectedNodeId && n.type === GREASE_PENCIL_NODE.type);
           if (!node) return null;
           const radius = Math.round(Number(node.params.grabRadius) || 80);
           const close = () => setGpGrabSlider(null);
@@ -9943,7 +9970,7 @@ export function Viewport({
         gpSelectionOverlay.length > 0 &&
         selectedNodeId &&
         (() => {
-          const node = graph.nodes.find((n) => n.id === selectedNodeId && isPaintOrGreaseNode(n));
+          const node = selectedPaintNode();
           if (!node || node.type !== GREASE_PENCIL_NODE.type) return null;
           const frame = drawnFrame;
           const frames = gpEditFrames(node, frame);
@@ -10031,9 +10058,7 @@ export function Viewport({
         !elevationView &&
         selectedNodeId &&
         (() => {
-          const gpNode = graph.nodes.find(
-            (n) => n.id === selectedNodeId && isPaintOrGreaseNode(n),
-          );
+          const gpNode = selectedPaintNode();
           if (!gpNode) return null;
           const activeColor = parseColorHex(gpNode.params.activeColor, "#38bdf8");
           const fillColor = parseColorHex(gpNode.params.fillColor, "");
@@ -10941,7 +10966,7 @@ export function Viewport({
       {!outputMode && !elevationView && selectedNodeId && curveEdit && (
         <CurveHud
           info={curveEdit}
-          node={graph.nodes.find((n) => n.id === curveEdit.nodeId) ?? null}
+          node={pointsNode(curveEdit.nodeId) ?? null}
           maxRows={hudToolMaxRows}
           left={hudToolColumnLeft}
           onOp={(op) => curveCommandsRef.current?.run(op)}
@@ -10954,11 +10979,13 @@ export function Viewport({
         !elevationView &&
         selectedNodeId &&
         (() => {
-          const rigNode = graph.nodes.find(
-            (n) =>
-              n.id === selectedNodeId &&
+          const level = levelOf(graph, selectedNodeId);
+          const rigNode = [pointsNode(selectedNodeId)].find(
+            (n): n is NodeInstance =>
+              n !== undefined &&
               (isJointEditorNodeType(n.type) ||
-                n.type === SKIN_NODE.type ||
+                // Painting weights only reaches the top level's skins for now.
+                (n.type === SKIN_NODE.type && level === graph) ||
                 n.type === RIG_BIPED_MOTION_NODE.type ||
                 n.type === RIG_QUADRUPED_MOTION_NODE.type ||
                 n.type === RIG_BIPED_POSE_NODE.type ||
@@ -10985,10 +11012,10 @@ export function Viewport({
             return (
               <DanceHud
                 node={rigNode}
-                laneNames={graph.connections
+                laneNames={level.connections
                   .filter((c) => c.toNode === rigNode.id && /^pose\d+$/.test(c.toSocket))
                   .reduce<string[]>((names, c) => {
-                    const from = graph.nodes.find((n) => n.id === c.fromNode);
+                    const from = level.nodes.find((n) => n.id === c.fromNode);
                     names[Number(c.toSocket.slice(4))] = String(from?.params.name || from?.type.replace("rig/", "") || "pose");
                     return names;
                   }, [])}
@@ -11010,10 +11037,10 @@ export function Viewport({
             return (
               <BipedHud
                 node={rigNode}
-                poseNames={graph.connections
+                poseNames={level.connections
                   .filter((c) => c.toNode === rigNode.id && /^pose\d+$/.test(c.toSocket))
                   .reduce<string[]>((names, c) => {
-                    const from = graph.nodes.find((n) => n.id === c.fromNode);
+                    const from = level.nodes.find((n) => n.id === c.fromNode);
                     names[Number(c.toSocket.slice(4))] = String(from?.params.name || from?.type.replace("rig/", "") || "pose");
                     return names;
                   }, [])}

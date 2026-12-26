@@ -411,6 +411,8 @@ interface GraphEditorProps {
   onNodeAction?: (nodeId: string, action: string) => void;
   /** The innermost Timeline the canvas is showing the inside of, or null: whose keys the timeline bar edits. */
   onOpenClip?: (clipId: string | null) => void;
+  /** Where the canvas was, kept by whoever mounts it: a rebuilt canvas (undo) opens there again. */
+  pathRef?: React.RefObject<string[]>;
 }
 
 function GraphEditorContent({
@@ -426,6 +428,7 @@ function GraphEditorContent({
   emptyCanvases,
   onSelectCanvas,
   onOpenClip,
+  pathRef,
 }: GraphEditorProps) {
   const { screenToFlowPosition } = useReactFlow();
 
@@ -439,7 +442,8 @@ function GraphEditorContent({
    * it leaves this component. That is what keeps a group from needing its own
    * evaluation pass, its own history stack or its own selection model.
    */
-  const [graphPath, setGraphPath] = useState<string[]>([]);
+  const [graphPath, setGraphPath] = useState<string[]>(() => pathRef?.current ?? []);
+  if (pathRef) pathRef.current = graphPath;
   const graph = useMemo(() => graphAtPath(rootGraph, graphPath) ?? rootGraph, [rootGraph, graphPath]);
 
   // The group being edited can vanish under us — deleted from a second pane,

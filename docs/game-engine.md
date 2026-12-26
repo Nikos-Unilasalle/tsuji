@@ -108,7 +108,31 @@ Un **Timeline** est un groupe qui a sa propre tête de lecture, comme un clip da
 | *Plays* | en boucle, une fois, ou en aller-retour |
 | *Starts by Itself* | décoché, il attend à son début |
 | *Speed* | sa vitesse ; négative, il joue à l'envers |
-| *Play Input Starts at Marker* | le repère d'où part l'entrée *Play* |
+| *Fade Between Sequences* | le temps de passer d'une séquence à l'autre, en secondes |
+| *Play Input Plays* | ce que joue l'entrée *Play* : tout, ou une séquence |
+
+### Les séquences
+
+Un repère qui a un nom ouvre une **séquence**, jusqu'au repère nommé suivant. Un repère sans nom (un son, un arrêt) ne la coupe pas. Dans le tiroir, chaque séquence est une bande de couleur sous la règle :
+
+- **▶** la montre seule, sans lancer le projet : ni histoire, ni sons.
+- **⟳** la fait tourner en boucle jusqu'à nouvel ordre, d'où qu'on la joue ; sinon elle se joue une fois.
+- **⇥** choisit où elle finit quand elle se joue une fois. Éteint, elle arrive sur la première pose de la séquence suivante : une porte qui s'ouvre finit « ouverte ». Allumé, elle s'arrête sur sa propre dernière image : un personnage qui salue ne prend pas la pose d'après. La dernière séquence et celles en boucle n'ont pas ce bouton.
+- Chaque séquence a sa propre entrée *Play* sur la node. Renommer le repère garde les fils.
+- Le bord au bout de la dernière bande se tire pour changer la durée du Timeline.
+
+### Les fondus
+
+*Fade Between Sequences* donne, en secondes, le temps de passer d'une séquence à l'autre : l'objet part de la pose affichée et rejoint la nouvelle séquence, qui joue déjà. À 0, le passage est net. L'histoire peut choisir pour une fois : `play heros saluer in 0.3`, ou `in 0` pour couper net.
+
+Un fondu interrompu par un autre repart de ce qu'on voit, et une rotation prend le chemin le plus court. Le fondu porte sur ce qui a des clés : un dessin, un Biped Dance ou un Animation Clip change d'un coup. *Go to a marker*, le tour d'une boucle et l'aperçu **▶** à l'arrêt restent nets ; pour voir un fondu, lancer Play puis cliquer les **▶** des bandes.
+
+### Poser les clés
+
+- **K** sur un réglage pose ou retire sa clé ; Ctrl+Z l'annule, sans quitter le Timeline ouvert.
+- **●** (clé automatique), près du bouton Play ou sur la barre du bas : tant qu'il est rouge, ce qu'on déplace ou règle est gardé en clé à l'image courante. La première fois, la valeur de départ est aussi gardée à l'image 0 : déplacer un objet à l'image 20 le fait donc y aller. Vaut pour les nombres, les positions, les poses de squelette et les points d'une courbe ; pas pour les couleurs, les cases à cocher, ni les réglages d'un outil (pinceau) ou du rendu. Rien n'est gardé pendant la lecture, et le bouton est éteint à chaque ouverture.
+- **Squelettes et courbes** : dans un Timeline ouvert, leurs points se tirent à la souris dans la vue 3D, avec leur palette. Quand la pose a des clés, les poignées suivent la tête de lecture : on corrige la pose qu'on voit. Avec ●, tirer une main suffit à poser la clé.
+- **Grease Pencil** : sélectionné dans un Timeline ouvert, il se dessine image par image sur la timeline de ce Timeline.
 
 **Par des fils** : *Play* et *Stop* réagissent quand l'entrée s'allume, *Go to Frame* montre l'image donnée. En sortie : *Playing*, *Frame*, *Marker*, *Finished*.
 
@@ -116,8 +140,9 @@ Un **Timeline** est un groupe qui a sa propre tête de lecture, comme un clip da
 
 ```
 play porte             // tout, selon son réglage ; repart d'où il était en pause
-play porte ouvrir      // du repère « ouvrir » au repère suivant, puis s'arrête
-play heros marche loop // la même séquence, en boucle
+play porte ouvrir      // la séquence « ouvrir »
+play heros marche loop // cette séquence en boucle, même si elle est réglée sur une fois
+play heros saluer in 0.3  // en fondu, en 0,3 seconde
 pause porte
 set porte.clipSpeed 2
 ```

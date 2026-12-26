@@ -1,9 +1,11 @@
+import type { ClipRequest } from "./clipOrders";
+import { clipSequences, sequenceNamed } from "./clipSequences";
 import { liveGraph, nodeRef, refSlug } from "./drivenParams";
 import { GROUP_TYPE, walkNodes } from "./groups";
 import { setNodeIssues } from "./nodeIssues";
 import { createNodeCache } from "./nodeCaches";
 import { openClipId, reportClipFrame } from "./playheadStore";
-import type { EvalContext, Graph, Marker, NodeInstance } from "./types";
+import type { ClipFade, ClipPose, EvalContext, Graph, Marker, NodeInstance } from "./types";
 
 /**
  * Local timelines, the way Flash had them: a group whose inside runs on a playhead of its own.
@@ -28,6 +30,8 @@ export interface ClipSettings {
   speed: number;
   /** The marker the Play input starts from. Empty: the whole clip. */
   playFrom: string;
+  /** Seconds to pass from what is on screen to a sequence that starts. 0: at once. */
+  fade: number;
   markers: readonly Marker[];
 }
 
@@ -49,13 +53,7 @@ interface Region {
   span: number;
 }
 
-export interface ClipRequest {
-  kind: "play" | "pause";
-  label?: string;
-  loop?: boolean;
-  /** As it is once all of it has been played: a saved game, a story started in the middle. */
-  settled?: boolean;
-}
+export type { ClipRequest } from "./clipOrders";
 
 interface ClipState {
   last?: number;
@@ -74,6 +72,8 @@ interface ClipState {
   touched: boolean;
   prevPlay: boolean;
   prevStop: boolean;
+  /** The sequences whose own Play input is on. */
+  prevSequences: Set<string>;
   lastGoto: number | undefined;
   parentFrame: number | undefined;
   /** Stopped by a marker, not by its end: Play goes on from there. */
@@ -82,6 +82,10 @@ interface ClipState {
   landed: boolean;
   /** Just sent off by Play: the marker there is heard, but cannot hold it back. */
   sentOff: boolean;
+  /** On its way from another pose to the one its playhead is at. */
+  fade: { from: ClipPose; elapsed: number; duration: number } | null;
+  /** Told to pause: a fade under way waits too. */
+  paused: boolean;
   wasPlaying: boolean;
   wasOpen: boolean;
   request: ClipRequest | null;
@@ -93,8 +97,8 @@ function stateOf(nodeId: string): ClipState {
   let s = clips.get(nodeId);
   if (!s) {
     s = {
-      pos: 0, region: null, loop: false, way: 1, playing: false, finished: false, touched: false, prevPlay: false, prevStop: false,
-      lastGoto: undefined, parentFrame: undefined, held: false, landed: false, sentOff: false, wasPlaying: false, wasOpen: false, request: null,
+      pos: 0, region: null, loop: false, way: 1, playing: false, finished: false, touched: false, prevPlay: false, prevStop: false, prevSequences: new Set(),
+      lastGoto: undefined, parentFrame: undefined, held: false, landed: false, sentOff: false, fade: null, paused: false, wasPlaying: false, wasOpen: false, request: null,
     };
     clips.set(nodeId, s);
   }
@@ -111,17 +115,6 @@ const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
 function whole(c: ClipSettings): Region {
   return { start: 0, end: Math.max(0, c.length - 1), span: Math.max(1, c.length) };
-}
-
-/** From a marker to the next one, whose pose it arrives at; the last goes on to the end. Null when there is no such marker. */
-function sequence(c: ClipSettings, label: string): Region | null {
-  const wanted = refSlug(label);
-  const sorted = c.markers.filter((m) => m.frame < c.length).sort((a, b) => a.frame - b.frame);
-  const i = sorted.findIndex((m) => m.label && refSlug(m.label) === wanted);
-  if (i < 0) return null;
-  const start = sorted[i].frame;
-  const next = sorted[i + 1]?.frame;
-  return { start, end: next ?? Math.max(start, c.length - 1), span: Math.max(1, (next ?? c.length) - start) };
 }
 
 /** Where `frames` of playing from the start of a region lead, as if nothing had come in between. */
@@ -150,19 +143,41 @@ function begin(s: ClipState, c: ClipSettings): void {
   s.finished = false;
 }
 
-function play(nodeId: string, s: ClipState, c: ClipSettings, label: string, loop: boolean): void {
-  const region = label ? sequence(c, label) : null;
+/** Fades begun before the last had ended, each from where the other was: beyond so many, the oldest hardly shows. */
+const MOST_FADES = 4;
+
+function poseOf(s: ClipState, c: ClipSettings): ClipPose {
+  const fade = fadeOf(s);
+  return fade ? { frame: frameOf(s, c), fade } : { frame: frameOf(s, c) };
+}
+
+function fadeOf(s: ClipState): ClipFade | undefined {
+  if (!s.fade) return undefined;
+  const t = clamp(s.fade.elapsed / s.fade.duration, 0, 1);
+  return { from: s.fade.from, weight: t * t * (3 - 2 * t) };
+}
+
+const shorten = (pose: ClipPose, left = MOST_FADES): ClipPose =>
+  pose.fade && left > 0 ? { frame: pose.frame, fade: { ...pose.fade, from: shorten(pose.fade.from, left - 1) } } : { frame: pose.frame };
+
+function play(nodeId: string, s: ClipState, c: ClipSettings, label: string, loop: boolean, fade = c.fade): void {
+  const region = label ? (sequenceNamed(clipSequences(c.markers, c.length), label) ?? null) : null;
   setNodeIssues(nodeId, label && !region ? [`No marker called "${label}" on this timeline`] : []);
   if (label && !region) return;
   s.touched = true;
+  loop ||= region?.loop ?? false;
   // Paused on the way, it goes on from there. A sequence asked for by name always starts at its marker.
   const resumes = !region && !loop && (!s.finished || s.held);
   if (!resumes) {
+    const from = poseOf(s, c);
     s.region = region;
     s.loop = loop;
     begin(s, c);
     s.sentOff = true;
+    // From what is on screen, a fade cut short included; nowhere to go when it is there already.
+    s.fade = fade > 0 && (from.fade || from.frame !== frameOf(s, c)) ? { from: shorten(from), elapsed: 0, duration: fade } : null;
   }
+  s.paused = false;
   s.held = false;
   s.landed = false;
   s.finished = false;
@@ -173,12 +188,14 @@ function obey(nodeId: string, s: ClipState, c: ClipSettings, r: ClipRequest): vo
   if (r.kind === "pause") {
     s.touched = true;
     s.playing = false;
+    s.paused = true;
     return;
   }
-  play(nodeId, s, c, r.label ?? "", r.loop === true);
+  play(nodeId, s, c, r.label ?? "", r.loop === true, r.fade);
   if (!r.settled || ruleOf(s, c) !== "once" || !s.playing) return;
   // As it was left, and nothing said again on the way.
   s.sentOff = false;
+  s.fade = null;
   s.pos = placeAt(s.region ?? whole(c), "once", Infinity, c.speed < 0).pos;
   s.playing = false;
   s.finished = true;
@@ -189,6 +206,8 @@ function follow(s: ClipState, c: ClipSettings, frame: number): void {
   s.region = null;
   s.loop = false;
   s.touched = false;
+  s.fade = null;
+  s.paused = false;
   s.held = false;
   s.sentOff = false;
   s.landed = c.autoplay;
@@ -283,6 +302,8 @@ function move(nodeId: string, s: ClipState, c: ClipSettings, frames: number, sai
 
 export interface ClipInputs {
   play?: unknown;
+  /** The Play input of a sequence, by its key. */
+  sequence?(key: string): unknown;
   stop?: unknown;
   /** Undefined when nothing is wired. */
   goTo?: unknown;
@@ -292,6 +313,7 @@ export interface ClipFrame {
   frame: number;
   playing: boolean;
   finished: boolean;
+  fade?: ClipFade;
   /** The marker last passed. */
   label: string;
   /** What the markers passed since the last time ask for, beyond the playhead: steps in the Story's words. */
@@ -317,7 +339,7 @@ export function advanceClip(nodeId: string, c: ClipSettings, inputs: ClipInputs,
   let label = "";
   let at = -1;
   for (const m of c.markers) if (m.frame <= shown + NUDGE && m.frame > at) [at, label] = [m.frame, m.label ?? ""];
-  return { frame: shown, playing: s.playing, finished: s.finished, label, said };
+  return { frame: shown, playing: s.playing, finished: s.finished, fade: fadeOf(s), label, said };
 }
 
 /** Whole frames at normal speed, as the project's own; in between when slowed down, or slow motion would stutter. */
@@ -341,6 +363,7 @@ function step(nodeId: string, s: ClipState, c: ClipSettings, inputs: ClipInputs,
   if (reset ? !open || running : !open && !running && (scrubbed || s.wasOpen)) {
     follow(s, c, parentFrame ?? 0);
     s.prevPlay = s.prevStop = false;
+    s.prevSequences.clear();
     s.lastGoto = undefined;
   }
   s.parentFrame = parentFrame;
@@ -355,7 +378,7 @@ function step(nodeId: string, s: ClipState, c: ClipSettings, inputs: ClipInputs,
       begin(s, c);
     }
     s.playing = true;
-    s.held = s.landed = false;
+    s.held = s.landed = s.paused = false;
     s.sentOff = true;
   }
   s.wasPlaying = running;
@@ -370,6 +393,14 @@ function step(nodeId: string, s: ClipState, c: ClipSettings, inputs: ClipInputs,
     const wantsStop = isOn(inputs.stop);
     if (wantsStop && !s.prevStop) obey(nodeId, s, c, { kind: "pause" });
     if (wantsPlay && !s.prevPlay) play(nodeId, s, c, c.playFrom, false);
+    if (inputs.sequence) {
+      for (const q of clipSequences(c.markers, c.length)) {
+        const on = isOn(inputs.sequence(q.key));
+        if (on && !s.prevSequences.has(q.key)) play(nodeId, s, c, q.label, false);
+        if (on) s.prevSequences.add(q.key);
+        else s.prevSequences.delete(q.key);
+      }
+    }
     s.prevPlay = wantsPlay;
     s.prevStop = wantsStop;
   }
@@ -378,6 +409,8 @@ function step(nodeId: string, s: ClipState, c: ClipSettings, inputs: ClipInputs,
     s.lastGoto = goTo;
     jump(s, clamp(goTo, 0, Math.max(0, c.length - 1)));
   }
+  // Its own time, not the clip's: a sequence shorter than the fade still arrives.
+  if (s.fade && running && !s.paused && (s.fade.elapsed += dt) >= s.fade.duration) s.fade = null;
   if (!running || !s.playing || dt <= 0) return;
   if (s.sentOff) {
     s.sentOff = false;
@@ -390,6 +423,7 @@ function step(nodeId: string, s: ClipState, c: ClipSettings, inputs: ClipInputs,
 function jump(s: ClipState, frame: number): void {
   s.touched = true;
   s.held = s.landed = s.sentOff = false;
+  s.fade = null;
   s.finished = false;
   s.region = null;
   s.loop = false;
@@ -405,6 +439,11 @@ export function scrubClip(nodeId: string, frame: number): void {
 /** The whole frame a clip is at. */
 export function clipFrameNow(nodeId: string): number {
   return Math.max(0, Math.floor((clips.get(nodeId)?.pos ?? 0) + NUDGE));
+}
+
+/** One clip, by its node: the author playing a sequence of it. */
+export function askClip(nodeId: string, request: ClipRequest): void {
+  stateOf(nodeId).request = request;
 }
 
 /** By name, as a Story says it: every clip called so. False when there is none. */

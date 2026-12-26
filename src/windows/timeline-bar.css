@@ -640,3 +640,28 @@
   transform: translateX(-50%);
   cursor: col-resize;
 }
+
+/* The record light: red while every change is keyed. */
+.timeline-autokey {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--chrome-text-muted, #94a3b8);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.timeline-autokey:hover {
+  color: #f87171;
+}
+
+.timeline-autokey.active {
+  border-color: #ef4444;
+  background: rgba(239, 68, 68, 0.2);
+  color: #ef4444;
+}

@@ -1,3 +1,4 @@
+import { readClipOrder } from "../graph/clipOrders";
 import { askClips } from "../graph/clipPlayback";
 import { setNodeIssues } from "../graph/nodeIssues";
 import { playSound } from "./sfx";
@@ -19,8 +20,8 @@ export function tellMarker(nodeId: string, steps: string, sounding: boolean): vo
     if (name === "sound") {
       if (sounding) playSound(first ?? "none", Number(rest[0] ?? 1), Number(rest[1] ?? 1));
     } else if (name === "play" || name === "pause") {
-      const loop = rest[rest.length - 1] === "loop";
-      if (first) askClips(first, { kind: name, label: (loop ? rest.slice(0, -1) : rest).join(" "), loop });
+      const order = readClipOrder(name, text);
+      if (order) askClips(order.name, order.request);
     } else setNodeIssues(nodeId, [`Marker: "${name}" needs a Story or a Player in the scene`]);
   }
 }

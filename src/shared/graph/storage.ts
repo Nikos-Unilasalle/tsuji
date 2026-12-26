@@ -78,7 +78,7 @@ function cleanGraph(graph: Graph): Graph {
     })),
     keyframes: graph.keyframes ? JSON.parse(JSON.stringify(graph.keyframes)) : {},
     markers: Array.isArray(graph.markers)
-      ? graph.markers.map((m) => ({ frame: m.frame, ...(m.label ? { label: m.label } : {}), ...(m.then ? { then: m.then } : {}) }))
+      ? graph.markers.map((m) => ({ frame: m.frame, ...(m.label ? { label: m.label } : {}), ...(m.then ? { then: m.then } : {}), ...(m.id ? { id: m.id } : {}), ...(m.loop ? { loop: true } : {}), ...(m.ownEnd ? { ownEnd: true } : {}) }))
       : [],
     exposedParams: Array.isArray(graph.exposedParams)
       ? graph.exposedParams.map((e) => ({

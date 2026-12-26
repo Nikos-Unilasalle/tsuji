@@ -1,3 +1,4 @@
+import { readClipOrder } from "../../graph/clipOrders";
 import { SOUND_EFFECT_NAMES } from "../soundNames";
 import type { CardField, CardKind, CardSchema, CardValues } from "./cards";
 import { num, str } from "./cards";
@@ -98,10 +99,10 @@ const KINDS: CardKind[] = [
     ...words("tween", [T("target", "Setting", { from: "knobs" }), N("to", "Becomes", 0.1), N("seconds", "Over (s)")], ["sky.hour", 0, 1]), title: (v) => `${v.target} → ${str(v.to)}`,
   },
   {
-    id: "play", label: "Play a timeline", hint: "A Timeline by its name: all of it, or from one of its markers to the next.", group: "World", color: WORLD, sample: () => "play door open",
-    fields: [T("clip", "Timeline", { from: "clips" }), T("label", "From marker (empty: all of it)"), { id: "how", label: "Plays", kind: "select", options: ["once", "loop"], optionLabels: ["As It Is Set, or Once from a Marker", "In a Loop"] }],
-    read: (line) => { const w = after(line).split(/\s+/); const loop = w.length > 1 && w[w.length - 1] === "loop"; return { clip: w[0] ?? "", label: (loop ? w.slice(1, -1) : w.slice(1)).join(" "), how: loop ? "loop" : "once" }; },
-    write: (v) => `play ${[v.clip, v.label, v.how === "loop" ? "loop" : ""].filter(Boolean).join(" ")}`, title: (v) => [v.clip, v.label].filter(Boolean).join(" · "),
+    id: "play", label: "Play a timeline", hint: "A Timeline by its name: all of it, or one of its sequences.", group: "World", color: WORLD, sample: () => "play door open",
+    fields: [T("clip", "Timeline", { from: "clips" }), T("label", "Sequence (empty: all of it)", { from: "sequences" }), { id: "how", label: "Plays", kind: "select", options: ["once", "loop"], optionLabels: ["As It Is Set", "In a Loop"] }, T("fade", "Fade (s, empty: as it is set)")],
+    read: (line) => { const o = readClipOrder("play", after(line)); return { clip: o?.name ?? "", label: o?.request.label ?? "", how: o?.request.loop ? "loop" : "once", fade: o?.request.fade === undefined ? "" : str(o.request.fade) }; },
+    write: (v) => `play ${[v.clip, v.label, v.how === "loop" ? "loop" : "", v.fade !== "" && Number.isFinite(Number(v.fade)) ? `in ${str(v.fade)}` : ""].filter(Boolean).join(" ")}`, title: (v) => [v.clip, v.label].filter(Boolean).join(" · "),
   },
   { id: "pause", label: "Pause a timeline", hint: "It stays where it is; Play goes on from there.", group: "World", color: WORLD, sample: () => "pause door", ...whole("pause", T("clip", "Timeline", { from: "clips" })), title: (v) => String(v.clip) },
   {
