@@ -1,0 +1,357 @@
+{
+ "activeCanvas": 0,
+ "keyframeEasing": "arrival",
+ "rotationModel": "modes",
+ "canvases": [
+  {
+   "nodes": [
+    {
+     "id": "snowman",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "snowman",
+      "shadows": false,
+      "shapes": "sphere 0 0.24 0  0.54 0.5 0.54  #f4f9ff tone=0 glow=0.12\nsphere 0 0.58 0  0.38 0.37 0.38  #f4f9ff tone=0 glow=0.12\nsphere -0.075 0.63 0.165  0.05 0.06 0.04  #1b2030 tone=0\nsphere 0.075 0.63 0.165  0.05 0.06 0.04  #1b2030 tone=0\ncone 0 0.565 0.26  0.075 0.2 0.075  90 0 0  #ff7a2f tone=0\nsphere 0 0.33 0.25  0.045 0.045 0.03  #1b2030 tone=0\nsphere 0 0.2 0.262  0.045 0.045 0.03  #1b2030 tone=0\ncylinder -0.3 0.38 0  0.03 0.26 0.03  0 0 55  #6b4630 tone=0\ncylinder 0.3 0.38 0  0.03 0.26 0.03  0 0 -55  #6b4630 tone=0\ntorus 0 0.44 0  0.3 0.3 0.42  90 0 0  #e2445c tone=0\nbox 0.09 0.36 0.17  0.08 0.18 0.04  12 0 8  #e2445c tone=0 round=0.02"
+     },
+     "position": {
+      "x": 0,
+      "y": 0
+     }
+    },
+    {
+     "id": "stone3",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "columns",
+      "shapes": "box 0 0.2 0  0.86 0.38 0.86  #c58f66 round=0.05 tone=0\nbox 0 0.6 0  0.86 0.38 0.86  #c58f66 round=0.05 tone=0\nbox 0 0.4 0  0.76 0.08 0.76  #c58f66 tone=0\nbox 0 1 0  0.86 0.38 0.86  #c58f66 round=0.05 tone=0\nbox 0 0.8 0  0.76 0.08 0.76  #c58f66 tone=0"
+     },
+     "position": {
+      "x": 0,
+      "y": 260
+     }
+    },
+    {
+     "id": "block2",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "blocks",
+      "shapes": "box 0 0.2 0  0.86 0.38 0.86  #1f7a80 round=0.05 tone=0\nbox 0 0.6 0  0.86 0.38 0.86  #1f7a80 round=0.05 tone=0\nbox 0 0.4 0  0.76 0.08 0.76  #e8b04a tone=0\nbox 0 0.78 0  0.5 0.06 0.5  #e8b04a round=0.02 tone=0"
+     },
+     "position": {
+      "x": 0,
+      "y": 520
+     }
+    },
+    {
+     "id": "block3",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "blocks",
+      "shapes": "box 0 0.2 0  0.86 0.38 0.86  #1f7a80 round=0.05 tone=0\nbox 0 0.6 0  0.86 0.38 0.86  #1f7a80 round=0.05 tone=0\nbox 0 0.4 0  0.76 0.08 0.76  #e8b04a tone=0\nbox 0 1 0  0.86 0.38 0.86  #1f7a80 round=0.05 tone=0\nbox 0 0.8 0  0.76 0.08 0.76  #e8b04a tone=0\nbox 0 1.18 0  0.5 0.06 0.5  #e8b04a round=0.02 tone=0"
+     },
+     "position": {
+      "x": 0,
+      "y": 780
+     }
+    },
+    {
+     "id": "stone1",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "columns",
+      "shapes": "box 0 0.2 0  0.86 0.38 0.86  #c58f66 round=0.05 tone=0"
+     },
+     "position": {
+      "x": -300,
+      "y": 0
+     }
+    },
+    {
+     "id": "stone2",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "columns",
+      "shapes": "box 0 0.2 0  0.86 0.38 0.86  #c58f66 round=0.05 tone=0\nbox 0 0.6 0  0.86 0.38 0.86  #c58f66 round=0.05 tone=0\nbox 0 0.4 0  0.76 0.08 0.76  #c58f66 tone=0"
+     },
+     "position": {
+      "x": -300,
+      "y": 260
+     }
+    },
+    {
+     "id": "block1",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "blocks",
+      "shapes": "box 0 0.2 0  0.86 0.38 0.86  #1f7a80 round=0.05 tone=0\nbox 0 0.38 0  0.5 0.06 0.5  #e8b04a round=0.02 tone=0"
+     },
+     "position": {
+      "x": -300,
+      "y": 520
+     }
+    },
+    {
+     "id": "well",
+     "type": "modeling/kitbash",
+     "params": {
+      "name": "well",
+      "shadows": false,
+      "shapes": "cylinder 0 0.012 0  0.8 0.024 0.8  #f3f8ff tone=0\ncylinder 0 0.016 0  0.62 0.026 0.62  #46c3ee tone=0 glow=0.7\ncylinder 0 0.02 0  0.3 0.026 0.3  #b6f0ff tone=0 glow=0.8"
+     },
+     "position": {
+      "x": 0,
+      "y": 1040
+     }
+    },
+    {
+     "id": "board",
+     "type": "game/tile-board",
+     "params": {
+      "name": "board",
+      "levels": "== Snow at Noon\nhint Snow only lives in the shade. Every step turns the sun.\n~c.3.\n..b@~\n*.cb3\n....~\n.....\n",
+      "tiles": ". | floor | floor | 0 | #e3c795\n~ | gap | gap\n@ | snowman | player | 0 | #f4f9ff | 1\n* | well | mark | 0 | #46c3ee | 5\n1 | column | wall | 0.4 | #c58f66 | 6\n2 | column | wall | 0.8 | #c58f66 | 7\n3 | column | wall | 1.2 | #c58f66 | 2\na | block | block | 0.4 | #1f7a80 | 8\nb | block | block | 0.8 | #1f7a80 | 3\nc | block | block | 1.2 | #1f7a80 | 4",
+      "stepIf": "shade",
+      "wonIf": "on_well",
+      "lightTurns": 1,
+      "shadowLength": 2.5,
+      "fit": 5,
+      "nextAfter": 7,
+      "pace": 0.36,
+      "nextColor": 4865946
+     },
+     "position": {
+      "x": 420,
+      "y": 260
+     }
+    },
+    {
+     "id": "sun",
+     "type": "light/directional",
+     "params": {
+      "name": "sun",
+      "location": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 16769968,
+      "intensity": 6,
+      "shadowSoftness": 1.2
+     },
+     "position": {
+      "x": 840,
+      "y": 0
+     }
+    },
+    {
+     "id": "sky",
+     "type": "game/sky",
+     "params": {
+      "name": "sky",
+      "hour": 17.5,
+      "tint": 12866874,
+      "tintAmount": 0.62,
+      "grain": 0,
+      "sunStrength": 0,
+      "shadows": false,
+      "clouds": 0.2,
+      "skyStrength": 0.9,
+      "bloom": 0.25,
+      "vignette": 0.35,
+      "clearDensity": 0.0005
+     },
+     "position": {
+      "x": 840,
+      "y": 380
+     }
+    },
+    {
+     "id": "cool",
+     "type": "light/ambient",
+     "params": {
+      "name": "cool",
+      "color": 5985791,
+      "intensity": 0.9
+     },
+     "position": {
+      "x": 840,
+      "y": 1100
+     }
+    },
+    {
+     "id": "snowfall",
+     "type": "game/weather",
+     "params": {
+      "name": "snowfall",
+      "kind": "snow",
+      "amount": 0,
+      "wind": {
+       "x": 0.3,
+       "y": 0,
+       "z": 0.1
+      },
+      "size": 0.7,
+      "speed": 0.6
+     },
+     "position": {
+      "x": 840,
+      "y": 760
+     }
+    },
+    {
+     "id": "camera",
+     "type": "calibration/camera",
+     "params": {
+      "name": "camera",
+      "location": {
+       "x": 1.9,
+       "y": 12.8,
+       "z": 5.4
+      },
+      "useTarget": true,
+      "target": {
+       "x": 0.05,
+       "y": 0.1,
+       "z": 0.35
+      },
+      "fov": 29.5
+     },
+     "position": {
+      "x": 1260,
+      "y": 0
+     }
+    },
+    {
+     "id": "story",
+     "type": "game/story",
+     "params": {
+      "titleScreen": false,
+      "save": false,
+      "language": "en",
+      "script": "var night 0\n\n== arrives [repeat] [side]\nwhen event board_start & night == 0\ntitle {board_title} | {board_hint}\n\n== helps\nwhen event board_start\nwait 6.5\nthink Arrows to walk. Backspace takes a step back, R starts again.\n\n== steps [repeat] [side]\nwhen event board_step\nsound snowstep 1 0.8\n\n== pushes [repeat] [side]\nwhen event board_push\nsound stone 0.6 0.35\n\n== melts [repeat] [side]\nwhen event board_refused\nsound splash 1.7 0.35\n\n== cool [repeat] [side]\nwhen event board_won\nset night 1\nsound chime 1 0.8\ntween sky.hour 22.5 4\ntween sky.tintAmount 0 4\ntween sun.intensity 0.9 4\ntween cool.intensity 0.45 4\ntween snowfall.amount 0.5 3\ntween board.wash 1 3.5\ntween columns.snow 1 5\ntween blocks.snow 1 5\nwait 1.2\ntitle Cool at last | {board_steps} steps\n\n== again [repeat] [side]\nwhen (event board_start | event board_undo) & night == 1\nset night 0\ntween cool.intensity 0.9 1\ntween sky.hour 17.5 1\ntween sky.tintAmount 0.62 1\ntween sun.intensity 6 1\ntween snowfall.amount 0 1\ntween board.wash 0 1\ntween columns.snow 0 1\ntween blocks.snow 0 1\n"
+     },
+     "position": {
+      "x": 1260,
+      "y": 380
+     }
+    },
+    {
+     "id": "output",
+     "type": "render",
+     "params": {
+      "timelineEnabled": false,
+      "fps": 60,
+      "msaa": 4
+     },
+     "position": {
+      "x": 1680,
+      "y": 0
+     }
+    }
+   ],
+   "connections": [
+    {
+     "id": "snowman.geometry->board.object0",
+     "fromNode": "snowman",
+     "fromSocket": "geometry",
+     "toNode": "board",
+     "toSocket": "object0"
+    },
+    {
+     "id": "stone3.geometry->board.object1",
+     "fromNode": "stone3",
+     "fromSocket": "geometry",
+     "toNode": "board",
+     "toSocket": "object1"
+    },
+    {
+     "id": "block2.geometry->board.object2",
+     "fromNode": "block2",
+     "fromSocket": "geometry",
+     "toNode": "board",
+     "toSocket": "object2"
+    },
+    {
+     "id": "block3.geometry->board.object3",
+     "fromNode": "block3",
+     "fromSocket": "geometry",
+     "toNode": "board",
+     "toSocket": "object3"
+    },
+    {
+     "id": "well.geometry->board.object4",
+     "fromNode": "well",
+     "fromSocket": "geometry",
+     "toNode": "board",
+     "toSocket": "object4"
+    },
+    {
+     "id": "stone1.geometry->board.object5",
+     "fromNode": "stone1",
+     "fromSocket": "geometry",
+     "toNode": "board",
+     "toSocket": "object5"
+    },
+    {
+     "id": "stone2.geometry->board.object6",
+     "fromNode": "stone2",
+     "fromSocket": "geometry",
+     "toNode": "board",
+     "toSocket": "object6"
+    },
+    {
+     "id": "block1.geometry->board.object7",
+     "fromNode": "block1",
+     "fromSocket": "geometry",
+     "toNode": "board",
+     "toSocket": "object7"
+    },
+    {
+     "id": "board.light->sun.matrix",
+     "fromNode": "board",
+     "fromSocket": "light",
+     "toNode": "sun",
+     "toSocket": "matrix"
+    }
+   ],
+   "keyframes": {},
+   "markers": [],
+   "exposedParams": []
+  },
+  {
+   "nodes": [],
+   "connections": [],
+   "keyframes": {},
+   "markers": [],
+   "exposedParams": []
+  },
+  {
+   "nodes": [],
+   "connections": [],
+   "keyframes": {},
+   "markers": [],
+   "exposedParams": []
+  },
+  {
+   "nodes": [],
+   "connections": [],
+   "keyframes": {},
+   "markers": [],
+   "exposedParams": []
+  },
+  {
+   "nodes": [],
+   "connections": [],
+   "keyframes": {},
+   "markers": [],
+   "exposedParams": []
+  },
+  {
+   "nodes": [],
+   "connections": [],
+   "keyframes": {},
+   "markers": [],
+   "exposedParams": []
+  }
+ ]
+}

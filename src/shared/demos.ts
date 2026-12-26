@@ -27,6 +27,20 @@ export const DEMO_CATALOG: DemoCategory[] = [
     title: "Games",
     demos: [
       {
+        file: "demo_game_snow_at_noon.tsuji",
+        label: "Snow at Noon",
+        play: true,
+        description:
+          "A puzzle in one level: a snowman crosses a courtyard at noon. It can only stand in the shade, and every step it takes turns the sun a quarter. Push the tall stones to carry the shade along. One Tile Board holds the squares and two short rules; the figures, the sun, the sky and the words are ordinary nodes. Select the board to paint levels of your own: it says at once whether they can be won.",
+      },
+      {
+        file: "demo_game_gone_fishing.tsuji",
+        label: "Gone Fishing",
+        play: true,
+        description:
+          "A puzzle in one level: a penguin, a fish, and a gate in between. There is a key to fetch, ice that slides whoever steps on it, two holes that lead to one another and a cube to push. The same Tile Board as Snow at Noon, with a variable and a few lines in What Happens. Everything on the board is Kitbash inside a Timeline of its own: open one to see its markers (idle, walk, slide, push), which the board plays for each copy apart. Drag to look around: an Orbit Camera, wired into the board so that up is always away from you.",
+      },
+      {
         file: "demo_game_iceland.tsuji",
         label: "What the Stones Keep",
         play: true,
