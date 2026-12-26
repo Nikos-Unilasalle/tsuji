@@ -4,9 +4,10 @@ import { composeNativeMatrix } from "./transform";
 import { boundaryNodes, CLIP_DESCRIPTION, CLIP_INPUTS, CLIP_OUTPUTS, GROUP_INPUT_TYPE, GROUP_OUTPUT_TYPE, GROUP_SCENE_OUTPUT, GROUP_TYPE, TIMELINE_TYPE, groupRendersOwnContainer, portsOf } from "../groups";
 import { createNodeCache } from "../nodeCaches";
 import { resolveSceneRoots } from "../sceneRoots";
-import { EvalContext, Graph, NodeDefinition, NodeInstance, ParamFieldDef } from "../types";
-import { advanceClip, CLIP_PLAYS, clipLength, isClip, type ClipPlays } from "../clipPlayback";
+import { ClipPose, EvalContext, Graph, NodeDefinition, NodeInstance, ParamFieldDef } from "../types";
+import { advanceClip, CLIP_PLAYS, clipLength, isClip, type ClipPlays, type ClipSettings } from "../clipPlayback";
 import { tellMarker } from "../../game/markerActions";
+import { publishClipObject } from "../clipCopies";
 import { clipSequences, sequenceSocket } from "../clipSequences";
 import { evaluateGroupLoop, LOOP_DEFAULTS, LOOP_PARAM_FIELDS } from "./groupLoop";
 
@@ -182,20 +183,22 @@ export const GROUP_NODE: NodeDefinition = {
 
     // A timeline of its own: the interior reads its keyframes at the clip's frame, and its own markers.
     let clip: Record<string, unknown> | undefined;
+    let settings: ClipSettings | undefined;
     if (isClip(ctx.instance)) {
       const markers = subgraph.markers ?? [];
       const speed = Number(params.clipSpeed);
+      settings = {
+        length: clipLength(params),
+        plays: CLIP_PLAYS.includes(params.clipPlays as ClipPlays) ? (params.clipPlays as ClipPlays) : "loop",
+        autoplay: Number(params.clipAutoplay ?? 1) > 0,
+        speed: Number.isFinite(speed) ? speed : 1,
+        playFrom: String(params.clipPlayFrom ?? "").trim(),
+        fade: Math.max(0, Number(params.clipFade) || 0),
+        markers,
+      };
       const at = advanceClip(
         ctx.nodeId,
-        {
-          length: clipLength(params),
-          plays: CLIP_PLAYS.includes(params.clipPlays as ClipPlays) ? (params.clipPlays as ClipPlays) : "loop",
-          autoplay: Number(params.clipAutoplay ?? 1) > 0,
-          speed: Number.isFinite(speed) ? speed : 1,
-          playFrom: String(params.clipPlayFrom ?? "").trim(),
-          fade: Math.max(0, Number(params.clipFade) || 0),
-          markers,
-        },
+        settings,
         { play: inputs.clipPlay, sequence: (key) => inputs[sequenceSocket(key)], stop: inputs.clipStop, goTo: ctx.connectedInputs?.has("clipGoTo") ? inputs.clipGoTo : undefined },
         ctx,
       );
@@ -215,46 +218,58 @@ export const GROUP_NODE: NodeDefinition = {
       lastOutputs.set(ctx.nodeId, all);
       return all;
     }
-    const results = evaluateGraph(subgraph, ctx.registry!, {
-      ...ctx,
-      nodeId: "",
-      instance: undefined,
-      evalScope,
-      groupInputs: inputs,
-    });
+    const interior = (ctx: EvalContext, evalScope: string): Record<string, unknown> => {
+      const results = evaluateGraph(subgraph, ctx.registry!, {
+        ...ctx,
+        nodeId: "",
+        instance: undefined,
+        evalScope,
+        groupInputs: inputs,
+      });
 
-    // The interior's results, for EvalResultMap to reach nodes inside the
-    // group by id (an Edit Mesh being edited in here, for one).
-    const outputs: Record<string, unknown> = { __subResults: results, ...clip };
-    const output = boundaryNodes(subgraph).output;
-    if (output) {
-      const produced = results.get(output.id) ?? {};
-      for (const port of portsOf(output)) outputs[port.id] = produced[port.id];
-    }
-
-    // Everything the interior built that no boundary port claimed still has to
-    // reach the screen: the outer graph only draws this one node.
-    if (outputs.geometry === undefined) {
-      const container = containerFor(ctx.nodeId);
-
-      const objects: THREE.Object3D[] = [];
-      for (const rootId of sceneRootsOf(subgraph, ctx)) {
-        const geometry = results.get(rootId)?.geometry;
-        if (geometry instanceof THREE.Object3D) objects.push(geometry);
-      }
-      syncContainer(container, objects);
-
-      // The pose the gizmo drags. Skipped for the frame the gizmo is holding
-      // this node, exactly as Merge does: the evaluator would otherwise
-      // overwrite the matrix TransformControls just set, 60 times a second.
-      if (ctx.nodeId !== ctx.liveEditNodeId) {
-        container.matrixAutoUpdate = false;
-        container.matrix.copy(
-          composeNativeMatrix(inputs.matrix, params.location, params.rotation, params.scale, params),
-        );
+      // The interior's results, for EvalResultMap to reach nodes inside the
+      // group by id (an Edit Mesh being edited in here, for one).
+      const outputs: Record<string, unknown> = { __subResults: results };
+      const output = boundaryNodes(subgraph).output;
+      if (output) {
+        const produced = results.get(output.id) ?? {};
+        for (const port of portsOf(output)) outputs[port.id] = produced[port.id];
       }
 
-      outputs.geometry = container;
+      // Everything the interior built that no boundary port claimed still has to
+      // reach the screen: the outer graph only draws this one node.
+      if (outputs.geometry === undefined) {
+        const container = containerFor(ctx.nodeId);
+
+        const objects: THREE.Object3D[] = [];
+        for (const rootId of sceneRootsOf(subgraph, ctx)) {
+          const geometry = results.get(rootId)?.geometry;
+          if (geometry instanceof THREE.Object3D) objects.push(geometry);
+        }
+        syncContainer(container, objects);
+
+        // The pose the gizmo drags. Skipped for the frame the gizmo is holding
+        // this node, exactly as Merge does: the evaluator would otherwise
+        // overwrite the matrix TransformControls just set, 60 times a second.
+        if (ctx.nodeId !== ctx.liveEditNodeId) {
+          container.matrixAutoUpdate = false;
+          container.matrix.copy(
+            composeNativeMatrix(inputs.matrix, params.location, params.rotation, params.scale, params),
+          );
+        }
+
+        outputs.geometry = container;
+      }
+      return outputs;
+    };
+    const outputs: Record<string, unknown> = { ...clip, ...interior(ctx, evalScope) };
+    if (settings && outputs.geometry instanceof THREE.Object3D) {
+      // Copies of it may each be somewhere else on this timeline: this is how they ask for another of its poses.
+      const now: ClipPose = { frame: ctx.currentFrame ?? 0, fade: ctx.clipFade };
+      publishClipObject(outputs.geometry, {
+        nodeId: ctx.nodeId, settings, now,
+        pose: (at) => interior({ ...ctx, currentFrame: at.frame, clipFade: at.fade }, `${evalScope}/copies`).geometry,
+      });
     }
 
     lastOutputs.set(ctx.nodeId, outputs);

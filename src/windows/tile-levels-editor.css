@@ -1,0 +1,12 @@
+/* The levels of a Tile Board (TileLevelsEditor.tsx); buttons and tabs come from script-cards.css. */
+.tile-levels-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.tile-levels-row > span { color: var(--chrome-text-muted, #9aa3ad); }
+.cards .tile-levels-row button { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; }
+.cards .tile-levels-row button[aria-pressed="true"], .cards .tile-levels-row button[aria-checked="true"] { border-color: var(--accent-color, #38bdf8); background: color-mix(in srgb, var(--accent-color, #38bdf8) 22%, transparent); }
+.tile-levels-swatch { width: 11px; height: 11px; border-radius: 3px; border: 1px solid rgba(127, 127, 127, 0.6); }
+.tile-levels-grid { display: grid; gap: 2px; width: 100%; touch-action: none; user-select: none; }
+.cards .tile-levels-grid button { aspect-ratio: 1; min-width: 0; padding: 0; border-radius: 4px; border-color: transparent; color: #14171c; font-weight: 700; }
+.cards .tile-levels-grid button.tile-levels-gap { background: transparent; border: 1px dashed var(--chrome-border, #5a6472); }
+.tile-levels-verdict { color: #4ade80; }
+.tile-levels-verdict.tile-levels-bad { color: #f87171; }
+.tile-levels-solution { font-size: 15px; letter-spacing: 1px; line-height: 1.5; }

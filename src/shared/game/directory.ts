@@ -6,6 +6,7 @@ import { walkNodes } from "../graph/groups";
 import type { NodeInstance } from "../graph/types";
 import { BUILTIN_BIOMES, LANDSCAPE_CARDS, PICKUP_CARDS, ZONE_CARDS } from "./cards/worldCards";
 import { num, readCards } from "./cards/cards";
+import { TILE_EVENT_CARDS } from "./cards/tileEventCards";
 import { readStoryDoc } from "./cards/storyCards";
 import { SOUND_EFFECT_NAMES } from "./soundNames";
 
@@ -24,6 +25,8 @@ interface EventSource {
   z: number;
 }
 
+const boardLines = (n: NodeInstance, kind: string) => readCards(TILE_EVENT_CARDS, String(param(n, "happens") ?? "")).filter((c) => c.kind?.id === kind).map((c) => c.values);
+
 /** What can be heard, and where from. */
 export function eventSources(): EventSource[] {
   const out: EventSource[] = [];
@@ -38,6 +41,7 @@ export function eventSources(): EventSource[] {
     else if (n.type === "game/unseen-mover") out.push({ name: String(param(n, "event")), ...at("start") });
     else if (n.type === "game/plume" && param(n, "event")) out.push({ name: String(param(n, "event")), ...at("location") });
     else if (n.type === "game/pulse") out.push({ name: String(param(n, "event")), x: NaN, z: NaN });
+    else if (n.type === "game/tile-board") for (const what of ["start", "step", "push", "slide", "send", "refused", "blocked", "undo", "won", ...boardLines(n, "when").map((v) => `${v.moment}_${v.tile}`)]) out.push({ name: `${refSlug(nodeRef(n))}_${what}`, x: NaN, z: NaN });
     else if (n.type === "game/events") for (const name of String(param(n, "names")).split("\n")) if (name.trim()) out.push({ name: name.trim(), x: NaN, z: NaN });
   }
   return out;
@@ -85,7 +89,7 @@ export function namesFor(source: NameSource): { value: string; label?: string }[
     case "places":
       return unique(stories().flatMap((d) => d.places.map((p) => p.name)));
     case "vars":
-      return unique(stories().flatMap((d) => [...d.vars.map((v) => v.name), ...d.scenes.map((s) => `seen ${s.name}`)]));
+      return unique(stories().flatMap((d) => [...d.vars.map((v) => v.name), ...d.scenes.map((s) => `seen ${s.name}`)]).concat(gameNodes().filter((n) => n.type === "game/tile-board").flatMap((n) => boardLines(n, "var").map((v) => `${refSlug(nodeRef(n))}_${v.name}`))));
     case "sounds":
       return unique([...SOUND_EFFECT_NAMES]);
     case "sequences":

@@ -24,6 +24,7 @@ Le sol, le ciel, le joueur, l'écho et les choses solides se relient d'eux-même
 | Tout objet qui compte | **Interactive Object** : où il est, quand il réagit, ce qui arrive alors |
 | Des lieux qui réagissent quand on y entre | **Interaction Zones** |
 | Des choses à ramasser | **Pickups** |
+| Un jeu ou un décor sur des cases | **Tile Board** |
 | Des gens et des bêtes | **Person**, **Animals**, **Moves When Unseen** |
 | Effets | **Plume** (geyser, vapeur, fumée, lave, lucioles…), **Rain, Snow & Ash**, **Circling Birds**, **Echo Pulse** |
 | Un objet simple, forme par forme | **Kitbash**, **Cave Tunnel** (*Modeling*) |
@@ -166,6 +167,93 @@ Déplacer la tête de lecture à la main ne déclenche rien. `play porte ouvrir`
 - Seule l'image est locale. Le temps continu reste celui du projet : un Wiggle ou des particules continuent quand le Timeline s'arrête.
 - En pause, déplacer la tête de lecture du projet montre un Timeline en boucle à la bonne image, et un Timeline déclenché à son début.
 - Une copie est indépendante de l'original.
+
+## Jouer sur des cases : Tile Board
+
+**Tile Board** est un plateau de cases à peindre, avec un jeu au pas à pas : murs, blocs à pousser, trous, joueur, retour en arrière. Il ne connaît aucun jeu en particulier ; posé seul, il montre un petit jeu de caisses. Sans joueur, il sert à disposer des objets sur une grille.
+
+- **Levels** : un pinceau par sorte de case, un bouton *New level*. Le panneau dit aussitôt si le niveau peut être gagné, en combien de pas, et peut montrer la solution. *Text* donne le même contenu en lettres.
+- **Tiles** : ce que veut dire chaque lettre. Un nom, un rôle (*floor, mark, gap, wall, block, player*), une hauteur, une couleur, et l'objet relié auquel elle ressemble (*Object 1, 2…* : Kitbash, modèle, sculpture). À 0, une forme simple.
+- **Rules** : deux conditions. *A Step Is Allowed If* est lue sur la case d'arrivée, une fois le pas fait ; *Won If* dit quand c'est gagné. Elles connaissent `steps`, `pushes`, `row`, `column`, `shade`, `on_target` (la case du joueur), `crate` (combien il y en a), `crate_on_target`.
+
+| Jeu | A Step Is Allowed If | Won If |
+|---|---|---|
+| Labyrinthe | | `on_exit` |
+| Caisses à ranger | | `crate_on_target == crate` |
+| En moins de 20 pas | `steps <= 20` | `on_exit` |
+| Rester à l'ombre | `shade` | `on_well` |
+| Rester au soleil | `!shade` | `on_exit` |
+
+Une condition lit aussi les variables de *What Happens*. Laisser des espaces autour du signe moins : `keys - 1` ; `keys-1` serait lu comme un seul nom.
+
+### Clés, portes, boutons : What Happens
+
+Trois sortes de cartes, une chose par ligne. *Text* montre la même chose en texte :
+
+```
+var keys 0
+when enter key set keys = keys + 1 becomes floor
+when enter door if keys > 0 set keys = keys - 1 becomes floor
+show door open if keys > 0
+```
+
+- **Variable** : un nombre du plateau. Il repart avec le niveau, un retour en arrière le rend, et la recherche de solution en tient compte.
+- **When a Square…** : le joueur entre (`enter`) ou sort (`leave`), un bloc couvre (`covered`) ou découvre (`uncovered`). *Only If* pose une condition, *Changes* modifie des variables (`;` entre deux), *The Square Becomes* change la case en un autre sol, ou en trou.
+- **Show a Sequence While…** : la séquence que joue l'objet de la case tant qu'une condition est vraie (voir plus bas).
+
+| Idée | Réglage |
+|---|---|
+| Porte à clé | les lignes ci-dessus, et *A Step Is Allowed If* : `!on_door \| keys > 0` |
+| Glace fragile | `when leave thin becomes hole` (`hole` : une case *gap*) |
+| Porte tenue ouverte par un bloc sur un bouton | *A Step Is Allowed If* : `!on_door \| crate_on_button > 0` |
+
+La condition d'un pas est lue avant *What Happens* : la clé ouvre la porte, puis elle est dépensée. Elle vaut pour le joueur, pas pour les blocs.
+
+### Glisser, être envoyé ailleurs
+
+Dans **Tiles**, *Whoever Comes onto It* vaut pour le joueur et pour les blocs :
+
+- **Slides On** : on continue tout droit jusqu'à une case qui ne glisse pas, un obstacle, ou une case que la règle refuse. Le tout compte pour un seul pas.
+- **Is Sent Elsewhere** : on ressort à la case suivante du même nom, dans l'ordre de lecture ; deux portails du même nom forment donc une paire. *Sent to* donne le nom d'une autre sorte de case, pour un sens unique. Si la sortie est occupée, on reste à l'entrée.
+
+### Des objets animés
+
+Mettre l'objet (Kitbash, modèle, sculpture) dans un **Timeline**, et relier ce Timeline à *Object 1, 2…* : **chaque copie a sa propre tête de lecture**. Il suffit de nommer les repères du Timeline ; un nom absent est ignoré.
+
+| Repère | Joué par |
+|---|---|
+| `idle` | tous, le reste du temps (le mettre en boucle) |
+| `walk`, `push`, `slide`, `send`, `arrive`, `blocked`, `refused` | le joueur |
+| `push`, `slide`, `send`, `arrive` | le bloc poussé |
+| `enter`, `leave`, `covered`, `uncovered` | la case |
+| `gone` | la case qui devient autre chose, avant de disparaître |
+| `won` | tous |
+
+Une porte a plutôt un repère par état : `show door shut if keys == 0` et `show door open if keys > 0`.
+
+- Un Timeline sans aucun de ces repères joue comme il est réglé, le même pour toutes les copies.
+- Si le plateau commande tout, décocher *Starts by Itself* : sinon le Timeline joue aussi pour lui-même, et ses repères sonnent en plus.
+- Relier le Timeline directement. Derrière un modificateur, toutes les copies montrent la même image.
+- Une séquence garde sa propre vitesse ; *Seconds per Step* règle le déplacement.
+- Chaque pose différente au même instant est calculée à part : des dizaines de copies lourdes et décalées ralentissent la scène.
+
+**Instance Spawner** sait aussi semer un Timeline : ses copies bougent ensemble, ou décalées avec *Timelines Out of Step*. *GPU Instancing* ne le permet pas.
+
+**L'ombre** : une pièce couvre les cases derrière elle, *Shadow Length* cases par unité de hauteur. *Light Turns at Each Step* fait tourner la lumière d'autant de quarts de tour à chaque pas. Relier *Light Matrix* à la *Matrix* d'un **Directional Light** placé en 0 0 0 : l'ombre affichée est alors celle de la règle. Avec *Longest Side* au-delà de 0, l'ensemble est mis à l'échelle, ombres comprises.
+
+### Laisser tourner la vue : Orbit Camera
+
+**Orbit Camera** (*Scene → Camera*) tourne autour d'une cible pendant que la scène joue : glisser pour tourner, molette pour s'approcher, double-clic pour revenir à la vue de départ, stick droit à la manette. Elle sert aussi bien à présenter un objet ou une maquette qu'à jouer.
+
+1. Relier *Matrix* et *FOV* à une **Camera** laissée en 0 0 0, sans rotation ni *Use Target*.
+2. Régler la vue de départ : *Distance*, *Around*, *Above*. *Looks Higher than the Target* relève le regard, pour montrer l'horizon en gardant la cible dans le bas de l'image.
+3. Donner les limites : de combien on peut tourner, monter, s'approcher. *Turns by Itself when Left Alone* la fait tourner seule.
+
+Sur un Tile Board, relier son *Yaw* à *View* : « haut » veut alors dire « vers le fond de l'image », d'où qu'on regarde. *View* accepte aussi la matrice d'une autre caméra. Sans fil, « haut » reste le haut du plateau.
+
+**L'histoire** entend, pour un plateau nommé `board` : `board_start`, `board_step`, `board_push`, `board_refused` (la règle dit non), `board_blocked`, `board_undo`, `board_won`, `board_slide`, `board_send`, et chaque carte *When a Square* qui a joué : `board_enter_key`, `board_leave_thin`. Elle lit ses variables (`board_keys`), `board_level`, `board_levels`, `board_steps`, `board_pushes`, `board_title`, `board_hint`, et change de niveau par `set board.level 2`. Sans histoire, la sortie *Value of a Rule* donne le résultat d'une règle au choix (`keys`, `crate_on_button > 0`) à n'importe quel node.
+
+Deux exemples, dans Demos → *Games* : **Snow at Noon** (`tools/gen_snow_at_noon.py`) pour l'ombre et la lumière ; **Gone Fishing** (`tools/gen_gone_fishing.py`) pour la clé, la porte, la glace, les téléporteurs et les objets animés. Limites : un seul joueur, un bloc poussé à la fois, 24 cases de côté.
 
 ## Raconter
 

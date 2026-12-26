@@ -128,14 +128,15 @@ export const PICKUP_CARDS: CardSchema = {
 /* Kitbash -------------------------------------------------------------------- */
 
 const SHAPES: [string, string][] = [["box", "Box"], ["cylinder", "Cylinder"], ["hex", "Hexagon"], ["cone", "Cone"], ["pyramid", "Pyramid"], ["sphere", "Sphere"], ["torus", "Ring"], ["roof", "Roof"], ["rock", "Rock"], ["crystal", "Crystal"]];
-const EXTRA = ["glow", "seed", "rough", "detail", "taper", "tip", "tube"] as const;
+const EXTRA = ["glow", "seed", "rough", "detail", "taper", "tip", "tube", "round", "tone"] as const;
 
 const shape = ([id, label]: [string, string]): CardKind => ({
   id, label, hint: `Adds a ${label.toLowerCase()}.`, color: "#34d399",
   fields: [
     N("x", "X", 0.1), N("y", "Y", 0.1), N("z", "Z", 0.1), N("sx", "Width", 0.1), N("sy", "Height", 0.1), N("sz", "Depth", 0.1), N("rx", "Tilt (°)", 5), N("ry", "Turn (°)", 5), N("rz", "Lean (°)", 5),
-    { id: "color", label: "Colour", kind: "color" }, N("glow", "Glow", 0.2),
+    { id: "color", label: "Colour", kind: "color" }, N("glow", "Glow", 0.2), N("tone", "Uneven Colour", 0.02),
     ...(id === "rock" ? [N("seed", "Shape", 1), N("rough", "Roughness", 0.05), { id: "moss", label: "Moss (colour)", kind: "text" as const, placeholder: "#6d7f35" }] : []),
+    ...(id === "box" ? [N("round", "Rounded Edges", 0.02)] : []),
     ...(id === "cylinder" || id === "hex" ? [N("taper", "Taper", 0.05)] : []), ...(id === "crystal" ? [N("tip", "Point", 0.05)] : []),
   ],
   sample: () => `${id} 0 0.5 0  1 1 1  #b8a48c`,
@@ -143,7 +144,7 @@ const shape = ([id, label]: [string, string]): CardKind => ({
     const words = line.split(/\s+/).slice(1);
     const p = words.filter((w) => w !== "" && Number.isFinite(Number(w))).map(Number);
     const sx = p[3] ?? 1;
-    const v: CardValues = { x: p[0] ?? 0, y: p[1] ?? 0, z: p[2] ?? 0, sx, sy: p[4] ?? sx, sz: p[5] ?? sx, rx: p[6] ?? 0, ry: p[7] ?? 0, rz: p[8] ?? 0, color: words.find((w) => w.startsWith("#")) ?? "#8a8580", glow: 0, seed: 1, rough: 0.28, taper: 1, tip: 0.3, moss: "", detail: "", tube: "" };
+    const v: CardValues = { x: p[0] ?? 0, y: p[1] ?? 0, z: p[2] ?? 0, sx, sy: p[4] ?? sx, sz: p[5] ?? sx, rx: p[6] ?? 0, ry: p[7] ?? 0, rz: p[8] ?? 0, color: words.find((w) => w.startsWith("#")) ?? "#8a8580", glow: 0, seed: 1, rough: 0.28, taper: 1, tip: 0.3, moss: "", detail: "", tube: "", round: 0, tone: id === "rock" ? 0.28 : 0.12 };
     for (const w of words) {
       const [k, val] = w.split("=");
       if (val !== undefined) v[k] = Number.isFinite(Number(val)) ? Number(val) : val;
@@ -152,7 +153,7 @@ const shape = ([id, label]: [string, string]): CardKind => ({
   },
   write: (v) => {
     const turned = num(v.rx) || num(v.ry) || num(v.rz);
-    const plain: Record<string, number> = { glow: 0, seed: 1, rough: 0.28, taper: 1, tip: 0.3 };
+    const plain: Record<string, number> = { glow: 0, seed: 1, rough: 0.28, taper: 1, tip: 0.3, round: 0, tone: id === "rock" ? 0.28 : 0.12 };
     const extra = EXTRA.filter((k) => v[k] !== undefined && v[k] !== "" && v[k] !== plain[k]).map((k) => `${k}=${str(v[k])}`);
     if (v.moss) extra.push(`moss=${v.moss}`);
     return [id, [v.x, v.y, v.z].map(str).join(" "), [v.sx, v.sy, v.sz].map(str).join(" "), turned ? [v.rx, v.ry, v.rz].map(str).join(" ") : "", String(v.color), extra.join(" ")].filter(Boolean).join("  ");

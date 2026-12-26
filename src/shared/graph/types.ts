@@ -324,6 +324,8 @@ type ParamFieldBase =
   | { id: string; label: string; kind: "sdf_layers"; group?: string }
   /** A text of one thing per line, edited as cards (game/cards): `schema` says what a line is made of. */
   | { id: string; label: string; kind: "cards"; schema: string; group?: string }
+  /** The levels of a board, painted square by square (TileLevelsEditor.tsx) with the tiles and rules of the same node. */
+  | { id: string; label: string; kind: "tile_levels"; group?: string }
   /** A whole story: opens the story editor (StoryEditor.tsx). */
   | { id: string; label: string; kind: "story"; group?: string }
   | {

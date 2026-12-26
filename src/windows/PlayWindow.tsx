@@ -5,6 +5,7 @@ import { collectKeyboardBindings, setGraphKeyBindings, setPlaybackActive } from 
 import { rehydrateGraphParams } from "../shared/graph/rehydrateParams";
 import { deserializeProject } from "../shared/graph/storage";
 import type { Graph } from "../shared/graph/types";
+import { wantsPointerLock } from "../shared/game/playerInput";
 import { Viewport } from "../shared/three/Viewport";
 import "./play-window.css";
 
@@ -63,6 +64,11 @@ export function PlayWindow() {
     };
   }, [file]);
 
+  const lock = useRef(false);
+  useEffect(() => {
+    if (paused) lock.current = wantsPointerLock();
+  }, [paused]);
+
   const playing = graph !== null && !paused;
   useEffect(() => {
     if (graph) setGraphKeyBindings(collectKeyboardBindings(graph.nodes));
@@ -96,7 +102,8 @@ export function PlayWindow() {
 
   const resume = useCallback(() => {
     setPaused(false);
-    const canvas = document.querySelector(".play-window canvas");
+    // A scene one drags, or that has no use for the mouse, leaves it to the player.
+    const canvas = lock.current ? document.querySelector(".play-window canvas") : null;
     if (canvas instanceof HTMLCanvasElement) {
       try {
         void Promise.resolve(canvas.requestPointerLock()).catch(() => {});

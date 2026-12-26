@@ -1,11 +1,14 @@
+import { onEachCopy } from "../graph/clipCopies";
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { hash2, mulberry, noise2 } from "./noise";
 
 /**
  * One mesh out of a list of simple shapes, one per line:
  *   shape  x y z  sx sy sz  rx ry rz  #colour  key=value…
- * Everything after the position is optional. Keys: glow, seed, rough, moss=#colour, bevel, taper.
+ * Everything after the position is optional. Keys: glow, seed, rough, moss=#colour, taper, round
+ * (a box's rounded edges, in units), tone (how much its faces differ, 0 for one flat colour).
  * `object` is a shape too: whatever is wired into the socket `from` names, kept as it is, materials and all.
  */
 
@@ -70,8 +73,13 @@ function shapeGeometry(piece: Piece): THREE.BufferGeometry | null {
   const rough = piece.options.rough !== undefined ? Number(piece.options.rough) : 0.28;
   const taper = Number(piece.options.taper) || 1;
   switch (piece.shape) {
-    case "box":
-      return new THREE.BoxGeometry(1, 1, 1);
+    case "box": {
+      const round = Number(piece.options.round) || 0;
+      if (round <= 0) return new THREE.BoxGeometry(1, 1, 1);
+      // Made at its real size, so the edges are as round one way as the other, then brought back to one unit.
+      const [w, h, d] = [piece.p[3] ?? 1, piece.p[4] ?? piece.p[3] ?? 1, piece.p[5] ?? piece.p[3] ?? 1].map((v) => Math.max(1e-3, Math.abs(v)));
+      return new RoundedBoxGeometry(w, h, d, 3, Math.min(round, w / 2, h / 2, d / 2)).scale(1 / w, 1 / h, 1 / d);
+    }
     case "cylinder":
       return new THREE.CylinderGeometry(0.5 * taper, 0.5, 1, 20);
     case "hex":
@@ -105,7 +113,7 @@ function finish(g0: THREE.BufferGeometry, piece: Piece, matrix: THREE.Matrix4): 
   let g = g0.index ? g0.toNonIndexed() : g0;
   if (g0 !== g) g0.dispose();
   g.applyMatrix4(matrix);
-  if (FACETED.has(piece.shape)) g.computeVertexNormals();
+  if (FACETED.has(piece.shape) && !Number(piece.options.round)) g.computeVertexNormals();
   for (const name of Object.keys(g.attributes)) if (name !== "position" && name !== "normal") g.deleteAttribute(name);
   const count = g.attributes.position.count;
   const colors = new Float32Array(count * 3);
@@ -114,7 +122,7 @@ function finish(g0: THREE.BufferGeometry, piece: Piece, matrix: THREE.Matrix4): 
   const nor = g.attributes.normal;
   const moss = piece.options.moss ? new THREE.Color(piece.options.moss) : null;
   const c = new THREE.Color();
-  const variation = piece.shape === "rock" ? 0.28 : 0.12;
+  const variation = piece.options.tone !== undefined ? Number(piece.options.tone) || 0 : piece.shape === "rock" ? 0.28 : 0.12;
   for (let i = 0; i < count; i += 3) {
     // One tone per face: broken stone, planks, turf — nothing out here is one flat colour.
     const x = pos.getX(i);
@@ -231,6 +239,10 @@ vGlow = aGlow;
       .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.91, 0.98), smoothstep(0.35, 0.75, vUp) * uSnowAmount);")
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vGlow * uGlowAmount;");
   };
+  onEachCopy(material, () => {
+    const own = createKitbashMaterial();
+    return { material: own.material, sync: ([g, s]) => void ((own.glow.value = g), (own.snow.value = s)) };
+  }, () => [glow.value, snow.value]);
   return { material, glow, snow };
 }
 

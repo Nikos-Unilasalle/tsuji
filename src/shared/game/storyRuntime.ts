@@ -499,7 +499,7 @@ export class StoryRuntime {
         break;
       }
       case "title": {
-        const [main, sub] = text.split("|").map((p) => p.trim());
+        const [main, sub] = text.split("|").map((p) => this.interpolate(p.trim()));
         hud.title = { text: main, sub: sub ?? "", age: 0, duration: hud.screen === "title" ? Infinity : 6.5 };
         break;
       }

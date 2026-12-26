@@ -19,6 +19,7 @@ import { ColorRampEditor } from "./ColorRampEditor";
 import { TopographyBandsEditor } from "./TopographyBandsEditor";
 import { SdfLayersEditor } from "./SdfLayersEditor";
 import { CARD_SCHEMAS, ScriptCards } from "./ScriptCards";
+import { TileLevelsEditor } from "./TileLevelsEditor";
 import { StoryField } from "./StoryEditor";
 import { nodeIssues, subscribeIssues } from "../shared/graph/nodeIssues";
 import { PLAY_FROM_ACTION } from "../shared/game/storyRuntime";
@@ -779,7 +780,7 @@ export function ParamPanel({
                   // An editor that is itself the control needs the whole row:
                   // squeezed beside a label column it loses half its width and
                   // the label ends up ellipsed to one letter.
-                  const isWideEditor = field.kind === "topography_bands" || field.kind === "sdf_layers" || field.kind === "cards" || field.kind === "story" || (field.kind === "text" && !!field.multiline);
+                  const isWideEditor = field.kind === "topography_bands" || field.kind === "sdf_layers" || field.kind === "cards" || field.kind === "tile_levels" || field.kind === "story" || (field.kind === "text" && !!field.multiline);
                   const axes = field.kind === "vector" ? vectorAxes(params[field.id]) : [];
                   const pinnedAxes = axes.filter((a) => exposedKeys?.has(`${field.id}.${a}`));
                   const isExposed = !!exposedKeys?.has(field.id) || pinnedAxes.length > 0;
@@ -939,6 +940,7 @@ export function ParamPanel({
                       {field.kind === "cards" && CARD_SCHEMAS[field.schema] && (
                         <CardsField schema={field.schema} text={String(params[field.id] ?? "")} active={"active" in params ? Number(params.active) : undefined} onChange={(patch) => onChange(patch)} param={field.id} />
                       )}
+                      {field.kind === "tile_levels" && <TileLevelsEditor params={params} onChange={(patch) => onChange(patch)} />}
                       {field.kind === "story" && <StoryField text={String(params[field.id] ?? "")} onChange={(v) => onChange(field.id, v)} onPlayFrom={(scene) => onAction?.(nodeId, `${PLAY_FROM_ACTION}${scene}`)} />}
                       {field.kind === "color_ramp" && (
                         <ColorRampEditor

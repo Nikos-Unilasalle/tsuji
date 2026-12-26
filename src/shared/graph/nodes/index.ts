@@ -19,6 +19,7 @@ import { EDIT_MESH_POINTS_NODE } from "./editMeshPoints";
 import { CHART_AXIS_NODE, LINE_GRAPH_NODE, PIE_CHART_NODE, POINT_CLOUD_NODE, SCATTER_PLOT_NODE } from "./chart";
 import { CANVAS_GOTO_NODE } from "./canvas";
 import { RENDER_NODE } from "./render";
+import { ORBIT_CAMERA_NODE } from "./orbitCamera";
 import { TEXTURE_CAMERA_NODE } from "./textureCamera";
 import { VIEW2D_NODE } from "./view2d";
 import { FRAME_NODE, TIME_NODE } from "./time";
@@ -65,6 +66,7 @@ import { PLAYER_NODE } from "./gamePlayer";
 import { THING_NODE } from "./gameThing";
 import { GAME_STORY_NODES } from "./gameStory";
 import { GAME_SOUND_NODES } from "./gameSound";
+import { GAME_TILE_NODES } from "./gameTiles";
 import { MOUSE_NODE } from "./mouse";
 import { CLICK_NODE } from "./click";
 import { ARRAY_NODE } from "./array";
@@ -488,6 +490,7 @@ export const STARTER_NODES = [
   RANDOM_MATRIX_NODE,
   RANDOM_LIST_NODE,
   CAMERA_NODE,
+  ORBIT_CAMERA_NODE,
   CAMERA_FLY_TO_NODE,
   GRID_NODE,
   ROOM_CORNER_NODE,
@@ -698,6 +701,7 @@ export const STARTER_NODES = [
   ...GAME_PLAY_NODES,
   ...GAME_STORY_NODES,
   ...GAME_SOUND_NODES,
+  ...GAME_TILE_NODES,
   VEHICLE_NODE,
   CONSTRAINT_NODE,
   CHAIN_NODE,
@@ -854,3 +858,4 @@ export * from "./gameStory";
 export * from "./gamePlayer";
 export * from "./gameThing";
 export * from "./gameSound";
+export * from "./gameTiles";

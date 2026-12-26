@@ -51,6 +51,8 @@ interface Region {
   end: number;
   /** How far before a loop comes round: the frame after the last. */
   span: number;
+  /** The sequence it is, when it is one. */
+  label?: string;
 }
 
 export type { ClipRequest } from "./clipOrders";
@@ -95,15 +97,14 @@ const clips = createNodeCache<ClipState>();
 
 function stateOf(nodeId: string): ClipState {
   let s = clips.get(nodeId);
-  if (!s) {
-    s = {
-      pos: 0, region: null, loop: false, way: 1, playing: false, finished: false, touched: false, prevPlay: false, prevStop: false, prevSequences: new Set(),
-      lastGoto: undefined, parentFrame: undefined, held: false, landed: false, sentOff: false, fade: null, paused: false, wasPlaying: false, wasOpen: false, request: null,
-    };
-    clips.set(nodeId, s);
-  }
+  if (!s) clips.set(nodeId, (s = freshState()));
   return s;
 }
+
+const freshState = (): ClipState => ({
+      pos: 0, region: null, loop: false, way: 1, playing: false, finished: false, touched: false, prevPlay: false, prevStop: false, prevSequences: new Set(),
+      lastGoto: undefined, parentFrame: undefined, held: false, landed: false, sentOff: false, fade: null, paused: false, wasPlaying: false, wasOpen: false, request: null,
+});
 
 const REWIND = 0.5;
 const MAX_STEP = 0.25;
@@ -324,7 +325,32 @@ const isOn = (v: unknown) => (typeof v === "boolean" ? v : Number(v) > 0.5);
 
 /** One evaluation of a clip: moves its playhead on and says where it is. */
 export function advanceClip(nodeId: string, c: ClipSettings, inputs: ClipInputs, ctx: EvalContext): ClipFrame {
-  const s = stateOf(nodeId);
+  const at = advance(nodeId, stateOf(nodeId), c, inputs, ctx, openClipId() === nodeId);
+  if (openClipId() === nodeId) reportClipFrame(nodeId, Math.floor(at.frame + NUDGE));
+  return at;
+}
+
+/** A playhead of its own for one copy of a Timeline's object: the same clip, played apart from it (clipCopies.ts). */
+export interface ClipPlayer {
+  ask(request: ClipRequest): void;
+  advance(c: ClipSettings, ctx: EvalContext): ClipFrame;
+  /** The sequence it is in, "" when none. */
+  sequence(): string;
+  /** That sequence goes round until told otherwise. */
+  loops(): boolean;
+}
+
+export function createClipPlayer(nodeId: string): ClipPlayer {
+  const s = freshState();
+  return {
+    ask: (request) => void (s.request = request),
+    advance: (c, ctx) => advance(nodeId, s, c, {}, ctx, false),
+    sequence: () => s.region?.label ?? "",
+    loops: () => s.loop,
+  };
+}
+
+function advance(nodeId: string, s: ClipState, c: ClipSettings, inputs: ClipInputs, ctx: EvalContext, open: boolean): ClipFrame {
   const session = ctx.sessionId ?? "";
   // Several viewports may evaluate the same graph; only one moves the clip on. An export never waits its turn.
   const watching = !ctx.capturing && s.driver !== undefined && s.driver !== session && wall() - (s.drivenAt ?? 0) < 400;
@@ -332,10 +358,9 @@ export function advanceClip(nodeId: string, c: ClipSettings, inputs: ClipInputs,
   if (!watching) {
     s.driver = session;
     s.drivenAt = wall();
-    step(nodeId, s, c, inputs, ctx, said);
+    step(nodeId, s, c, inputs, ctx, said, open);
   }
   const shown = frameOf(s, c);
-  if (openClipId() === nodeId) reportClipFrame(nodeId, Math.floor(shown + NUDGE));
   let label = "";
   let at = -1;
   for (const m of c.markers) if (m.frame <= shown + NUDGE && m.frame > at) [at, label] = [m.frame, m.label ?? ""];
@@ -348,7 +373,7 @@ function frameOf(s: ClipState, c: ClipSettings): number {
   return Math.abs(c.speed) < 1 && s.playing ? pos : Math.floor(pos + NUDGE);
 }
 
-function step(nodeId: string, s: ClipState, c: ClipSettings, inputs: ClipInputs, ctx: EvalContext, said: string[]): void {
+function step(nodeId: string, s: ClipState, c: ClipSettings, inputs: ClipInputs, ctx: EvalContext, said: string[], open: boolean): void {
   const time = Number.isFinite(ctx.time) ? ctx.time : 0;
   const epoch = ctx.simulationEpoch ?? 0;
   const reset = s.last === undefined || time < s.last - REWIND || s.epoch !== epoch;
@@ -356,7 +381,6 @@ function step(nodeId: string, s: ClipState, c: ClipSettings, inputs: ClipInputs,
   s.last = time;
   s.epoch = epoch;
   const running = ctx.isPlaying !== false;
-  const open = openClipId() === nodeId;
   const parentFrame = ctx.currentFrame;
   const scrubbed = !running && !s.wasPlaying && parentFrame !== s.parentFrame;
   // Its own timeline is on screen: the author's hand is on this playhead, not on the project's.

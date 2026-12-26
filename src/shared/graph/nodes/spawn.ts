@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { createNodeCache, disposeObject3D } from "../nodeCaches";
+import { ClipCast, clipObjectOf, type ClipObject } from "../clipCopies";
 import { cloneSlots, syncedClone, trimSlots } from "./syncedClone";
 import { NodeDefinition } from "../types";
 import { clearMeshWarning, warnMeshRequired } from "../meshRequired";
@@ -24,6 +25,12 @@ function getGroup(nodeId: string): THREE.Group {
   groupCache.set(nodeId, group);
   return group;
 }
+
+const casts = createNodeCache<{ cast: ClipCast; holders: THREE.Group[] }>((c) => c.cast.dispose());
+
+/** Out of step, but not each at a frame of its own: the copies share this many poses, however many they are. */
+const PHASES = 12;
+const phaseOf = (i: number) => Math.floor(((i * 0.6180339887) % 1) * PHASES) / PHASES;
 
 /** Deterministic pseudo-random number generator (Park-Miller LCG) */
 function createPrng(seed: number) {
@@ -58,6 +65,45 @@ function extractItems(rawItems: unknown): THREE.Object3D[] {
   return items;
 }
 
+type Measure = ReturnType<typeof measure>;
+
+/** How an item is turned, how large it is, and the point of it that lands on the spawn point. */
+function measure(sourceItem: THREE.Object3D, placement: string) {
+  // The item's *world* rotation & scale — same reasoning as the surface
+  // sampler: a graph-driven item's matrix is the truth, but a curve-to-mesh
+  // (or any modifier) hands back a GROUP whose pose lives on the group. We
+  // decompose the forced matrixWorld and keep rotation/scale (the shape's
+  // orientation and size) but DROP the item's world position — each copy
+  // sits on the support surface rather than being pushed off it by where
+  // the item happens to be in the scene.
+  // `updateMatrixWorld(true)` (force) refreshes the WHOLE subtree, so
+  // Box3.setFromObject below sees correct bounds for graph-driven children.
+  sourceItem.updateMatrixWorld(true);
+  const itemPos = new THREE.Vector3();
+  const itemQuat = new THREE.Quaternion();
+  const itemScale = new THREE.Vector3();
+  sourceItem.matrixWorld.decompose(itemPos, itemQuat, itemScale);
+
+  // Where the copy's shape should meet the spawn point. A merged "flower"
+  // has parts carrying absolute scene offsets, so placing the item's origin
+  // would scatter them. Anchor the copy by its actual bounds instead:
+  // - "center": the bounds' centre lands on the spawn point.
+  // - "base": the bounds' bottom-centre lands on it (sits on the surface).
+  const sourcePivot = getSourcePivot(sourceItem);
+  const hasPivot = sourcePivot.lengthSq() > 1e-9;
+  const box = new THREE.Box3().setFromObject(sourceItem);
+  const worldCenter = box.getCenter(new THREE.Vector3());
+  const invItem = new THREE.Matrix4().copy(sourceItem.matrixWorld).invert();
+  const centerLocal = worldCenter.clone().applyMatrix4(invItem);
+  const anchor =
+    placement === "base"
+      ? new THREE.Vector3(centerLocal.x, box.min.clone().applyMatrix4(invItem).y, centerLocal.z)
+      : placement === "pivot" || (hasPivot && placement !== "center" && placement !== "base")
+      ? sourcePivot.clone()
+      : centerLocal;
+  return { itemQuat, itemScale, sourcePivot, hasPivot, anchor, inverse: invItem };
+}
+
 export const SPAWN_NODE: NodeDefinition = {
   type: "structure/spawn",
   label: "Instance Spawner",
@@ -83,6 +129,7 @@ export const SPAWN_NODE: NodeDefinition = {
     alignToNormal: 1,
     dispersion: 0,
     gpuInstancing: false,
+    clipSpread: 0,
   },
   paramFields: [
     { id: "count", label: "Count", kind: "number", step: 1, group: "Spawning" },
@@ -93,6 +140,7 @@ export const SPAWN_NODE: NodeDefinition = {
       kind: "boolean",
       group: "Spawning",
     },
+    { id: "clipSpread", label: "Timelines Out of Step (0: all together, 1: spread over the whole length)", kind: "number", step: 0.1, group: "Spawning", showIf: { gpuInstancing: [false] } },
     { id: "placement", label: "Placement", kind: "select", options: ["center", "base", "pivot"], group: "Spawning" },
     { id: "alignToNormal", label: "Align to Normal", kind: "boolean", group: "Spawning" },
     { id: "dispersion", label: "Dispersion / Jitter", kind: "number", step: 0.05, group: "Spawning" },
@@ -165,6 +213,24 @@ export const SPAWN_NODE: NodeDefinition = {
 
     const slots = cloneSlots(ctx.nodeId);
     let copies = 0;
+    const spread = Math.max(0, Math.min(1, Number(params.clipSpread) || 0));
+    // Measured where its timeline starts: followed frame by frame, the anchor would cancel the very movement it plays.
+    const clips = new Map<THREE.Object3D, ClipObject>();
+    if (!gpuInstancing) {
+      for (const item of items) {
+        const clip = clipObjectOf(item);
+        if (clip) clips.set(item, clip);
+      }
+    }
+    let players = casts.get(ctx.nodeId);
+    if (!players && clips.size > 0) casts.set(ctx.nodeId, (players = { cast: new ClipCast(), holders: [] }));
+    const measured = new Map<THREE.Object3D, Measure>();
+    for (const item of new Set(items)) {
+      const clip = clips.get(item);
+      clip?.pose({ frame: 0 });
+      measured.set(item, measure(item, placement));
+      clip?.pose(clip.now);
+    }
     for (let i = 0; i < count; i++) {
       const worldPos = sampledPositions[i];
       const worldNorm = sampledNormals[i];
@@ -181,38 +247,7 @@ export const SPAWN_NODE: NodeDefinition = {
 
       // Select item to clone
       const sourceItem = items[i % items.length];
-      // The item's *world* rotation & scale — same reasoning as the surface
-      // sampler: a graph-driven item's matrix is the truth, but a curve-to-mesh
-      // (or any modifier) hands back a GROUP whose pose lives on the group. We
-      // decompose the forced matrixWorld and keep rotation/scale (the shape's
-      // orientation and size) but DROP the item's world position — each copy
-      // sits on the support surface rather than being pushed off it by where
-      // the item happens to be in the scene.
-      // `updateMatrixWorld(true)` (force) refreshes the WHOLE subtree, so
-      // Box3.setFromObject below sees correct bounds for graph-driven children.
-      sourceItem.updateMatrixWorld(true);
-      const itemPos = new THREE.Vector3();
-      const itemQuat = new THREE.Quaternion();
-      const itemScale = new THREE.Vector3();
-      sourceItem.matrixWorld.decompose(itemPos, itemQuat, itemScale);
-
-      // Where the copy's shape should meet the spawn point. A merged "flower"
-      // has parts carrying absolute scene offsets, so placing the item's origin
-      // would scatter them. Anchor the copy by its actual bounds instead:
-      // - "center": the bounds' centre lands on the spawn point.
-      // - "base": the bounds' bottom-centre lands on it (sits on the surface).
-      const sourcePivot = getSourcePivot(sourceItem);
-      const hasPivot = sourcePivot.lengthSq() > 1e-9;
-      const box = new THREE.Box3().setFromObject(sourceItem);
-      const worldCenter = box.getCenter(new THREE.Vector3());
-      const invItem = new THREE.Matrix4().copy(sourceItem.matrixWorld).invert();
-      const centerLocal = worldCenter.clone().applyMatrix4(invItem);
-      const anchor =
-        placement === "base"
-          ? new THREE.Vector3(centerLocal.x, box.min.clone().applyMatrix4(invItem).y, centerLocal.z)
-          : placement === "pivot" || (hasPivot && placement !== "center" && placement !== "base")
-          ? sourcePivot.clone()
-          : centerLocal;
+      const { itemQuat, itemScale, sourcePivot, hasPivot, anchor, inverse } = measured.get(sourceItem)!;
 
       // Orientation & Rotation (surface normal × variation × item's own rotation)
       const finalQuat = new THREE.Quaternion();
@@ -242,6 +277,18 @@ export const SPAWN_NODE: NodeDefinition = {
         continue;
       }
 
+      const clip = clips.get(sourceItem);
+      if (clip && players) {
+        // The copy keeps the pose its timeline gives it, inside a holder that puts it in its place.
+        const holder = (players.holders[i] ??= new THREE.Group());
+        holder.matrixAutoUpdate = false;
+        holder.matrix.multiplyMatrices(finalMatrix, inverse);
+        if (hasPivot) holder.userData.pivot = sourcePivot.clone();
+        players.cast.show(String(i), holder, sourceItem, { ahead: Math.round(spread * phaseOf(i) * clip.settings.length) }, ctx);
+        group.add(holder);
+        continue;
+      }
+
       const instance = syncedClone(slots, copies++, sourceItem);
       instance.matrixAutoUpdate = false;
       instance.matrix.copy(finalMatrix);
@@ -251,6 +298,7 @@ export const SPAWN_NODE: NodeDefinition = {
       group.add(instance);
     }
 
+    players?.cast.settle();
     trimSlots(slots, copies);
     if (gpuInstancing) renderInstanced(ctx.nodeId, group, instancedItems);
     return { geometry: group };
