@@ -23,3 +23,5 @@ Prompt of the lighthouse:
 > Small old Icelandic lighthouse. Square tapering tower of whitewashed concrete with one wide faded orange-red band, weathered paint, a wooden door at the foot, two small windows one above the other, a railed gallery at the top around a glass lantern room with a dark red domed roof, low base of dark basalt stones. Stylized low-poly game asset, hand-painted matte texture, muted natural colors, clean silhouette
 
 Then `prep_model.py original.glb public/demos/lighthouse.glb 15.5 --dim 0.92`.
+
+Stones, pebbles and driftwood are not models from elsewhere: `shapes.py` cuts them, and `gen_island.py` puts them in the project as Frozen Geometry. Wire anything else into their Instance on Points to replace them.

@@ -16,6 +16,8 @@ import zlib
 
 import numpy as np
 
+from island import shapes
+
 ROOT = pathlib.Path(__file__).parent.parent
 SIZE, CELLS, RES = 320.0, 256, 512
 SEA_FLOOR = -9.0
@@ -171,7 +173,7 @@ for source, i in [("moss_look", 0), ("rock_look", 1), ("sand_look", 2), ("sand_l
     wire(f"{source}.texture", f"land.layer{i}")
 
 # --------------------------------------------------------------------------------------------------------- the sea
-add("sea", "game/water", 1160, 0, level=0, extent=1500, waves=1, clarity=0.4, foamWidth=1.3, shallow=0x3F8C8C, deep=0x0C2B49)
+add("sea", "game/water", 1160, 0, level=0, extent=1500, waves=1, clarity=0.4, foamWidth=1.3, swash=0.42, shallow=0x3F8C8C, deep=0x0C2B49)
 wire("land.geometry", "sea.landscape")
 wire("sky.atmosphere", "sea.atmosphere")
 wire("player.position", "sea.viewer")
@@ -186,19 +188,35 @@ for id_, y, grown, look in [("grass", 700, "land.mask0", dict(perSide=370, area=
     wire("player.position", f"{id_}.center")
     wire(grown, f"{id_}.grassMap")
 wire("land.mask5", "grass.flowerMap")
-add("stone", "object/sphere", 760, 1300, segments=5, location=V(0, 0.12, 0), scale=V(1.2, 0.8, 0.95), pivot=V(0, 0, 0), color=0x4F4A48, roughness=1, metalness=0)
+# Basalt, split and not rolled (island/shapes.py): a heap on the slopes, a single block on the beach.
+FROZEN = dict(uvs=[], color=0xFFFFFF, roughness=1, metalness=0)
+add("heap", "object/frozen", 760, 1000, **FROZEN, **shapes.stones(3, [((1.15, 1.05, 0.95), (0, 0.08, 0), 10), ((0.6, 0.56, 0.7), (0.7, -0.02, 0.3), 50), ((0.42, 0.44, 0.4), (-0.5, -0.03, 0.52), -20), ((0.26, 0.3, 0.3), (0.45, -0.04, -0.52), 70)]))
+add("block", "object/frozen", 760, 1300, **FROZEN, **shapes.stones(12, [((1.25, 1.1, 0.85), (0, 0.06, 0), 25), ((0.34, 0.3, 0.4), (0.62, -0.03, 0.4), -35)]))
 add("sow_stones", "physics/sample", 1160, 1100, count=420, seed=27, spacing=2.2, minHeight=1, maxSlope=44)
 add("sow_boulders", "physics/sample", 1160, 1400, count=70, seed=37, spacing=5, minHeight=0.3)
-add("stones", "structure/instance-on-points", 1500, 1100, scaleMin=0.4, scaleMax=2.4, rotationJitter=180, axis="Y", seed=6)
-add("boulders", "structure/instance-on-points", 1500, 1400, scaleMin=0.25, scaleMax=1.2, rotationJitter=180, axis="Y", seed=8)
-for sown, points, mask in [("stones", "sow_stones", 1), ("boulders", "sow_boulders", 4)]:
+add("stones", "structure/instance-on-points", 1500, 1100, scaleMin=0.4, scaleMax=2.2, rotationJitter=180, axis="Y", seed=6)
+add("boulders", "structure/instance-on-points", 1500, 1400, scaleMin=0.3, scaleMax=1.3, rotationJitter=180, axis="Y", seed=8)
+for sown, points, mask, shape in [("stones", "sow_stones", 1, "heap"), ("boulders", "sow_boulders", 4, "block")]:
     wire("land.geometry", f"{points}.geometry")
     wire(f"land.mask{mask}", f"{points}.mask")
-    wire("stone.geometry", f"{sown}.geometry")
+    wire(f"{shape}.geometry", f"{sown}.geometry")
     wire(f"{points}.points", f"{sown}.points")
 add("solid", "structure/merge", 1840, 1250)
 wire("stones.geometry", "solid.in0")
 wire("boulders.geometry", "solid.in1")
+# What the sea leaves: pebbles in patches where the waves stop, driftwood along the line of the last storm. They lie
+# along the sand, and stop nobody.
+add("pebbles", "object/frozen", 760, 3600, **FROZEN, **shapes.pebbles(5, 30, 0.85))
+add("driftwood", "object/frozen", 760, 3900, **FROZEN, **shapes.driftwood(4))
+for i, (id_, shape, sow, grow) in enumerate([("shingle", "pebbles", dict(count=700, seed=4, spacing=0.9, minHeight=0.12, maxHeight=1.05), dict(scaleMin=0.7, scaleMax=1.35, seed=5)),
+                                             ("wrack", "driftwood", dict(count=42, seed=8, spacing=5, minHeight=0.9, maxHeight=1.75), dict(scaleMin=0.4, scaleMax=1.35, seed=9))]):
+    add(f"sow_{id_}", "physics/sample", 1160, 3600 + i * 300, maxSlope=20, **sow)
+    add(id_, "structure/instance-on-points", 1500, 3600 + i * 300, rotationJitter=180, axis="Y", **grow)
+    wire("land.geometry", f"sow_{id_}.geometry")
+    wire("land.mask4", f"sow_{id_}.mask")
+    wire(f"{shape}.geometry", f"{id_}.geometry")
+    wire(f"sow_{id_}.points", f"{id_}.points")
+    wire(f"sow_{id_}.normals", f"{id_}.ups")
 # Angelica, taller than the grass, in the meadows: three stems and their umbels.
 parts = []
 for i, (x, z, tall, wide) in enumerate([(0, 0, 0.98, 0.2), (0.13, 0.06, 0.84, 0.15), (-0.1, 0.1, 0.72, 0.13)]):

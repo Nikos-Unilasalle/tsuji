@@ -66,6 +66,29 @@ describe("The Island", { timeout: 60000 }, () => {
     expect(position(out, "lighthouse_place").y).toBeCloseTo(24.85, 0);
   });
 
+  it("strews its beach with pebbles by the water and driftwood above them, in whole shapes", () => {
+    const out = play("island_beach", null, 0, 0.2);
+    for (const [sow, low, high, least] of [["sow_shingle", 0.12, 1.05, 250], ["sow_wrack", 0.9, 1.75, 25]] as const) {
+      const points = out.get(sow)!.points as THREE.Vector3[];
+      expect(points.length).toBeGreaterThan(least);
+      expect(Math.min(...points.map((p) => p.y))).toBeGreaterThanOrEqual(low - 0.01);
+      expect(Math.max(...points.map((p) => p.y))).toBeLessThanOrEqual(high + 0.01);
+    }
+    for (const id of ["heap", "block", "pebbles", "driftwood"]) {
+      const { position, normal } = ((out.get(id)!.geometry as THREE.Mesh).geometry as THREE.BufferGeometry).attributes;
+      const [a, b, c, n] = [0, 1, 2, 3].map(() => new THREE.Vector3());
+      let inside = 0;
+      for (let i = 0; i < position.count; i += 3) {
+        [a, b, c].forEach((v, k) => v.fromBufferAttribute(position, i + k));
+        n.fromBufferAttribute(normal, i);
+        expect(n.length()).toBeCloseTo(1, 1);
+        // A triangle that turns its back to its own normal would be a hole.
+        if (b.sub(a).cross(c.sub(a)).dot(n) < -1e-6) inside++;
+      }
+      expect(inside).toBe(0);
+    }
+  });
+
   it("offers to touch the bones close by only, and once", () => {
     const shown: boolean[] = [];
     // Two metres north of the spine. The story says one thing at a time: without its arrival, there is nothing to wait for.
