@@ -256,11 +256,104 @@ for i, (id_, at, up, turn, file) in enumerate([("wreck", WRECK, 0, -78, "plane_w
     wire(f"{id_}_place.matrix", f"{id_}.matrix")
     wire(f"{id_}.geometry", f"solid.in{3 + i}")
 
+# ------------------------------------------------------------------------------------------------- the lens, and the light
+# The rules are on the wires: a zone and E take the lens, a Counter is the pocket, a zone and E fit it. The story hears
+# of it, and answers with three numbers: "touched", "lit" and "evening".
+BRASS = dict(color=0xB98A3C, roughness=0.35, metalness=0.3, emissive=0x6B4A14, emissiveIntensity=0.5)
+
+
+def prompt(id_, x, y, text, at, shown):
+    add(id_, "object/text", x, y, text=f"E   {text}", fontSize=15, depth=0.02, faceCamera=True, location=V(*at), color=0xFFF3D6, emissive=0xFFE0A0, emissiveIntensity=0.9)
+    wire(shown, f"{id_}.visible")
+
+
+LENS = (76.6, 69.6)
+add("lens_place", "game/ground-point", 4400, 0, position=V(LENS[0], 0.3, LENS[1]), rotation=30, tilt=0)
+wire("land.geometry", "lens_place.landscape")
+add("lens_glass", "object/sphere", 4400, 300, segments=20, location=V(0, 0, 0), scale=V(0.46, 0.46, 0.2), pivot=V(0, 0, 0), color=0xDDF3EE, roughness=0.05, metalness=0)
+for i, (r, z) in enumerate([(0.29, 0), (0.2, 0.09), (0.2, -0.09)]):
+    add(f"lens_ring{i + 1}", "object/disc", 4400, 600 + i * 300, radius=r, innerRadius=r - 0.045, depth=0.05, location=V(0, 0, z), rotation=V(0, 0, 0), **BRASS)
+# It catches the light now and then: that is how one finds it.
+add("glint", "math/expression", 4060, 300, formula="0.05 + 1.2 max(0, sin(1.7t))^12")
+add("lens_look", "material/standard", 4060, 600, color=0x8FC4BC, emissive=0x9FF0DD, roughness=0.05, metalness=0)
+wire("glint.value", "lens_look.emissiveIntensity")
+wire("lens_look.material", "lens_glass.material")
+add("lens", "structure/merge", 4740, 300, rotation=V(-0.5, 0, 0))
+for i, part in enumerate(["lens_glass", "lens_ring1", "lens_ring2", "lens_ring3"]):
+    wire(f"{part}.geometry", f"lens.in{i}")
+wire("lens_place.matrix", "lens.matrix")
+add("at_lens", "logic/trigger-zone", 4740, 0, shape="sphere", radius=3.9)
+wire("lens_place.position", "at_lens.zone")
+wire("player.position", "at_lens.target")
+add("take", "logic/boolean", 5080, 0, op="and")
+wire("at_lens.inside", "take.a")
+wire("key_e.pressed", "take.b")
+add("pocket", "logic/counter", 5420, 0, start=0, step=1, limits="stop", min=0, max=1)
+wire("take.out", "pocket.add")
+add("not_taken", "logic/compare", 5420, 300, op="less", b=0.5)
+wire("pocket.value", "not_taken.a")
+wire("not_taken.out", "lens.visible")
+add("show_take", "logic/boolean", 5760, 300, op="and")
+wire("at_lens.inside", "show_take.a")
+wire("not_taken.out", "show_take.b")
+prompt("take_prompt", 6100, 300, "Take the lens", (LENS[0], 2.8 + 1.5, LENS[1]), "show_take.out")
+
+LAMP = (LIGHTHOUSE[0] - 0.06, 25 - 0.15 + 12.9, LIGHTHOUSE[1] - 0.54)
+add("at_light", "logic/trigger-zone", 4740, 1500, shape="sphere", radius=4.4, location=V(LIGHTHOUSE[0] + 0.4, 25.9, LIGHTHOUSE[1] + 6))
+wire("player.position", "at_light.target")
+add("press_light", "logic/boolean", 5080, 1500, op="and")
+wire("at_light.inside", "press_light.a")
+wire("key_e.pressed", "press_light.b")
+add("can_fit", "math/expression", 5420, 1500, formula="a b (1 - min(1, 20c))")
+wire("at_light.inside", "can_fit.a")
+wire("pocket.value", "can_fit.b")
+wire("story.out:lit", "can_fit.c")
+prompt("fit_prompt", 5760, 1500, "Fit the lens", (LIGHTHOUSE[0] + 0.4, 28.6, LIGHTHOUSE[1] + 4.3), "can_fit.value")
+
+# "lit", from 0 to 1, does it all: the lamp, its light on the cape, and two beams that turn.
+add("lamp_level", "math/expression", 5420, 2000, formula="9x")
+add("glow_level", "math/expression", 5420, 2300, formula="240x")
+add("beam_level", "math/expression", 5420, 2600, formula="0.16x")
+add("beam_on", "logic/compare", 5420, 2900, op="greater", b=0.01)
+for target in ["lamp_level.x", "glow_level.x", "beam_level.x", "beam_on.a"]:
+    wire("story.out:lit", target)
+add("lamp_look", "material/standard", 5760, 2000, color=0xFFF0C8, emissive=0xFFD27A, roughness=0.4, metalness=0)
+wire("lamp_level.value", "lamp_look.emissiveIntensity")
+add("lamp", "object/sphere", 6100, 2000, location=V(*LAMP), scale=V(0.8, 1, 0.8), pivot=V(0, 0, 0))
+wire("lamp_look.material", "lamp.material")
+wire("beam_on.out", "lamp.visible")
+add("lamp_light", "light/point", 6100, 2300, location=V(*LAMP), color=0xFFCB80, distance=70, decay=1.6, castShadow=0)
+wire("glow_level.value", "lamp_light.intensity")
+add("beam_look", "material/standard", 5760, 2600, color=0xFFE6B0, emissive=0xFFE0A0, emissiveIntensity=1, shadeless=1, roughness=1, metalness=0)
+wire("beam_level.value", "beam_look.opacity")
+LENGTH = 260  # far enough for the haze to swallow the end of it
+for i, side in enumerate([1, -1]):
+    add(f"beam{i + 1}", "object/cone", 6100, 2600 + i * 300, location=V(side * (LENGTH / 2 + 0.4), 0, 0), rotation=V(0, 0, side * math.pi / 2), scale=V(20, LENGTH, 20), pivot=V(0, 0, 0))
+    wire("beam_look.material", f"beam{i + 1}.material")
+add("turning", "math/expression", 6100, 3200, formula="(0, 0.55t, 0)")
+add("beams", "structure/merge", 6440, 2700, location=V(*LAMP))
+wire("beam1.geometry", "beams.in0")
+wire("beam2.geometry", "beams.in1")
+wire("turning.vector", "beams.rotation")
+wire("beam_on.out", "beams.visible")
+# "evening" brings the dusk down over the way back.
+add("hour", "math/expression", 3320, 0, formula="17.2 + 2.9x")
+wire("story.out:evening", "hour.x")
+
 # ------------------------------------------------------------------------------------------------------- the story
 add("story", "game/story", 3320, 700, titleScreen=False, save=False, script="""\
 in at_whale
 in touch
+in at_light
+in press_light
+in lens
 out touched 0
+out evening 0
+out lit 0
+
+place beach 6 112
+place wreck 77 70
+place lighthouse -90 -57
 
 == arrival
 when start
@@ -269,14 +362,52 @@ fade in 3
 title The Island | Arrows or ZQSD to walk, Shift to run, E to act
 wait 5
 think Black sand. No boat, no one. Something pale further along the beach.
+objective Follow the track to the lighthouse @lighthouse
 
 == whale
 when touch
 set touched 1
 think Whale ribs. Taller than me. The sand gives them back, one storm in ten.
+
+== dark_lamp
+when at_light & !lens
+think The lamp is clean, the wick is new. Only the lens is gone.
+think There is a receipt pinned to the door. "Lens, for repair. By air."
+objective Find the lens in the wreck, on the east beach @wreck
+
+== finds_lens
+when lens
+sound chime 1 0.8
+toast The lens | Wrapped in a sailor's jumper. Not a scratch.
+tween evening 0.7 50
+think It had one flight to make. I can walk the rest of it.
+objective Take the lens to the lighthouse @lighthouse
+
+== lights
+when press_light & lens
+objective
+lock on
+sound stone 0.7 0.7
+fade out 0.8
+wait 0.9
+set evening 1
+shot -66 -34 5 -> -90 -62 11 ; -72 -30 9 -> -90 -62 12 in 11 fov 52
+fade in 1
+wait 1.2
+sound open 0.8 0.7
+tween lit 1 3
+wait 3
+sound warm 1 0.8
+title The light is back | Somebody out there is counting the seconds between two turns.
+wait 6
+camera player 2.5
+lock off
+wait 2
+think Nobody asked me to. That must be why it feels like this.
 """)
-wire("at_whale.inside", "story.in:at_whale")
-wire("touch.out", "story.in:touch")
+for source, socket in [("at_whale.inside", "at_whale"), ("touch.out", "touch"), ("at_light.inside", "at_light"), ("press_light.out", "press_light"), ("pocket.value", "lens")]:
+    wire(source, f"story.in:{socket}")
+wire("land.geometry", "story.landscape")
 
 # ------------------------------------------------------------------------------------------------ who walks, and when
 add("start", "object/empty", 2300, 0, location=V(START[0], 0, START[1]), rotation=V(0, 1.25, 0))
@@ -294,10 +425,13 @@ wire("simon.geometry", "player.character")
 wire("land.geometry", "player.ground")
 wire("solid.geometry", "player.solids")
 wire("story.locked", "player.held")
+for port in ["shot", "shotFov", "shotWeight"]:
+    wire(f"story.{port}", f"player.{port}")
 wire("player.position", "story.player")
 
 add("sky", "game/sky", 3660, 0, hour=17.2, clouds=0.55, overcast=0.25, mist=0.4, azimuth=-12, bloom=0.25, vignette=0.28, grain=0.01, shadowRange=36)
 wire("player.position", "sky.focus")
+wire("hour.value", "sky.hour")
 add("sea_sound", "sound/ambience", 3660, 700, kind="sea", level=0.55, spatial=True, position=V(0, 1, 134), innerRadius=30, outerRadius=130)
 add("wind_sound", "sound/ambience", 3660, 1000, kind="wind", level=0.18)
 add("output", "render", 4000, 0, timelineEnabled=False, fps=60, msaa=4)

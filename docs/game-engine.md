@@ -77,6 +77,16 @@ Exemple complet : la démo **The Painted Valley** (`python3 tools/gen_painted_va
 
 Exemple : la démo **The Island** (`python3 tools/gen_island.py`), où tout ce qui pousse suit les masques, et où **Place on Ground** pose la baleine sur le sable.
 
+**Une quête par des fils**, dans la même démo :
+
+```
+Trigger Zone (lentille) + touche E → Counter (la poche) ─► visible de la lentille, entrée « lens » de la Story
+Trigger Zone (phare) + touche E ─► entrée « press_light » de la Story
+sortie « lit » de la Story ─► lampe, lumière, faisceaux        sortie « evening » ─► heure du ciel
+```
+
+La Story dit une chose à la fois : une touche pressée pendant qu'elle parle est entendue, et sa scène vient après.
+
 ## Ouvrir le Player
 
 **Player** dans la palette pose trois choses : un groupe, un **Empty** relié à *Starts At*, et un modèle, Simon, relié à *Character*. Déplacer l'Empty déplace le départ ; le tourner (axe Y) change le regard de départ.

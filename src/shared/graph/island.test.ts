@@ -78,6 +78,68 @@ describe("The Island", { timeout: 60000 }, () => {
     expect(far.get("story")!["out:touched"]).toBe(0);
   });
 
+  it("lights the lighthouse with the lens of the wreck, and not without it", () => {
+    const graph = load();
+    // Somebody who goes from place to place without walking there.
+    graph.nodes.push({ id: "ghost", type: "object/empty", position: { x: 0, y: 0 }, params: { ...DEFAULT_REGISTRY.get("object/empty")!.defaultParams, location: new THREE.Vector3(0, 3, 90) } });
+    graph.connections = graph.connections.map((c) => (/^(at_lens|at_light)$/.test(c.toNode) && c.toSocket === "target" ? { ...c, fromNode: "ghost", fromSocket: "matrix" } : c));
+    const params = graph.nodes.find((n) => n.id === "story")!.params;
+    params.script = String(params.script).replace(/== arrival[^]*?(?=== whale)/, "");
+    epoch++;
+    let out: Outputs = new Map();
+    let step = 0;
+    const wait = (seconds: number) => {
+      for (let i = 0; i < seconds * 30; i++, step++) out = evaluateGraph(graph, DEFAULT_REGISTRY, { time: step / 30, step, nodeId: "", fps: 30, currentFrame: -1, sessionId: "island_quest", isPlaying: true, simulationRun: true, simulationEpoch: epoch } as never);
+    };
+    const go = (x: number, y: number, z: number) => {
+      const ghost = graph.nodes.find((n) => n.id === "ghost")!;
+      ghost.params = { ...ghost.params, location: new THREE.Vector3(x, y, z) };
+      wait(0.2);
+    };
+    const press = () => {
+      simulateKeyDown("e");
+      wait(0.2);
+      simulateKeyUp("e");
+      wait(0.2);
+    };
+    const seen = (id: string) => (out.get(id)!.geometry as THREE.Object3D).visible;
+    const story = () => out.get("story")!;
+
+    // At the lighthouse with empty hands: nothing to fit, and the story says where to look.
+    go(-89.6, 25.9, -57.5);
+    press();
+    expect(seen("fit_prompt")).toBe(false);
+    wait(20);
+    expect(story()["out:lit"]).toBe(0);
+    expect(story().text).toMatch(/lens/);
+    expect(seen("beams")).toBe(false);
+
+    // In the wreck: the lens is offered, taken, gone from the sand.
+    const lens = position(out, "lens_place");
+    expect(seen("take_prompt")).toBe(false);
+    go(lens.x + 1, lens.y + 0.6, lens.z);
+    expect(seen("lens") && seen("take_prompt")).toBe(true);
+    press();
+    expect(out.get("pocket")!.value).toBe(1);
+    expect(seen("lens") || seen("take_prompt")).toBe(false);
+    wait(12);
+    expect(story()["out:evening"] as number).toBeGreaterThan(0);
+    expect(out.get("hour")!.value as number).toBeGreaterThan(17.2);
+
+    // Back at the lighthouse: fitted, lit, and the player let go again.
+    go(-89.6, 25.9, -57.5);
+    expect(seen("fit_prompt")).toBe(true);
+    press();
+    wait(3);
+    expect(story().locked).toBe(1);
+    wait(20);
+    expect(story()["out:lit"]).toBe(1);
+    expect(seen("beams") && seen("lamp")).toBe(true);
+    expect(seen("fit_prompt")).toBe(false);
+    expect(story().locked).toBe(0);
+    expect(story().text).toBe("");
+  });
+
   it("lets nobody walk out into the sea", () => {
     let lowest = Infinity;
     const out = play("island_sea", [-4, 126], Math.PI, 25, [["arrowup", 0.2, 25]], (o) => (lowest = Math.min(lowest, position(o).y)));
