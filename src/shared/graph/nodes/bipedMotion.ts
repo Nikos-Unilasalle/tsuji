@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { NodeDefinition, ParamFieldDef } from "../types";
 import { SocketDef } from "../sockets";
 import { growingSockets } from "../dynamicInputs";
+import { landscapeInput, walkGround } from "./gameShared";
 import type { HumanSkeleton } from "../ik/skeletons";
 import { createNodeCache } from "../nodeCaches";
 import { NATIVE_TRANSFORM_PARAM_FIELDS, numberInput } from "./object";
@@ -67,6 +68,8 @@ const FIXED_INPUTS: SocketDef[] = [
   { id: "idlePose", label: "Idle Pose", type: "list" },
   { id: "jumpPose", label: "Jump Pose", type: "list" },
   { id: "fallPose", label: "Fall Pose", type: "list" },
+  { id: "velocity", label: "Velocity (when it is known)", type: "vector" },
+  { id: "ground", label: "Ground", type: "any" },
 ];
 const poseSocket = (i: number): SocketDef => ({ id: `pose${i}`, label: `Pose ${i + 1}`, type: "list" });
 const LOCOMOTION = ["follow", "drive", "inPlace", "route"] as const;
@@ -102,6 +105,8 @@ interface BipedState extends MotionTrack {
   rootPos: THREE.Vector3;
   rootYaw: number;
   rootMatrix: THREE.Matrix4;
+  /** Played: the body last frame. */
+  lastBase?: THREE.Matrix4;
   air: AirState;
 }
 
@@ -294,6 +299,7 @@ export const RIG_BIPED_MOTION_NODE: NodeDefinition = {
     { id: "phase", label: "Stride Phase", type: "value" },
     { id: "gaitSpeed", label: "Speed (m/s)", type: "value" },
     { id: "airborne", label: "In the Air", type: "value" },
+    { id: "footfall", label: "Footfall", type: "value" },
   ],
   defaultParams: {
     ...TRANSFORM_DEFAULTS,
@@ -361,8 +367,8 @@ export const RIG_BIPED_MOTION_NODE: NodeDefinition = {
       id: "clock",
       label: "Clock",
       kind: "select",
-      options: ["timeline", "live"],
-      optionLabels: ["Timeline: replayed from frame 0, scrub and export exactly", "Live: real time, walks while paused (drag the body around)"],
+      options: ["timeline", "live", "scene"],
+      optionLabels: ["Timeline: replayed from frame 0, scrub and export exactly", "Live: real time, walks while paused (drag the body around)", "Played: goes with the scene, for a body someone plays"],
       group: "Gait",
     },
     { id: "speed", label: "Speed (m/s, Drive · In Place)", kind: "number", step: 0.1, group: "Gait" },
@@ -432,7 +438,7 @@ export const RIG_BIPED_MOTION_NODE: NodeDefinition = {
     if (!data) {
       drawEmpty(view);
       handleContexts.delete(ctx.nodeId);
-      return { geometry: group, matrix: base, feet: [], joints: [], bones: [], phase: 0, gaitSpeed: 0, airborne: 0 };
+      return { geometry: group, matrix: base, feet: [], joints: [], bones: [], phase: 0, gaitSpeed: 0, airborne: 0, footfall: 0 };
     }
     const { skeleton } = data;
     const rc = skeleton.relaxedControls;
@@ -467,7 +473,8 @@ export const RIG_BIPED_MOTION_NODE: NodeDefinition = {
     const turnRate = show !== "auto" ? 0 : (numberInput(inputs.turnRate, params.turnRate, 0) * Math.PI) / 180;
     const frame = ctx.currentFrame ?? -1;
     const fps = Number(ctx.fps) > 0 ? Number(ctx.fps) : 0;
-    const onTimeline = params.clock !== "live" && frame >= 0 && fps > 0;
+    const played = params.clock === "scene";
+    const onTimeline = params.clock !== "live" && !played && frame >= 0 && fps > 0;
 
     // Route: the body is wherever the planned route has it at this time — a pure function of it.
     const baseScale = new THREE.Vector3().setFromMatrixScale(base);
@@ -503,6 +510,7 @@ export const RIG_BIPED_MOTION_NODE: NodeDefinition = {
     let out: AdvanceOut;
     let state: BipedState;
     let now: number;
+    let footfall = 0;
     if (onTimeline) {
       const routeKey = plan ? JSON.stringify([routePoints.map((p) => [p.x, p.z]), routeMarks, driveSpeed, params.runSpeed, savedWalks]) : "";
       const simKey = `${data.key}|${locomotion}|${fps}|${JSON.stringify([style, runStyle, { idle, leap, jump, fall }, show])}|${cfg.mode}|${cfg.transitionFroude}|${clipId(clips.walk)},${clipId(clips.run)}|${epoch}|${routeKey}`;
@@ -518,6 +526,33 @@ export const RIG_BIPED_MOTION_NODE: NodeDefinition = {
       out = run.out;
       state = run.state;
       now = frame / fps;
+    } else if (played) {
+      // Whoever moves the body does it as it goes: nothing to replay, and a frame is stepped once.
+      now = ctx.time ?? 0;
+      const stateKey = `${data.key}|${locomotion}|scene`;
+      const goesOn = previous && previous.key === stateKey && previous.epoch === epoch && previous.lastTime !== null && now >= previous.lastTime && ctx.simulationRun !== false;
+      state = goesOn ? previous : createState(stateKey, epoch, base, rc, ankleY, now, "graph", params.gait === "run");
+      sessions.set(sessionKey, state);
+      const dt = state.lastTime === null ? 0 : Math.min(0.1, now - state.lastTime);
+      const from = state.lastBase ?? base;
+      const known = inputs.velocity instanceof THREE.Vector3 ? inputs.velocity : null;
+      const ahead = (m: THREE.Matrix4) => Math.atan2(m.elements[8], m.elements[10]);
+      const turned = ahead(base) - ahead(from);
+      const motion = known ? { velocity: known, yawRate: dt > 0 ? Math.atan2(Math.sin(turned), Math.cos(turned)) / dt : 0 } : undefined;
+      cfg.ground = walkGround(landscapeInput(inputs.ground), new THREE.Vector3().setFromMatrixPosition(base)) ?? undefined;
+      // Put somewhere else: it stands there, it did not walk there.
+      const jumped = new THREE.Vector3().setFromMatrixPosition(from).distanceTo(new THREE.Vector3().setFromMatrixPosition(base)) > Math.max(0.5, 20 * dt);
+      if (jumped) state = Object.assign(state, createState(stateKey, epoch, base, rc, ankleY, now, "graph", state.running));
+      const count = Math.max(1, Math.ceil(dt / WALK_STEP - 1e-6));
+      for (let i = 1; ; i++) {
+        const swinging = state.gait.feet.map((f) => f.inSwing && !f.skip);
+        const at = i === count || jumped ? base : lerpMatrix(from, base, i / count);
+        out = advance(state, { ...input, base: at, motion }, cfg, dt / count, now - dt * (1 - i / count), 0);
+        if (!state.air.flying && state.gait.feet.some((f, s) => swinging[s] && !f.inSwing)) footfall = 1;
+        if (i >= count) break;
+      }
+      state.lastTime = now;
+      state.lastBase = base.clone();
     } else {
       const live = motionClock(ctx);
       now = live.now;
@@ -618,6 +653,7 @@ export const RIG_BIPED_MOTION_NODE: NodeDefinition = {
       phase,
       gaitSpeed: speedSk * unit,
       airborne: state.air.flying ? 1 : 0,
+      footfall,
       // Not sockets: the viewport's gait handles (positions in the body's space) and the HUD readout.
       __controlPoints: !showGuides ? [] : routeContext ? routeContext.handles : handleContext.handles,
       __gaitInfo: {

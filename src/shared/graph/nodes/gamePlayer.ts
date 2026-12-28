@@ -14,10 +14,10 @@ import { approach, reachWeight, stepDoing, type Doing } from "../../game/doing";
 import { clearHands, playerHands } from "../../game/hands";
 import { isKeyPressed } from "./keyboard";
 import { playSound } from "../../game/sfx";
-import { buildLandscape, sampleHeight, type LandscapeField } from "../../game/landscapeField";
+import { sampleHeight } from "../../game/landscapeField";
 import { findStory, hasStoryNode } from "../../game/storyRuntime";
 import { withdrawHud } from "../../game/hudStore";
-import { LANDSCAPE_INPUT, gameDelta, isRunning, landscapeInput, takePushes, type GameClock } from "./gameShared";
+import { LANDSCAPE_INPUT, flatGround, gameDelta, isRunning, landscapeInput, takePushes, type GameClock } from "./gameShared";
 
 /** The five nodes a Player is made of keep their state under ids of their own; this is how they go when it does. */
 const PARTS = ["keys", "keys2", "look", "body", "walker", "camera", "story"] as const;
@@ -26,12 +26,6 @@ const playerCache = createNodeCache<{ id: string; clock: GameClock; teleport: nu
   disposeNodeCaches(PARTS.map((p) => `${s.id}#${p}`));
 });
 
-let flat: { y: number; field: LandscapeField } | null = null;
-function flatGround(y: number): LandscapeField {
-  if (flat?.y !== y) flat = { y, field: buildLandscape(`base ${y}`, 100, 8, 1) };
-  return flat.field;
-}
-
 /** The capsule of someone upright. */
 const STANDING = 1.8;
 
@@ -39,7 +33,7 @@ const WALKER = ["coat", "trim", "trousers", "boots", "hat", "skin", "hair", "pac
 
 export const PLAYER_NODE: NodeDefinition = {
   type: "game/player",
-  label: "Player",
+  label: "Player (One Block)",
   category: "game",
   drivesCamera: true,
   description:

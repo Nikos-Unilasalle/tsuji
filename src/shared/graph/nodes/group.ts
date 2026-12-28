@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { evaluateGraph } from "../evaluate";
 import { composeNativeMatrix } from "./transform";
-import { boundaryNodes, CLIP_DESCRIPTION, CLIP_INPUTS, CLIP_OUTPUTS, GROUP_INPUT_TYPE, GROUP_OUTPUT_TYPE, GROUP_SCENE_OUTPUT, GROUP_TYPE, TIMELINE_TYPE, groupRendersOwnContainer, portsOf } from "../groups";
+import { boundaryNodes, CLIP_DESCRIPTION, CLIP_INPUTS, CLIP_OUTPUTS, GROUP_INPUT_TYPE, GROUP_OUTPUT_TYPE, GROUP_SCENE_OUTPUT, GROUP_TYPE, PLAYER_GROUP_TYPE, TIMELINE_TYPE, groupRendersOwnContainer, portsOf } from "../groups";
 import { createNodeCache } from "../nodeCaches";
 import { resolveSceneRoots } from "../sceneRoots";
 import { ClipPose, EvalContext, Graph, NodeDefinition, NodeInstance, ParamFieldDef } from "../types";
@@ -290,6 +290,19 @@ export const TIMELINE_NODE: NodeDefinition = {
   outputs: [GROUP_SCENE_OUTPUT, ...CLIP_OUTPUTS],
   defaultParams: { ...GROUP_NODE.defaultParams, name: "Timeline", timeline: true },
   paramFields: GROUP_NODE.paramFields,
+  evaluate: () => ({}),
+};
+
+/** What the palette offers as "Player". Placed, it is a group of ordinary nodes, wired: double-click to change any of them. */
+export const PLAYER_GROUP_NODE: NodeDefinition = {
+  type: PLAYER_GROUP_TYPE,
+  label: "Player",
+  category: "game",
+  description:
+    "Someone to play, as a group you can open: keys, look, a body that walks and bumps, Biped Motion for its walk, a Skin on the model wired into Character, a camera behind. Take any of them out, or put yours in. Its links to the ground and to a Story are real wires, drawn when it is dropped; the Empty that comes with it says where it starts and which way it faces.",
+  inputs: [],
+  outputs: [],
+  defaultParams: { name: "Player" },
   evaluate: () => ({}),
 };
 

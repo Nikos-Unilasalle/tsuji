@@ -5,7 +5,7 @@ import { numberInput } from "./object";
 import { applyStickDeadzone, axisValue, getGamepadSnapshot } from "../gamepadRuntime";
 import { sampleHeight } from "../../game/landscapeField";
 import { takeLook } from "../../game/playerInput";
-import { findStory, type StoryRuntime } from "../../game/storyRuntime";
+import { findStory, shotPose, type StoryRuntime } from "../../game/storyRuntime";
 import { isTrue } from "../../game/storyExpr";
 import { initBvhRaycast, getBoundsTree } from "../../three/bvh";
 import { ZONE_CARDS } from "../../game/cards/worldCards";
@@ -13,7 +13,7 @@ import { setNodeIssues } from "../nodeIssues";
 import { disposeObject3D } from "../nodeCaches";
 import { reachRing } from "./gameThing";
 import { handlePoints, scriptHandleDefs } from "./gameHandles";
-import { LANDSCAPE_INPUT, gameDelta, landscapeInput, playerInput, vec, type GameClock } from "./gameShared";
+import { LANDSCAPE_INPUT, gameDelta, isRunning, landscapeInput, placeOf, playerInput, vec, type GameClock } from "./gameShared";
 
 interface LookState {
   clock: GameClock;
@@ -33,6 +33,9 @@ export const PLAYER_LOOK_NODE: NodeDefinition = {
   inputs: [
     { id: "move", label: "Move (XZ)", type: "vector" },
     { id: "enabled", label: "Enabled", type: "value" },
+    { id: "start", label: "Starts Facing As", type: "any" },
+    { id: "turnTo", label: "Turn To Face As", type: "any" },
+    { id: "turnNow", label: "Turn Now", type: "value" },
   ],
   outputs: [
     { id: "move", label: "Move (turned)", type: "vector" },
@@ -57,13 +60,14 @@ export const PLAYER_LOOK_NODE: NodeDefinition = {
     const p = (id: string, fallback: number) => numberInput(undefined, params[id], fallback);
     const rad = THREE.MathUtils.degToRad;
     let s = lookCache.get(ctx.nodeId);
+    const startYaw = placeOf(inputs.start)?.yaw ?? rad(p("startYaw", 0));
     if (!s) {
-      s = { clock: {}, yaw: rad(p("startYaw", 0)), pitch: rad(p("startPitch", 12)), zoom: 1, teleport: -1 };
+      s = { clock: {}, yaw: startYaw, pitch: rad(p("startPitch", 12)), zoom: 1, teleport: -1 };
       lookCache.set(ctx.nodeId, s);
     }
     const { dt, reset } = gameDelta(s.clock, ctx);
-    if (reset) {
-      s.yaw = rad(p("startYaw", 0));
+    if (reset || (inputs.start && !isRunning(ctx))) {
+      s.yaw = startYaw;
       s.pitch = rad(p("startPitch", 12));
       s.zoom = 1;
     }
@@ -89,6 +93,7 @@ export const PLAYER_LOOK_NODE: NodeDefinition = {
         s.teleport = to.at;
         if (to.yaw !== null) s.yaw = to.yaw;
       }
+      if (Number(inputs.turnNow) > 0.5) s.yaw = placeOf(inputs.turnTo)?.yaw ?? s.yaw;
     }
     s.pitch = Math.max(rad(p("minPitch", -35)), Math.min(rad(p("maxPitch", 70)), s.pitch));
     const move = raw.applyAxisAngle(new THREE.Vector3(0, 1, 0), s.yaw);
@@ -148,7 +153,7 @@ export const FOLLOW_CAMERA_NODE: NodeDefinition = {
   type: "game/follow-camera",
   label: "Follow Camera",
   category: "game",
-  description: "A camera on an elastic behind the player: it never goes through a hill or a wall, widens as you run, and hands over to a Story's shots. Wire Matrix and FOV into a Camera.",
+  description: "A camera on an elastic behind whoever it follows: it never goes through a hill or a wall, and widens as they run. It can hand over to another view, a Story's shot for example. Wire Matrix and FOV into a Camera.",
   inputs: [
     { id: "target", label: "Target", type: "vector" },
     { id: "yaw", label: "Yaw (rad)", type: "value" },
@@ -158,6 +163,9 @@ export const FOLLOW_CAMERA_NODE: NodeDefinition = {
     { id: "shake", label: "Shake", type: "value" },
     LANDSCAPE_INPUT,
     { id: "obstacles", label: "Obstacles", type: "geometry" },
+    { id: "shot", label: "Other View (Camera Matrix)", type: "matrix" },
+    { id: "shotFov", label: "Other View's FOV", type: "value" },
+    { id: "shotWeight", label: "Goes to It (0–1)", type: "value" },
   ],
   outputs: [
     { id: "matrix", label: "Matrix", type: "matrix" },
@@ -216,13 +224,9 @@ export const FOLLOW_CAMERA_NODE: NodeDefinition = {
     const story: StoryRuntime | null = params.story ? findStory(String(params.story)) : null;
     const time = ctx.time ?? 0;
     if (story?.shot) {
-      const shot = story.shot;
-      const t = shot.duration > 0 ? smooth(Math.min(1, Math.max(0, (time - shot.start) / shot.duration))) : 1;
-      eye.lerpVectors(shot.from.eye, shot.to.eye, t);
-      look.lerpVectors(shot.from.look, shot.to.look, t);
-      // A breath of hand-held life, never a tripod.
-      eye.y += Math.sin(time * 0.7) * 0.03;
-      look.x += Math.sin(time * 0.43) * 0.06;
+      const shot = shotPose(story.shot, time);
+      eye.copy(shot.eye);
+      look.copy(shot.look);
       fov = shot.fov;
       s.shot = { eye: eye.clone(), look: look.clone(), fov };
     } else if (story?.shotReleased && time - story.shotReleased.at < story.shotReleased.blend) {
@@ -240,8 +244,16 @@ export const FOLLOW_CAMERA_NODE: NodeDefinition = {
       look.y += w(33, 1) * shake * 0.16;
     }
     s.matrix.lookAt(eye, look, new THREE.Vector3(0, 1, 0)).setPosition(eye);
+    const away = inputs.shot instanceof THREE.Matrix4 ? Math.max(0, Math.min(1, Number(inputs.shotWeight) || 0)) : 0;
+    if (away > 0) {
+      const other = inputs.shot as THREE.Matrix4;
+      const turn = new THREE.Quaternion().setFromRotationMatrix(s.matrix).slerp(new THREE.Quaternion().setFromRotationMatrix(other), away);
+      eye.lerp(new THREE.Vector3().setFromMatrixPosition(other), away);
+      s.matrix.makeRotationFromQuaternion(turn).setPosition(eye);
+      fov += (numberInput(inputs.shotFov, undefined, fov) - fov) * away;
+    }
     // Backed into a corner, the camera would be inside the hood: better no player than that.
-    return { matrix: s.matrix.clone(), fov, position: eye, clear: story?.shot || eye.distanceTo(pivot) > 1.05 ? 1 : 0 };
+    return { matrix: s.matrix.clone(), fov, position: eye, clear: story?.shot || away > 0 || eye.distanceTo(pivot) > 1.05 ? 1 : 0 };
   },
 };
 

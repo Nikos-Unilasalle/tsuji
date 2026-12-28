@@ -37,6 +37,9 @@ import { cloneKeyframes, cloneParams, cloneParamValue, newNodeParams } from "../
 import { moveIntoGroup, whyNotIntoGroup } from "../shared/graph/moveIntoGroup";
 import type { CanvasMatch } from "../shared/graph/searchCanvas";
 import { isClip } from "../shared/graph/clipPlayback";
+import { wiresOnDrop } from "../shared/graph/dropWires";
+import { rehydrateFileNodesFromDisk } from "../shared/graph/rehydrateFiles";
+import { playerNodes } from "../shared/graph/playerGroup";
 import { emptyTimeline, groupSelection, materializeNewPort, ungroupNode, withWhatServesOnly } from "../shared/graph/groupSelection";
 import {
   boundaryNodes,
@@ -48,6 +51,7 @@ import {
   isGroupInstance,
   replaceGraphAtPath,
   TIMELINE_TYPE,
+  PLAYER_GROUP_TYPE,
   updateNodeDeep,
   resolveDefinition,
 } from "../shared/graph/groups";
@@ -1152,6 +1156,18 @@ function GraphEditorContent({
         return;
       }
 
+      if (type === PLAYER_GROUP_TYPE) {
+        const { start, body, player, wires } = playerNodes(position, registry, randomId);
+        const placed = { ...graph, nodes: [...graph.nodes, start, body, player], connections: [...graph.connections, ...wires] };
+        void rehydrateFileNodesFromDisk({ nodes: [body], connections: [] });
+        selectedIdsRef.current = new Set([player.id]);
+        onGraphChange?.({ ...placed, connections: [...placed.connections, ...wiresOnDrop(placed, new Set([player.id]), registry)] });
+        onSelectNode(player.id);
+        onSelectNodes?.([player.id]);
+        setPendingWireConnection(null);
+        return;
+      }
+
       const instance: NodeInstance = {
         id,
         type,
@@ -1280,6 +1296,12 @@ function GraphEditorContent({
           newFlowNodes.push(emptyFlowNode);
           nextEdges.push(targetEdge);
         }
+      }
+
+      // What the new node looks for and an open Player has, or the other way round, is wired for real.
+      const wired = toGraph([...graph.nodes, ...newInstances], [...nodes, ...newFlowNodes], nextEdges, graph.keyframes, graph.markers, graph.exposedParams);
+      for (const c of wiresOnDrop(wired, new Set(newInstances.map((n) => n.id)), registry)) {
+        nextEdges.push({ id: c.id, source: c.fromNode, sourceHandle: c.fromSocket, target: c.toNode, targetHandle: c.toSocket, style: { stroke: edgeColor([...nodes, ...newFlowNodes], c.fromNode, c.fromSocket), strokeWidth: EDGE_STROKE_WIDTH } });
       }
 
       const unrefreshedNodes = [...nodes, ...newFlowNodes];

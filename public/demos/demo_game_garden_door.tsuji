@@ -1,0 +1,2336 @@
+{
+ "activeCanvas": 0,
+ "keyframeEasing": "arrival",
+ "rotationModel": "modes",
+ "canvases": [
+  {
+   "nodes": [
+    {
+     "id": "wall1",
+     "type": "object/box",
+     "params": {
+      "name": "wall1",
+      "location": {
+       "x": -4.95,
+       "y": 1.3,
+       "z": 0
+      },
+      "scale": {
+       "x": 8.1,
+       "y": 2.6,
+       "z": 0.4
+      },
+      "pivot": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 12100750,
+      "roughness": 0.9,
+      "metalness": 0
+     },
+     "position": {
+      "x": 40,
+      "y": 1940
+     }
+    },
+    {
+     "id": "wall2",
+     "type": "object/box",
+     "params": {
+      "name": "wall2",
+      "location": {
+       "x": 4.95,
+       "y": 1.3,
+       "z": 0
+      },
+      "scale": {
+       "x": 8.1,
+       "y": 2.6,
+       "z": 0.4
+      },
+      "pivot": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 12100750,
+      "roughness": 0.9,
+      "metalness": 0
+     },
+     "position": {
+      "x": 40,
+      "y": 2290
+     }
+    },
+    {
+     "id": "wall3",
+     "type": "object/box",
+     "params": {
+      "name": "wall3",
+      "location": {
+       "x": 0,
+       "y": 2.5,
+       "z": 0
+      },
+      "scale": {
+       "x": 1.8,
+       "y": 0.4,
+       "z": 0.4
+      },
+      "pivot": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 12100750,
+      "roughness": 0.9,
+      "metalness": 0
+     },
+     "position": {
+      "x": 40,
+      "y": 2640
+     }
+    },
+    {
+     "id": "wall4",
+     "type": "object/box",
+     "params": {
+      "name": "wall4",
+      "location": {
+       "x": -8.8,
+       "y": 1.3,
+       "z": -5
+      },
+      "scale": {
+       "x": 0.4,
+       "y": 2.6,
+       "z": 10
+      },
+      "pivot": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 12100750,
+      "roughness": 0.9,
+      "metalness": 0
+     },
+     "position": {
+      "x": 40,
+      "y": 2990
+     }
+    },
+    {
+     "id": "wall5",
+     "type": "object/box",
+     "params": {
+      "name": "wall5",
+      "location": {
+       "x": 8.8,
+       "y": 1.3,
+       "z": -5
+      },
+      "scale": {
+       "x": 0.4,
+       "y": 2.6,
+       "z": 10
+      },
+      "pivot": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 12100750,
+      "roughness": 0.9,
+      "metalness": 0
+     },
+     "position": {
+      "x": 420,
+      "y": 1940
+     }
+    },
+    {
+     "id": "wall6",
+     "type": "object/box",
+     "params": {
+      "name": "wall6",
+      "location": {
+       "x": 0,
+       "y": 1.3,
+       "z": -10
+      },
+      "scale": {
+       "x": 18,
+       "y": 2.6,
+       "z": 0.4
+      },
+      "pivot": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 12100750,
+      "roughness": 0.9,
+      "metalness": 0
+     },
+     "position": {
+      "x": 420,
+      "y": 2290
+     }
+    },
+    {
+     "id": "post1",
+     "type": "object/box",
+     "params": {
+      "name": "post1",
+      "location": {
+       "x": -1.05,
+       "y": 1.45,
+       "z": 0
+      },
+      "scale": {
+       "x": 0.42,
+       "y": 2.9,
+       "z": 0.62
+      },
+      "pivot": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 9334619,
+      "roughness": 0.9,
+      "metalness": 0
+     },
+     "position": {
+      "x": 420,
+      "y": 2640
+     }
+    },
+    {
+     "id": "post2",
+     "type": "object/box",
+     "params": {
+      "name": "post2",
+      "location": {
+       "x": 1.05,
+       "y": 1.45,
+       "z": 0
+      },
+      "scale": {
+       "x": 0.42,
+       "y": 2.9,
+       "z": 0.62
+      },
+      "pivot": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 9334619,
+      "roughness": 0.9,
+      "metalness": 0
+     },
+     "position": {
+      "x": 420,
+      "y": 2990
+     }
+    },
+    {
+     "id": "stump",
+     "type": "object/cylinder",
+     "params": {
+      "name": "stump",
+      "location": {
+       "x": 5,
+       "y": 0.35,
+       "z": 5
+      },
+      "scale": {
+       "x": 0.9,
+       "y": 0.7,
+       "z": 0.9
+      },
+      "pivot": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 7031347,
+      "roughness": 0.9,
+      "metalness": 0
+     },
+     "position": {
+      "x": 1560,
+      "y": 1940
+     }
+    },
+    {
+     "id": "trunk1",
+     "type": "object/cylinder",
+     "params": {
+      "name": "trunk1",
+      "location": {
+       "x": -5.5,
+       "y": 0.75,
+       "z": -6.5
+      },
+      "scale": {
+       "x": 0.42500000000000004,
+       "y": 1.5,
+       "z": 0.42500000000000004
+      },
+      "pivot": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 5979435,
+      "roughness": 0.9,
+      "metalness": 0
+     },
+     "position": {
+      "x": 800,
+      "y": 1940
+     }
+    },
+    {
+     "id": "crown1",
+     "type": "object/cone",
+     "params": {
+      "name": "crown1",
+      "location": {
+       "x": -5.5,
+       "y": 3.125,
+       "z": -6.5
+      },
+      "scale": {
+       "x": 2.875,
+       "y": 4.0,
+       "z": 2.875
+      },
+      "pivot": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 5208650,
+      "roughness": 0.9,
+      "metalness": 0
+     },
+     "position": {
+      "x": 1180,
+      "y": 1940
+     }
+    },
+    {
+     "id": "trunk2",
+     "type": "object/cylinder",
+     "params": {
+      "name": "trunk2",
+      "location": {
+       "x": 5.6,
+       "y": 0.63,
+       "z": -7
+      },
+      "scale": {
+       "x": 0.35700000000000004,
+       "y": 1.26,
+       "z": 0.35700000000000004
+      },
+      "pivot": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 5979435,
+      "roughness": 0.9,
+      "metalness": 0
+     },
+     "position": {
+      "x": 800,
+      "y": 2290
+     }
+    },
+    {
+     "id": "crown2",
+     "type": "object/cone",
+     "params": {
+      "name": "crown2",
+      "location": {
+       "x": 5.6,
+       "y": 2.625,
+       "z": -7
+      },
+      "scale": {
+       "x": 2.415,
+       "y": 3.3600000000000003,
+       "z": 2.415
+      },
+      "pivot": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 4156239,
+      "roughness": 0.9,
+      "metalness": 0
+     },
+     "position": {
+      "x": 1180,
+      "y": 2290
+     }
+    },
+    {
+     "id": "trunk3",
+     "type": "object/cylinder",
+     "params": {
+      "name": "trunk3",
+      "location": {
+       "x": -10.5,
+       "y": 0.78,
+       "z": 5
+      },
+      "scale": {
+       "x": 0.44200000000000006,
+       "y": 1.56,
+       "z": 0.44200000000000006
+      },
+      "pivot": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 5979435,
+      "roughness": 0.9,
+      "metalness": 0
+     },
+     "position": {
+      "x": 800,
+      "y": 2640
+     }
+    },
+    {
+     "id": "crown3",
+     "type": "object/cone",
+     "params": {
+      "name": "crown3",
+      "location": {
+       "x": -10.5,
+       "y": 3.25,
+       "z": 5
+      },
+      "scale": {
+       "x": 2.9899999999999998,
+       "y": 4.16,
+       "z": 2.9899999999999998
+      },
+      "pivot": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 5208650,
+      "roughness": 0.9,
+      "metalness": 0
+     },
+     "position": {
+      "x": 1180,
+      "y": 2640
+     }
+    },
+    {
+     "id": "trunk4",
+     "type": "object/cylinder",
+     "params": {
+      "name": "trunk4",
+      "location": {
+       "x": 11,
+       "y": 0.66,
+       "z": 3
+      },
+      "scale": {
+       "x": 0.37400000000000005,
+       "y": 1.32,
+       "z": 0.37400000000000005
+      },
+      "pivot": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 5979435,
+      "roughness": 0.9,
+      "metalness": 0
+     },
+     "position": {
+      "x": 800,
+      "y": 2990
+     }
+    },
+    {
+     "id": "crown4",
+     "type": "object/cone",
+     "params": {
+      "name": "crown4",
+      "location": {
+       "x": 11,
+       "y": 2.75,
+       "z": 3
+      },
+      "scale": {
+       "x": 2.53,
+       "y": 3.5200000000000005,
+       "z": 2.53
+      },
+      "pivot": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 4156239,
+      "roughness": 0.9,
+      "metalness": 0
+     },
+     "position": {
+      "x": 1180,
+      "y": 2990
+     }
+    },
+    {
+     "id": "solids",
+     "type": "structure/merge",
+     "params": {
+      "name": "solids"
+     },
+     "position": {
+      "x": 1940,
+      "y": 1940
+     }
+    },
+    {
+     "id": "ground",
+     "type": "object/cylinder",
+     "params": {
+      "name": "ground",
+      "location": {
+       "x": 0,
+       "y": -0.05,
+       "z": -1
+      },
+      "scale": {
+       "x": 60,
+       "y": 0.1,
+       "z": 60
+      },
+      "pivot": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 7311182,
+      "roughness": 0.9,
+      "metalness": 0
+     },
+     "position": {
+      "x": 1560,
+      "y": 2290
+     }
+    },
+    {
+     "id": "path",
+     "type": "object/box",
+     "params": {
+      "name": "path",
+      "location": {
+       "x": 0,
+       "y": 0.005,
+       "z": 3
+      },
+      "scale": {
+       "x": 1.7,
+       "y": 0.02,
+       "z": 17
+      },
+      "pivot": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 13218957,
+      "roughness": 0.9,
+      "metalness": 0
+     },
+     "position": {
+      "x": 1560,
+      "y": 2640
+     }
+    },
+    {
+     "id": "pond",
+     "type": "object/cylinder",
+     "params": {
+      "name": "pond",
+      "location": {
+       "x": 2.9,
+       "y": 0.01,
+       "z": -5.2
+      },
+      "scale": {
+       "x": 3.6,
+       "y": 0.04,
+       "z": 3.6
+      },
+      "pivot": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 5219256,
+      "roughness": 0.9,
+      "metalness": 0
+     },
+     "position": {
+      "x": 1560,
+      "y": 2990
+     }
+    },
+    {
+     "id": "ring",
+     "type": "object/disc",
+     "params": {
+      "name": "ring",
+      "radius": 0.17,
+      "innerRadius": 0.09,
+      "depth": 0.07,
+      "location": {
+       "x": 0,
+       "y": 0.24,
+       "z": 0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 15906354,
+      "roughness": 0.35,
+      "metalness": 0.2,
+      "emissive": 15906354,
+      "emissiveIntensity": 0.5
+     },
+     "position": {
+      "x": 40,
+      "y": 80
+     }
+    },
+    {
+     "id": "shaft",
+     "type": "object/box",
+     "params": {
+      "name": "shaft",
+      "location": {
+       "x": 0,
+       "y": -0.06,
+       "z": 0
+      },
+      "scale": {
+       "x": 0.06,
+       "y": 0.36,
+       "z": 0.06
+      },
+      "pivot": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 15906354,
+      "roughness": 0.9,
+      "metalness": 0,
+      "emissive": 15906354,
+      "emissiveIntensity": 0.5
+     },
+     "position": {
+      "x": 40,
+      "y": 530
+     }
+    },
+    {
+     "id": "teeth",
+     "type": "object/box",
+     "params": {
+      "name": "teeth",
+      "location": {
+       "x": 0.08,
+       "y": -0.18,
+       "z": 0
+      },
+      "scale": {
+       "x": 0.14,
+       "y": 0.09,
+       "z": 0.06
+      },
+      "pivot": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 15906354,
+      "roughness": 0.9,
+      "metalness": 0,
+      "emissive": 15906354,
+      "emissiveIntensity": 0.5
+     },
+     "position": {
+      "x": 40,
+      "y": 880
+     }
+    },
+    {
+     "id": "spin",
+     "type": "math/expression",
+     "params": {
+      "name": "spin",
+      "formula": "(0, 1.4t, 0)"
+     },
+     "position": {
+      "x": 420,
+      "y": 230
+     }
+    },
+    {
+     "id": "key",
+     "type": "structure/merge",
+     "params": {
+      "name": "key",
+      "location": {
+       "x": 5,
+       "y": 1.15,
+       "z": 5
+      },
+      "scale": {
+       "x": 1.3,
+       "y": 1.3,
+       "z": 1.3
+      }
+     },
+     "position": {
+      "x": 800,
+      "y": 80
+     }
+    },
+    {
+     "id": "at_key",
+     "type": "logic/trigger-zone",
+     "params": {
+      "name": "at_key",
+      "shape": "sphere",
+      "radius": 1.5
+     },
+     "position": {
+      "x": 1180,
+      "y": 80
+     }
+    },
+    {
+     "id": "pocket",
+     "type": "logic/counter",
+     "params": {
+      "name": "pocket",
+      "start": 0,
+      "step": 1,
+      "limits": "stop",
+      "min": 0,
+      "max": 1
+     },
+     "position": {
+      "x": 1180,
+      "y": 310
+     }
+    },
+    {
+     "id": "pocket_empty",
+     "type": "logic/compare",
+     "params": {
+      "name": "pocket_empty",
+      "op": "less",
+      "b": 1
+     },
+     "position": {
+      "x": 420,
+      "y": 80
+     }
+    },
+    {
+     "id": "at_door",
+     "type": "logic/trigger-zone",
+     "params": {
+      "name": "at_door",
+      "shape": "box",
+      "location": {
+       "x": 0,
+       "y": 1,
+       "z": 0.9
+      },
+      "size": {
+       "x": 2.6,
+       "y": 2.4,
+       "z": 2.6
+      }
+     },
+     "position": {
+      "x": 40,
+      "y": 1390
+     }
+    },
+    {
+     "id": "key_e",
+     "type": "io/keyboard",
+     "params": {
+      "name": "key_e",
+      "key": "e"
+     },
+     "position": {
+      "x": 40,
+      "y": 1620
+     }
+    },
+    {
+     "id": "knock",
+     "type": "logic/boolean",
+     "params": {
+      "name": "knock",
+      "op": "and"
+     },
+     "position": {
+      "x": 420,
+      "y": 1390
+     }
+    },
+    {
+     "id": "still_shut",
+     "type": "logic/compare",
+     "params": {
+      "name": "still_shut",
+      "op": "less",
+      "b": 0.05
+     },
+     "position": {
+      "x": 420,
+      "y": 1540
+     }
+    },
+    {
+     "id": "show_e",
+     "type": "logic/boolean",
+     "params": {
+      "name": "show_e",
+      "op": "and"
+     },
+     "position": {
+      "x": 800,
+      "y": 1390
+     }
+    },
+    {
+     "id": "letter_e",
+     "type": "object/text",
+     "params": {
+      "name": "letter_e",
+      "text": "E",
+      "fontSize": 44,
+      "depth": 0.04,
+      "faceCamera": true,
+      "location": {
+       "x": 0,
+       "y": 3.35,
+       "z": 0.3
+      },
+      "color": 16774102,
+      "emissive": 16769184,
+      "emissiveIntensity": 0.8
+     },
+     "position": {
+      "x": 1180,
+      "y": 1390
+     }
+    },
+    {
+     "id": "in_garden",
+     "type": "logic/trigger-zone",
+     "params": {
+      "name": "in_garden",
+      "shape": "box",
+      "location": {
+       "x": 0,
+       "y": 1,
+       "z": -5
+      },
+      "size": {
+       "x": 16,
+       "y": 3,
+       "z": 8
+      }
+     },
+     "position": {
+      "x": 800,
+      "y": 1540
+     }
+    },
+    {
+     "id": "story",
+     "type": "game/story",
+     "params": {
+      "name": "story",
+      "titleScreen": false,
+      "save": false,
+      "script": "in has_key\nin at_door\nin knock\nin in_garden\nout open 0\n\nplace stump 5 5\nplace door 0 0\n\n== hello\nwhen start\nwait 0.8\ntitle The Garden Door | Arrows or ZQSD to walk, Shift to run, E to act\nwait 4\nobjective Open the garden door @door\n\n== arrives\nwhen at_door & !has_key\nthink A door. It must open somehow.\n\n== locked [repeat]\nwhen knock & !has_key\nsound wrong 1 0.6\nthink Locked. There was something shiny on that stump.\nobjective Find the key @stump\n\n== takes_key\nwhen has_key\nsound chime 1 0.8\ntoast The key | It is warm from the sun.\nobjective Open the garden door @door\n\n== opens\nwhen knock & has_key\nsound stone 0.6 0.7\ntween open 1 1.8\nwait 1\nsound warm 1 0.7\n\n== inside\nwhen in_garden\nobjective\ntitle Someone lit the lamps | They were waiting for you.\n"
+     },
+     "position": {
+      "x": 1700,
+      "y": 80
+     }
+    },
+    {
+     "id": "angle",
+     "type": "math/expression",
+     "params": {
+      "name": "angle",
+      "formula": "(0, 1.833x, 0)"
+     },
+     "position": {
+      "x": 2220,
+      "y": 80
+     }
+    },
+    {
+     "id": "door",
+     "type": "object/box",
+     "params": {
+      "name": "door",
+      "location": {
+       "x": -0.35,
+       "y": 1.15,
+       "z": 0
+      },
+      "scale": {
+       "x": 1.7,
+       "y": 2.3,
+       "z": 0.14
+      },
+      "pivot": {
+       "x": -0.5,
+       "y": 0,
+       "z": 0
+      },
+      "color": 8012582,
+      "roughness": 0.9,
+      "metalness": 0
+     },
+     "position": {
+      "x": 2600,
+      "y": 80
+     }
+    },
+    {
+     "id": "brightness",
+     "type": "math/expression",
+     "params": {
+      "name": "brightness",
+      "formula": "1 + 34x"
+     },
+     "position": {
+      "x": 2220,
+      "y": 430
+     }
+    },
+    {
+     "id": "glow",
+     "type": "math/expression",
+     "params": {
+      "name": "glow",
+      "formula": "0.3 + 4x"
+     },
+     "position": {
+      "x": 2220,
+      "y": 780
+     }
+    },
+    {
+     "id": "lamp_glass",
+     "type": "material/standard",
+     "params": {
+      "name": "lamp_glass",
+      "color": 16766346,
+      "emissive": 16757575,
+      "roughness": 0.4,
+      "metalness": 0
+     },
+     "position": {
+      "x": 2600,
+      "y": 430
+     }
+    },
+    {
+     "id": "lamp_post1",
+     "type": "object/cylinder",
+     "params": {
+      "name": "lamp_post1",
+      "location": {
+       "x": -3.2,
+       "y": 0.9,
+       "z": -4.2
+      },
+      "scale": {
+       "x": 0.1,
+       "y": 1.8,
+       "z": 0.1
+      },
+      "pivot": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 3025448,
+      "roughness": 0.9,
+      "metalness": 0
+     },
+     "position": {
+      "x": 2980,
+      "y": 80
+     }
+    },
+    {
+     "id": "lamp1",
+     "type": "object/sphere",
+     "params": {
+      "name": "lamp1",
+      "location": {
+       "x": -3.2,
+       "y": 1.95,
+       "z": -4.2
+      },
+      "scale": {
+       "x": 0.42,
+       "y": 0.42,
+       "z": 0.42
+      },
+      "pivot": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 16766346,
+      "roughness": 0.9,
+      "metalness": 0
+     },
+     "position": {
+      "x": 2980,
+      "y": 780
+     }
+    },
+    {
+     "id": "light1",
+     "type": "light/point",
+     "params": {
+      "name": "light1",
+      "location": {
+       "x": -3.2,
+       "y": 2.1,
+       "z": -4.2
+      },
+      "color": 16758886,
+      "distance": 16,
+      "decay": 1.6,
+      "castShadow": 0
+     },
+     "position": {
+      "x": 3360,
+      "y": 80
+     }
+    },
+    {
+     "id": "lamp_post2",
+     "type": "object/cylinder",
+     "params": {
+      "name": "lamp_post2",
+      "location": {
+       "x": 3.4,
+       "y": 0.9,
+       "z": -8.2
+      },
+      "scale": {
+       "x": 0.1,
+       "y": 1.8,
+       "z": 0.1
+      },
+      "pivot": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 3025448,
+      "roughness": 0.9,
+      "metalness": 0
+     },
+     "position": {
+      "x": 2980,
+      "y": 430
+     }
+    },
+    {
+     "id": "lamp2",
+     "type": "object/sphere",
+     "params": {
+      "name": "lamp2",
+      "location": {
+       "x": 3.4,
+       "y": 1.95,
+       "z": -8.2
+      },
+      "scale": {
+       "x": 0.42,
+       "y": 0.42,
+       "z": 0.42
+      },
+      "pivot": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 16766346,
+      "roughness": 0.9,
+      "metalness": 0
+     },
+     "position": {
+      "x": 2980,
+      "y": 1130
+     }
+    },
+    {
+     "id": "light2",
+     "type": "light/point",
+     "params": {
+      "name": "light2",
+      "location": {
+       "x": 3.4,
+       "y": 2.1,
+       "z": -8.2
+      },
+      "color": 16758886,
+      "distance": 16,
+      "decay": 1.6,
+      "castShadow": 0
+     },
+     "position": {
+      "x": 3360,
+      "y": 430
+     }
+    },
+    {
+     "id": "start",
+     "type": "object/empty",
+     "params": {
+      "name": "start",
+      "location": {
+       "x": 0,
+       "y": 0,
+       "z": 9
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      }
+     },
+     "position": {
+      "x": 3880,
+      "y": 80
+     }
+    },
+    {
+     "id": "player",
+     "type": "structure/group",
+     "params": {
+      "name": "player"
+     },
+     "position": {
+      "x": 4260,
+      "y": 80
+     },
+     "subgraph": {
+      "nodes": [
+       {
+        "id": "player_in",
+        "type": "structure/group-input",
+        "position": {
+         "x": 0,
+         "y": 120
+        },
+        "params": {
+         "ports": [
+          {
+           "id": "start",
+           "label": "Starts At",
+           "type": "any"
+          },
+          {
+           "id": "character",
+           "label": "Character",
+           "type": "geometry",
+           "owns": true
+          },
+          {
+           "id": "ground",
+           "label": "Ground",
+           "type": "any",
+           "finds": "landscape"
+          },
+          {
+           "id": "solids",
+           "label": "Solid Things",
+           "type": "any"
+          },
+          {
+           "id": "held",
+           "label": "Held Still",
+           "type": "value",
+           "finds": "story:held"
+          },
+          {
+           "id": "teleport",
+           "label": "Teleport To",
+           "type": "any",
+           "finds": "story:teleport"
+          },
+          {
+           "id": "teleported",
+           "label": "Teleport Now",
+           "type": "value",
+           "finds": "story:teleported"
+          },
+          {
+           "id": "shot",
+           "label": "Other View",
+           "type": "matrix",
+           "finds": "story:shot"
+          },
+          {
+           "id": "shotFov",
+           "label": "Other View's FOV",
+           "type": "value",
+           "finds": "story:shotFov"
+          },
+          {
+           "id": "shotWeight",
+           "label": "Goes to It (0–1)",
+           "type": "value",
+           "finds": "story:shotWeight"
+          }
+         ]
+        }
+       },
+       {
+        "id": "player_free",
+        "type": "logic/boolean",
+        "position": {
+         "x": 400,
+         "y": 0
+        },
+        "params": {
+         "op": "not",
+         "name": "free to move"
+        }
+       },
+       {
+        "id": "player_keys",
+        "type": "io/move-input",
+        "position": {
+         "x": 400,
+         "y": 200
+        },
+        "params": {
+         "layout": "zqsd+wasd+arrows",
+         "smoothing": 0.06
+        }
+       },
+       {
+        "id": "player_look",
+        "type": "game/player-look",
+        "position": {
+         "x": 800,
+         "y": 0
+        },
+        "params": {
+         "startPitch": 10
+        }
+       },
+       {
+        "id": "player_pace",
+        "type": "math/expression",
+        "position": {
+         "x": 800,
+         "y": 360
+        },
+        "params": {
+         "formula": "a (1 + b x)",
+         "a": 1.2,
+         "b": 1.9,
+         "name": "walking speed"
+        }
+       },
+       {
+        "id": "player_body",
+        "type": "physics/capsule-controller",
+        "position": {
+         "x": 1200,
+         "y": 120
+        },
+        "params": {
+         "height": 1.8,
+         "radius": 0.32,
+         "acceleration": 4.5,
+         "friction": 6,
+         "jumpSpeed": 4.6,
+         "gravity": 16,
+         "airControl": 0.4,
+         "airBrake": 0.9,
+         "coyoteTime": 0.15,
+         "maxSlope": 0.8552113334772214,
+         "minGround": -0.55,
+         "respawnBelow": -40,
+         "rescueFall": 9,
+         "rescueBelow": 3.5,
+         "flatFloor": true,
+         "turnSpeed": 360
+        }
+       },
+       {
+        "id": "player_camera",
+        "type": "game/follow-camera",
+        "position": {
+         "x": 1600,
+         "y": -160
+        },
+        "params": {
+         "distance": 5,
+         "height": 0.62,
+         "shoulder": 0.4,
+         "fov": 56
+        }
+       },
+       {
+        "id": "player_footstep",
+        "type": "sound/effect",
+        "position": {
+         "x": 2800,
+         "y": 620
+        },
+        "params": {
+         "kind": "step",
+         "volume": 0.5
+        }
+       },
+       {
+        "id": "player_view",
+        "type": "calibration/camera",
+        "position": {
+         "x": 2000,
+         "y": -160
+        },
+        "params": {
+         "location": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+         },
+         "near": 0.12,
+         "far": 1500
+        }
+       },
+       {
+        "id": "player_out",
+        "type": "structure/group-output",
+        "position": {
+         "x": 3200,
+         "y": 120
+        },
+        "params": {
+         "ports": [
+          {
+           "id": "geometry",
+           "label": "Geometry",
+           "type": "geometry"
+          },
+          {
+           "id": "position",
+           "label": "Position",
+           "type": "vector",
+           "provides": "player"
+          },
+          {
+           "id": "speed",
+           "label": "Speed",
+           "type": "value"
+          },
+          {
+           "id": "grounded",
+           "label": "On the Ground",
+           "type": "value"
+          },
+          {
+           "id": "view",
+           "label": "Camera Matrix",
+           "type": "matrix"
+          },
+          {
+           "id": "fov",
+           "label": "Camera FOV",
+           "type": "value"
+          }
+         ]
+        }
+       },
+       {
+        "id": "player_human",
+        "type": "rig/human",
+        "position": {
+         "x": 1200,
+         "y": 760
+        },
+        "params": {
+         "name": "its bones",
+         "autoFit": true,
+         "showControls": false
+        }
+       },
+       {
+        "id": "player_walk",
+        "type": "rig/biped-motion",
+        "position": {
+         "x": 1700,
+         "y": 400
+        },
+        "params": {
+         "name": "its walk",
+         "clock": "scene",
+         "runStyle": "custom",
+         "showGuides": false,
+         "preset": "custom",
+         "stride": 0.9,
+         "bob": 1.9,
+         "heelLift": 1.4,
+         "heelTime": 1.2,
+         "heelStrike": 1.2,
+         "leanResponse": 0.35,
+         "runLeanResponse": 0.4,
+         "runStride": 1,
+         "runArmSwing": 0.8,
+         "runHeelStrike": 0.6
+        }
+       },
+       {
+        "id": "player_skin",
+        "type": "rig/skin",
+        "position": {
+         "x": 2200,
+         "y": 560
+        },
+        "params": {
+         "name": "its body",
+         "weightsFrom": "file",
+         "showRig": false,
+         "bindTo": "rest"
+        }
+       },
+       {
+        "id": "player_shown",
+        "type": "structure/merge",
+        "position": {
+         "x": 2800,
+         "y": 260
+        },
+        "params": {
+         "name": "shown"
+        }
+       }
+      ],
+      "connections": [
+       {
+        "id": "player_in.held->player_free.a",
+        "fromNode": "player_in",
+        "fromSocket": "held",
+        "toNode": "player_free",
+        "toSocket": "a"
+       },
+       {
+        "id": "player_free.out->player_keys.enabled",
+        "fromNode": "player_free",
+        "fromSocket": "out",
+        "toNode": "player_keys",
+        "toSocket": "enabled"
+       },
+       {
+        "id": "player_free.out->player_look.enabled",
+        "fromNode": "player_free",
+        "fromSocket": "out",
+        "toNode": "player_look",
+        "toSocket": "enabled"
+       },
+       {
+        "id": "player_keys.move->player_look.move",
+        "fromNode": "player_keys",
+        "fromSocket": "move",
+        "toNode": "player_look",
+        "toSocket": "move"
+       },
+       {
+        "id": "player_in.start->player_look.start",
+        "fromNode": "player_in",
+        "fromSocket": "start",
+        "toNode": "player_look",
+        "toSocket": "start"
+       },
+       {
+        "id": "player_in.teleport->player_look.turnTo",
+        "fromNode": "player_in",
+        "fromSocket": "teleport",
+        "toNode": "player_look",
+        "toSocket": "turnTo"
+       },
+       {
+        "id": "player_in.teleported->player_look.turnNow",
+        "fromNode": "player_in",
+        "fromSocket": "teleported",
+        "toNode": "player_look",
+        "toSocket": "turnNow"
+       },
+       {
+        "id": "player_keys.sprint->player_pace.x",
+        "fromNode": "player_keys",
+        "fromSocket": "sprint",
+        "toNode": "player_pace",
+        "toSocket": "x"
+       },
+       {
+        "id": "player_look.move->player_body.move",
+        "fromNode": "player_look",
+        "fromSocket": "move",
+        "toNode": "player_body",
+        "toSocket": "move"
+       },
+       {
+        "id": "player_keys.jump->player_body.jump",
+        "fromNode": "player_keys",
+        "fromSocket": "jump",
+        "toNode": "player_body",
+        "toSocket": "jump"
+       },
+       {
+        "id": "player_pace.value->player_body.walkSpeed",
+        "fromNode": "player_pace",
+        "fromSocket": "value",
+        "toNode": "player_body",
+        "toSocket": "walkSpeed"
+       },
+       {
+        "id": "player_in.start->player_body.start",
+        "fromNode": "player_in",
+        "fromSocket": "start",
+        "toNode": "player_body",
+        "toSocket": "start"
+       },
+       {
+        "id": "player_in.ground->player_body.ground",
+        "fromNode": "player_in",
+        "fromSocket": "ground",
+        "toNode": "player_body",
+        "toSocket": "ground"
+       },
+       {
+        "id": "player_in.solids->player_body.collider",
+        "fromNode": "player_in",
+        "fromSocket": "solids",
+        "toNode": "player_body",
+        "toSocket": "collider"
+       },
+       {
+        "id": "player_in.teleport->player_body.teleport",
+        "fromNode": "player_in",
+        "fromSocket": "teleport",
+        "toNode": "player_body",
+        "toSocket": "teleport"
+       },
+       {
+        "id": "player_in.teleported->player_body.teleportNow",
+        "fromNode": "player_in",
+        "fromSocket": "teleported",
+        "toNode": "player_body",
+        "toSocket": "teleportNow"
+       },
+       {
+        "id": "player_body.position->player_camera.target",
+        "fromNode": "player_body",
+        "fromSocket": "position",
+        "toNode": "player_camera",
+        "toSocket": "target"
+       },
+       {
+        "id": "player_body.speed->player_camera.speed",
+        "fromNode": "player_body",
+        "fromSocket": "speed",
+        "toNode": "player_camera",
+        "toSocket": "speed"
+       },
+       {
+        "id": "player_look.yaw->player_camera.yaw",
+        "fromNode": "player_look",
+        "fromSocket": "yaw",
+        "toNode": "player_camera",
+        "toSocket": "yaw"
+       },
+       {
+        "id": "player_look.pitch->player_camera.pitch",
+        "fromNode": "player_look",
+        "fromSocket": "pitch",
+        "toNode": "player_camera",
+        "toSocket": "pitch"
+       },
+       {
+        "id": "player_look.zoom->player_camera.zoom",
+        "fromNode": "player_look",
+        "fromSocket": "zoom",
+        "toNode": "player_camera",
+        "toSocket": "zoom"
+       },
+       {
+        "id": "player_in.ground->player_camera.landscape",
+        "fromNode": "player_in",
+        "fromSocket": "ground",
+        "toNode": "player_camera",
+        "toSocket": "landscape"
+       },
+       {
+        "id": "player_in.solids->player_camera.obstacles",
+        "fromNode": "player_in",
+        "fromSocket": "solids",
+        "toNode": "player_camera",
+        "toSocket": "obstacles"
+       },
+       {
+        "id": "player_in.shot->player_camera.shot",
+        "fromNode": "player_in",
+        "fromSocket": "shot",
+        "toNode": "player_camera",
+        "toSocket": "shot"
+       },
+       {
+        "id": "player_in.shotFov->player_camera.shotFov",
+        "fromNode": "player_in",
+        "fromSocket": "shotFov",
+        "toNode": "player_camera",
+        "toSocket": "shotFov"
+       },
+       {
+        "id": "player_in.shotWeight->player_camera.shotWeight",
+        "fromNode": "player_in",
+        "fromSocket": "shotWeight",
+        "toNode": "player_camera",
+        "toSocket": "shotWeight"
+       },
+       {
+        "id": "player_camera.matrix->player_view.matrix",
+        "fromNode": "player_camera",
+        "fromSocket": "matrix",
+        "toNode": "player_view",
+        "toSocket": "matrix"
+       },
+       {
+        "id": "player_camera.fov->player_view.fov",
+        "fromNode": "player_camera",
+        "fromSocket": "fov",
+        "toNode": "player_view",
+        "toSocket": "fov"
+       },
+       {
+        "id": "player_body.position->player_out.position",
+        "fromNode": "player_body",
+        "fromSocket": "position",
+        "toNode": "player_out",
+        "toSocket": "position"
+       },
+       {
+        "id": "player_body.speed->player_out.speed",
+        "fromNode": "player_body",
+        "fromSocket": "speed",
+        "toNode": "player_out",
+        "toSocket": "speed"
+       },
+       {
+        "id": "player_body.grounded->player_out.grounded",
+        "fromNode": "player_body",
+        "fromSocket": "grounded",
+        "toNode": "player_out",
+        "toSocket": "grounded"
+       },
+       {
+        "id": "player_view.matrix->player_out.view",
+        "fromNode": "player_view",
+        "fromSocket": "matrix",
+        "toNode": "player_out",
+        "toSocket": "view"
+       },
+       {
+        "id": "player_view.fov->player_out.fov",
+        "fromNode": "player_view",
+        "fromSocket": "fov",
+        "toNode": "player_out",
+        "toSocket": "fov"
+       },
+       {
+        "id": "player_in.character->player_human.fitTo",
+        "fromNode": "player_in",
+        "fromSocket": "character",
+        "toNode": "player_human",
+        "toSocket": "fitTo"
+       },
+       {
+        "id": "player_in.character->player_skin.geometry",
+        "fromNode": "player_in",
+        "fromSocket": "character",
+        "toNode": "player_skin",
+        "toSocket": "geometry"
+       },
+       {
+        "id": "player_human.geometry->player_walk.skeleton",
+        "fromNode": "player_human",
+        "fromSocket": "geometry",
+        "toNode": "player_walk",
+        "toSocket": "skeleton"
+       },
+       {
+        "id": "player_body.pose->player_walk.matrix",
+        "fromNode": "player_body",
+        "fromSocket": "pose",
+        "toNode": "player_walk",
+        "toSocket": "matrix"
+       },
+       {
+        "id": "player_body.velocity->player_walk.velocity",
+        "fromNode": "player_body",
+        "fromSocket": "velocity",
+        "toNode": "player_walk",
+        "toSocket": "velocity"
+       },
+       {
+        "id": "player_body.grounded->player_walk.grounded",
+        "fromNode": "player_body",
+        "fromSocket": "grounded",
+        "toNode": "player_walk",
+        "toSocket": "grounded"
+       },
+       {
+        "id": "player_in.ground->player_walk.ground",
+        "fromNode": "player_in",
+        "fromSocket": "ground",
+        "toNode": "player_walk",
+        "toSocket": "ground"
+       },
+       {
+        "id": "player_walk.geometry->player_skin.rig",
+        "fromNode": "player_walk",
+        "fromSocket": "geometry",
+        "toNode": "player_skin",
+        "toSocket": "rig"
+       },
+       {
+        "id": "player_skin.geometry->player_shown.in0",
+        "fromNode": "player_skin",
+        "fromSocket": "geometry",
+        "toNode": "player_shown",
+        "toSocket": "in0"
+       },
+       {
+        "id": "player_walk.geometry->player_shown.in1",
+        "fromNode": "player_walk",
+        "fromSocket": "geometry",
+        "toNode": "player_shown",
+        "toSocket": "in1"
+       },
+       {
+        "id": "player_camera.clear->player_shown.visible",
+        "fromNode": "player_camera",
+        "fromSocket": "clear",
+        "toNode": "player_shown",
+        "toSocket": "visible"
+       },
+       {
+        "id": "player_shown.geometry->player_out.geometry",
+        "fromNode": "player_shown",
+        "fromSocket": "geometry",
+        "toNode": "player_out",
+        "toSocket": "geometry"
+       },
+       {
+        "id": "player_walk.footfall->player_footstep.trigger",
+        "fromNode": "player_walk",
+        "fromSocket": "footfall",
+        "toNode": "player_footstep",
+        "toSocket": "trigger"
+       }
+      ],
+      "keyframes": {},
+      "markers": [],
+      "exposedParams": []
+     }
+    },
+    {
+     "id": "simon",
+     "type": "object/gltf",
+     "params": {
+      "name": "simon",
+      "filePath": "demos/simon.glb",
+      "scale": {
+       "x": 1.74,
+       "y": 1.74,
+       "z": 1.74
+      }
+     },
+     "position": {
+      "x": 3880,
+      "y": 430
+     }
+    },
+    {
+     "id": "bump",
+     "type": "structure/merge",
+     "params": {
+      "name": "bump"
+     },
+     "position": {
+      "x": 3880,
+      "y": 780
+     }
+    },
+    {
+     "id": "sky",
+     "type": "game/sky",
+     "params": {
+      "name": "sky",
+      "hour": 18.7,
+      "clouds": 0.35,
+      "bloom": 0.3,
+      "vignette": 0.25,
+      "grain": 0
+     },
+     "position": {
+      "x": 4640,
+      "y": 80
+     }
+    },
+    {
+     "id": "fill",
+     "type": "light/directional",
+     "params": {
+      "name": "fill",
+      "location": {
+       "x": 3,
+       "y": 6,
+       "z": 14
+      },
+      "color": 16767408,
+      "intensity": 1.1,
+      "castShadow": 0
+     },
+     "position": {
+      "x": 4640,
+      "y": 430
+     }
+    },
+    {
+     "id": "output",
+     "type": "render",
+     "params": {
+      "name": "output",
+      "timelineEnabled": false,
+      "fps": 60,
+      "msaa": 4
+     },
+     "position": {
+      "x": 4260,
+      "y": 410
+     }
+    },
+    {
+     "id": "f_key",
+     "type": "utility/frame",
+     "params": {
+      "title": "The key: enter its zone, it goes in the pocket",
+      "width": 1560,
+      "height": 1230
+     },
+     "position": {
+      "x": 0,
+      "y": 0
+     }
+    },
+    {
+     "id": "f_door",
+     "type": "utility/frame",
+     "params": {
+      "title": "The door: in its zone, and E pressed",
+      "width": 1560,
+      "height": 470
+     },
+     "position": {
+      "x": 0,
+      "y": 1310
+     }
+    },
+    {
+     "id": "f_story",
+     "type": "utility/frame",
+     "params": {
+      "title": "The story: four things in, one out",
+      "width": 420,
+      "height": 410
+     },
+     "position": {
+      "x": 1660,
+      "y": 0
+     }
+    },
+    {
+     "id": "f_open",
+     "type": "utility/frame",
+     "params": {
+      "title": "One output of the story: the door turns, the lamps light up",
+      "width": 1560,
+      "height": 1480
+     },
+     "position": {
+      "x": 2180,
+      "y": 0
+     }
+    },
+    {
+     "id": "f_player",
+     "type": "utility/frame",
+     "params": {
+      "title": "Who plays, and in what light",
+      "width": 1180,
+      "height": 1150
+     },
+     "position": {
+      "x": 3840,
+      "y": 0
+     }
+    },
+    {
+     "id": "f_walls",
+     "type": "utility/frame",
+     "params": {
+      "title": "The garden and its walls",
+      "width": 2320,
+      "height": 1480
+     },
+     "position": {
+      "x": 0,
+      "y": 1860
+     }
+    }
+   ],
+   "connections": [
+    {
+     "id": "wall1.geometry->solids.in0",
+     "fromNode": "wall1",
+     "fromSocket": "geometry",
+     "toNode": "solids",
+     "toSocket": "in0"
+    },
+    {
+     "id": "wall2.geometry->solids.in1",
+     "fromNode": "wall2",
+     "fromSocket": "geometry",
+     "toNode": "solids",
+     "toSocket": "in1"
+    },
+    {
+     "id": "wall3.geometry->solids.in2",
+     "fromNode": "wall3",
+     "fromSocket": "geometry",
+     "toNode": "solids",
+     "toSocket": "in2"
+    },
+    {
+     "id": "wall4.geometry->solids.in3",
+     "fromNode": "wall4",
+     "fromSocket": "geometry",
+     "toNode": "solids",
+     "toSocket": "in3"
+    },
+    {
+     "id": "wall5.geometry->solids.in4",
+     "fromNode": "wall5",
+     "fromSocket": "geometry",
+     "toNode": "solids",
+     "toSocket": "in4"
+    },
+    {
+     "id": "wall6.geometry->solids.in5",
+     "fromNode": "wall6",
+     "fromSocket": "geometry",
+     "toNode": "solids",
+     "toSocket": "in5"
+    },
+    {
+     "id": "post1.geometry->solids.in6",
+     "fromNode": "post1",
+     "fromSocket": "geometry",
+     "toNode": "solids",
+     "toSocket": "in6"
+    },
+    {
+     "id": "post2.geometry->solids.in7",
+     "fromNode": "post2",
+     "fromSocket": "geometry",
+     "toNode": "solids",
+     "toSocket": "in7"
+    },
+    {
+     "id": "stump.geometry->solids.in8",
+     "fromNode": "stump",
+     "fromSocket": "geometry",
+     "toNode": "solids",
+     "toSocket": "in8"
+    },
+    {
+     "id": "trunk1.geometry->solids.in9",
+     "fromNode": "trunk1",
+     "fromSocket": "geometry",
+     "toNode": "solids",
+     "toSocket": "in9"
+    },
+    {
+     "id": "trunk2.geometry->solids.in10",
+     "fromNode": "trunk2",
+     "fromSocket": "geometry",
+     "toNode": "solids",
+     "toSocket": "in10"
+    },
+    {
+     "id": "trunk3.geometry->solids.in11",
+     "fromNode": "trunk3",
+     "fromSocket": "geometry",
+     "toNode": "solids",
+     "toSocket": "in11"
+    },
+    {
+     "id": "trunk4.geometry->solids.in12",
+     "fromNode": "trunk4",
+     "fromSocket": "geometry",
+     "toNode": "solids",
+     "toSocket": "in12"
+    },
+    {
+     "id": "ring.geometry->key.in0",
+     "fromNode": "ring",
+     "fromSocket": "geometry",
+     "toNode": "key",
+     "toSocket": "in0"
+    },
+    {
+     "id": "shaft.geometry->key.in1",
+     "fromNode": "shaft",
+     "fromSocket": "geometry",
+     "toNode": "key",
+     "toSocket": "in1"
+    },
+    {
+     "id": "teeth.geometry->key.in2",
+     "fromNode": "teeth",
+     "fromSocket": "geometry",
+     "toNode": "key",
+     "toSocket": "in2"
+    },
+    {
+     "id": "spin.vector->key.rotation",
+     "fromNode": "spin",
+     "fromSocket": "vector",
+     "toNode": "key",
+     "toSocket": "rotation"
+    },
+    {
+     "id": "key.matrix->at_key.zone",
+     "fromNode": "key",
+     "fromSocket": "matrix",
+     "toNode": "at_key",
+     "toSocket": "zone"
+    },
+    {
+     "id": "player.position->at_key.target",
+     "fromNode": "player",
+     "fromSocket": "position",
+     "toNode": "at_key",
+     "toSocket": "target"
+    },
+    {
+     "id": "at_key.enter->pocket.add",
+     "fromNode": "at_key",
+     "fromSocket": "enter",
+     "toNode": "pocket",
+     "toSocket": "add"
+    },
+    {
+     "id": "pocket.value->pocket_empty.a",
+     "fromNode": "pocket",
+     "fromSocket": "value",
+     "toNode": "pocket_empty",
+     "toSocket": "a"
+    },
+    {
+     "id": "pocket_empty.out->key.visible",
+     "fromNode": "pocket_empty",
+     "fromSocket": "out",
+     "toNode": "key",
+     "toSocket": "visible"
+    },
+    {
+     "id": "player.position->at_door.target",
+     "fromNode": "player",
+     "fromSocket": "position",
+     "toNode": "at_door",
+     "toSocket": "target"
+    },
+    {
+     "id": "at_door.inside->knock.a",
+     "fromNode": "at_door",
+     "fromSocket": "inside",
+     "toNode": "knock",
+     "toSocket": "a"
+    },
+    {
+     "id": "key_e.pressed->knock.b",
+     "fromNode": "key_e",
+     "fromSocket": "pressed",
+     "toNode": "knock",
+     "toSocket": "b"
+    },
+    {
+     "id": "story.out:open->still_shut.a",
+     "fromNode": "story",
+     "fromSocket": "out:open",
+     "toNode": "still_shut",
+     "toSocket": "a"
+    },
+    {
+     "id": "at_door.inside->show_e.a",
+     "fromNode": "at_door",
+     "fromSocket": "inside",
+     "toNode": "show_e",
+     "toSocket": "a"
+    },
+    {
+     "id": "still_shut.out->show_e.b",
+     "fromNode": "still_shut",
+     "fromSocket": "out",
+     "toNode": "show_e",
+     "toSocket": "b"
+    },
+    {
+     "id": "show_e.out->letter_e.visible",
+     "fromNode": "show_e",
+     "fromSocket": "out",
+     "toNode": "letter_e",
+     "toSocket": "visible"
+    },
+    {
+     "id": "player.position->in_garden.target",
+     "fromNode": "player",
+     "fromSocket": "position",
+     "toNode": "in_garden",
+     "toSocket": "target"
+    },
+    {
+     "id": "pocket.value->story.in:has_key",
+     "fromNode": "pocket",
+     "fromSocket": "value",
+     "toNode": "story",
+     "toSocket": "in:has_key"
+    },
+    {
+     "id": "at_door.inside->story.in:at_door",
+     "fromNode": "at_door",
+     "fromSocket": "inside",
+     "toNode": "story",
+     "toSocket": "in:at_door"
+    },
+    {
+     "id": "knock.out->story.in:knock",
+     "fromNode": "knock",
+     "fromSocket": "out",
+     "toNode": "story",
+     "toSocket": "in:knock"
+    },
+    {
+     "id": "in_garden.inside->story.in:in_garden",
+     "fromNode": "in_garden",
+     "fromSocket": "inside",
+     "toNode": "story",
+     "toSocket": "in:in_garden"
+    },
+    {
+     "id": "story.out:open->angle.x",
+     "fromNode": "story",
+     "fromSocket": "out:open",
+     "toNode": "angle",
+     "toSocket": "x"
+    },
+    {
+     "id": "angle.vector->door.rotation",
+     "fromNode": "angle",
+     "fromSocket": "vector",
+     "toNode": "door",
+     "toSocket": "rotation"
+    },
+    {
+     "id": "story.out:open->brightness.x",
+     "fromNode": "story",
+     "fromSocket": "out:open",
+     "toNode": "brightness",
+     "toSocket": "x"
+    },
+    {
+     "id": "story.out:open->glow.x",
+     "fromNode": "story",
+     "fromSocket": "out:open",
+     "toNode": "glow",
+     "toSocket": "x"
+    },
+    {
+     "id": "glow.value->lamp_glass.emissiveIntensity",
+     "fromNode": "glow",
+     "fromSocket": "value",
+     "toNode": "lamp_glass",
+     "toSocket": "emissiveIntensity"
+    },
+    {
+     "id": "lamp_glass.material->lamp1.material",
+     "fromNode": "lamp_glass",
+     "fromSocket": "material",
+     "toNode": "lamp1",
+     "toSocket": "material"
+    },
+    {
+     "id": "brightness.value->light1.intensity",
+     "fromNode": "brightness",
+     "fromSocket": "value",
+     "toNode": "light1",
+     "toSocket": "intensity"
+    },
+    {
+     "id": "lamp_glass.material->lamp2.material",
+     "fromNode": "lamp_glass",
+     "fromSocket": "material",
+     "toNode": "lamp2",
+     "toSocket": "material"
+    },
+    {
+     "id": "brightness.value->light2.intensity",
+     "fromNode": "brightness",
+     "fromSocket": "value",
+     "toNode": "light2",
+     "toSocket": "intensity"
+    },
+    {
+     "id": "start.matrix->player.start",
+     "fromNode": "start",
+     "fromSocket": "matrix",
+     "toNode": "player",
+     "toSocket": "start"
+    },
+    {
+     "id": "simon.geometry->player.character",
+     "fromNode": "simon",
+     "fromSocket": "geometry",
+     "toNode": "player",
+     "toSocket": "character"
+    },
+    {
+     "id": "story.locked->player.held",
+     "fromNode": "story",
+     "fromSocket": "locked",
+     "toNode": "player",
+     "toSocket": "held"
+    },
+    {
+     "id": "player.position->story.player",
+     "fromNode": "player",
+     "fromSocket": "position",
+     "toNode": "story",
+     "toSocket": "player"
+    },
+    {
+     "id": "door.geometry->bump.in0",
+     "fromNode": "door",
+     "fromSocket": "geometry",
+     "toNode": "bump",
+     "toSocket": "in0"
+    },
+    {
+     "id": "solids.geometry->bump.in1",
+     "fromNode": "solids",
+     "fromSocket": "geometry",
+     "toNode": "bump",
+     "toSocket": "in1"
+    },
+    {
+     "id": "bump.geometry->player.solids",
+     "fromNode": "bump",
+     "fromSocket": "geometry",
+     "toNode": "player",
+     "toSocket": "solids"
+    }
+   ],
+   "keyframes": {},
+   "markers": [],
+   "exposedParams": []
+  },
+  {
+   "nodes": [],
+   "connections": [],
+   "keyframes": {},
+   "markers": [],
+   "exposedParams": []
+  },
+  {
+   "nodes": [],
+   "connections": [],
+   "keyframes": {},
+   "markers": [],
+   "exposedParams": []
+  },
+  {
+   "nodes": [],
+   "connections": [],
+   "keyframes": {},
+   "markers": [],
+   "exposedParams": []
+  },
+  {
+   "nodes": [],
+   "connections": [],
+   "keyframes": {},
+   "markers": [],
+   "exposedParams": []
+  },
+  {
+   "nodes": [],
+   "connections": [],
+   "keyframes": {},
+   "markers": [],
+   "exposedParams": []
+  }
+ ]
+}

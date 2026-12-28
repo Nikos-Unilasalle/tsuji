@@ -20,6 +20,8 @@ import { Connection, Graph, NodeDefinition, NodeInstance, NodeRegistry } from ".
 export const GROUP_TYPE = "structure/group";
 /** The palette's name for a group with its own timeline; what is placed is a GROUP_TYPE. */
 export const TIMELINE_TYPE = "structure/timeline";
+/** The palette's name for a Player that opens; what is placed is a GROUP_TYPE (playerGroup.ts). */
+export const PLAYER_GROUP_TYPE = "game/player-group";
 export const GROUP_INPUT_TYPE = "structure/group-input";
 export const GROUP_OUTPUT_TYPE = "structure/group-output";
 
@@ -40,6 +42,11 @@ export interface GroupPort {
    * draw. Without it, the port takes the object out of the group's scene.
    */
   readOnly?: boolean;
+  /** What an input port wants, or an output port is ("player"): dropped in a graph that has it, a real wire is drawn (dropWires.ts). */
+  finds?: string;
+  /** An input port whose object the group takes for itself (a body to wear): it stops being drawn where it came from. */
+  owns?: boolean;
+  provides?: string;
 }
 
 /**
@@ -105,6 +112,9 @@ export function portsOf(instance: NodeInstance | undefined): GroupPort[] {
     label: port.label || port.id,
     type: port.type,
     ...(port.readOnly ? { readOnly: true } : {}),
+    ...(port.owns ? { owns: true } : {}),
+    ...(port.finds ? { finds: port.finds } : {}),
+    ...(port.provides ? { provides: port.provides } : {}),
   }));
 }
 
@@ -188,7 +198,7 @@ function deriveGroupDefinition(instance: NodeInstance, base: NodeDefinition): No
   // is what lets a Transform node drive the container the group renders. A
   // port declared with either id wins — the author asked for that name.
   const ports = groupInputPorts(subgraph);
-  const inputs = toSockets(ports);
+  const inputs = toSockets(ports).map((socket, i) => (ports[i].owns ? { ...socket, owns: true } : socket));
   const own: SocketDef[] = ([
     { id: "visible", label: "Visible", type: "value" },
     // Only when the group renders its own container: a group that forwards an

@@ -27,6 +27,13 @@ export const DEMO_CATALOG: DemoCategory[] = [
     title: "Games",
     demos: [
       {
+        file: "demo_game_garden_door.tsuji",
+        label: "The Garden Door",
+        play: true,
+        description:
+          "A key, a locked door, and every rule on a wire. Trigger Zones say where the player is, a Counter is the pocket, a Boolean is \"at the door and E pressed\". The Story hears them through sockets of its own (\"in knock\" in the script) and answers through one output (\"out open\"), which turns the door and lights the lamps. The smallest example of a game wired like anything else in Tsuji.",
+      },
+      {
         file: "demo_game_snow_at_noon.tsuji",
         label: "Snow at Noon",
         play: true,

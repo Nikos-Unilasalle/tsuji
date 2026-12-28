@@ -451,6 +451,7 @@ export const MOVE_LAYOUTS = {
   arrows: ["arrowup", "arrowdown", "arrowleft", "arrowright"],
   "zqsd+arrows": ["z", "s", "q", "d"],
   "wasd+arrows": ["w", "s", "a", "d"],
+  "zqsd+wasd+arrows": ["z", "s", "q", "d"],
   custom: [],
 } as const;
 
@@ -477,6 +478,7 @@ export function layoutKeys(
     const keys: string[] = [];
     const key = base[index];
     if (key) keys.push(String(key).toLowerCase());
+    if (layout === "zqsd+wasd+arrows" && !keys.includes(MOVE_LAYOUTS.wasd[index])) keys.push(MOVE_LAYOUTS.wasd[index]);
     if (withArrows) keys.push(arrows[index]);
     return keys;
   };

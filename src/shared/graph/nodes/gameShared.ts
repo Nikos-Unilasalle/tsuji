@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { EvalContext } from "../types";
-import { asLandscapeField, sampleHeight, sampleNormal, type LandscapeField } from "../../game/landscapeField";
+import { asLandscapeField, buildLandscape, sampleHeight, sampleNormal, type LandscapeField } from "../../game/landscapeField";
 import { groundOf } from "../../game/groundField";
 import { asVector3 } from "./transform";
 
@@ -44,6 +44,21 @@ export function landscapeInput(value: unknown): LandscapeField | null {
 
 export function groundHeight(field: LandscapeField | null, x: number, z: number, fallback = 0): number {
   return field ? sampleHeight(field, x, z) : fallback;
+}
+
+/** Where a wire says to stand: a place, or a pose that also says which way to look (−Z ahead, as a camera). */
+export function placeOf(value: unknown): { at: THREE.Vector3; yaw: number | null } | null {
+  if (value instanceof THREE.Vector3) return { at: value.clone(), yaw: null };
+  if (!(value instanceof THREE.Matrix4)) return null;
+  const e = value.elements;
+  return { at: new THREE.Vector3().setFromMatrixPosition(value), yaw: Math.atan2(e[8], e[10]) };
+}
+
+let flat: { y: number; field: LandscapeField } | null = null;
+/** A floor without end, for whoever has nothing to stand on yet. */
+export function flatGround(y: number): LandscapeField {
+  if (flat?.y !== y) flat = { y, field: buildLandscape(`base ${y}`, 100, 8, 1) };
+  return flat.field;
 }
 
 const LEVEL = new THREE.Vector3(0, 1, 0);

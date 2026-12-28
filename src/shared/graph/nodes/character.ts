@@ -3,7 +3,7 @@ import { NodeDefinition } from "../types";
 import { createNodeCache } from "../nodeCaches";
 import { clockInput, numberInput } from "./object";
 import { asVector3 } from "./transform";
-import { landscapeInput } from "./gameShared";
+import { flatGround, isRunning, landscapeInput, placeOf } from "./gameShared";
 import { sampleHeight, sampleNormal } from "../../game/landscapeField";
 import {
   CapsuleMotionState,
@@ -23,6 +23,8 @@ interface ControllerState extends CapsuleMotionState {
   safeAt?: number;
   /** As tall as it stood last frame. */
   height?: number;
+  /** Which way it faces: +Z ahead, as every figure. */
+  yaw?: number;
 }
 
 const controllerCache = createNodeCache<ControllerState>();
@@ -62,8 +64,9 @@ export const CAPSULE_CONTROLLER_NODE: NodeDefinition = {
     { id: "reset", label: "Reset", type: "value" },
     { id: "ground", label: "Ground (Landscape)", type: "any" },
     { id: "launch", label: "Launch", type: "vector" },
-    { id: "teleport", label: "Teleport To", type: "vector" },
+    { id: "teleport", label: "Teleport To", type: "any" },
     { id: "teleportNow", label: "Teleport Now", type: "value" },
+    { id: "start", label: "Starts At (Feet)", type: "any" },
   ],
   outputs: [
     { id: "position", label: "Position", type: "vector" },
@@ -73,6 +76,7 @@ export const CAPSULE_CONTROLLER_NODE: NodeDefinition = {
     { id: "speed", label: "Speed", type: "value" },
     { id: "groundNormal", label: "Ground Normal", type: "vector" },
     { id: "rescued", label: "Rescued", type: "value" },
+    { id: "pose", label: "Pose (Feet, Facing Its Way)", type: "matrix" },
   ],
   defaultParams: {
     startPosition: new THREE.Vector3(0, 2, 0),
@@ -95,6 +99,8 @@ export const CAPSULE_CONTROLLER_NODE: NodeDefinition = {
     minGround: -1000,
     rescueFall: 0,
     rescueBelow: 0,
+    flatFloor: false,
+    turnSpeed: 540,
     jump: 0,
     reset: 0,
   },
@@ -107,6 +113,7 @@ export const CAPSULE_CONTROLLER_NODE: NodeDefinition = {
     { id: "friction", label: "Ground Friction", kind: "number", step: 0.5, group: "Movement" },
     { id: "airControl", label: "Air Control (0–1)", kind: "number", step: 0.05, group: "Movement" },
     { id: "airBrake", label: "Air Brake When Letting Go (0–1)", kind: "number", step: 0.05, group: "Movement" },
+    { id: "turnSpeed", label: "Turns to Its Way at Most (°/s)", kind: "number", step: 30, group: "Movement" },
     { id: "coyoteTime", label: "Late Jump Allowed (s)", kind: "number", step: 0.02, group: "Jump & Gravity" },
     { id: "gravity", label: "Gravity", kind: "number", step: 0.5, group: "Jump & Gravity" },
     { id: "jumpSpeed", label: "Jump Speed", kind: "number", step: 0.5, group: "Jump & Gravity" },
@@ -123,9 +130,17 @@ export const CAPSULE_CONTROLLER_NODE: NodeDefinition = {
     { id: "minGround", label: "Will Not Walk Below Ground Y (with a Landscape)", kind: "number", step: 0.1, group: "Solver" },
     { id: "rescueFall", label: "Taken Back After Falling More Than (0 = never)", kind: "number", step: 1, group: "Solver" },
     { id: "rescueBelow", label: "…and Landing Below Y", kind: "number", step: 0.5, group: "Solver" },
+    { id: "flatFloor", label: "Flat Floor When No Ground Is Wired", kind: "boolean", group: "Solver" },
   ],
   evaluate: (inputs, params, ctx) => {
-    const start = asVector3(params.startPosition, new THREE.Vector3(0, 2, 0));
+    let height = Math.max(0.02, numberInput(undefined, params.height, DEFAULT_CAPSULE_PARAMS.height));
+    let start = asVector3(params.startPosition, new THREE.Vector3(0, 2, 0));
+    const wiredField = landscapeInput(inputs.ground);
+    // Wired, the start is where the feet go; the ground under it wins, or a hill would be started from inside.
+    const place = placeOf(inputs.start)?.at;
+    const feet = place ? (wiredField ? Math.max(place.y, sampleHeight(wiredField, place.x, place.z)) : place.y) : start.y - height / 2;
+    if (place) start = place.setY(feet + height / 2 + 0.02);
+    const field = wiredField ?? (params.flatFloor === true ? flatGround(feet) : null);
 
     let state = controllerCache.get(ctx.nodeId);
     if (!state) {
@@ -146,8 +161,8 @@ export const CAPSULE_CONTROLLER_NODE: NodeDefinition = {
     state.lastTime = time;
 
     let rescued = 0;
-    let height = Math.max(0.02, numberInput(undefined, params.height, DEFAULT_CAPSULE_PARAMS.height));
-    const resetting = Number(inputs.reset !== undefined ? inputs.reset : params.reset) > 0.5;
+    // Laid out rather than played, it stands where it starts: moving the start shows at once.
+    const resetting = Number(inputs.reset !== undefined ? inputs.reset : params.reset) > 0.5 || (place !== undefined && !isRunning(ctx));
 
     if (first || rewound || staleEpoch || resetting) {
       // A scrub is a jump to a different point in time, and everything this
@@ -162,7 +177,6 @@ export const CAPSULE_CONTROLLER_NODE: NodeDefinition = {
         inputs.collider instanceof THREE.Object3D || Array.isArray(inputs.collider) ? inputs.collider : null,
       );
 
-      const field = landscapeInput(inputs.ground);
       // Shorter or taller from one frame to the next, the feet stay where they are; and there is no standing up under a beam.
       const was = state.height ?? height;
       if (height !== was) {
@@ -173,8 +187,9 @@ export const CAPSULE_CONTROLLER_NODE: NodeDefinition = {
         if (height > was && depenetrateCapsule(colliders, top, radius * 0.8, radius * 1.6).offset.lengthSq() > 1e-6) height = was;
         else state.position.copy(up);
       }
-      if (Number(inputs.teleportNow) > 0.5 && inputs.teleport instanceof THREE.Vector3) {
-        state.position.copy(inputs.teleport);
+      const to = Number(inputs.teleportNow) > 0.5 ? placeOf(inputs.teleport) : null;
+      if (to) {
+        state.position.copy(to.at);
         state.velocity.set(0, 0, 0);
         state.safe = undefined;
       }
@@ -243,6 +258,17 @@ export const CAPSULE_CONTROLLER_NODE: NodeDefinition = {
       }
     }
 
+    const heading = placeOf(inputs.start)?.yaw;
+    const fresh = first || rewound || staleEpoch || resetting;
+    if (fresh || state.yaw === undefined) state.yaw = (heading ?? 0) + Math.PI;
+    else if (Number(inputs.teleportNow) > 0.5) state.yaw = (placeOf(inputs.teleport)?.yaw ?? state.yaw - Math.PI) + Math.PI;
+    // Turned as a body turns: quickly at first, gently as it comes round, and never faster than feet can follow.
+    if (dt > 0 && Math.hypot(state.velocity.x, state.velocity.z) > 0.15 && asVector3(inputs.move, new THREE.Vector3()).lengthSq() > 1e-4) {
+      const off = Math.atan2(state.velocity.x, state.velocity.z) - state.yaw;
+      const most = THREE.MathUtils.degToRad(Math.max(0, numberInput(undefined, params.turnSpeed, 540))) * dt;
+      state.yaw += THREE.MathUtils.clamp(Math.atan2(Math.sin(off), Math.cos(off)) * (1 - Math.exp(-9 * dt)), -most, most);
+    }
+
     state.height = height;
     return {
       height,
@@ -253,6 +279,7 @@ export const CAPSULE_CONTROLLER_NODE: NodeDefinition = {
       speed: Math.hypot(state.velocity.x, state.velocity.z),
       groundNormal: state.groundNormal.clone(),
       rescued,
+      pose: new THREE.Matrix4().makeRotationY(state.yaw).setPosition(state.position.x, state.position.y - height / 2, state.position.z),
     };
   },
 };

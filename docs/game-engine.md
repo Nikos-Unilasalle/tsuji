@@ -20,7 +20,7 @@ Le sol, le ciel, le joueur, l'écho et les choses solides se relient d'eux-même
 | Le ciel, la lumière, le brouillard et le rendu de l'image | **Living Sky** : choisir une ambiance, tourner l'heure |
 | Eau, lave, herbe | **Water Surface**, **River, Fall & Lava**, **Wild Grass & Flowers** |
 | Rochers par centaines | **Scatter on Landscape**, avec l'objet à répéter |
-| Le joueur | **Player** : commandes, corps, personnage et caméra en un seul node |
+| Le joueur | **Player** : un groupe à ouvrir (commandes, regard, corps, personnage, caméra), avec un Empty qui dit d'où il part. Voir *Ouvrir le Player* |
 | Tout objet qui compte | **Interactive Object** : où il est, quand il réagit, ce qui arrive alors |
 | Des lieux qui réagissent quand on y entre | **Interaction Zones** |
 | Des choses à ramasser | **Pickups** |
@@ -49,6 +49,37 @@ Un fil gagne toujours sur ce que le node apporte lui-même.
 | **Player** → *Solid Things* | un objet solide de plus, ajouté à ceux qui se trouvent tout seuls |
 
 **Un Terrain suffit** : dans un graphe sans Landscape, il est le sol de tout le monde, sans aucun fil. L'entrée *Landscape* d'un seul node accepte aussi un objet : lui seul s'y pose.
+
+## Ouvrir le Player
+
+**Player** dans la palette pose trois choses : un groupe, un **Empty** relié à *Starts At*, et un modèle, Simon, relié à *Character*. Déplacer l'Empty déplace le départ ; le tourner (axe Y) change le regard de départ.
+
+Double-clic pour entrer dans le groupe :
+
+```
+Move Input → Player Look → Capsule Controller → Biped Motion → Skin
+                   └────────────→ Follow Camera → Camera
+le modèle → Human Skeleton → Biped Motion
+        └──────────────────────────────→ Skin
+```
+
+Chaque node se règle, se remplace ou s'enlève. La vitesse de marche est dans *walking speed* (a : vitesse, b : ce que la course ajoute) ; l'élan, le saut et la gravité, dans Capsule Controller ; la distance, dans Follow Camera ; toute l'allure (foulée, bras, rebond, course, repos, saut), dans **Biped Motion**.
+
+**Ses fils sont de vrais fils**, dessinés au moment où on le pose : le sol, la Story. Un node posé ensuite et qui cherche le joueur (une zone, un animal) reçoit aussi le sien. Un fil coupé reste coupé. *Solid Things* se relie à la main ; un **Merge** en réunit plusieurs.
+
+**Son corps** : relier un modèle à *Character*. S'il a un squelette humain nommé à la façon de Mixamo (Tripo, Mixamo et la plupart des outils de rig), il marche, court et saute avec ses propres os, sans réglage : *Fits Whatever Model Is Wired*, sur Human Skeleton, prend ses proportions tout seul. Sans modèle, on voit le mannequin de Biped Motion. Penser à sa taille : 1,7 à 1,8 m, avec *Scale* sur le modèle (0,017 pour un FBX en centimètres). Exemple : Simon, dans *The Garden Door* (`public/demos/simon.glb`, 340 Ko : une copie du FBX avec sa texture ramenée à 1 024 px).
+
+**Une marche crédible tient d'abord à la vitesse.** Une personne marche à 1,2 ou 1,3 m/s, trottine à 2,8 et court à 3,5. À 3,4 m/s, une marche devient une course, et Biped Motion la joue comme telle. Un modèle aux jambes courtes demande une foulée un peu réduite (*Stride* 0,9) et plus de rebond (*Vertical Bob*), sinon il marche genoux pliés.
+
+Pour un corps déplacé par un joueur, Biped Motion se règle sur *Clock : Played*, avec *Velocity*, *On the Ground* et *Ground* reliés au Capsule Controller et au sol. Sa sortie *Footfall* donne une impulsion à chaque pas.
+
+| Sortie de la Story | Entrée du Player | Effet |
+|---|---|---|
+| Player Held | Held Still | il ne bouge plus pendant un dialogue, un menu, `lock on` |
+| Teleport To, Teleport Now | les mêmes | `teleport @lieu yaw 90` |
+| Shot, Shot FOV, In a Shot | Other View, Other View's FOV, Goes to It | la caméra passe au plan de l'histoire, puis revient |
+
+**Player (One Block)** est l'ancien, en un seul node. Il reste nécessaire pour trois choses que le groupe ne fait pas encore : **Character Behavior** (s'accroupir, porter), être lancé par un geyser, et parler sans Story : avec le groupe, un Interactive Object a besoin d'une Story dans la scène. La suite de ce guide parle de lui.
 
 ## Le personnage
 

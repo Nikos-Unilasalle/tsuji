@@ -116,12 +116,21 @@ function clothesOf(clothes: AvatarRig | undefined): THREE.Mesh[] {
 
 const humanData = (o: unknown): HumanRigData | undefined => (o instanceof THREE.Object3D ? (o.userData.humanRig as HumanRigData | undefined) : undefined);
 
+const humanBones = new WeakMap<THREE.Skeleton, boolean>();
+/** A file's own bones, named as Mixamo, Tripo and most riggers do: known at once, asked every frame. */
+function hasHumanBones(mesh: THREE.SkinnedMesh): boolean {
+  if (!mesh.skeleton) return false;
+  let known = humanBones.get(mesh.skeleton);
+  if (known === undefined) humanBones.set(mesh.skeleton, (known = fitHumanParams(readImportedSkeleton(mesh), mesh.matrixWorld) !== null));
+  return known;
+}
+
 /** Something wired in that already has a human inside it: it moves as one, whatever the figure chosen. */
 export function carriesHuman(wired: unknown): boolean {
   if (!(wired instanceof THREE.Object3D)) return false;
   if (behaviorOf(wired)) return true;
   let found = false;
-  wired.traverse((o) => (found ||= Boolean(humanData(o) ?? humanData(skinRecipe(o)?.rig))));
+  wired.traverse((o) => (found ||= Boolean(humanData(o) ?? humanData(skinRecipe(o)?.rig)) || (o instanceof THREE.SkinnedMesh && hasHumanBones(o))));
   return found;
 }
 

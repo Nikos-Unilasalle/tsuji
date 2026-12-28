@@ -641,6 +641,8 @@ export const SKIN_NODE: NodeDefinition = {
     hideRig(state, inputs.rig, toBoolean(params.showRig ?? true));
     raw.updateMatrixWorld(true);
     const frames = sources.map((mesh) => frameOf(raw, mesh, inputs.matrix));
+    const offset = inputs.rig instanceof THREE.Object3D ? ((inputs.rig.userData.humanRig as { modelOffset?: THREE.Vector3 } | undefined)?.modelOffset) : undefined;
+    if (offset && String(params.bindSpace ?? "Rig") !== "World") for (const frame of frames) frame.premultiply(new THREE.Matrix4().makeTranslation(-offset.x, -offset.y, -offset.z));
     if (!rig || rig.rest.length === 0) {
       forgetBindPose(ctx.nodeId, params, state, ctx.capturing);
       return { geometry: raw, matrix: frames[0] };

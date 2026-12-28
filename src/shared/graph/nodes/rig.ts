@@ -25,6 +25,7 @@ import { createSkeletonView, SkeletonView } from "../ik/skeletonView";
 import { CONTROL, editPoseList, readPoseList, type HumanPose } from "../ik/humanPose";
 import { createGait, GAIT_DEFAULTS, GaitParams, GaitState, polypedeNeighbors, stepGait } from "../ik/polypedeGait";
 import { IkRig } from "../ik/fabrik";
+import { findSkinnedMesh, fitHumanParams, readImportedSkeleton } from "../ik/importedSkin";
 import { publishRig } from "../ik/skinning";
 import { polypedeStyle } from "../ik/bipedStyle";
 
@@ -202,6 +203,28 @@ const HUMAN_LIMIT_FIELDS: ParamFieldDef[] = [
 /** App.tsx's onAction id for Fit to Skeleton: see fitHumanParams. */
 export const RIG_HUMAN_FIT_ACTION = "rig-human-fit";
 
+const fits = createNodeCache<{ key: string; proportions: Record<string, unknown>; offset: THREE.Vector3 } | { key: string; proportions: null }>();
+
+/** The proportions of the model wired in, read again when it is another one or another size. */
+function autoFit(nodeId: string, model: unknown): { proportions: Record<string, unknown>; offset: THREE.Vector3 } | null {
+  const mesh = findSkinnedMesh(model);
+  if (!mesh) return null;
+  mesh.updateWorldMatrix(true, false);
+  const key = `${mesh.skeleton.uuid}|${mesh.matrixWorld.elements.map((e) => e.toFixed(4)).join()}`;
+  let known = fits.get(nodeId);
+  if (known?.key !== key) {
+    const fit = fitHumanParams(readImportedSkeleton(mesh), mesh.matrixWorld);
+    if (fit) {
+      const { location, rotation: _r, scale: _s, pointsList: _p, ...proportions } = fit;
+      // On its soles, not on its ankles: how thick they are is the model's business.
+      const box = new THREE.Box3().setFromBufferAttribute(mesh.geometry.attributes.position as THREE.BufferAttribute).applyMatrix4(mesh.matrixWorld);
+      known = { key, proportions, offset: (location as THREE.Vector3).clone().setY(box.min.y) };
+    } else known = { key, proportions: null };
+    fits.set(nodeId, known);
+  }
+  return known!.proportions ? (known as { proportions: Record<string, unknown>; offset: THREE.Vector3 }) : null;
+}
+
 export const RIG_HUMAN_NODE: NodeDefinition = {
   type: "rig/human",
   label: "Human Skeleton",
@@ -237,6 +260,7 @@ export const RIG_HUMAN_NODE: NodeDefinition = {
     boneColor: new THREE.Color(0x9a5b2e),
     showControls: true,
     pointsList: [],
+    autoFit: false,
   },
   paramFields: [
     ...NATIVE_TRANSFORM_PARAM_FIELDS,
@@ -247,6 +271,7 @@ export const RIG_HUMAN_NODE: NodeDefinition = {
       group: "Proportions",
     },
     { id: "fitButton", label: "Fit to Skeleton", kind: "button", action: RIG_HUMAN_FIT_ACTION, group: "Proportions" },
+    { id: "autoFit", label: "Fits Whatever Model Is Wired", kind: "boolean", group: "Proportions" },
     { id: "height", label: "Height", kind: "number", step: 0.05, group: "Proportions" },
     { id: "torso", label: "Torso ×", kind: "number", step: 0.05, group: "Proportions" },
     { id: "torsoForward", label: "Torso Forward (share of height, − back)", kind: "number", step: 0.01, group: "Proportions" },
@@ -300,6 +325,8 @@ export const RIG_HUMAN_NODE: NodeDefinition = {
     return { pointsList: editPoseList(context.skeleton, context.joints, controls, new THREE.Vector3(), index, position, rotation, false) };
   },
   evaluate: (inputs, params, ctx) => {
+    const fitted = params.autoFit === true ? autoFit(ctx.nodeId, inputs.fitTo) : null;
+    if (fitted) params = { ...params, ...fitted.proportions };
     const hp = humanParams(params);
     const key = JSON.stringify(hp);
     let cached = humanSkeletons.get(ctx.nodeId);
@@ -365,6 +392,7 @@ export const RIG_HUMAN_NODE: NodeDefinition = {
       color: params.boneColor instanceof THREE.Color ? params.boneColor : new THREE.Color(String(params.boneColor ?? "#9a5b2e")),
       armPull: numberInput(undefined, params.armPull, 0.3),
       solver,
+      modelOffset: fitted?.offset,
     };
     group.userData.humanRig = rigData;
     group.userData.humanPose = { controls, pelvisRotation, matrix: group.matrix.clone() } satisfies HumanPose;
@@ -393,6 +421,8 @@ export interface HumanRigData {
   color: THREE.Color;
   armPull: number;
   solver: { maxIterations: number; tolerance: number; wrists?: WristTurn[] };
+  /** Fitted to a model by itself: where in the model its feet stand. A Skin on this rig takes it off. */
+  modelOffset?: THREE.Vector3;
 }
 
 // ---------------------------------------------------------------------------

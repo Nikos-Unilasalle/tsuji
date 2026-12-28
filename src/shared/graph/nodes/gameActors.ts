@@ -20,7 +20,7 @@ import { syncedClone, trimSlots } from "./syncedClone";
 import { handlePoints, pathHandleDefs, pathPoints, placeHandleDefs, scriptHandleDefs } from "./gameHandles";
 import { carriesHuman, hideNamedPoses, stepHumanFigure, type FigureFrame } from "../../game/humanFigure";
 import { GAIT_PRESETS, GAIT_PRESET_KEYS } from "../ik/gaitPresets";
-import { isRunning, walkGround, CURVE_INPUT, LANDSCAPE_INPUT, PULSE_INPUT, curvePath, pathKey, gameDelta, landscapeInput, playerInput, vec, type GameClock } from "./gameShared";
+import { isRunning, placeOf, walkGround, CURVE_INPUT, LANDSCAPE_INPUT, PULSE_INPUT, curvePath, pathKey, gameDelta, landscapeInput, playerInput, vec, type GameClock } from "./gameShared";
 
 const POSE_INPUTS = [{ id: "matrix", label: "Matrix", type: "matrix" as const }];
 const POSE_PARAMS = { location: new THREE.Vector3(0, 0, 0), rotation: new THREE.Vector3(0, 0, 0), scale: new THREE.Vector3(1, 1, 1) };
@@ -239,6 +239,8 @@ export const AVATAR_NODE: NodeDefinition = {
     { id: "action", label: "Action", type: "text" },
     { id: "facing", label: "Look Toward", type: "vector" },
     { id: "visible", label: "Visible", type: "value" },
+    { id: "start", label: "Starts Facing As", type: "any" },
+    { id: "resting", label: "Wants to Stand Still", type: "value" },
   ],
   outputs: [
     { id: "geometry", label: "Geometry", type: "geometry" },
@@ -273,7 +275,9 @@ export const AVATAR_NODE: NodeDefinition = {
   ...placeHandleDefs("location"),
   evaluate: (inputs, params, ctx) => {
     let s = avatarCache.get(ctx.nodeId);
-    const rest = THREE.MathUtils.degToRad(numberInput(undefined, params.turn, 0));
+    // Told where to start by a pose, it has its back to whoever looks that way: a camera's −Z is its +Z.
+    const facing = placeOf(inputs.start)?.yaw;
+    const rest = facing !== undefined && facing !== null ? facing + Math.PI : THREE.MathUtils.degToRad(numberInput(undefined, params.turn, 0));
     if (!s) {
       s = { id: ctx.nodeId, rig: createAvatar(), clock: {}, yaw: rest, steps: 0, velocity: new THREE.Vector3() };
       s.rig.root.userData.nodeId = ctx.nodeId;
@@ -290,7 +294,7 @@ export const AVATAR_NODE: NodeDefinition = {
     const field = landscapeInput(inputs.landscape);
     const position = vec(inputs.position, vec(params.location));
     if (placed) position.y += (field ? sampleHeight(field, position.x, position.z) : 0) + numberInput(undefined, params.capsuleHeight, 1.8) / 2;
-    if (reset) s.yaw = rest;
+    if (reset || (inputs.start && !isRunning(ctx))) s.yaw = rest;
     const yawWas = s.yaw;
     if (human && placed && velocity.lengthSq() < 1e-9) {
       if (reset || !s.placedAt) s.velocity.set(0, 0, 0);
