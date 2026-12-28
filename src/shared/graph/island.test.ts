@@ -163,6 +163,52 @@ describe("The Island", { timeout: 60000 }, () => {
     expect(story().text).toBe("");
   });
 
+  it("answers a knock: somebody comes out, talks, and puts a lantern in Simon's hand", () => {
+    const graph = load();
+    const start = graph.nodes.find((n) => n.id === "start")!;
+    Object.assign(start.params, { location: new THREE.Vector3(-36.4, 0, 36.2), rotation: new THREE.Vector3(0, -0.3, 0) });
+    const params = graph.nodes.find((n) => n.id === "story")!.params;
+    params.script = String(params.script).replace(/== arrival[^]*?(?=== whale)/, "");
+    epoch++;
+    let out: Outputs = new Map();
+    let step = 0;
+    const wait = (seconds: number) => {
+      for (let i = 0; i < seconds * 30; i++, step++) out = evaluateGraph(graph, DEFAULT_REGISTRY, { time: step / 30, step, nodeId: "", fps: 30, currentFrame: -1, sessionId: "island_house_quest", isPlaying: true, simulationRun: true, simulationEpoch: epoch } as never);
+    };
+    const press = () => {
+      simulateKeyDown("e");
+      wait(0.15);
+      simulateKeyUp("e");
+      wait(0.15);
+    };
+    const seen = (id: string) => (out.get(id)!.geometry as THREE.Object3D).visible;
+    const story = () => out.get("story")!;
+
+    wait(1);
+    expect(seen("knock_prompt")).toBe(true);
+    expect(seen("lantern")).toBe(false);
+    press();
+    wait(8);
+    expect(story()["out:sigrun"]).toBe(1);
+    expect(story().locked).toBe(1);
+    expect(seen("knock_prompt") || seen("talk_prompt")).toBe(false);
+    // Through the talk, the first answer taken.
+    for (let i = 0; i < 14 && story()["out:lantern"] !== 1; i++) {
+      wait(3);
+      press();
+    }
+    wait(5);
+    expect(story()["out:lantern"]).toBe(1);
+    expect(story().text).toMatch(/wreck/);
+    expect(seen("lantern") && out.get("in_hand")!.held === 1).toBe(true);
+    // In the hand, not at the feet nor where it was made.
+    const away = position(out, "in_hand").clone().sub(position(out));
+    expect(Math.hypot(away.x, away.z)).toBeLessThan(0.7);
+    expect(Math.abs(away.y)).toBeLessThan(0.7);
+    // Out by day, whoever holds it.
+    expect(out.get("lantern_level")!.value).toBe(0);
+  });
+
   it("lets nobody walk out into the sea", () => {
     let lowest = Infinity;
     const out = play("island_sea", [-4, 126], Math.PI, 25, [["arrowup", 0.2, 25]], (o) => (lowest = Math.min(lowest, position(o).y)));

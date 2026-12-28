@@ -125,6 +125,8 @@ Pour un corps déplacé par un joueur, Biped Motion se règle sur *Clock : Playe
 - **Hiker** : la figure simple, par défaut.
 - **Human** : le Human Skeleton de Tsuji, animé par Biped Motion. Ses pieds se posent sur le terrain, pente comprise. *Way of Walking* donne sa démarche (naturelle, fatiguée, en catimini…). Il porte les mêmes vêtements que le randonneur.
 
+**Un modèle à soi pour une Person** (Tripo, Mixamo) : le relier à un **Human Skeleton** (*Fit To*, avec *Fits Whatever Model Is Wired*) et à un **Skin** (*Weights From* : le fichier), le squelette dans *Rig* du Skin, puis le Skin dans *Character*, avec *Figure : Human*. Relié seul, il serait porté d'un bloc, bras en croix. Il doit regarder vers +Z.
+
 L'entrée **Character** reçoit ce que Tsuji sait déjà faire. Un fil gagne toujours sur la figure intégrée :
 
 | Relié à Character | Ce qu'il apporte |
@@ -382,7 +384,11 @@ Deux nodes de la catégorie *Logic* vont avec :
 - **Trigger Zone** : dit quand quelque chose entre dans une sphère, une boîte ou un cône (le champ d'une caméra). *Inside, Enter, Leave, Distance, Which Zone*. Une liste de points fait autant de zones. Le cône ne tient pas compte des obstacles.
 - **Counter** : compte les impulsions, avec ou sans limites. Il n'est pas gardé dans la partie enregistrée.
 
-Exemple complet : la démo **The Garden Door** (`python3 tools/gen_garden_door.py`).
+- **Attach** (catégorie *Transform*) : fait suivre un objet par un autre, tant qu'on le demande. Relier l'objet, puis son porteur dans *Holder* : une matrice, un objet, une position. *Held While On* suit une valeur ; *Attach* et *Release* sont des impulsions. *Stays Upright* le garde droit, pour une lanterne ou une tasse. Lâché, il reste là, ou se pose sur le terrain relié à *Ground*.
+
+Pour mettre quelque chose **dans la main du joueur**, relier *Right Hand*, sortie du Player, à *Holder*. Un Player posé avant cette sortie ne l'a pas : en poser un neuf.
+
+Exemple complet : la démo **The Garden Door** (`python3 tools/gen_garden_door.py`). Pour un dialogue, un personnage et un objet porté : **The Island**.
 
 ## Jouer
 

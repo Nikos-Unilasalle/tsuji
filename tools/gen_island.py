@@ -358,20 +358,90 @@ wire("beam_on.out", "beams.visible")
 add("hour", "math/expression", 3320, 0, formula="17.2 + 2.9x")
 wire("story.out:evening", "hour.x")
 
+# ----------------------------------------------------------------------------------------- who lives in the turf house
+# Sigrún comes out when somebody knocks ("sigrun"), and gives her lantern ("lantern"). Attach puts it in the hand of
+# whoever plays; it lights itself as the evening comes.
+def before_house(ahead, aside):
+    """A place in front of the house: so far from its middle, so far to the right of its door as one leaves it."""
+    a = math.radians(HOUSE_TURN)
+    return HOUSE[0] + ahead * math.cos(a) + aside * math.sin(a), HOUSE[1] - ahead * math.sin(a) + aside * math.cos(a)
+
+
+SIGRUN, DOORSTEP = before_house(4.9, -1.15), before_house(6.4, 0.2)
+add("sigrun_model", "object/gltf", 6660, 0, filePath="demos/sigrun.glb", scale=V(1.62, 1.62, 1.62))
+add("sigrun", "game/avatar", 7000, 0, figure="human", location=V(SIGRUN[0], 0, SIGRUN[1]), turn=HOUSE_TURN + 90, looksAtPlayer=True, backpack=False)
+# As in the Player: a skeleton that takes the proportions of the model, and the model bound to it by its own weights.
+add("sigrun_bones", "rig/human", 6660, 260, autoFit=True, showControls=False)
+add("sigrun_body", "rig/skin", 6660, 520, weightsFrom="file", showRig=False, bindTo="rest")
+wire("sigrun_model.geometry", "sigrun_bones.fitTo")
+wire("sigrun_model.geometry", "sigrun_body.geometry")
+wire("sigrun_bones.geometry", "sigrun_body.rig")
+wire("sigrun_body.geometry", "sigrun.character")
+wire("land.geometry", "sigrun.landscape")
+wire("player.position", "sigrun.player")
+wire("story.out:sigrun", "sigrun.visible")
+add("at_house", "logic/trigger-zone", 7000, 500, shape="sphere", radius=3.6, location=V(before_house(5.6, 0)[0], 7.7, before_house(5.6, 0)[1]))
+wire("player.position", "at_house.target")
+add("press_house", "logic/boolean", 7340, 500, op="and")
+wire("at_house.inside", "press_house.a")
+wire("key_e.pressed", "press_house.b")
+for i, (id_, formula, text, at) in enumerate([("knock", "a (1 - b) (1 - c)", "Knock", (*before_house(4.6, 0), 9.4)), ("talk", "a b (1 - c)", "Talk", (*SIGRUN, 9.0))]):
+    add(f"can_{id_}", "math/expression", 7340, 800 + i * 300, formula=formula)
+    wire("at_house.inside", f"can_{id_}.a")
+    wire("story.out:sigrun", f"can_{id_}.b")
+    wire("story.locked", f"can_{id_}.c")
+    prompt(f"{id_}_prompt", 7680, 800 + i * 300, text, (at[0], at[2], at[1]), f"can_{id_}.value")
+IRON = dict(color=0x2C2B2D, roughness=0.6, metalness=0.4)
+add("lantern_glow", "math/expression", 7340, 1500, formula="a min(1, 3b)")
+wire("story.out:lantern", "lantern_glow.a")
+wire("story.out:evening", "lantern_glow.b")
+add("flame_level", "math/expression", 7680, 1500, formula="0.15 + 4x (1 + 0.12 sin(11t) sin(7.3t))")
+wire("lantern_glow.value", "flame_level.x")
+add("flame_look", "material/standard", 8020, 1500, color=0xFFD9A0, emissive=0xFFA74A, roughness=0.3, metalness=0)
+wire("flame_level.value", "flame_look.emissiveIntensity")
+for i, (id_, kind, at, size, look) in enumerate([
+        ("lantern_foot", "object/cylinder", (0, -0.335, 0), (0.15, 0.05, 0.15), IRON), ("lantern_flame", "object/cylinder", (0, -0.235, 0), (0.105, 0.16, 0.105), {}),
+        ("lantern_cap", "object/cone", (0, -0.115, 0), (0.17, 0.085, 0.17), IRON), ("lantern_ring", "object/disc", (0, -0.035, 0), (1, 1, 1), IRON),
+        *[(f"lantern_bar{k + 1}", "object/cylinder", (0.062 * math.cos(k * math.pi / 2), -0.235, 0.062 * math.sin(k * math.pi / 2)), (0.012, 0.17, 0.012), IRON) for k in range(4)]]):
+    more = dict(radius=0.045, innerRadius=0.034, depth=0.01, rotation=V(0, 0, 0)) if kind == "object/disc" else {}
+    add(id_, kind, 8360, i * 300, location=V(*at), scale=V(*size), pivot=V(0, 0, 0), **more, **look)
+wire("flame_look.material", "lantern_flame.material")
+add("lantern", "structure/merge", 8700, 600)
+for i, part in enumerate(["lantern_foot", "lantern_flame", "lantern_cap", "lantern_ring", "lantern_bar1", "lantern_bar2", "lantern_bar3", "lantern_bar4"]):
+    wire(f"{part}.geometry", f"lantern.in{i}")
+wire("story.out:lantern", "lantern.visible")
+add("in_hand", "transform/attach", 9040, 600, turns="upright", offset=V(0, -0.08, 0))
+wire("lantern.geometry", "in_hand.object")
+wire("player.hand", "in_hand.holder")
+wire("story.out:lantern", "in_hand.hold")
+add("lantern_level", "math/expression", 9040, 1000, formula="7x (1 + 0.12 sin(11t) sin(7.3t))")
+wire("lantern_glow.value", "lantern_level.x")
+add("lantern_light", "light/point", 9380, 800, location=V(0, -0.2, 0), color=0xFFB066, distance=13, decay=1.4, castShadow=0)
+wire("in_hand.matrix", "lantern_light.matrix")
+wire("lantern_level.value", "lantern_light.intensity")
+
 # ------------------------------------------------------------------------------------------------------- the story
-add("story", "game/story", 3320, 700, titleScreen=False, save=False, script="""\
+# On the doorstep, seen from the side, one step back in the time it takes to say hello.
+EYE, EYE2, LOOK = before_house(8.5, -3.5), before_house(8.0, -3.1), before_house(5.6, -0.5)
+SHOT = f"{EYE[0]:.2f} {EYE[1]:.2f} 1.7 -> {LOOK[0]:.2f} {LOOK[1]:.2f} 1.3 ; {EYE2[0]:.2f} {EYE2[1]:.2f} 1.6 -> {LOOK[0]:.2f} {LOOK[1]:.2f} 1.35 in 14 fov 40"
+add("story", "game/story", 3320, 700, titleScreen=False, save=False, script=f"""\
 in at_whale
 in touch
 in at_light
 in press_light
 in lens
+in press_house
 out touched 0
+out sigrun 0
+out lantern 0
+var met 0
 out evening 0
 out lit 0
 
 place beach 6 112
 place wreck 77 70
 place lighthouse -90 -57
+place doorstep {DOORSTEP[0]:.2f} {DOORSTEP[1]:.2f}
 
 == arrival
 when start
@@ -401,6 +471,66 @@ tween evening 0.7 50
 think It had one flight to make. I can walk the rest of it.
 objective Take the lens to the lighthouse @lighthouse
 
+== knocks
+when press_house & met == 0
+set met 1
+lock on
+sound stone 0.9 0.6
+wait 0.35
+sound stone 1 0.6
+wait 0.8
+think Smoke. So, somebody.
+fade out 0.5
+wait 0.6
+teleport @doorstep yaw {HOUSE_TURN + 90}
+set sigrun 1
+shot {SHOT}
+sound open 0.8 0.6
+fade in 0.7
+say Sigrún: Wipe your feet. No, leave it. The sand always wins.
+say Sigrún: Nobody comes up that track any more. Not since the light went out.
+choice What do you say? | What happened to the light? -> asks_light | You live here alone? -> asks_alone
+
+== asks_alone
+say Sigrún: With the wind, the sheep and the radio. Two of them listen.
+goto asks_light
+
+== asks_light
+say Sigrún: The lens cracked. They sent it out to be mended, by air, and it was on its way home.
+say Sigrún: So was the plane. It is on the east beach. Everyone walked away from it. Nobody walked back.
+goto gives_lantern
+
+== gives_lantern
+say Sigrún: Here. Evening comes the way everything comes here: without asking.
+sound chime 0.9 0.7
+set lantern 1
+toast The lantern | It lights itself when the evening comes.
+wait 1
+camera player 1.6
+lock off
+set met 2
+
+== then_the_wreck
+when met == 2 & !lens
+objective Find the lens in the wreck, on the east beach @wreck
+
+== then_the_light
+when met == 2 & lens & lit == 0
+objective Take the lens to the lighthouse @lighthouse
+
+== asked_again [repeat]
+when press_house & met == 2 & !lens
+say Sigrún: Back to the beach, then left, and keep the sea on your right. You cannot miss it. It could not miss us.
+
+== shows_lens [repeat]
+when press_house & met == 2 & lens & lit == 0
+say Sigrún: Is that it? Then do not stand there showing it to me. Up you go.
+
+== afterwards [repeat]
+when press_house & met == 2 & lit == 1
+say Sigrún: Every six seconds, on the wall above my bed. I shall not sleep at all.
+say Sigrún: Thank you.
+
 == lights
 when press_light & lens
 objective
@@ -423,7 +553,7 @@ lock off
 wait 2
 think Nobody asked me to. That must be why it feels like this.
 """)
-for source, socket in [("at_whale.inside", "at_whale"), ("touch.out", "touch"), ("at_light.inside", "at_light"), ("press_light.out", "press_light"), ("pocket.value", "lens")]:
+for source, socket in [("at_whale.inside", "at_whale"), ("touch.out", "touch"), ("at_light.inside", "at_light"), ("press_light.out", "press_light"), ("pocket.value", "lens"), ("press_house.out", "press_house")]:
     wire(source, f"story.in:{socket}")
 wire("land.geometry", "story.landscape")
 
@@ -443,7 +573,7 @@ wire("simon.geometry", "player.character")
 wire("land.geometry", "player.ground")
 wire("solid.geometry", "player.solids")
 wire("story.locked", "player.held")
-for port in ["shot", "shotFov", "shotWeight"]:
+for port in ["shot", "shotFov", "shotWeight", "teleport", "teleported"]:
     wire(f"story.{port}", f"player.{port}")
 wire("player.position", "story.player")
 

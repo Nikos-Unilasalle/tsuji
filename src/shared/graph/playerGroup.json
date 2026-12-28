@@ -227,6 +227,11 @@
       "id": "fov",
       "label": "Camera FOV",
       "type": "value"
+     },
+     {
+      "id": "hand",
+      "label": "Right Hand",
+      "type": "matrix"
      }
     ]
    }
@@ -293,6 +298,18 @@
    },
    "params": {
     "name": "shown"
+   }
+  },
+  {
+   "id": "hand",
+   "type": "list/get-item",
+   "position": {
+    "x": 2000,
+    "y": 760
+   },
+   "params": {
+    "name": "right hand",
+    "index": 18
    }
   }
  ],
@@ -618,6 +635,20 @@
    "fromSocket": "footfall",
    "toNode": "footstep",
    "toSocket": "trigger"
+  },
+  {
+   "id": "walk.bones->hand.list",
+   "fromNode": "walk",
+   "fromSocket": "bones",
+   "toNode": "hand",
+   "toSocket": "list"
+  },
+  {
+   "id": "hand.item->out.hand",
+   "fromNode": "hand",
+   "fromSocket": "item",
+   "toNode": "out",
+   "toSocket": "hand"
   }
  ]
 }

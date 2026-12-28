@@ -5,6 +5,7 @@
 | `public/demos/turf_house.glb` | Tripo `v3.1-20260211`, text to model, 12,000 faces, texture, no PBR | 20 credits |
 | `public/demos/plane_wreck.glb` | the same | 20 credits |
 | `public/demos/lighthouse.glb` | the same | 20 credits |
+| `public/demos/sigrun.glb` | the same with 14,000 faces, then `animations/rig` (model `v2.5-20260210`, spec `mixamo`) | 20 + 25 credits |
 
 Prompt of the turf house:
 
@@ -23,5 +24,11 @@ Prompt of the lighthouse:
 > Small old Icelandic lighthouse. Square tapering tower of whitewashed concrete with one wide faded orange-red band, weathered paint, a wooden door at the foot, two small windows one above the other, a railed gallery at the top around a glass lantern room with a dark red domed roof, low base of dark basalt stones. Stylized low-poly game asset, hand-painted matte texture, muted natural colors, clean silhouette
 
 Then `prep_model.py original.glb public/demos/lighthouse.glb 15.5 --dim 0.92`.
+
+Prompt of Sigrún:
+
+> Full body character, elderly Icelandic woman of seventy-two, sturdy and upright, standing in a symmetrical A-pose with arms away from the body and legs slightly apart, facing forward. Kind weathered face, white hair in a loose braid. Hand-knitted lopapeysa wool sweater in slate blue with a white patterned yoke, long dark brown wool skirt ending above the ankles, thick stockings, dark rubber boots, mustard yellow knitted cap. Empty hands. Stylized game character, slightly caricatured proportions, hand-painted matte texture, muted natural colors
+
+Then `python3 tools/island/prep_character.py rigged.glb public/demos/sigrun.glb --dim 0.95`, which turns her to look along +z: Tripo's rig looks along +x.
 
 Stones, pebbles and driftwood are not models from elsewhere: `shapes.py` cuts them, and `gen_island.py` puts them in the project as Frozen Geometry. Wire anything else into their Instance on Points to replace them.

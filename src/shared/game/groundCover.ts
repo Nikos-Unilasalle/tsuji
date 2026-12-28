@@ -11,12 +11,14 @@ import { MAP_UV_GLSL } from "../three/vegetation/interactionMap";
 
 const VERT = /* glsl */ `
 attribute float aCorner; attribute vec3 aRandom;
-varying float vTip; varying float vFlower; varying float vDepth; varying float vRnd; varying float vLight; varying vec2 vXZ;
+varying float vTip; varying float vFlower; varying float vDepth; varying float vRnd; varying float vLight; varying vec2 vXZ; varying vec3 vLamps;
 uniform sampler2D uField; uniform float uFieldSize; uniform vec2 uCenter; uniform float uSize; uniform float uHeight; uniform float uWidth; uniform float uTime; uniform float uWind;
 uniform vec3 uPush; uniform float uFlowers; uniform vec3 uLightDir;
 uniform sampler2D uGrassMap; uniform vec3 uGrassPlace; uniform sampler2D uFlowerMap; uniform vec3 uFlowerPlace;
 ${GAME_NOISE_GLSL}
 ${MAP_UV_GLSL}
+#include <common>
+#include <lights_pars_begin>
 // A map wired in: how much grows at a place, nothing beyond its edge. Its place is its centre and its size (0: none).
 float mapAt(sampler2D map, vec3 place, vec2 w){
   vec2 uv = mapUv(w, place.xy, place.z);
@@ -51,11 +53,16 @@ void main(){
   p.xz += lean * tip * tip * h; p.y -= dot(lean, lean) * tip * h * 0.16 + close * tip * h * 0.35;
   vec4 mv = viewMatrix * vec4(p, 1.0);
   vTip = tip; vDepth = -mv.z; vRnd = aRandom.y; vXZ = w; vLight = 0.7 + 0.45 * gust;
+  // Lamps, a lantern going by: what falls on a thing as thin as a blade falls through it too.
+  vLamps = vec3(0.0);
+  #if NUM_POINT_LIGHTS > 0
+  for (int i = 0; i < NUM_POINT_LIGHTS; i++) vLamps += pointLights[i].color * getDistanceAttenuation(length(pointLights[i].position - mv.xyz), pointLights[i].distance, pointLights[i].decay);
+  #endif
   gl_Position = alive < 0.5 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;
 }`;
 
 const FRAG = /* glsl */ `
-varying float vTip; varying float vFlower; varying float vDepth; varying float vRnd; varying float vLight; varying vec2 vXZ;
+varying float vTip; varying float vFlower; varying float vDepth; varying float vRnd; varying float vLight; varying vec2 vXZ; varying vec3 vLamps;
 uniform vec3 uBase; uniform vec3 uTipColor; uniform vec3 uDry; uniform vec3 uFlowerA; uniform vec3 uFlowerB;
 ${AIR_PARS_GLSL}
 ${GAME_NOISE_GLSL}
@@ -64,7 +71,7 @@ void main(){
   c = mix(c, uDry, smoothstep(0.45, 0.8, gNoise(vXZ * 0.12) * 0.7 + vRnd * 0.3) * 0.7 * vTip);
   if (vFlower > 0.5) c = mix(c, mix(uFlowerA, uFlowerB, smoothstep(0.35, 1.0, vTip) * 0.7 + vRnd * 0.3), smoothstep(0.22, 0.4, vTip));
   vec3 v = normalize(vec3(0.0, 0.0, 1.0));
-  vec3 col = c * airLight(max(uLightDir.y, 0.15) * 0.8 * vLight) * mix(0.55, 1.12, vTip);
+  vec3 col = c * (airLight(max(uLightDir.y, 0.15) * 0.8 * vLight) + vLamps * 0.3183 * 0.6) * mix(0.55, 1.12, vTip);
   gl_FragColor = vec4(airMix(col, vDepth), 1.0);
   ${FRAGMENT_END}
 }`;
@@ -104,7 +111,9 @@ export function createCoverMaterial(): THREE.ShaderMaterial {
     fragmentShader: FRAG,
     side: THREE.DoubleSide,
     fog: true,
+    lights: true,
     uniforms: {
+      ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
       ...airUniforms(),
       uField: { value: null }, uFieldSize: { value: 1 }, uCenter: { value: new THREE.Vector2() }, uSize: { value: 60 }, uHeight: { value: 0.5 },
       uWidth: { value: 0.07 }, uWind: { value: 0.4 }, uPush: { value: new THREE.Vector3(0, -999, 0) }, uFlowers: { value: 1 },
