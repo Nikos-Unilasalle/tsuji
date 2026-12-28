@@ -3,7 +3,7 @@
 their masks.
 
 Rock and snow lay themselves by slope and height; the path and the wood are painted. The Path is walked, the Grass mask
-grows the Grass Field, the Wood mask sows the trees, the Rock mask the stones. Paint one of them and all of it follows.
+grows the Grass Field, the Wood mask sows the trees, the Rock mask the stones. Paint one of them and all of it follows. Trees and stones go to the Player as Solid Things.
 """
 import base64
 import json
@@ -108,6 +108,10 @@ wire("tree.geometry", "trees.geometry")
 wire("sow_trees.points", "trees.points")
 wire("stone.geometry", "stones.geometry")
 wire("sow_stones.points", "stones.points")
+# What was sown is also in the way: of Simon, and of the camera behind him.
+add("solid", "structure/merge", 1460, 1900)
+wire("trees.geometry", "solid.in0")
+wire("stones.geometry", "solid.in1")
 add("lawn", "structure/grass-field", 1100, 0, subdivisions=300, size=44, bladeHeight=0.34, bladeWidth=0.05, densityThreshold=0.55, groundResolution=256, windInfluence=0.7, baseColor=0x4C6C30, tipColor=0x9DB558)
 wire("valley.mask0", "lawn.densityMap")
 wire("valley.geometry", "lawn.ground")
@@ -127,6 +131,7 @@ nodes[-1]["subgraph"] = {**inside, "keyframes": {}, "markers": [], "exposedParam
 wire("start.matrix", "player.start")
 wire("simon.geometry", "player.character")
 wire("valley.geometry", "player.ground")
+wire("solid.geometry", "player.solids")
 # The lawn goes with whoever walks: blades only where they are seen.
 wire("player.position", "lawn.center")
 

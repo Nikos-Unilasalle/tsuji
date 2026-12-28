@@ -175,6 +175,8 @@ export const CAPSULE_CONTROLLER_NODE: NodeDefinition = {
     } else {
       const colliders = collectColliders(
         inputs.collider instanceof THREE.Object3D || Array.isArray(inputs.collider) ? inputs.collider : null,
+        // As far as it can get within this frame, a fall or a launch included.
+        new THREE.Sphere(state.position.clone(), height + 1 + (state.velocity.length() + 20 + (inputs.launch instanceof THREE.Vector3 ? inputs.launch.length() : 0)) * dt),
       );
 
       // Shorter or taller from one frame to the next, the feet stay where they are; and there is no standing up under a beam.

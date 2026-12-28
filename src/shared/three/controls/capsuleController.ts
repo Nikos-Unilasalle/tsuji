@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { ExtendedTriangle } from "three-mesh-bvh";
 import type { MeshBVH } from "three-mesh-bvh";
 import { getBoundsTree, initBvhRaycast } from "../bvh";
+import { copiesNear, isSoft } from "../solidCopies";
 
 /**
  * A kinematic capsule character: the thing that turns a movement vector into
@@ -168,11 +169,12 @@ export interface CapsuleCollider {
 /**
  * Collects the colliders under an object, building each BVH once and reusing
  * it after — see `getBoundsTree`, which rebuilds only when vertices actually
- * changed.
+ * changed. Of the copies an InstancedMesh draws, only those that reach `near`
+ * are taken when it is given.
  */
-export function collectColliders(root: THREE.Object3D | readonly unknown[] | null | undefined): CapsuleCollider[] {
+export function collectColliders(root: THREE.Object3D | readonly unknown[] | null | undefined, near?: THREE.Sphere): CapsuleCollider[] {
   if (!root) return [];
-  if (Array.isArray(root)) return root.flatMap((r) => (r instanceof THREE.Object3D && r.visible && !r.userData.inHand ? collectColliders(r) : []));
+  if (Array.isArray(root)) return root.flatMap((r) => (r instanceof THREE.Object3D && r.visible && !r.userData.inHand ? collectColliders(r, near) : []));
   if (!(root instanceof THREE.Object3D)) return [];
   // `getBoundsTree` calls a prototype method that the BVH patch installs. The
   // viewport installs it on mount, but a headless evaluation never goes
@@ -186,7 +188,15 @@ export function collectColliders(root: THREE.Object3D | readonly unknown[] | nul
   root.traverse((child) => {
     const mesh = child as THREE.Mesh;
     if (!mesh.isMesh || !mesh.geometry?.attributes?.position) return;
-    if (mesh.visible === false) return;
+    if (mesh.visible === false || isSoft(mesh)) return;
+    if (mesh instanceof THREE.InstancedMesh) {
+      const copies = copiesNear(mesh, near);
+      if (copies.length > 0) {
+        const bvh = getBoundsTree(mesh.geometry);
+        for (const matrixWorld of copies) colliders.push({ bvh, matrixWorld });
+      }
+      return;
+    }
     colliders.push({ bvh: getBoundsTree(mesh.geometry), matrixWorld: mesh.matrixWorld.clone() });
   });
 

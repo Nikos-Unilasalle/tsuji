@@ -8,6 +8,7 @@ import { takeLook } from "../../game/playerInput";
 import { findStory, shotPose, type StoryRuntime } from "../../game/storyRuntime";
 import { isTrue } from "../../game/storyExpr";
 import { initBvhRaycast, getBoundsTree } from "../../three/bvh";
+import { copiesNear, isSoft } from "../../three/solidCopies";
 import { ZONE_CARDS } from "../../game/cards/worldCards";
 import { setNodeIssues } from "../nodeIssues";
 import { disposeObject3D } from "../nodeCaches";
@@ -113,6 +114,8 @@ interface CameraState {
 }
 const cameraCache = createNodeCache<CameraState>();
 const _ray = new THREE.Raycaster();
+/** Stands in for one copy of an InstancedMesh, to be looked at alone. */
+const _copy = new THREE.Mesh();
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
@@ -139,7 +142,19 @@ function clearDistance(from: THREE.Vector3, dir: THREE.Vector3, wanted: number, 
       root.updateWorldMatrix(true, true);
       root.traverse((o) => {
       const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh || !mesh.visible || !mesh.geometry?.attributes?.position) return;
+      if (!mesh.isMesh || !mesh.visible || !mesh.geometry?.attributes?.position || isSoft(mesh)) return;
+      if (mesh instanceof THREE.InstancedMesh) {
+        const copies = copiesNear(mesh, new THREE.Sphere(from.clone().addScaledVector(dir, _ray.far / 2), _ray.far / 2));
+        if (copies.length > 0) getBoundsTree(mesh.geometry);
+        _copy.geometry = mesh.geometry;
+        _copy.material = mesh.material;
+        for (const world of copies) {
+          _copy.matrixWorld = world;
+          const hit = _ray.intersectObject(_copy, false)[0];
+          if (hit) d = Math.min(d, Math.max(0.5, hit.distance - 0.3));
+        }
+        return;
+      }
       getBoundsTree(mesh.geometry);
       const hit = _ray.intersectObject(mesh, false)[0];
       if (hit) d = Math.min(d, Math.max(0.5, hit.distance - 0.3));

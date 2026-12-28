@@ -67,7 +67,9 @@ Un fil gagne toujours sur ce que le node apporte lui-même.
 
 Exemple complet : la démo **The Painted Valley** (`python3 tools/gen_painted_valley.py`). Peindre *Wood* y fait pousser des arbres.
 
-À savoir : les masques suivent la position et la taille du terrain, pas sa rotation. Les copies d'**Instance on Points** (les arbres) n'arrêtent pas le joueur.
+À savoir : les masques suivent la position et la taille du terrain, pas sa rotation.
+
+**Rendre solide ce qui est semé** : relier la sortie d'**Instance on Points** à *Solid Things* du Player ; pour plusieurs semis, passer par un **Merge**. Le joueur contourne les copies, la caméra se rapproche plutôt que de passer au travers. Les copies *GPU Instancing* (Array, Spawner) marchent aussi, chacune à sa place. Le feuillage du node **Tree** reste mou : seul son tronc arrête. Pour des arbres dont seul le tronc compte, semer le tronc à part, avec les mêmes points et les mêmes réglages, et ne relier que lui.
 
 ## Ouvrir le Player
 
