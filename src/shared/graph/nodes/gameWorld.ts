@@ -10,7 +10,7 @@ import { createLandscapeMesh, disposeLandscapeMesh, updateLandscapeMesh, type La
 import { GroundReader } from "../../game/groundField";
 import { createSkyDome, updateSkyDome } from "../../game/skyDome";
 import { asPulse } from "../../game/pulse";
-import { createWaterGeometry, createWaterMaterial } from "../../game/waterSurface";
+import { createShoreGeometry, createShoreMaterial, createWaterGeometry, createWaterMaterial } from "../../game/waterSurface";
 import { buildFlowGeometry, createFlowMaterial, parseFlowPoints } from "../../game/flowSurface";
 import { buildCoverGeometry, createCoverMaterial } from "../../game/groundCover";
 import { setAirUniforms } from "../../game/litShader";
@@ -481,7 +481,10 @@ export const SKY_NODE: NodeDefinition = {
   },
 };
 
-const waterCache = createNodeCache<{ mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; extent: number }>((s) => {
+type ShaderMesh = THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+const waterCache = createNodeCache<{ mesh: ShaderMesh; extent: number; shore?: { mesh: ShaderMesh; key: string } }>((s) => {
+  s.shore?.mesh.geometry.dispose();
+  s.shore?.mesh.material.dispose();
   s.mesh.geometry.dispose();
   s.mesh.material.dispose();
 });
@@ -491,11 +494,13 @@ export const WATER_NODE: NodeDefinition = {
   label: "Water Surface",
   category: "game",
   description: "A sea, a lake or a pool that knows how deep it is: clear at the edge, dark offshore, foam walking up the beach. Wire the Landscape and the sky's Atmosphere.",
+  // A sea from before it had a shore looks as it did.
+  newNodeParams: { swash: 0.24 },
   inputs: [LANDSCAPE_INPUT, ATMOSPHERE_INPUT, playerInput("viewer", "Viewer"), { id: "center", label: "Centre", type: "vector" }, { id: "level", label: "Level (Y)", type: "value" }],
   outputs: [{ id: "geometry", label: "Geometry", type: "geometry" }],
   defaultParams: {
     level: 0, onGround: false, center: new THREE.Vector3(0, 0, 0), extent: 900, radius: 0, shallow: new THREE.Color(0x2f7f86), deep: new THREE.Color(0x0b2a3c), foam: new THREE.Color(0xf4f8fb),
-    waves: 1, clarity: 0.35, foamWidth: 1.6, glow: 0,
+    waves: 1, clarity: 0.35, foamWidth: 1.6, glow: 0, swash: 0,
   },
   paramFields: [
     { id: "level", label: "Level (Y)", kind: "number", step: 0.1 },
@@ -509,6 +514,7 @@ export const WATER_NODE: NodeDefinition = {
     { id: "waves", label: "Waves", kind: "number", step: 0.1, group: "Look" },
     { id: "clarity", label: "Murkiness", kind: "number", step: 0.05, group: "Look" },
     { id: "foamWidth", label: "Foam Depth", kind: "number", step: 0.1, group: "Look" },
+    { id: "swash", label: "Waves Run up the Beach (m, 0 = still edge)", kind: "number", step: 0.02, group: "Look" },
     { id: "glow", label: "Inner Glow", kind: "number", step: 0.05, group: "Look" },
   ],
   evaluate: (inputs, params, ctx) => {
@@ -546,6 +552,28 @@ export const WATER_NODE: NodeDefinition = {
     u.uHasField.value = field ? 1 : 0;
     u.uRadius.value = radius;
     u.uCenter.value.set(center.x, center.z);
+    u.uFieldRes.value = field?.res ?? 1;
+    const swash = radius === 0 ? Math.max(0, Math.min(2, n("swash", 0))) : 0;
+    u.uSwash.value = swash;
+    if (field && swash > 0) {
+      const key = `${field.texture.uuid}|${level.toFixed(3)}|${swash}`;
+      if (!s.shore) {
+        const mesh: ShaderMesh = new THREE.Mesh(new THREE.BufferGeometry(), createShoreMaterial(s.mesh.material));
+        mesh.renderOrder = 909;
+        mesh.frustumCulled = false;
+        mesh.raycast = () => {};
+        mesh.userData.nodeId = ctx.nodeId;
+        s.mesh.add(mesh);
+        s.shore = { mesh, key: "" };
+      }
+      if (s.shore.key !== key) {
+        s.shore.key = key;
+        s.shore.mesh.geometry.dispose();
+        s.shore.mesh.geometry = createShoreGeometry(field, level, swash);
+        s.shore.mesh.material.uniforms.uLevel.value = level;
+      }
+    }
+    if (s.shore) s.shore.mesh.visible = field !== null && swash > 0;
     s.mesh.matrixAutoUpdate = false;
     s.mesh.matrix.makeTranslation(center.x, level, center.z);
     return { geometry: s.mesh };
