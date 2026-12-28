@@ -423,6 +423,19 @@ const TERRAIN_HUD_TOOLS: BrushHudTool[] = [
   { id: "erode", kind: "erode" },
   { id: "mask", kind: "mask" },
 ];
+const TERRAIN_PAINT_TOOLS: BrushHudTool[] = [
+  { id: "paint", kind: "draw", title: "Paint this layer (hold Alt to give back to the rules)" },
+  { id: "erase", kind: "mask", title: "Give back to the rules: the layers lay themselves again" },
+  { id: "smooth", kind: "smooth", title: "Soften the borders" },
+  { id: "fill", kind: "flatten", title: "Fill the whole terrain with this layer" },
+];
+
+/** The layer a terrain's brush paints, or null while it works the relief. */
+function paintedLayer(params: Record<string, unknown>): number | null {
+  const on = params.brushOn;
+  const layer = on === undefined || on === "relief" ? NaN : Number(on);
+  return Number.isInteger(layer) && layer >= 0 && layer < terrainLayerCount(params) ? layer : null;
+}
 const SCULPT_HUD_TOOLS: BrushHudTool[] = [
   { id: "draw", kind: "draw" },
   { id: "clay", kind: "clay" },
@@ -469,6 +482,8 @@ import { compositeLayersAuto } from "./layeredTexture";
 import { getTexturePaintState, texturePaintP5Style } from "../graph/nodes/texturePaint";
 import { endBrushPaint } from "./brushPaintSession";
 import { getTextureMixPaintState } from "../graph/nodes/textureMixPaint";
+import { layerName, paintTerrain, savedTerrainPaint, terrainLayerCount } from "../graph/nodes/terrain";
+import { LAYER_DEFAULTS, type PaintTool } from "./terrainLayers";
 
 /**
  * Nodes painted through Texture Paint's canvas, strokes and save path —
@@ -1578,6 +1593,8 @@ export function Viewport({
   const terrainSculptWorkingOffsetsRef = useRef<Record<number, number> | null>(null);
   const terrainMaskWorkingRef = useRef<Record<number, number> | null>(null);
   const terrainTargetHeightRef = useRef<number | null>(null);
+  /** A layer being painted: the last place the brush went over. */
+  const terrainPaintingRef = useRef<{ nodeId: string; last: { x: number; z: number } } | null>(null);
 
   // Sculpt (object/sculpt) state
   const [sculptBrushTool, setSculptBrushTool] = useState<SculptBrushTool>("draw");
@@ -4242,6 +4259,17 @@ export function Viewport({
       ];
     }
 
+    /** Lays paint on a terrain's layer, if that is what its brush is for. `at` in the terrain's own space. */
+    function paintTerrainAt(node: NodeInstance, at: THREE.Vector3, from: { x: number; z: number } | null, giveBack: boolean): boolean {
+      const layer = paintedLayer(node.params);
+      if (layer === null) return false;
+      const tool = (node.params.paintTool as PaintTool) || "paint";
+      return paintTerrain(node.id, {
+        tool: tool === "paint" && (giveBack || terrainInvertRef.current) ? "erase" : tool,
+        layer, radius: Number(node.params.brushSize) || 4, strength: Number(node.params.brushStrength) || 0.5, falloff: String(node.params.brushFalloff ?? "smooth"), at: { x: at.x, z: at.z }, from,
+      });
+    }
+
     /** Publishes the accumulated live-preview points to React, once. */
     function flushGpLivePreview() {
       setGpLivePreview(gpLivePreviewRef.current);
@@ -4267,6 +4295,9 @@ export function Viewport({
         if (node.type === SKIN_NODE.type) {
           const patch = skinWeightMapsParams(nodeId, node.params);
           if (patch) onParamChangeRef.current?.(patch, undefined, nodeId, { coalesce: false });
+        } else if (isTerrainNode(node)) {
+          const paint = savedTerrainPaint(nodeId);
+          if (paint !== null) onParamChangeRef.current?.("layerPaint", paint, nodeId, { coalesce: false });
         } else if (isTexturePaintNode(node)) {
           const state = getTexturePaintState(nodeId);
           if (state.canvas) {
@@ -4914,8 +4945,13 @@ export function Viewport({
           if (intersects.length > 0) {
             const hit = intersects[0];
             const localHit = terrainMesh.worldToLocal(hit.point.clone());
-            isTerrainSculptingRef.current = true;
             controls.enabled = false;
+            if (paintTerrainAt(terrainNode, localHit, null, e.altKey)) {
+              terrainPaintingRef.current = { nodeId: terrainNode.id, last: { x: localHit.x, z: localHit.z } };
+              e.stopImmediatePropagation();
+              return;
+            }
+            isTerrainSculptingRef.current = true;
 
             const workingOffsets = { ...((terrainNode.params.sculptOffsets as Record<number, number>) || {}) };
             terrainSculptWorkingOffsetsRef.current = workingOffsets;
@@ -4948,7 +4984,7 @@ export function Viewport({
             applySculptStroke(terrainMesh.geometry, terrainConfig, heightmapPixels, workingOffsets, strokeParams, workingMask);
             const terrainMaskActive = hasAnyMaskWeight(workingMask);
             const terrainMat = terrainMesh.material as THREE.MeshStandardMaterial;
-            const terrainWantsVertexColors = Boolean(terrainNode.params.slopeShading) || terrainMaskActive;
+            const terrainWantsVertexColors = Boolean(terrainConfig.slopeShading) || terrainMaskActive;
             if (terrainMat.vertexColors !== terrainWantsVertexColors) {
               terrainMat.vertexColors = terrainWantsVertexColors;
               terrainMat.needsUpdate = true;
@@ -5445,6 +5481,15 @@ export function Viewport({
               terrainBrushGizmo.scale.set(brushRadius, brushRadius, brushRadius);
             }
 
+            const painting = terrainPaintingRef.current;
+            if (painting?.nodeId === terrainNode.id) {
+              // A fill is done once, on the press.
+              if (terrainNode.params.paintTool !== "fill") paintTerrainAt(terrainNode, localHit, painting.last, e.altKey);
+              painting.last = { x: localHit.x, z: localHit.z };
+              e.stopImmediatePropagation();
+              return;
+            }
+
             if (isTerrainSculptingRef.current && terrainSculptWorkingOffsetsRef.current) {
               const brushStrength = Number(terrainNode.params.brushStrength) || 0.5;
               const tool = (terrainNode.params.brushTool as TerrainBrushTool) || terrainBrushToolRef.current;
@@ -5477,7 +5522,7 @@ export function Viewport({
               );
               const terrainMaskActive = hasAnyMaskWeight(terrainMaskWorkingRef.current);
               const terrainMat = terrainMesh.material as THREE.MeshStandardMaterial;
-              const terrainWantsVertexColors = Boolean(terrainNode.params.slopeShading) || terrainMaskActive;
+              const terrainWantsVertexColors = Boolean(terrainConfig.slopeShading) || terrainMaskActive;
               if (terrainMat.vertexColors !== terrainWantsVertexColors) {
                 terrainMat.vertexColors = terrainWantsVertexColors;
                 terrainMat.needsUpdate = true;
@@ -6085,6 +6130,13 @@ export function Viewport({
             applyEditPick(target, pickEditElement(target, e.clientX, e.clientY), "toggle");
           }
         }
+        return;
+      }
+
+      if (terrainPaintingRef.current) {
+        scheduleTextureSnapshot(terrainPaintingRef.current.nodeId);
+        terrainPaintingRef.current = null;
+        controls.enabled = true;
         return;
       }
 
@@ -11708,26 +11760,46 @@ export function Viewport({
           const brushSize = Number(tNode.params.brushSize) || 4;
           const brushStrength = Number(tNode.params.brushStrength) || 0.5;
           const brushFalloff = (tNode.params.brushFalloff as TerrainBrushFalloff) || terrainBrushFalloff;
+          const layer = paintedLayer(tNode.params);
+          const layers = Array.from({ length: terrainLayerCount(tNode.params) }, (_, i) => layerName(tNode.params, i));
+          const swatch = (i: number) => {
+            const c = tNode.params[`layerColor${i}`];
+            return `#${(c instanceof THREE.Color ? c : new THREE.Color(LAYER_DEFAULTS[i].color)).getHexString()}`;
+          };
 
           return (
             <BrushHud
               badge="TERRAIN"
-              badgeTitle="Terrain Sculpting Tool"
+              badgeTitle={layer === null ? "Terrain: shaping the relief" : `Terrain: painting ${layers[layer]}`}
+              lead={layers.length > 0 && [null, ...layers.keys()].map((i) => (
+                <button
+                  key={i ?? "relief"}
+                  type="button"
+                  className={`viewport-hud-button ${layer === i ? "viewport-hud-button-active" : ""}`}
+                  onClick={() => onParamChange?.("brushOn", i === null ? "relief" : String(i), tNode.id)}
+                  title={i === null ? "Shape the relief" : `Paint ${layers[i]}`}
+                  style={{ display: "flex", alignItems: "center", gap: 5, fontSize: "11px", padding: "2px 8px", width: "auto" }}
+                >
+                  {i !== null && <span style={{ width: 9, height: 9, borderRadius: 5, background: swatch(i), border: "1px solid rgba(255,255,255,0.4)" }} />}
+                  {i === null ? "Relief" : layers[i]}
+                </button>
+              ))}
               accentRgb="16, 185, 129"
               accentHex="#10b981"
-              tools={TERRAIN_HUD_TOOLS}
-              currentTool={currentTool}
+              tools={layer === null ? TERRAIN_HUD_TOOLS : TERRAIN_PAINT_TOOLS}
+              currentTool={layer === null ? currentTool : String(tNode.params.paintTool || "paint")}
               onTool={(id) => {
+                if (layer !== null) return onParamChange?.("paintTool", id, tNode.id);
                 setTerrainBrushTool(id as TerrainBrushTool);
                 onParamChange?.("brushTool", id, tNode.id);
               }}
               invert={terrainInvert}
-              invertTitles={{
+              invertTitles={layer === null ? {
                 on: "Inverted: Digging / Lowering (or hold Alt)",
                 off: "Normal: Raising (or hold Alt to invert)",
-              }}
+              } : { on: "Giving back to the rules (or hold Alt)", off: "Painting (or hold Alt to give back to the rules)" }}
               onInvert={() => setTerrainInvert(!terrainInvert)}
-              symmetry={(["symmetryX", "symmetryZ"] as const).map((key) => ({
+              symmetry={(layer === null ? (["symmetryX", "symmetryZ"] as const) : []).map((key) => ({
                 axis: key === "symmetryX" ? "X" : "Z",
                 active: Boolean(tNode.params[key]),
                 onToggle: () => onParamChange?.(key, !tNode.params[key], tNode.id),
@@ -11748,8 +11820,12 @@ export function Viewport({
                   onParamChange?.("brushFalloff", f, tNode.id);
                 },
               }}
-              resetTitle="Reset manual sculpting offsets"
+              resetTitle={layer === null ? "Reset manual sculpting offsets" : "Take all the paint off, every layer: the rules lay them again"}
               onReset={() => {
+                if (layer !== null) {
+                  if (window.confirm("Take all the paint off this terrain, on every layer?")) onParamChange?.("layerPaint", "", tNode.id);
+                  return;
+                }
                 if (window.confirm("Reset all manual sculpt offsets on this terrain?")) {
                   onParamChange?.({ sculptOffsets: {}, maskWeights: {} }, tNode.id);
                 }

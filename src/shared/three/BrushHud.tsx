@@ -157,6 +157,8 @@ export interface BrushHudProps {
   /** RGB triplet, e.g. "16, 185, 129" — drives the border, glow and badge tint. */
   accentRgb: string;
   accentHex: string;
+  /** What the brush works on, before the tools. */
+  lead?: ReactNode;
   tools: BrushHudTool[];
   currentTool: string;
   onTool: (id: string) => void;
@@ -226,6 +228,8 @@ export function BrushHud(props: BrushHudProps) {
         {props.badge}
       </div>
 
+      {props.lead && <>{SEPARATOR}{props.lead}</>}
+
       {SEPARATOR}
 
       {props.tools.map((tool) => {
@@ -237,7 +241,7 @@ export function BrushHud(props: BrushHudProps) {
             className={`viewport-hud-button ${props.currentTool === tool.id ? "viewport-hud-button-active" : ""}`}
             onClick={() => props.onTool(tool.id)}
             title={tool.title ?? meta.title}
-            aria-label={meta.label}
+            aria-label={tool.title ?? meta.label}
           >
             {meta.icon}
           </button>

@@ -34,6 +34,13 @@ export const DEMO_CATALOG: DemoCategory[] = [
           "A key, a locked door, and every rule on a wire. Trigger Zones say where the player is, a Counter is the pocket, a Boolean is \"at the door and E pressed\". The Story hears them through sockets of its own (\"in knock\" in the script) and answers through one output (\"out open\"), which turns the door and lights the lamps. The smallest example of a game wired like anything else in Tsuji.",
       },
       {
+        file: "demo_game_painted_valley.tsuji",
+        label: "The Painted Valley",
+        play: true,
+        description:
+          "One Terrain, painted. Rock and snow lay themselves by slope and height; the path and the wood are brushed on. Each layer hands out its mask: the grass grows by one, the trees are sown by another, the stones by a third. Select the terrain, pick a layer under the 3D view and paint: everything follows. Then walk it.",
+      },
+      {
         file: "demo_game_snow_at_noon.tsuji",
         label: "Snow at Noon",
         play: true,

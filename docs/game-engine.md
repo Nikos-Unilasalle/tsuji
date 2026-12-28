@@ -50,6 +50,25 @@ Un fil gagne toujours sur ce que le node apporte lui-même.
 
 **Un Terrain suffit** : dans un graphe sans Landscape, il est le sol de tout le monde, sans aucun fil. L'entrée *Landscape* d'un seul node accepte aussi un objet : lui seul s'y pose.
 
+## Peindre le terrain
+
+**Terrain** se sculpte et se peint par calques (six au plus). Un Terrain neuf en a trois : *Grass, Rock, Path*.
+
+- **Chaque calque se pose tout seul**, selon *Lays Itself* : partout, sur les pentes, au-dessus ou au-dessous d'une hauteur, ou seulement où l'on peint. Un calque recouvre ceux d'avant.
+- **Le pinceau passe par-dessus.** Sous la vue 3D, choisir un calque, puis peindre. *Relief* rend le pinceau à la sculpture. Gomme ou Alt : rendre l'endroit aux règles. Une colline sculptée plus tard reçoit donc sa roche partout où rien n'est peint.
+- **Une texture par calque**, à brancher sur son entrée ; sa couleur la teinte. Sans texture, la couleur seule. *Texture Repeats Every* est en mètres.
+- **Un masque par calque**, en sortie : blanc où le calque est là. C'est lui qui relie le terrain au reste.
+
+| Masque relié à | Effet |
+|---|---|
+| **Grass Field** → *Density Map*, avec le terrain dans *Ground* | l'herbe pousse sur ce calque, s'arrête au chemin |
+| **Scatter on Surface** → *Mask*, avec le terrain dans *Surface* | arbres, pierres, fleurs : semés là seulement. *Only Where* ajoute écart, pente, hauteur |
+| toute entrée de texture | un mélange, un matériau |
+
+Exemple complet : la démo **The Painted Valley** (`python3 tools/gen_painted_valley.py`). Peindre *Wood* y fait pousser des arbres.
+
+À savoir : les masques suivent la position et la taille du terrain, pas sa rotation. Les copies d'**Instance on Points** (les arbres) n'arrêtent pas le joueur.
+
 ## Ouvrir le Player
 
 **Player** dans la palette pose trois choses : un groupe, un **Empty** relié à *Starts At*, et un modèle, Simon, relié à *Character*. Déplacer l'Empty déplace le départ ; le tourner (axe Y) change le regard de départ.
