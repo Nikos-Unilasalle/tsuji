@@ -1,0 +1,92 @@
+import { readFileSync } from "node:fs";
+import * as THREE from "three";
+import { afterEach, describe, expect, it } from "vitest";
+import { evaluateGraph } from "./evaluate";
+import { DEFAULT_REGISTRY } from "./nodes";
+import { simulateKeyDown, simulateKeyUp } from "./nodes/keyboard";
+import { deserializeProject } from "./storage";
+
+type Outputs = ReturnType<typeof evaluateGraph>;
+
+describe("The Island", { timeout: 60000 }, () => {
+  const load = () => deserializeProject(readFileSync("public/demos/demo_game_island.tsuji", "utf8"), DEFAULT_REGISTRY).canvases[0];
+  afterEach(() => ["arrowup", "e"].forEach(simulateKeyUp));
+
+  let epoch = 0;
+
+  /** Plays from a place, looking `yaw` (0 = north, a quarter turn = west). Keys: what is held from which second to which. */
+  function play(session: string, at: [number, number] | null, yaw: number, seconds: number, keys: [string, number, number][] = [], each?: (out: Outputs) => void): Outputs {
+    const graph = load();
+    if (at) Object.assign(graph.nodes.find((n) => n.id === "start")!.params, { location: new THREE.Vector3(at[0], 0, at[1]), rotation: new THREE.Vector3(0, yaw, 0) });
+    const { params } = graph.nodes.find((n) => n.id === "story")!;
+    params.script = String(params.script).replace(/== arrival[^]*?(?=== whale)/, "");
+    let out: Outputs = new Map();
+    // The body belongs to the node: another play starts it over.
+    epoch++;
+    for (let i = 0; i < seconds * 60; i++) {
+      for (const [key, from, to] of keys) {
+        if (i === Math.round(from * 60)) simulateKeyDown(key);
+        if (i === Math.round(to * 60)) simulateKeyUp(key);
+      }
+      out = evaluateGraph(graph, DEFAULT_REGISTRY, { time: i / 60, step: i, nodeId: "", fps: 60, currentFrame: -1, sessionId: session, isPlaying: true, simulationRun: true, simulationEpoch: epoch } as never);
+      each?.(out);
+    }
+    return out;
+  }
+  const position = (out: Outputs, id = "player") => out.get(id)!.position as THREE.Vector3;
+
+  it("lays the whale on the beach, with no stone in it, nor where one arrives", () => {
+    const out = play("island_look", null, 0, 0.2);
+    const whale = position(out, "whale_place");
+    expect(whale.y).toBeGreaterThan(0.8);
+    expect(whale.y).toBeLessThan(2);
+    const sown = [...(out.get("sow_boulders")!.points as THREE.Vector3[]), ...(out.get("sow_stones")!.points as THREE.Vector3[])];
+    expect(sown.length).toBeGreaterThan(150);
+    const clear = (p: THREE.Vector3) => Math.min(...sown.map((q) => Math.hypot(p.x - q.x, p.z - q.z)));
+    expect(clear(position(out))).toBeGreaterThan(3);
+    // The bones are 11 m long, turned 70 degrees.
+    const bones = out.get("whale")!.geometry as THREE.Object3D;
+    bones.updateMatrixWorld(true);
+    for (let z = -6; z <= 4; z++) expect(clear(new THREE.Vector3(0, 0, z).applyMatrix4(bones.matrixWorld))).toBeGreaterThan(1.6);
+  });
+
+  it("offers to touch the bones close by only, and once", () => {
+    const shown: boolean[] = [];
+    // Two metres north of the spine. The story says one thing at a time: without its arrival, there is nothing to wait for.
+    const out = play("island_touch", [-24.6, 115.8], Math.PI, 3, [["e", 2, 2.2]], (o) => shown.push((o.get("prompt")!.geometry as THREE.Object3D).visible));
+    expect(shown[90]).toBe(true);
+    expect(shown[shown.length - 1]).toBe(false);
+    expect(out.get("story")!["out:touched"]).toBe(1);
+    const far = play("island_far", null, 0, 1, [["e", 0.5, 0.7]]);
+    expect((far.get("prompt")!.geometry as THREE.Object3D).visible).toBe(false);
+    expect(far.get("story")!["out:touched"]).toBe(0);
+  });
+
+  it("lets nobody walk out into the sea", () => {
+    let lowest = Infinity;
+    const out = play("island_sea", [-4, 126], Math.PI, 25, [["arrowup", 0.2, 25]], (o) => (lowest = Math.min(lowest, position(o).y)));
+    expect(position(out).z).toBeGreaterThan(126.5);
+    expect(lowest).toBeGreaterThan(-1);
+  });
+
+  it("has a track that can be walked to each place", () => {
+    const land = play("island_track", null, 0, 0.1).get("land")!.geometry as THREE.Mesh;
+    land.updateMatrixWorld(true);
+    const ray = new THREE.Raycaster();
+    const ground = (x: number, z: number) => {
+      ray.set(new THREE.Vector3(x, 100, z), new THREE.Vector3(0, -1, 0));
+      return ray.intersectObject(land)[0].point.y;
+    };
+    for (const line of [[[6, 108], [0, 84], [-18, 62], [-32, 46], [-50, 26], [-66, 6], [-80, -16], [-90, -38], [-90, -62]], [[0, 84], [22, 84], [46, 78], [72, 74]]]) {
+      for (let k = 0; k + 1 < line.length; k++) {
+        const [[ax, az], [bx, bz]] = [line[k], line[k + 1]];
+        const steps = Math.ceil(Math.hypot(bx - ax, bz - az));
+        for (let s = 0; s < steps; s++) {
+          const at = (t: number) => ground(ax + (bx - ax) * t, az + (bz - az) * t);
+          // 1 in 2 at the most: 27 degrees, where a body slides at 49.
+          expect(Math.abs(at((s + 1) / steps) - at(s / steps))).toBeLessThan(0.5);
+        }
+      }
+    }
+  });
+});

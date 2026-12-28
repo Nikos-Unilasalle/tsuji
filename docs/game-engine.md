@@ -71,6 +71,12 @@ Exemple complet : la démo **The Painted Valley** (`python3 tools/gen_painted_va
 
 **Rendre solide ce qui est semé** : relier la sortie d'**Instance on Points** à *Solid Things* du Player ; pour plusieurs semis, passer par un **Merge**. Le joueur contourne les copies, la caméra se rapproche plutôt que de passer au travers. Les copies *GPU Instancing* (Array, Spawner) marchent aussi, chacune à sa place. Le feuillage du node **Tree** reste mou : seul son tronc arrête. Pour des arbres dont seul le tronc compte, semer le tronc à part, avec les mêmes points et les mêmes réglages, et ne relier que lui.
 
+**Une mer autour d'un terrain** : **Water Surface**, avec le terrain dans *Landscape*, la sortie *Atmosphere* du ciel et la position du joueur dans *Viewer*. Elle connaît le fond : claire au bord, sombre au large, écume qui remonte la plage, reflets du ciel à l'heure qu'il est. Le Player s'arrête de lui-même quand il a 55 cm d'eau (*Will Not Walk Below Ground Y*, dans Capsule Controller).
+
+**De l'herbe qui s'écarte au passage** : **Wild Grass & Flowers**, reliée de la même façon, avec la position du joueur dans *Centre*. *Grass Map* et *Flower Map* reçoivent chacune le masque d'un calque : l'herbe et les fleurs poussent où il est blanc.
+
+Exemple : la démo **The Island** (`python3 tools/gen_island.py`), où tout ce qui pousse suit les masques, et où **Place on Ground** pose la baleine sur le sable.
+
 ## Ouvrir le Player
 
 **Player** dans la palette pose trois choses : un groupe, un **Empty** relié à *Starts At*, et un modèle, Simon, relié à *Character*. Déplacer l'Empty déplace le départ ; le tourner (axe Y) change le regard de départ.

@@ -3,6 +3,7 @@ import { NodeDefinition } from "../types";
 import { createNodeCache } from "../nodeCaches";
 import { asColor, numberInput } from "./object";
 import { asVector3 } from "./transform";
+import { readMapPlacement } from "./vegetation";
 import { asAtmosphere, createAtmosphere, updateAtmosphere, type Atmosphere } from "../../game/atmosphere";
 import { buildLandscape, sampleCover, sampleHeight, sampleNormal, type LandscapeField } from "../../game/landscapeField";
 import { createLandscapeMesh, disposeLandscapeMesh, updateLandscapeMesh, type LandscapeMesh } from "../../game/landscapeMesh";
@@ -616,8 +617,8 @@ export const GROUND_COVER_NODE: NodeDefinition = {
   type: "game/ground-cover",
   label: "Wild Grass & Flowers",
   category: "game",
-  description: "Grass and drifts of flowers growing wherever the Landscape's painted ground says so, folded endlessly around a centre (wire the player's position).",
-  inputs: [LANDSCAPE_INPUT, ATMOSPHERE_INPUT, playerInput("center", "Centre"), { id: "wind", label: "Wind", type: "value" }, { id: "flowers", label: "Flowers", type: "value" }],
+  description: "Grass and drifts of flowers, folded endlessly around a centre, parting where it walks (wire the player's position). They grow where the Landscape's painted ground says so, or where a map is white: wire a Terrain into Landscape, and the masks of its layers into the maps.",
+  inputs: [LANDSCAPE_INPUT, ATMOSPHERE_INPUT, playerInput("center", "Centre"), { id: "grassMap", label: "Grass Map (where white)", type: "texture" }, { id: "flowerMap", label: "Flower Map (where white)", type: "texture" }, { id: "wind", label: "Wind", type: "value" }, { id: "flowers", label: "Flowers", type: "value" }],
   outputs: [{ id: "geometry", label: "Geometry", type: "geometry" }],
   defaultParams: {
     perSide: 260, area: 62, height: 0.36, width: 0.055, wind: 0.4, flowers: 1, seed: 1, center: new THREE.Vector3(0, 0, 0),
@@ -660,6 +661,13 @@ export const GROUND_COVER_NODE: NodeDefinition = {
     setAirUniforms(u, asAtmosphere(inputs.atmosphere), ctx.time ?? 0);
     u.uField.value = field?.texture ?? null;
     u.uFieldSize.value = field?.size ?? 1;
+    // A mask says itself where it lies; a plain picture covers the ground.
+    for (const [id, map, place] of [["grassMap", u.uGrassMap, u.uGrassPlace], ["flowerMap", u.uFlowerMap, u.uFlowerPlace]] as const) {
+      const texture = inputs[id] instanceof THREE.Texture ? (inputs[id] as THREE.Texture) : null;
+      const at = readMapPlacement(texture, new THREE.Vector2(), field?.size ?? 1);
+      map.value = texture;
+      place.value.set(at.center.x, at.center.y, texture ? at.size : 0);
+    }
     u.uCenter.value.set(center.x, center.z);
     u.uPush.value.copy(center);
     u.uSize.value = area;

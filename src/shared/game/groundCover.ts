@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { AIR_PARS_GLSL, FRAGMENT_END, airUniforms } from "./litShader";
 import { GAME_NOISE_GLSL, mulberry } from "./noise";
+import { MAP_UV_GLSL } from "../three/vegetation/interactionMap";
 
 /**
  * Grass and wild flowers standing on a Landscape. Blades are laid once in a square and folded around the viewer in
@@ -13,11 +14,20 @@ attribute float aCorner; attribute vec3 aRandom;
 varying float vTip; varying float vFlower; varying float vDepth; varying float vRnd; varying float vLight; varying vec2 vXZ;
 uniform sampler2D uField; uniform float uFieldSize; uniform vec2 uCenter; uniform float uSize; uniform float uHeight; uniform float uWidth; uniform float uTime; uniform float uWind;
 uniform vec3 uPush; uniform float uFlowers; uniform vec3 uLightDir;
+uniform sampler2D uGrassMap; uniform vec3 uGrassPlace; uniform sampler2D uFlowerMap; uniform vec3 uFlowerPlace;
 ${GAME_NOISE_GLSL}
+${MAP_UV_GLSL}
+// A map wired in: how much grows at a place, nothing beyond its edge. Its place is its centre and its size (0: none).
+float mapAt(sampler2D map, vec3 place, vec2 w){
+  vec2 uv = mapUv(w, place.xy, place.z);
+  return texture2D(map, clamp(uv, 0.0, 1.0)).r * mapInside(uv);
+}
 void main(){
   vec2 local = mod(position.xz - uCenter + uSize * 0.5, uSize) - uSize * 0.5;
   vec2 w = local + uCenter;
   vec4 f = texture2D(uField, clamp(w / uFieldSize + 0.5, 0.0, 1.0));
+  if (uGrassPlace.z > 0.0) f.g = mapAt(uGrassMap, uGrassPlace, w);
+  if (uFlowerPlace.z > 0.0) f.b = mapAt(uFlowerMap, uFlowerPlace, w);
   float edge = 1.0 - smoothstep(uSize * 0.36, uSize * 0.5, length(local));
   float patchy = gNoise(w * 0.23) * 0.6 + gNoise(w * 0.9) * 0.4;
   float density = smoothstep(0.12, 0.6, f.g * (0.45 + patchy)) * edge;
@@ -99,6 +109,7 @@ export function createCoverMaterial(): THREE.ShaderMaterial {
       uField: { value: null }, uFieldSize: { value: 1 }, uCenter: { value: new THREE.Vector2() }, uSize: { value: 60 }, uHeight: { value: 0.5 },
       uWidth: { value: 0.07 }, uWind: { value: 0.4 }, uPush: { value: new THREE.Vector3(0, -999, 0) }, uFlowers: { value: 1 },
       uBase: { value: new THREE.Color() }, uTipColor: { value: new THREE.Color() }, uDry: { value: new THREE.Color() },
+      uGrassMap: { value: null }, uGrassPlace: { value: new THREE.Vector3() }, uFlowerMap: { value: null }, uFlowerPlace: { value: new THREE.Vector3() },
       uFlowerA: { value: new THREE.Color() }, uFlowerB: { value: new THREE.Color() },
     },
   });

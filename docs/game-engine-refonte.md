@@ -87,8 +87,8 @@ Les événements restent des valeurs 0/1, comme *Trigger* aujourd'hui : aucun no
 | Landscape | **Terrain** (section 4) |
 | Scatter on Landscape | Scatter on Surface, avec *Mask*, pente et hauteur |
 | Place on Ground | Snap to Surface |
-| Wild Grass & Flowers | Grass Field + un masque peint |
-| Water Surface ; River, Fall & Lava | Stylized Water ; un matériau d'écoulement sur une courbe |
+| Wild Grass & Flowers | gardé, avec deux entrées de masque |
+| Water Surface ; River, Fall & Lava | Water Surface gardée, reliée par des fils ; un matériau d'écoulement sur une courbe |
 | Plume, Weather, Birds | réglages prêts à l'emploi de Particles et Flock |
 | Living Sky | reste entier, rangé dans Lighting |
 | Story | garde son script complet ; agit seulement par ses entrées et ses sorties (voir plus bas) |
@@ -188,6 +188,8 @@ Remplaçants : modèles glTF ; Primitives et Merge pour les formes simples ; Hex
 - Packs à essayer d'abord : [Nature Kit](https://kenney.nl/assets/nature-kit) et [Survival Kit](https://kenney.nl/assets/survival-kit) de Kenney, [Stylized Nature MegaKit](https://quaternius.com/packs/stylizednaturemegakit.html) de Quaternius (une partie est payante). Contenu exact à vérifier.
 - Coût Tripo : 4 modèles à 20 crédits, soit environ **80 crédits**, d'après le tarif mesuré en octobre. Solde non vérifié. Un seul modèle d'essai avant les autres.
 - Unité de style : palette et matériau accordés à ceux de la baleine, puisqu'elle ne change pas.
+
+**Fait** : le terrain et la plage de la baleine, démo *The Island* (`python3 tools/gen_island.py`), à côté de l'ancienne tant que le reste manque. Île de 320 m en 256 cellules : assez fin pour marcher, les 512 cellules n'ont pas été nécessaires. Six calques, falaises en deux étages, aiguilles en mer, piste praticable jusqu'aux trois lieux, dont le sol est prêt. La baleine est une Frozen Geometry (`tools/island/whale.json`). **Changement au plan** : *Water Surface* et *Wild Grass & Flowers* restent, pour leur rendu ; *Wild Grass & Flowers* a gagné deux entrées de masque, tout y passe donc par des fils. **Reste** : maison, épave, phare, et leur récit.
 
 ## 7. Ordre de travail
 
