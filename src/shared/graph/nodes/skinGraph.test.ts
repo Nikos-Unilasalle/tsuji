@@ -135,15 +135,23 @@ describe("skin graph rig", () => {
     expect(carriedSkinWeights((out.geometry as THREE.Mesh).geometry, rig.parents, 4)).not.toBeNull();
   });
 
-  it("Pose mode keeps the body at rest and a Skin bends it with the built-in weights", () => {
+  it("a Skin wired to Mesh and Rig binds with the built-in weights and leaves the body as built", () => {
+    const out = graph({}, "sg-bind");
+    const body = out.geometry as THREE.Mesh;
+    const skinned = SKIN_NODE.evaluate({ geometry: body, rig: out.rig }, { ...SKIN_NODE.defaultParams, mode: "CPU" }, ctx("sg-skin")).geometry as THREE.Mesh;
+    const a = body.geometry.attributes.position.array as Float32Array;
+    const b = skinned.geometry.attributes.position.array as Float32Array;
+    expect(b.length).toBe(a.length);
+    expect(Math.max(...Array.from(a, (x, i) => Math.abs(x - b[i])))).toBeLessThan(1e-5);
+  });
+
+  it("a file saved in the old Pose mode opens at its rest pose", () => {
     const rest = arm.pointsList.map((p) => p.clone());
-    const posed = graph({ mode: "Pose", restPoints: rest, pointsList: [v(0, 0), v(0, 1), v(-1, 1)] }, "sg-pose");
-    const body = posed.geometry as THREE.Mesh;
-    const ys = Array.from(body.geometry.attributes.position.array as Float32Array).filter((_, i) => i % 3 === 1);
-    expect(Math.max(...ys)).toBeGreaterThan(2); // still the straight rest arm
-    const skinned = SKIN_NODE.evaluate({ geometry: body, rig: posed.rig }, { ...SKIN_NODE.defaultParams, mode: "CPU" }, ctx("sg-skin")).geometry as THREE.Mesh;
-    const xs = Array.from(skinned.geometry.attributes.position.array as Float32Array).filter((_, i) => i % 3 === 0);
-    expect(Math.min(...xs)).toBeLessThan(-0.9);
+    const posed = [v(0, 0), v(0, 1), v(-1, 1)];
+    const up = SKIN_GRAPH_NODE.upgradeParams!({ ...arm, mode: "Pose", restPoints: rest, pointsList: posed });
+    expect(up.pointsList).toBe(rest);
+    expect("mode" in up || "restPoints" in up).toBe(false);
+    expect(SKIN_GRAPH_NODE.upgradeParams!({ ...arm, mode: "Edit", restPoints: [], pointsList: posed }).pointsList).toBe(posed);
   });
 });
 
@@ -158,5 +166,29 @@ describe("skin graph templates", () => {
     expect(built.weights).toHaveLength(built.mesh.positions.length);
     const out = SKIN_GRAPH_NODE.evaluate({}, params, { time: 0, step: 0, nodeId: `tpl-${id}` });
     expect((out.rig as THREE.Object3D).userData.rig.parents.length).toBe(built.parents.length);
+  });
+
+  it.each(Object.keys(SKIN_TEMPLATES))("%s is one body at any Sides: limbs, tail and torso joined, not stuck in", (id) => {
+    const params = { ...SKIN_GRAPH_NODE.defaultParams, ...field.presets[id] };
+    const data = readSkeleton(params);
+    const radii = readRadii(params.radii, data.points.length);
+    // Subdivision keeps the pieces of the cage; 0 and 1 only differ by how the cage is sized.
+    for (const subdiv of [0, 1]) {
+      for (let sides = 4; sides <= 16; sides++) {
+        const { mesh, warnings } = skinGraphMesh(data, radii, { sides, subdiv, cap: "round", symmetry: Boolean(params.symmetry) });
+        const root = mesh.positions.map((_p, i) => i);
+        const find = (i: number): number => (root[i] === i ? i : (root[i] = find(root[i])));
+        for (const f of mesh.faces) for (const x of f) root[find(x)] = find(f[0]);
+        expect({ sides, warnings, pieces: new Set(mesh.faces.map((f) => find(f[0]))).size }).toEqual({ sides, warnings: [], pieces: 1 });
+        // Closed: every edge joins two faces.
+        const edges = new Map<string, number>();
+        for (const f of mesh.faces) f.forEach((x, k) => {
+          const y = f[(k + 1) % f.length];
+          const e = x < y ? `${x}_${y}` : `${y}_${x}`;
+          edges.set(e, (edges.get(e) ?? 0) + 1);
+        });
+        expect([...edges.values()].every((c) => c === 2)).toBe(true);
+      }
+    }
   });
 });

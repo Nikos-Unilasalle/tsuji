@@ -11,9 +11,8 @@ import { asRgb } from "./blobElements";
 import { setBakeSource } from "../bakeGeometry";
 import { quadMeshToBufferGeometry, type PolyMesh } from "../quadMesh";
 import { catmullClarkQuadMesh } from "../mesh/subdivide";
-import { mirrorPoseX, mirrorSkeletonX, packSkinWeights, skinQuadCage, subdivideWeights, type BoneWeights, type SkinCap } from "../mesh/skinQuads";
+import { mirrorSkeletonX, packSkinWeights, skinQuadCage, subdivideWeights, type BoneWeights, type SkinCap } from "../mesh/skinQuads";
 import { publishRig, type CarriedSkinWeights } from "../ik/skinning";
-import { asVector3 } from "./transform";
 import {
   applyLook,
   disposeDisplay,
@@ -44,9 +43,7 @@ import {
  * same joints (mesh/skinQuads.ts), Catmull-Clark subdivided. Phase 3 makes
  * it a rig: the Rig output publishes the joints (RigData) and the mesh
  * carries skin weights made with it (geometry.userData.skinWeights), which a
- * Skin wired to both takes instead of weighing by distance. Pose mode is the
- * Skeleton node's: the rest is kept in `restPoints` and the body is always
- * built from it, while the joints pose the rig.
+ * Skin wired to both takes instead of weighing by distance.
  */
 
 export const SKIN_GRAPH_NODE_TYPE = "volume/skin-graph";
@@ -128,20 +125,10 @@ export interface SkinMeshOptions {
 }
 
 /** The joints the rig publishes: the node's own, or with symmetry the mirrored set the body is built on. */
-export function skinGraphRig(
-  data: SkeletonData,
-  rest: readonly THREE.Vector3[],
-  radii: readonly number[],
-  symmetry: boolean,
-): { parents: number[]; rest: THREE.Vector3[]; pose: THREE.Vector3[]; names: string[] } {
-  if (!symmetry) return { parents: [...data.parents], rest: rest.map((p) => p.clone()), pose: data.points.map((p) => p.clone()), names: [...data.names] };
-  const m = mirrorSkeletonX(rest, data.parents, radii);
-  return {
-    parents: m.parents,
-    rest: m.points,
-    pose: mirrorPoseX(data.points, m.layout),
-    names: m.layout.source.map((i, k) => (k < rest.length ? data.names[i] : `${data.names[i]} (mirror)`)),
-  };
+export function skinGraphRig(data: SkeletonData, radii: readonly number[], symmetry: boolean): { parents: number[]; points: THREE.Vector3[]; names: string[] } {
+  if (!symmetry) return { parents: [...data.parents], points: data.points.map((p) => p.clone()), names: [...data.names] };
+  const m = mirrorSkeletonX(data.points, data.parents, radii);
+  return { parents: m.parents, points: m.points, names: m.source.map((i, k) => (k < data.points.length ? data.names[i] : `${data.names[i]} (mirror)`)) };
 }
 
 /**
@@ -218,13 +205,16 @@ export const SKIN_TEMPLATES: Record<string, SkinTemplate> = {
       { name: "Trunk 1", at: [0, 1.75, 1.47], radius: 0.15, parent: 3 },
       { name: "Trunk 2", at: [0, 1.25, 1.6], radius: 0.1, parent: 4 },
       { name: "Trunk Tip", at: [0, 0.75, 1.55], radius: 0.07, parent: 5 },
-      { name: "Tail", at: [0, 1.3, -1.15], radius: 0.05, parent: 0 },
+      // Between the hips and a tail too thin to join a body this fat by itself.
+      { name: "Rump", at: [0, 1.52, -0.85], radius: 0.32, parent: 0 },
+      { name: "Tail", at: [0, 1.3, -1.2], radius: 0.06, parent: 7 },
+      { name: "Tail Tip", at: [0, 0.8, -1.3], radius: 0.05, parent: 8 },
       { name: "Hind Thigh", at: [0.3, 1.2, -0.55], radius: 0.23, parent: 0 },
-      { name: "Hind Knee", at: [0.31, 0.6, -0.5], radius: 0.19, parent: 8 },
-      { name: "Hind Foot", at: [0.31, 0.12, -0.5], radius: 0.2, parent: 9 },
+      { name: "Hind Knee", at: [0.31, 0.6, -0.5], radius: 0.19, parent: 10 },
+      { name: "Hind Foot", at: [0.31, 0.12, -0.5], radius: 0.2, parent: 11 },
       { name: "Shoulder", at: [0.3, 1.25, 0.6], radius: 0.23, parent: 2 },
-      { name: "Fore Knee", at: [0.31, 0.6, 0.62], radius: 0.19, parent: 11 },
-      { name: "Fore Foot", at: [0.31, 0.12, 0.62], radius: 0.2, parent: 12 },
+      { name: "Fore Knee", at: [0.31, 0.6, 0.62], radius: 0.19, parent: 13 },
+      { name: "Fore Foot", at: [0.31, 0.12, 0.62], radius: 0.2, parent: 14 },
     ],
     symmetry: true,
     color: "#a8a29e",
@@ -239,8 +229,6 @@ function templatePreset(t: SkinTemplate): Record<string, unknown> {
     radii: t.joints.map((j) => j.radius),
     symmetry: t.symmetry,
     color: t.color,
-    mode: "Edit",
-    restPoints: [],
   };
 }
 
@@ -277,8 +265,6 @@ export const SKIN_GRAPH_NODE: NodeDefinition = {
     parents: [-1, 0],
     names: ["Joint 1", "Joint 2"],
     radii: [0.2, 0.12],
-    mode: "Edit",
-    restPoints: [],
     blend: 0.05,
     symmetry: false,
     color: "#d9d4cc",
@@ -288,6 +274,12 @@ export const SKIN_GRAPH_NODE: NodeDefinition = {
     ...PREVIEW_DEFAULTS,
   },
   newNodeParams: NEW_NODE_PARAMS,
+  // The node once had a Pose mode. A file saved in it goes back to the rest
+  // pose its body was built from, as leaving the mode did.
+  upgradeParams: ({ mode, restPoints, ...params }) =>
+    mode === "Pose" && Array.isArray(restPoints) && Array.isArray(params.pointsList) && restPoints.length === params.pointsList.length
+      ? { ...params, pointsList: restPoints }
+      : params,
   paramFields: [],
   dynamicParamFields: (instance: NodeInstance) => [
     {
@@ -304,7 +296,6 @@ export const SKIN_GRAPH_NODE: NodeDefinition = {
     { id: "cap", label: "Ends", kind: "select", options: ["round", "flat"], optionLabels: ["Round", "Flat"], showIf: { output: ["mesh"] } },
     { id: "blend", label: "Blend", kind: "number", step: 0.005, showIf: { output: ["sdf"] } },
     { id: "symmetry", label: "Symmetry (mirror X)", kind: "boolean" },
-    { id: "mode", label: "Mode", kind: "select", options: ["Edit", "Pose"], group: "Rig" },
     { id: "color", label: "Color", kind: "color", group: "Surface" },
     { id: "location", label: "Location", kind: "vector", group: "Transform" },
     { id: "rotation", label: "Rotation (°)", kind: "vector", step: 1, degrees: true, group: "Transform" },
@@ -320,22 +311,12 @@ export const SKIN_GRAPH_NODE: NodeDefinition = {
       data.names.push("Joint 1");
     }
     const radii = readRadii(params.radii, data.points.length);
-    // Pose mode: the joints are the pose; the body is built at the rest kept on entering it.
-    const n = data.points.length;
-    const stored = Array.isArray(params.restPoints) ? params.restPoints : [];
-    const posing = String(params.mode ?? "Edit") === "Pose" && stored.length === n;
-    const rest = posing ? stored.map((p) => asVector3(p, new THREE.Vector3()).clone()) : data.points;
-    const restData: SkeletonData = { ...data, points: rest };
     const state = stateFor(ctx.nodeId);
-    const outputs = params.output !== "sdf" ? evaluateMesh(restData, radii, inputs, params, ctx) : evaluateSdf(restData, radii, inputs, params, ctx);
+    const outputs = params.output !== "sdf" ? evaluateMesh(data, radii, inputs, params, ctx) : evaluateSdf(data, radii, inputs, params, ctx);
     // The rig, in the body's frame.
-    const rig = skinGraphRig(data, rest, radii, Boolean(params.symmetry));
+    const rig = skinGraphRig(data, radii, Boolean(params.symmetry));
     state.rig.matrix.copy(state.mesh.matrix);
-    publishRig(state.rig, rig.parents, rig.rest, rig.pose, state.mesh.matrix, rig.names);
-    if (posing) {
-      const lines = statuses.get(ctx.nodeId) ?? [];
-      statuses.set(ctx.nodeId, [...lines, { text: "Pose mode: wire Mesh and Rig into a Skin to see the body follow", warn: false }]);
-    }
+    publishRig(state.rig, rig.parents, rig.points, rig.points, state.mesh.matrix, rig.names);
     return { ...outputs, rig: state.rig };
   },
 };

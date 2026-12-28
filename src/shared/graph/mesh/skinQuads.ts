@@ -63,6 +63,12 @@ type V3 = THREE.Vector3;
 const FLAT_LIP = 0.12;
 const FLAT_INSET = 0.12;
 
+/** Most of a bone between two junctions that one of them may take for its ring. */
+const STRETCH = 0.7;
+
+/** How far outside a junction, relative to its own radius, a joint its ring slid past may lie and still be covered. */
+const BARE_REACH = 0.5;
+
 /** How far out, relative to the corner radius, Catmull-Clark's limit of a regular ring lies (mean of corner and edge). */
 export function ringLimitFactor(sides: number): number {
   // Uniform cubic B-spline of a regular polygon: at a corner (1, 4, 1) / 6, mid-edge (1, 23, 23, 1) / 48.
@@ -71,11 +77,8 @@ export function ringLimitFactor(sides: number): number {
   return (corner + edge) / 2;
 }
 
-/** Where each joint of a mirrored skeleton comes from: an original joint, reflected across X = 0 or not. */
-export interface MirrorLayout {
-  source: number[];
-  flip: boolean[];
-}
+/** A joint closer to the mirror plane than this share of its radius sits on it: its twin would be the same ball again. */
+export const MIRROR_WELD = 0.5;
 
 const reflectX = (p: V3) => new THREE.Vector3(-p.x, p.y, p.z);
 
@@ -83,42 +86,48 @@ const reflectX = (p: V3) => new THREE.Vector3(-p.x, p.y, p.z);
  * The skeleton made symmetric across X = 0, as the SDF output does it: every
  * joint folded onto +X, then each joint off the plane gets a mirrored twin
  * (its bone to a twin parent, or to the shared parent if that one is on the
- * plane). `layout` replays the same mirroring on a pose of the same joints
- * (mirrorPoseX), so a posed joint keeps the twin its rest gave it.
+ * plane). A joint nearly on the plane (MIRROR_WELD) is put on it, so a spine
+ * drawn by hand is one spine and not two inside each other; not when its
+ * parent has a twin, though, or the twin's limb would lose its end.
+ * `source[i]` is the original joint that joint i comes from.
  */
 export function mirrorSkeletonX(
   points: readonly V3[],
   parents: readonly number[],
   radii: readonly number[],
   eps = 1e-5,
-): { points: V3[]; parents: number[]; radii: number[]; layout: MirrorLayout } {
+): { points: V3[]; parents: number[]; radii: number[]; source: number[] } {
   const n = points.length;
   const outPoints = points.map((p) => new THREE.Vector3(Math.abs(p.x), p.y, p.z));
   const outParents = [...parents];
   const outRadii = [...radii];
-  const layout: MirrorLayout = { source: points.map((_p, i) => i), flip: points.map((p) => p.x < -eps) };
-  const twin = new Map<number, number>();
-  outPoints.forEach((p, i) => {
-    if (p.x <= eps) {
-      p.x = 0;
-      return;
+  const source = points.map((_p, i) => i);
+  const near = (i: number) => outPoints[i].x <= Math.max(eps, (radii[i] ?? 0) * MIRROR_WELD);
+  /** On the plane: near it, and so is every joint up to the root. */
+  const central = (i: number) => {
+    let j = i;
+    for (let guard = 0; guard <= n; guard++) {
+      if (!near(j)) return false;
+      const parent = parents[j];
+      if (parent === undefined || parent < 0 || parent >= n || parent === j) return true;
+      j = parent;
     }
-    twin.set(i, n + twin.size);
+    return true;
+  };
+  const twin = new Map<number, number>();
+  const onPlane = outPoints.map((_p, i) => central(i));
+  outPoints.forEach((p, i) => {
+    if (onPlane[i]) p.x = 0;
+    else twin.set(i, n + twin.size);
   });
   twin.forEach((_t, i) => {
     outPoints.push(reflectX(outPoints[i]));
     const parent = parents[i];
     outParents.push(parent < 0 ? -1 : (twin.get(parent) ?? parent));
     outRadii.push(radii[i]);
-    layout.source.push(i);
-    layout.flip.push(!layout.flip[i]);
+    source.push(i);
   });
-  return { points: outPoints, parents: outParents, radii: outRadii, layout };
-}
-
-/** The joints `pose` of the original skeleton, laid out as mirrorSkeletonX laid out its rest. */
-export function mirrorPoseX(pose: readonly V3[], layout: MirrorLayout): V3[] {
-  return layout.source.map((i, k) => (layout.flip[k] ? reflectX(pose[i]) : pose[i].clone()));
+  return { points: outPoints, parents: outParents, radii: outRadii, source };
 }
 
 /** A unit vector perpendicular to `t`, chosen the same way every time. */
@@ -169,6 +178,8 @@ interface JunctionRing {
   n: V3;
   /** Its radius, as placed. */
   r: number;
+  /** Its distance from the junction along the branch. */
+  d: number;
   /** Joints of the branch the ring slid past (0: it sits on the first bone). */
   skip: number;
 }
@@ -183,6 +194,8 @@ interface LocalRing {
   /** Distance of the ring from the joint along the branch, and the farthest it may go. */
   d: number;
   maxD: number;
+  /** Toward another junction: how far it may go once stuck at maxD, on the room the other can spare. */
+  stretchD: number;
   n: V3;
 }
 
@@ -345,9 +358,17 @@ export function skinQuadCage(points: readonly V3[], parents: readonly number[], 
       const lastBone = total - arc[arc.length - 2];
       // A ring may go most of the way to an end, but only half way to another
       // junction, which places its own ring on the branch from its side.
-      const maxD = deg(path[path.length - 1]) >= 3 ? total * 0.45 : total - lastBone * 0.2;
-      return { nb, path, arc, dir: dirTo(j, nb), d: Math.min(radius(j), maxD), maxD, n: new THREE.Vector3() };
+      // If that one needed more than its half (see below), what it left.
+      const end = path[path.length - 1];
+      const facing = junctionRings.get(`${end}>${path[path.length - 2]}`);
+      const room = total * 0.9 - (facing?.d ?? 0);
+      const maxD = deg(end) >= 3 ? Math.min(total * 0.45, room) : total - lastBone * 0.2;
+      const stretchD = deg(end) >= 3 ? Math.max(maxD, Math.min(total * STRETCH, room)) : maxD;
+      return { nb, path, arc, dir: dirTo(j, nb), d: Math.min(radius(j), maxD), maxD, stretchD, n: new THREE.Vector3() };
     });
+    /** Two branches that are each other's image across X = 0. */
+    const mirrored = (a: LocalRing, b: LocalRing) =>
+      Math.abs(radius(a.nb) - radius(b.nb)) < 1e-6 && reflectX(points[a.nb]).distanceToSquared(points[b.nb]) < 1e-10;
     // Each ring's first axis leans toward the other bones, which lines its
     // edges up with the hull's and leaves fewer triangles to pair.
     const others = (r: LocalRing) => {
@@ -397,12 +418,39 @@ export function skinQuadCage(points: readonly V3[], parents: readonly number[], 
             moved = true;
           }
         });
+        if (!moved) {
+          // Two junctions close together (a T-rex's hips and chest): the half
+          // bone may not clear the limbs beside it. Borrow from the other half.
+          hull.bad.forEach((ri) => {
+            const r = active[ri];
+            if (r.maxD < r.stretchD) {
+              r.maxD = Math.min(r.stretchD, r.maxD * 1.05);
+              r.d = r.maxD;
+              moved = true;
+            }
+          });
+        }
         if (!moved) break;
       }
-      if (hull.bad.size === 0) break;
+      if (hull.bad.size === 0) {
+        // A ring may slide past a joint only if the junction covers that joint:
+        // otherwise the hull has cut straight across (a neck and its mirror
+        // image, one inside the other) and left it bare. Let go of that branch.
+        const bare = active.filter((r) => {
+          const passed = r.path.slice(1, placeRing(r).seg + 1);
+          return passed.some((q) => hull.faces.some((f) => triNormal(points3, f).dot(points[q].clone().sub(points3[f[0]])) > radius(q) * BARE_REACH));
+        });
+        if (bare.length === 0) break;
+        active = active.filter((r) => !bare.some((b) => b === r || mirrored(r, b)));
+        // The others may have slid only to make room for it.
+        active.forEach((r) => (r.d = Math.min(radius(j), r.maxD)));
+        continue;
+      }
       // Still swallowed at the end of its bone: drop the thinnest failing ring and try again.
       const thinnest = [...hull.bad].sort((x, y) => radius(active[x].nb) - radius(active[y].nb))[0];
-      active = active.filter((_r, ri) => ri !== thinnest);
+      // Its mirror image goes with it, or a symmetric body would come out lopsided.
+      const gone = active[thinnest];
+      active = active.filter((r, ri) => ri !== thinnest && !(hull.bad.has(ri) && mirrored(r, gone)));
     }
     if (active.length < 2) {
       // Nothing left to join: every bone leaves the joint as a part of its own.
@@ -423,6 +471,7 @@ export function skinQuadCage(points: readonly V3[], parents: readonly number[], 
         t: placed[ri].t,
         n: r.n.clone(),
         r: placed[ri].radius,
+        d: r.d,
         skip: placed[ri].seg,
       });
     });

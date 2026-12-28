@@ -723,7 +723,12 @@ export const DEMO_CATALOG: DemoCategory[] = [
       {
         file: "demo_rig_skeleton.tsuji",
         label: "Build Your Own Rig",
-        description: "A Skeleton of four joints skinned to a tube: select the Skeleton and drag, add (A) or delete (D) joints; select the Skin and click a joint ball to tune its influence.",
+        description: "A Skeleton of four joints skinned to a tube: select the Skeleton and drag, extrude (E) or delete (D) joints; select the Skin and click a joint ball to tune its influence.",
+      },
+      {
+        file: "demo_rig_skin_graph.tsuji",
+        label: "Skin Graph T-rex",
+        description: "A cute T-rex modelled as joints with radii (Skin Graph, Cute T-rex template), mirrored across X. Select it and drag the joints to reshape it: S, Alt + wheel or a ring drag sets a radius, Cmd-click extrudes, double-click on a bone inserts.",
       },
       {
         file: "demo_rig_skin.tsuji",

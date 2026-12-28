@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import type { PolyMesh } from "../quadMesh";
 import { catmullClarkQuadMesh } from "./subdivide";
-import { mirrorPoseX, mirrorSkeletonX, packSkinWeights, ringLimitFactor, skinQuadCage, subdivideWeights, type SkinQuadOptions } from "./skinQuads";
+import { mirrorSkeletonX, packSkinWeights, ringLimitFactor, skinQuadCage, subdivideWeights, type SkinQuadOptions } from "./skinQuads";
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const OPTS: SkinQuadOptions = { sides: 4, cap: "round", fitLimit: true };
@@ -172,6 +172,30 @@ describe("skinQuadCage", () => {
     expectSolid(mesh);
   });
 
+  it("dragging a neck and head to the mirror plane never leaves a joint bare or the body lopsided", () => {
+    // Hips, neck, head, snout, tail, foot; the first three bones off the plane by `x`.
+    const offsets: [number, number, number][] = [[0.3, 0.3, 0.3], [0.3, 0.2, 0], [0.2, 0.2, 0.02], [0.2, 0.05, 0], [0.12, 0.1, 0.1], [0.05, 0, 0], [0, 0, 0]];
+    for (const [neck, head, snout] of offsets) {
+      const pts = [v(0, 0.75, 0), v(neck, 1.9, -0.1), v(head, 2.5, 0.6), v(snout, 1.9, 1.8), v(0, 0.72, -0.5), v(0.36, 0.3, 0.1)];
+      const m = mirrorSkeletonX(pts, [-1, 0, 1, 2, 0, 0], [0.34, 0.26, 0.3, 0.05, 0.2, 0.12]);
+      const { mesh, warnings } = skinQuadCage(m.points, m.parents, m.radii, OPTS);
+      expect(warnings).toEqual([]);
+      expectSolid(mesh);
+      const cage = mesh.positions.map((p) => v(...p));
+      // The hull used to run straight from the hips to the snout, past the neck.
+      m.points.forEach((p, i) => expect(Math.min(...cage.map((q) => q.distanceTo(p))) / m.radii[i]).toBeLessThan(2));
+      for (const q of cage) expect(Math.min(...cage.map((o) => Math.hypot(o.x + q.x, o.y - q.y, o.z - q.z)))).toBeLessThan(0.05);
+    }
+  });
+
+  it("symmetry puts a joint nearly on the plane on it, unless its parent has a twin", () => {
+    const spine = mirrorSkeletonX([v(0.02, 0, 0), v(-0.08, 1, 0)], [-1, 0], [0.2, 0.2]);
+    expect(spine.points.map((p) => p.x)).toEqual([0, 0]);
+    // Hands joined in front: each arm keeps its own.
+    const hands = mirrorSkeletonX([v(0, 0, 0), v(0.6, 0, 0), v(0, 0, 0.6)], [-1, 0, 1], [0.2, 0.1, 0.1]);
+    expect(hands.parents).toEqual([-1, 0, 1, 0, 3]);
+  });
+
   it("flat ends stay flat after subdivision, at about the joint radius", () => {
     // Before, the end was one bare n-gon: Catmull-Clark melted it into a dome,
     // and with 4 sides into a point below the joint.
@@ -252,13 +276,5 @@ describe("skin weights by construction", () => {
     expect(Array.from(packed.indices)).toEqual([0, 0, 3, 1, 3, 1]);
     expect(packed.weights[2]).toBeCloseTo(2 / 3, 6);
     expect(packed.weights[3]).toBeCloseTo(1 / 3, 6);
-  });
-
-  it("a pose is mirrored the way its rest was", () => {
-    const rest = [v(0, 0, 0), v(-0.5, 1, 0)];
-    const m = mirrorSkeletonX(rest, [-1, 0], [0.1, 0.1]);
-    expect(m.layout).toEqual({ source: [0, 1, 1], flip: [false, true, false] });
-    const pose = mirrorPoseX([v(0, 0, 0), v(-0.2, 1.3, 0.1)], m.layout);
-    expect(pose.map((p) => p.toArray())).toEqual([[0, 0, 0], [0.2, 1.3, 0.1], [-0.2, 1.3, 0.1]]);
   });
 });

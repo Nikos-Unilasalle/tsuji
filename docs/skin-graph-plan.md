@@ -209,16 +209,14 @@ triangles possibles aux jonctions), avant subdivision.
 - Sortie `Rig` séparée (Group vide portant `userData.rig`) plutôt que le rig
   publié sur le mesh : pas de double affichage dans Skin. Câblage :
   Mesh → Skin.Geometry, Rig → Skin.Rig.
-- Mode Edit / Pose repris du Skeleton (HUD, `restPoints`) ; le corps est
-  toujours construit au repos.
+- Mode Edit / Pose repris du Skeleton (retiré depuis, voir §5.1).
 - Poids : anneau sur un os = cet os ; anneau à un joint = ½ / ½ entre les
   deux os ; anneau de jonction sur un os enfant = ½ enfant / ½ os porté par
   la jonction. Subdivision : CC est linéaire → les poids passent dans
   `catmullClarkQuadMesh` comme des positions, 3 os à la fois.
 - Portés par `geometry.userData.skinWeights` (+ `parents`) ; Skin les prend
   en `Automatic` si le rig correspond (option `By distance` pour forcer).
-- Symétrie : le rig publie le squelette miroir (`MirrorLayout` rejoue le
-  miroir sur la pose).
+- Symétrie : le rig publie le squelette miroir.
 - Robustesse §3.6 : un os trop fin pour rester sur le hull d'une grosse
   jonction (bras de T-rex) est **détaché** : sa chaîne part de l'intérieur
   du corps avec un bout rond. Plus de jonctions cassées sur ces cas.
@@ -265,7 +263,13 @@ sélection parent / enfants) et ajoute :
   la scène) ; la surface se met à jour en direct comme avant.
 - **Plan de symétrie** : plan YZ du repère du nœud, translucide, taillé sur
   le corps, quand `symmetry` est coché.
-- Tout est désactivé en mode Pose (le repos est figé).
+- **Mode Pose retiré** du Skin Graph, avec la barre du bas (Edit / Pose, rayon,
+  nom) : la sortie Rig publie les joints tels quels. `upgradeParams` ramène un
+  fichier enregistré en Pose à sa pose de repos. Le nœud Skeleton garde son mode.
+- **Symétrie près du plan** : un joint à moins de 0,5 × son rayon du plan est
+  posé dessus (`MIRROR_WELD`) si toute sa chaîne jusqu'à la racine l'est aussi ;
+  sinon il garde son jumeau. Le ring d'une jonction ne dépasse un joint que
+  si la jonction le couvre (`BARE_REACH`), et un ring abandonné entraîne son miroir.
 - **Non fait** : ellipse / roll — il faut d'abord un modèle de données
   (rayon 2 + angle par joint, sections elliptiques dans `skinQuads`). Reporté.
 - Limite connue : avec Subdivisions > 0, un joint très gros entre deux petits

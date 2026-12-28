@@ -2988,7 +2988,7 @@ export function Viewport({
     function startRadiusGrab(clientX: number, clientY: number, endOnRelease: boolean): boolean {
       if (radiusGrab || jointGrab) return false;
       const node = editedJointNode();
-      if (!node || !hasJointRadii(node.type) || isPosing(node.params) || !onTransformChangeRef.current) return false;
+      if (!node || !hasJointRadii(node.type) || !onTransformChangeRef.current) return false;
       if (!jointSpace || jointSpace.nodeId !== node.id || selectedPointIndices.size === 0) return false;
       const points = readSkeleton(node.params).points;
       const picked = Array.from(selectedPointIndices).filter((i) => i < points.length);
@@ -3062,7 +3062,7 @@ export function Viewport({
     /** A press on a picked joint's radius ring (within a few pixels of it). */
     function onPickedRing(clientX: number, clientY: number): boolean {
       const node = editedJointNode();
-      if (!node || !hasJointRadii(node.type) || isPosing(node.params) || !jointSpace || jointSpace.nodeId !== node.id) return false;
+      if (!node || !hasJointRadii(node.type) || !jointSpace || jointSpace.nodeId !== node.id) return false;
       const points = readSkeleton(node.params).points;
       const radii = readRadii(node.params.radii, points.length);
       const space = jointSpace.space;
@@ -3178,7 +3178,7 @@ export function Viewport({
     let radiusWheel: { nodeId: string; picked: string; radii: number[]; at: number } | null = null;
     function wheelJointRadius(deltaY: number): boolean {
       const node = editedJointNode();
-      if (!node || !hasJointRadii(node.type) || isPosing(node.params) || selectedPointIndices.size === 0 || !onTransformChangeRef.current) return false;
+      if (!node || !hasJointRadii(node.type) || selectedPointIndices.size === 0 || !onTransformChangeRef.current) return false;
       const n = readSkeleton(node.params).points.length;
       const now = performance.now();
       const picked = Array.from(selectedPointIndices);
@@ -7524,7 +7524,7 @@ export function Viewport({
         if (isParamHandleNode && guides instanceof THREE.Object3D) guides.visible = true;
         if (isSkeletonNode) {
           jointSpace = { nodeId: curveNode.id, space: spaceMatrix.clone() };
-          if (hasJointRadii(curveNode.type) && !isPosing(curveNode.params)) {
+          if (hasJointRadii(curveNode.type)) {
             ringsShown = true;
             jointRings.update({
               points: curvePoints,
