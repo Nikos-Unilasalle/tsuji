@@ -3,9 +3,23 @@
 | Model | Made with | Cost |
 |---|---|---|
 | `public/demos/turf_house.glb` | Tripo `v3.1-20260211`, text to model, 12,000 faces, texture, no PBR | 20 credits |
+| `public/demos/plane_wreck.glb` | the same | 20 credits |
+| `public/demos/lighthouse.glb` | the same | 20 credits |
 
 Prompt of the turf house:
 
 > Small traditional Icelandic turf house, single gabled cottage. Thick sloping walls of stacked dark basalt stones and turf, steep roof entirely covered in green grass sod reaching down to the walls. Front gable of weathered dark-red painted vertical wooden planks with white trim, one closed wooden door in the center, two small white-framed windows, one tiny attic window, short stone chimney. Stylized low-poly game asset, hand-painted matte texture, muted natural colors, clean silhouette
 
 Then `python3 tools/island/prep_model.py original.glb public/demos/turf_house.glb 6.8`: true size, lighter file, greens brought back to the moss of the island.
+
+Prompt of the wreck:
+
+> Wreck of an old twin-engine propeller airliner from the 1940s, DC-3 type, lying on its belly. Stripped bare weathered aluminium fuselage, dented and torn, grey patina with rust streaks, open dark doorway in the side, empty cockpit windows, row of small round-cornered cabin windows, both wings broken off short near the engines, tail fin still standing, no wheels. Stylized low-poly game asset, hand-painted matte texture, muted natural colors, clean silhouette
+
+It came whole, with its wheels and a third engine in the nose. `prep_model.py original.glb public/demos/plane_wreck.glb 17 --crash --dim 0.72` breaks it.
+
+Prompt of the lighthouse:
+
+> Small old Icelandic lighthouse. Square tapering tower of whitewashed concrete with one wide faded orange-red band, weathered paint, a wooden door at the foot, two small windows one above the other, a railed gallery at the top around a glass lantern room with a dark red domed roof, low base of dark basalt stones. Stylized low-poly game asset, hand-painted matte texture, muted natural colors, clean silhouette
+
+Then `prep_model.py original.glb public/demos/lighthouse.glb 15.5 --dim 0.92`.

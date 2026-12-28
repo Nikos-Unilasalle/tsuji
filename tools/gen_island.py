@@ -3,8 +3,8 @@
 
 One Terrain, six layers, and what grows by their masks; a sea that reads the relief; the whale of the first island, now
 Frozen Geometry (island/whale.json), laid on the beach by a Place on Ground. The Story hears the graph through "in" and
-answers through "out". The turf house is there, with nobody in it yet;
-the wreck and the lighthouse have their ground ready.
+answers through "out". The turf house, the wreck and the lighthouse stand in their
+places, with nobody in them yet.
 
 x goes east, z south; the sea is at 0. Whoever plays arrives on the south beach.
 """
@@ -20,11 +20,11 @@ ROOT = pathlib.Path(__file__).parent.parent
 SIZE, CELLS, RES = 320.0, 256, 512
 SEA_FLOOR = -9.0
 START, WHALE = (6, 112), (-24, 118)
-HOUSE, WRECK, LIGHTHOUSE = (-34, 29), (72, 74), (-90, -62)
+HOUSE, WRECK, LIGHTHOUSE = (-34, 29), (80, 72), (-90, -62)
 # The house looks down the track, at whoever comes up from the beach; its door is this far in front.
 HOUSE_TURN, DOOR = -107, (-35.1, 32.6)
 # x, z, height: the track is walked, so it is never steep.
-TRACK = [(6, 108, 2.2), (0, 84, 3.6), (-18, 62, 5.2), (-32, 46, 6.8), (-50, 26, 8.6), (-66, 6, 11.2), (-80, -16, 16.6), (-90, -38, 22), (-90, -54, 25)]
+TRACK = [(6, 108, 2.2), (0, 84, 3.6), (-18, 62, 5.2), (-32, 46, 6.8), (-50, 26, 8.6), (-66, 6, 11.2), (-80, -16, 16.6), (-90, -38, 22), (-90, -57, 25)]
 TO_WRECK = [(0, 84, 3.6), (22, 84, 3.4), (46, 78, 3), (66, 75, 2.8)]
 nodes, wires = [], []
 
@@ -187,8 +187,8 @@ for id_, y, grown, look in [("grass", 700, "land.mask0", dict(perSide=370, area=
     wire(grown, f"{id_}.grassMap")
 wire("land.mask5", "grass.flowerMap")
 add("stone", "object/sphere", 760, 1300, segments=5, location=V(0, 0.12, 0), scale=V(1.2, 0.8, 0.95), pivot=V(0, 0, 0), color=0x4F4A48, roughness=1, metalness=0)
-add("sow_stones", "physics/sample", 1160, 1100, count=420, seed=9, spacing=2.2, minHeight=1, maxSlope=44)
-add("sow_boulders", "physics/sample", 1160, 1400, count=70, seed=32, spacing=5, minHeight=0.3)
+add("sow_stones", "physics/sample", 1160, 1100, count=420, seed=27, spacing=2.2, minHeight=1, maxSlope=44)
+add("sow_boulders", "physics/sample", 1160, 1400, count=70, seed=37, spacing=5, minHeight=0.3)
 add("stones", "structure/instance-on-points", 1500, 1100, scaleMin=0.4, scaleMax=2.4, rotationJitter=180, axis="Y", seed=6)
 add("boulders", "structure/instance-on-points", 1500, 1400, scaleMin=0.25, scaleMax=1.2, rotationJitter=180, axis="Y", seed=8)
 for sown, points, mask in [("stones", "sow_stones", 1), ("boulders", "sow_boulders", 4)]:
@@ -246,6 +246,15 @@ wire("house.geometry", "solid.in2")
 add("smoke", "game/plume", 2640, 2500, preset="smoke", location=V(-33.52, 6.6, 27.44), onGround=True, size=0.12, power=0.5, colorA=0xB9BAB8, colorB=0xD6D8D8, wind=V(1.2, 0, -0.5), seed=5)
 wire("land.geometry", "smoke.landscape")
 wire("sky.atmosphere", "smoke.atmosphere")
+
+# -------------------------------------------------------------------------------------- the wreck and the lighthouse
+# Tripo models too. The plane shows its door and its broken side to whoever comes along the track.
+for i, (id_, at, up, turn, file) in enumerate([("wreck", WRECK, 0, -78, "plane_wreck"), ("lighthouse", LIGHTHOUSE, -0.15, -84, "lighthouse")]):
+    add(f"{id_}_place", "game/ground-point", 2300, 2900 + i * 400, position=V(at[0], up, at[1]), rotation=turn)
+    wire("land.geometry", f"{id_}_place.landscape")
+    add(id_, "object/gltf", 2640, 2900 + i * 400, filePath=f"demos/{file}.glb")
+    wire(f"{id_}_place.matrix", f"{id_}.matrix")
+    wire(f"{id_}.geometry", f"solid.in{3 + i}")
 
 # ------------------------------------------------------------------------------------------------------- the story
 add("story", "game/story", 3320, 700, titleScreen=False, save=False, script="""\

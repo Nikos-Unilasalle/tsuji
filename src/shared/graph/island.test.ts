@@ -50,14 +50,20 @@ describe("The Island", { timeout: 60000 }, () => {
     for (let z = -6; z <= 4; z++) expect(clear(new THREE.Vector3(0, 0, z).applyMatrix4(bones.matrixWorld))).toBeGreaterThan(1.6);
   });
 
-  it("stands the turf house beside the track, with no stone in its walls", () => {
+  it("stands its three places clear of the track, with no stone in their walls", () => {
     const out = play("island_house", null, 0, 0.2);
     const at = position(out, "house_place");
     // Its half length is 4.8 m, and the track 2 m wide on each side.
     const [a, b] = [new THREE.Vector3(-32, 0, 46), new THREE.Vector3(-50, 0, 26)];
     expect(new THREE.Line3(a, b).closestPointToPoint(at.clone().setY(0), true, new THREE.Vector3()).distanceTo(at.clone().setY(0))).toBeGreaterThan(7);
     const sown = [...(out.get("sow_boulders")!.points as THREE.Vector3[]), ...(out.get("sow_stones")!.points as THREE.Vector3[])];
-    expect(Math.min(...sown.map((q) => Math.hypot(at.x - q.x, at.z - q.z)))).toBeGreaterThan(8);
+    const clear = (p: THREE.Vector3) => Math.min(...sown.map((q) => Math.hypot(p.x - q.x, p.z - q.z)));
+    expect(clear(at)).toBeGreaterThan(8);
+    // Nor in the wreck, 17 m from nose to tail with its torn wing beside it, nor in the lighthouse.
+    expect(clear(position(out, "wreck_place"))).toBeGreaterThan(11.5);
+    expect(clear(position(out, "lighthouse_place"))).toBeGreaterThan(7);
+    expect(position(out, "wreck_place").y).toBeCloseTo(2.8, 0);
+    expect(position(out, "lighthouse_place").y).toBeCloseTo(24.85, 0);
   });
 
   it("offers to touch the bones close by only, and once", () => {
