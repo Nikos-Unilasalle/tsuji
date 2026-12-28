@@ -89,7 +89,7 @@ export function namesFor(source: NameSource): { value: string; label?: string }[
     case "places":
       return unique(stories().flatMap((d) => d.places.map((p) => p.name)));
     case "vars":
-      return unique(stories().flatMap((d) => [...d.vars.map((v) => v.name), ...d.scenes.map((s) => `seen ${s.name}`)]).concat(gameNodes().filter((n) => n.type === "game/tile-board").flatMap((n) => boardLines(n, "var").map((v) => `${refSlug(nodeRef(n))}_${v.name}`))));
+      return unique(stories().flatMap((d) => [...d.ins, ...d.outs, ...d.vars].map((v) => v.name).concat(d.scenes.map((s) => `seen ${s.name}`))).concat(gameNodes().filter((n) => n.type === "game/tile-board").flatMap((n) => boardLines(n, "var").map((v) => `${refSlug(nodeRef(n))}_${v.name}`))));
     case "sounds":
       return unique([...SOUND_EFFECT_NAMES]);
     case "sequences":

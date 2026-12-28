@@ -290,6 +290,32 @@ choice Que répondre ? | Bonjour -> gentil | Rien -> silence
 
 `[repeat]` : la scène peut se rejouer. `[side]` : elle se joue à côté du récit principal. `{pieces}` affiche une variable.
 
+### La Story par des fils
+
+Le script peut déclarer ses propres prises, avant la première scène :
+
+```
+in knock            // une prise à gauche : when knock, until knock, {knock}
+out open 0          // une prise à droite : set open 1, tween open 1 1.8
+
+== opens
+when knock
+tween open 1 1.8
+```
+
+- Un `in` se lit comme une variable et ne s'écrit pas. Une impulsion d'une seule image est entendue.
+- Un `out` est une variable que l'on peut brancher : une lampe, une porte, un son. Les `var` restent internes.
+- Un texte entre guillemets (`out mood "calm"`) donne une prise de texte.
+- Si l'on renomme ou retire une ligne déjà branchée, la prise reste, marquée *not in the script*, et le node le signale.
+- Les boucles sont permises (joueur → zone → Story → porte → joueur) : un fil de la boucle a une image de retard.
+
+Deux nodes de la catégorie *Logic* vont avec :
+
+- **Trigger Zone** : dit quand quelque chose entre dans une sphère, une boîte ou un cône (le champ d'une caméra). *Inside, Enter, Leave, Distance, Which Zone*. Une liste de points fait autant de zones. Le cône ne tient pas compte des obstacles.
+- **Counter** : compte les impulsions, avec ou sans limites. Il n'est pas gardé dans la partie enregistrée.
+
+Exemple complet : la démo **The Garden Door** (`python3 tools/gen_garden_door.py`).
+
 ## Jouer
 
 - **Play** dans l'éditeur, ou **▶ Play full window** dans Demos → *Games*, ou l'adresse `/#/play/demo_game_iceland.tsuji`.

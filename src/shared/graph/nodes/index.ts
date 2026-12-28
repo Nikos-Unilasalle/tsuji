@@ -65,6 +65,7 @@ import { GAME_PLAY_NODES } from "./gamePlay";
 import { PLAYER_NODE } from "./gamePlayer";
 import { THING_NODE } from "./gameThing";
 import { GAME_STORY_NODES } from "./gameStory";
+import { COUNTER_NODE, TRIGGER_ZONE_NODE } from "./trigger";
 import { GAME_SOUND_NODES } from "./gameSound";
 import { GAME_TILE_NODES } from "./gameTiles";
 import { MOUSE_NODE } from "./mouse";
@@ -436,6 +437,8 @@ export const STARTER_NODES = [
   COMPARE_NODE,
   BOOLEAN_LOGIC_NODE,
   TRIGGER_NODE,
+  TRIGGER_ZONE_NODE,
+  COUNTER_NODE,
   TOGGLE_NODE,
   GATE_NODE,
   LOGIC_BRIDGE_NODE,
@@ -855,6 +858,7 @@ export * from "./gameFx";
 export * from "./gameActors";
 export * from "./gamePlay";
 export * from "./gameStory";
+export * from "./trigger";
 export * from "./gamePlayer";
 export * from "./gameThing";
 export * from "./gameSound";

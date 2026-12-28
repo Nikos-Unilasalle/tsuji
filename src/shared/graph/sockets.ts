@@ -90,6 +90,8 @@ export interface SocketDef {
   /** Only for want of a better one: a Terrain is the ground of a game that has no Landscape. */
   providesLast?: boolean;
   providesIf?: string;
+  /** Outputs: what a group's port that `finds` it is wired to when dropped (dropWires.ts). Never a hidden link. */
+  offers?: string;
   /**
    * Input sockets only: this node takes ownership of the geometry wired into
    * it — it reparents, clones, deforms or passes on the object, and is from

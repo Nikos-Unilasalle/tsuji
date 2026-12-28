@@ -84,7 +84,7 @@ export function StoryEditor({ text, onChange, onClose, onPlayFrom }: StoryEditor
           <div className="story-side">
             <input className="param-text-input" placeholder="Find in the story" value={filter} onChange={(e) => setFilter(e.target.value)} />
             <div className="story-scenes">
-              <button type="button" className={`story-scene${page === WORLD ? " on" : ""}`} onClick={() => open(WORLD)}><b>Places, variables, links</b><small>What the scenes speak of</small></button>
+              <button type="button" className={`story-scene${page === WORLD ? " on" : ""}`} onClick={() => open(WORLD)}><b>Wires, places, variables</b><small>What the scenes speak of</small></button>
               {shown.map((s) => (
                 <button key={s.name} type="button" className={`story-scene${page === s.name ? " on" : ""}`} onClick={() => open(s.name)}>
                   <b>{s.name}</b><span className="story-tag">{[s.repeat && "repeats", s.side && "beside"].filter(Boolean).join(" · ")}</span><small>{describe(s)}</small>
@@ -116,6 +116,24 @@ export function StoryEditor({ text, onChange, onClose, onPlayFrom }: StoryEditor
             )}
             {page === WORLD && (
               <>
+                <h3>Wires</h3>
+                <p>What comes in is a socket on the left of the node, read like a variable. What goes out is a variable with a socket on the right: wire it to a light, a door, a sound.</p>
+                {(["ins", "outs"] as const).map((side) => (
+                  <div key={side} style={{ marginBottom: 10 }}>
+                    <div className="story-table" style={{ gridTemplateColumns: "40px 1fr 1fr auto" }}>
+                      {doc[side].map((p, i) => {
+                        const set = (patch: Partial<typeof p>) => write({ [side]: doc[side].map((q, k) => (k === i ? { ...q, ...patch } : q)) });
+                        return [
+                          <span key={`s${i}`}>{side === "ins" ? "In" : "Out"}</span>,
+                          <input key={`n${i}`} className="param-text-input" value={p.name} onChange={(e) => set({ name: e.target.value.replace(/[^\p{L}\p{N}_]+/gu, "_") })} />,
+                          <input key={`v${i}`} className="param-text-input" title={side === "ins" ? "Worth this until the wire says otherwise" : "Starts as"} value={p.value} placeholder="0" onChange={(e) => set({ value: e.target.value })} />,
+                          <button key={`d${i}`} type="button" onClick={() => write({ [side]: doc[side].filter((_, k) => k !== i) })}>Delete</button>,
+                        ];
+                      })}
+                    </div>
+                    <button type="button" style={{ marginTop: 6 }} onClick={() => write({ [side]: [...doc[side], { name: `${side === "ins" ? "in" : "out"}_${doc[side].length + 1}`, value: "0" }] })}>{side === "ins" ? "+ Add in" : "+ Add out"}</button>
+                  </div>
+                ))}
                 <h3>Places</h3>
                 <p>Spots with a name, for objectives and for moving the player.</p>
                 <div className="story-table" style={{ gridTemplateColumns: "1fr 90px 90px auto" }}>

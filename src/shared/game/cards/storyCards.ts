@@ -152,7 +152,9 @@ export interface StoryScene {
 }
 
 export interface StoryDoc {
-  /** Places, variables and links: what comes before the first scene. */
+  /** What wires bring and take away, places, variables and links: what comes before the first scene. */
+  ins: { name: string; value: string }[];
+  outs: { name: string; value: string }[];
   places: { name: string; x: number; z: number; up: number }[];
   vars: { name: string; value: string }[];
   links: { target: string; expr: string; over: number }[];
@@ -162,7 +164,7 @@ export interface StoryDoc {
 }
 
 export function readStoryDoc(text: string): StoryDoc {
-  const doc: StoryDoc = { places: [], vars: [], links: [], notes: [], scenes: [] };
+  const doc: StoryDoc = { ins: [], outs: [], places: [], vars: [], links: [], notes: [], scenes: [] };
   let scene: StoryScene | null = null;
   const bodies: string[][] = [];
   for (const raw of text.split("\n")) {
@@ -182,8 +184,10 @@ export function readStoryDoc(text: string): StoryDoc {
     }
     const place = line.match(/^place\s+(\S+)\s+(-?[\d.]+)\s+(-?[\d.]+)(?:\s+(-?[\d.]+))?/);
     const variable = line.match(/^var\s+(\S+)\s*(.*)$/);
+    const port = line.match(/^(in|out)\s+(\S+)\s*(.*)$/);
     const link = line.match(/^link\s+(\S+)\s+(.+?)(?:\s+over\s+([\d.]+))?$/);
     if (place) doc.places.push({ name: place[1], x: Number(place[2]), z: Number(place[3]), up: Number(place[4]) || 0 });
+    else if (port) (port[1] === "in" ? doc.ins : doc.outs).push({ name: port[2], value: port[3] });
     else if (variable) doc.vars.push({ name: variable[1], value: variable[2] || "0" });
     else if (link) doc.links.push({ target: link[1], expr: link[2], over: Number(link[3]) || 0 });
     else if (line) doc.notes.push(line);
@@ -195,6 +199,8 @@ export function readStoryDoc(text: string): StoryDoc {
 export function writeStoryDoc(doc: StoryDoc): string {
   const head = [
     ...doc.notes,
+    ...doc.ins.map((p) => `in ${p.name} ${p.value}`.trim()),
+    ...doc.outs.map((p) => `out ${p.name} ${p.value || "0"}`),
     ...doc.places.map((p) => `place ${p.name} ${str(p.x)} ${str(p.z)}${p.up ? ` ${str(p.up)}` : ""}`),
     ...doc.vars.map((v) => `var ${v.name} ${v.value}`),
     ...doc.links.map((l) => `link ${l.target} ${l.expr}${l.over ? ` over ${str(l.over)}` : ""}`),

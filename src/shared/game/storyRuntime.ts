@@ -77,6 +77,18 @@ export interface StoryHooks {
   clip?(name: string, request: ClipRequest): void;
 }
 
+/** Where a shot looks from, and at what, at a given time. */
+export function shotPose(shot: { from: ShotKey; to: ShotKey; start: number; duration: number; fov: number }, time: number): ShotKey & { fov: number } {
+  const k = shot.duration > 0 ? Math.min(1, Math.max(0, (time - shot.start) / shot.duration)) : 1;
+  const t = k * k * (3 - 2 * k);
+  const eye = new THREE.Vector3().lerpVectors(shot.from.eye, shot.to.eye, t);
+  const look = new THREE.Vector3().lerpVectors(shot.from.look, shot.to.look, t);
+  // A breath of hand-held life, never a tripod.
+  eye.y += Math.sin(time * 0.7) * 0.03;
+  look.x += Math.sin(time * 0.43) * 0.06;
+  return { eye, look, fov: shot.fov };
+}
+
 const TEXT_SPEED = 46;
 /** A slash standing alone ends a line; two in a row leave an empty one. */
 const LINE_BREAK = /(?:^|\s)\/(?=\s|$)/;
@@ -104,6 +116,9 @@ export class StoryRuntime {
   private main: Thread | null = null;
   private side: Thread[] = [];
   private pendingEvents = new Set<string>();
+  /** What the wires bring, and what they brought in between two steps: a pulse of one frame must not be missed. */
+  private wired = new Map<string, StoryValue>();
+  private pulses = new Map<string, StoryValue>();
   private explicitLock = false;
   private toastId = 0;
   private offers: StoryOffer[] = [];
@@ -135,6 +150,12 @@ export class StoryRuntime {
 
   emit(name: string): void {
     this.pendingEvents.add(name);
+  }
+
+  /** What a wire brings to an "in" of the script. */
+  receive(name: string, value: StoryValue): void {
+    this.wired.set(name, value);
+    if (value !== 0 && value !== "") this.pulses.set(name, value);
   }
 
   /** Offered again every frame by whatever is near; the story picks one and shows its prompt. */
@@ -235,6 +256,8 @@ export class StoryRuntime {
   snapshot(): StorySave {
     // A variable on its way somewhere is saved as arrived: the save outlives the journey.
     const vars = Object.fromEntries(this.vars);
+    // What a wire brings is the graph's to say, not the save's.
+    for (const { name } of this.program.ins) delete vars[name];
     for (const [name, t] of this.tweens) vars[name] = t.to;
     // JSON has no Infinity.
     const bound = (v: number) => (Number.isFinite(v) ? v : null);
@@ -318,6 +341,10 @@ export class StoryRuntime {
     this.offers = [];
     hud.prompt = nearest?.prompt || null;
     if (nearest && input.use) nearest.use();
+
+    for (const [name, value] of this.wired) this.vars.set(name, this.pulses.get(name) ?? value);
+    // Nothing is told on the title screen: what happened there is still news once the game begins.
+    if (hud.screen !== "title") this.pulses.clear();
 
     this.events = this.pendingEvents;
     this.pendingEvents = new Set();

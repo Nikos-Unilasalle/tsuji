@@ -27,7 +27,17 @@ export interface StoryPlace {
   up: number;
 }
 
+/** A socket of the Story node, declared in the script's header. */
+export interface StoryPort {
+  name: string;
+  type: "value" | "text";
+}
+
 export interface StoryProgram {
+  /** "in name": what a wire brings. Read like a variable, never written. */
+  ins: StoryPort[];
+  /** "out name 0": a variable a wire can take away. */
+  outs: StoryPort[];
   beats: Map<string, StoryBeat>;
   order: StoryBeat[];
   places: Map<string, StoryPlace>;
@@ -50,9 +60,37 @@ export function parseLink(text: string): { target: string; expr: string; over: n
 
 /** The commands whose argument starts with a variable and goes on with an expression. */
 const ASSIGNMENTS = new Set(["set", "add"]);
+/** Those that change the variable they start with. */
+const WRITES = new Set(["set", "add", "tween", "rate"]);
+const PORT = /^(in|out)\s+([\p{L}_][\p{L}\p{N}_]*)(?:\s+(.*))?$/u;
+
+const portsCache = new Map<string, { ins: StoryPort[]; outs: StoryPort[] }>();
+
+/** The sockets a script asks for, without reading the rest of it: asked every frame, for every wire. */
+export function storyPorts(source: string): { ins: StoryPort[]; outs: StoryPort[] } {
+  let known = portsCache.get(source);
+  if (!known) {
+    known = { ins: [], outs: [] };
+    for (const raw of source.split("\n")) {
+      const line = raw.trim();
+      if (line.startsWith("==")) break;
+      const m = line.match(PORT);
+      const list = m?.[1] === "in" ? known.ins : known.outs;
+      if (m && !list.some((p) => p.name === m[2])) list.push({ name: m[2], type: m[3]?.startsWith('"') ? "text" : "value" });
+    }
+    if (portsCache.size > 50) portsCache.clear();
+    portsCache.set(source, known);
+  }
+  return known;
+}
 
 export function parseStory(source: string): StoryProgram {
-  const program: StoryProgram = { beats: new Map(), order: [], places: new Map(), initial: [], links: [], errors: [] };
+  const program: StoryProgram = { ...storyPorts(source), beats: new Map(), order: [], places: new Map(), initial: [], links: [], errors: [] };
+  const declared = new Set<string>();
+  const declare = (id: string, at: number) => {
+    if (declared.has(id)) program.errors.push(`line ${at}: "${id}" is declared twice`);
+    declared.add(id);
+  };
   let beat: StoryBeat | null = null;
   const check = (expr: string, line: number) => {
     try {
@@ -87,7 +125,17 @@ export function parseStory(source: string): StoryProgram {
         const id = cut < 0 ? text : text.slice(0, cut);
         const expr = cut < 0 ? "0" : text.slice(cut + 1).trim();
         check(expr, at);
+        declare(id, at);
         program.initial.push({ name: id, expr });
+      } else if (name === "in" || name === "out") {
+        const port = line.match(PORT);
+        if (!port) program.errors.push(`line ${at}: "${name}" needs a name made of letters, digits and _`);
+        else {
+          const expr = port[3] || "0";
+          check(expr, at);
+          declare(port[2], at);
+          program.initial.push({ name: port[2], expr });
+        }
       } else if (name === "link") {
         const link = parseLink(text);
         if (!link) program.errors.push(`line ${at}: link needs a setting ("sky.hour") and a value`);
@@ -113,8 +161,11 @@ export function parseStory(source: string): StoryProgram {
     beat.commands.push({ name, text, line: at });
   });
 
+  const ins = new Set(program.ins.map((p) => p.name));
   for (const b of program.order) {
     for (const c of b.commands) {
+      const written = c.text.split(/\s+/)[0];
+      if (WRITES.has(c.name) && ins.has(written)) program.errors.push(`line ${c.line}: "${written}" comes from a wire, the story cannot change it`);
       const targets = c.name === "goto" || c.name === "run" || c.name === "forget" ? [c.text] : c.name === "choice" ? [...c.text.matchAll(/->\s*([\p{L}\p{N}_-]+)/gu)].map((m) => m[1]) : [];
       for (const t of targets) if (!program.beats.has(t)) program.errors.push(`line ${c.line}: no beat called "${t}"`);
       if (c.name === "teleport" || c.name === "objective") {
