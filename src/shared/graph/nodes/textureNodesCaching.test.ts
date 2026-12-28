@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { EvalContext } from "../types";
 import { TEXTURE_MIX_PAINT_NODE, getTextureMixPaintState } from "./textureMixPaint";
 import { TEXTURE_HEIGHT_SLOPE_MIX_NODE, getHeightSlopeMixState } from "./textureHeightSlopeMix";
+import { serializeSplat } from "../../three/splatSerialization";
 import { TEXTURE_PAINT_NODE, getTexturePaintState } from "./texturePaint";
 
 /**
@@ -102,6 +103,63 @@ describe("TEXTURE_MIX_PAINT_NODE caching", () => {
     expect(state.layers).toHaveLength(2);
     expect(state.layers?.[0].texture).toBe(t0);
     expect(state.layerCount).toBe(2);
+  });
+});
+
+describe("TEXTURE_MIX_PAINT_NODE saved painting", () => {
+  const RES = 64;
+  const layers = (n: number) =>
+    Object.fromEntries(Array.from({ length: n }, (_, i) => [`texture${i}`, new THREE.Texture()]));
+  /** Left half on `layer`, the rest on the base. */
+  const half = (layer: number, count: number) => {
+    const weights = new Float32Array(RES * RES * count);
+    for (let p = 0; p < RES * RES; p++) weights[p * count + (p % RES < RES / 2 ? layer : 0)] = 1;
+    return weights;
+  };
+  const saved = serializeSplat(half(2, 3), RES, RES, 3);
+  const params = { ...TEXTURE_MIX_PAINT_NODE.defaultParams, resolution: RES, splatData: saved };
+
+  it("comes back when the file is opened", () => {
+    TEXTURE_MIX_PAINT_NODE.evaluate(layers(3), params, ctx("mix_open"));
+    expect(getTextureMixPaintState("mix_open").splatBuffer).toEqual(half(2, 3));
+  });
+
+  it("survives textures that arrive after the first frame, and one unplugged then plugged back", () => {
+    const state = getTextureMixPaintState("mix_late");
+    for (const count of [1, 3, 2, 3]) TEXTURE_MIX_PAINT_NODE.evaluate(layers(count), params, ctx("mix_late"));
+    expect(state.splatBuffer).toEqual(half(2, 3));
+    TEXTURE_MIX_PAINT_NODE.evaluate(layers(4), params, ctx("mix_late"));
+    expect(state.splatBuffer).toEqual(half(2, 4));
+  });
+
+  it("follows a change of resolution", () => {
+    TEXTURE_MIX_PAINT_NODE.evaluate(layers(3), { ...params, resolution: 128 }, ctx("mix_res"));
+    const { splatBuffer } = getTextureMixPaintState("mix_res");
+    expect(splatBuffer).toHaveLength(128 * 128 * 3);
+    expect(splatBuffer![2]).toBe(1);
+    expect(splatBuffer![127 * 3]).toBe(1);
+  });
+
+  it("keeps a stroke whose save has not reached the graph yet, and undoes it when asked", () => {
+    const c = ctx("mix_undo");
+    const inputs = layers(3);
+    const blank = { ...params, splatData: "" };
+    TEXTURE_MIX_PAINT_NODE.evaluate(inputs, blank, c);
+    const state = getTextureMixPaintState("mix_undo");
+    const unpainted = state.splatBuffer!.slice();
+
+    // What the viewport does after a stroke.
+    state.splatBuffer!.set(half(1, 3));
+    const text = serializeSplat(state.splatBuffer!, RES, RES, 3);
+    state.lastSplatData = text;
+    TEXTURE_MIX_PAINT_NODE.evaluate(inputs, blank, c);
+    expect(state.splatBuffer).toEqual(half(1, 3));
+
+    TEXTURE_MIX_PAINT_NODE.evaluate(inputs, { ...params, splatData: text }, c);
+    TEXTURE_MIX_PAINT_NODE.evaluate(inputs, blank, c);
+    expect(state.splatBuffer).toEqual(unpainted);
+    TEXTURE_MIX_PAINT_NODE.evaluate(inputs, { ...params, splatData: text }, c);
+    expect(state.splatBuffer).toEqual(half(1, 3));
   });
 });
 

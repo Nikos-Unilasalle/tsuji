@@ -7,10 +7,11 @@ import { composeNativeMatrix } from "./transform";
 import {
   TextureMixFalloff,
   TextureMixTool,
+  createSplatBuffer,
   ensureSplatBuffer,
   renderSplatMapPreview,
 } from "../../three/textureMixEngine";
-import { restoreSplatAuto } from "../../three/splatSerialization";
+import { fitSplat, restoreSplat } from "../../three/splatSerialization";
 import {
   LayeredTextureState,
   applyTextureToGeometry,
@@ -192,22 +193,29 @@ export const TEXTURE_MIX_PAINT_NODE: NodeDefinition = {
     state.layers = layers;
     state.layerCount = layerCount;
 
-    // Initialize or reallocate splat buffer
-    if (!state.splatBuffer || state.lastRes !== res || state.lastLayerCount !== layerCount) {
+    const resized = !state.splatBuffer || state.lastRes !== res || state.lastLayerCount !== layerCount;
+    if (resized) {
       state.splatBuffer = ensureSplatBuffer(state.splatBuffer, res, res, layerCount);
       state.lastRes = res;
       state.lastLayerCount = layerCount;
     }
 
-    // Restore from saved splatData if present and changed. PNG payloads
-    // decode asynchronously, so the buffer is swapped in when it lands and the
-    // splat version is bumped to make the next evaluation re-composite.
+    // The saved painting is read again when it changes (file opened, undo) and
+    // when the map changes size: a new resolution, a texture wired or unwired,
+    // or one that is only there a few frames after the file opens.
     const splatData = String(params.splatData || "");
-    if (splatData && splatData !== state.lastSplatData) {
+    const changed = splatData !== (state.seenSplatData ?? "") && splatData !== (state.lastSplatData ?? "");
+    state.seenSplatData = splatData;
+    if (changed || (resized && splatData)) {
       state.lastSplatData = splatData;
-      restoreSplatAuto(splatData, res, res, layerCount, (restored) => {
-        if (!restored) return;
-        state.splatBuffer = restored;
+      if (!splatData) {
+        state.splatBuffer = createSplatBuffer(res, res, layerCount);
+        state.splatVersion = (state.splatVersion ?? 0) + 1;
+      }
+      restoreSplat(splatData, res, (map) => {
+        // Files of the PNG era answer later: the node may have moved on.
+        if (!map || state.lastSplatData !== splatData) return;
+        state.splatBuffer = fitSplat(map, state.lastRes ?? res, state.lastLayerCount ?? layerCount);
         state.splatVersion = (state.splatVersion ?? 0) + 1;
       });
     }

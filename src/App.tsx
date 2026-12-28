@@ -116,7 +116,7 @@ import {
   getHeightSlopeMixState,
 } from "./shared/graph/nodes/textureHeightSlopeMix";
 import { TEXTURE_MIX_PAINT_NODE } from "./shared/graph/nodes/textureMixPaint";
-import { serializeSplatToPng } from "./shared/three/splatSerialization";
+import { serializeSplat } from "./shared/three/splatSerialization";
 import { broadcastCamera, broadcastGraph, maximizeMainWindow, PreviewCameraPose, startBroadcasting } from "./shared/ipc";
 import { createCanvasTour, type CanvasTour } from "./shared/export/canvasTour";
 import { exportVideo, mimeToExtension, saveVideoBlob } from "./shared/export/videoExport";
@@ -2115,7 +2115,7 @@ function MainEditor() {
           return;
         }
         const layerCount = state.layerCount ?? 3;
-        const splatData = serializeSplatToPng(state.splatBuffer, state.res, state.res, layerCount);
+        const splatData = serializeSplat(state.splatBuffer, state.res, state.res, layerCount);
 
         const carried: Record<string, unknown> = {};
         for (const [key, value] of Object.entries(node.params)) {

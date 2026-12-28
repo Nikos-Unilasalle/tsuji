@@ -477,7 +477,7 @@ import {
   TextureMixTool,
   applyMixStroke,
 } from "./textureMixEngine";
-import { serializeSplatToPng } from "./splatSerialization";
+import { serializeSplat } from "./splatSerialization";
 import { compositeLayersAuto } from "./layeredTexture";
 import { getTexturePaintState, texturePaintP5Style } from "../graph/nodes/texturePaint";
 import { endBrushPaint } from "./brushPaintSession";
@@ -4306,10 +4306,9 @@ export function Viewport({
         } else if (isTextureMixNode(node)) {
           const state = getTextureMixPaintState(nodeId);
           if (state.splatBuffer && state.res) {
-            // PNG-packed rather than raw base64: the same map goes from
-            // megabytes of base64 to tens of kilobytes, which is the
-            // difference between fitting in the autosave quota and not.
-            const encoded = serializeSplatToPng(
+            // Compressed rather than raw base64: megabytes would not fit in
+            // the autosave quota.
+            const encoded = serializeSplat(
               state.splatBuffer,
               state.res,
               state.res,
