@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_REGISTRY } from "../shared/graph/nodes";
 import { findRenderNodeId } from "../shared/graph/nodes/render";
 import { collectKeyboardBindings, setGraphKeyBindings, setPlaybackActive } from "../shared/graph/playbackKeys";
+import { rehydrateFileNodesFromDisk } from "../shared/graph/rehydrateFiles";
 import { rehydrateGraphParams } from "../shared/graph/rehydrateParams";
 import { deserializeProject } from "../shared/graph/storage";
 import type { Graph } from "../shared/graph/types";
@@ -47,10 +48,13 @@ export function PlayWindow() {
         if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
         return r.text();
       })
-      .then((text) => {
+      .then(async (text) => {
         if (gone) return;
         const project = deserializeProject(text);
         const canvas = project.canvases[project.activeCanvas] ?? project.canvases[0];
+        // Its models, pictures and sounds: the file only names them.
+        await rehydrateFileNodesFromDisk(canvas);
+        if (gone) return;
         // One frame on screen first: building a landscape holds the page for a second or two.
         requestAnimationFrame(() => setTimeout(() => {
           if (gone) return;

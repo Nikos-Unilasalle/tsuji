@@ -270,6 +270,23 @@ function describeLoadFailure(err: unknown): string {
   return message;
 }
 
+/**
+ * A skinned mesh is placed by its bones alone: glTF has every loader ignore the transform of the node it hangs from,
+ * often an armature scaled by 0.01. three cancels it on the GPU, but whatever reads the mesh as a mesh (Skin, a
+ * figure worn in a game) would apply it. Hung from the scene itself, both agree.
+ */
+export function freeSkinnedMeshes(scene: THREE.Object3D): void {
+  const skinned: THREE.SkinnedMesh[] = [];
+  scene.traverse((o) => void (o instanceof THREE.SkinnedMesh && o.children.length === 0 && skinned.push(o)));
+  for (const mesh of skinned) {
+    scene.add(mesh);
+    mesh.position.set(0, 0, 0);
+    mesh.quaternion.identity();
+    mesh.scale.set(1, 1, 1);
+    mesh.updateMatrix();
+  }
+}
+
 /** Action id the Explode button sends up to App.tsx's onAction — see explodeGltfToMeshData. */
 export const EXPLODE_GLTF_ACTION = "object/gltf-explode-to-nodes";
 
@@ -671,6 +688,7 @@ export const OBJECT_GLTF_NODE: NodeDefinition = {
                 meshCount++;
               }
             });
+            freeSkinnedMeshes(gltf.scene);
             recordOriginalMaterials(state, gltf.scene);
             state.group.clear();
             state.group.add(gltf.scene);

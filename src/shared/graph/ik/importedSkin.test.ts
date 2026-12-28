@@ -57,6 +57,24 @@ function mixamoModel(offset = new THREE.Vector3(0.3, 0, -0.2)) {
   return { root, mesh, human, world, offset };
 }
 
+describe("a rigged file lying another way than its mesh", () => {
+  it("reads the bones where the vertices are, wherever the model has been put since", () => {
+    // As FBX brings it: bones bound Z up, a bind matrix that turns the Y-up mesh to meet them.
+    const bone = new THREE.Bone();
+    const inverse = new THREE.Matrix4().makeTranslation(0, 0, 2).invert();
+    const mesh = new THREE.SkinnedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+    mesh.bind(new THREE.Skeleton([bone], [inverse]), new THREE.Matrix4().makeRotationX(Math.PI / 2));
+    const read = () => readImportedSkeleton(mesh).positions[0].toArray().map((v) => Math.round(v * 1e6) / 1e6 + 0);
+    expect(read()).toEqual([0, 2, 0]);
+    const holder = new THREE.Group();
+    holder.add(mesh);
+    holder.position.set(5, 0, 0);
+    holder.scale.setScalar(1.74);
+    holder.updateMatrixWorld(true);
+    expect(read()).toEqual([0, 2, 0]);
+  });
+});
+
 describe("imported skin", () => {
   it("reads the bones where they were when the weights were painted, and their names", () => {
     const { root, world } = mixamoModel();
