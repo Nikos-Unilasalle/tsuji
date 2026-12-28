@@ -3,7 +3,8 @@
 
 One Terrain, six layers, and what grows by their masks; a sea that reads the relief; the whale of the first island, now
 Frozen Geometry (island/whale.json), laid on the beach by a Place on Ground. The Story hears the graph through "in" and
-answers through "out". The turf house, the wreck and the lighthouse have their ground ready, and nothing on it yet.
+answers through "out". The turf house is there, with nobody in it yet;
+the wreck and the lighthouse have their ground ready.
 
 x goes east, z south; the sea is at 0. Whoever plays arrives on the south beach.
 """
@@ -19,7 +20,9 @@ ROOT = pathlib.Path(__file__).parent.parent
 SIZE, CELLS, RES = 320.0, 256, 512
 SEA_FLOOR = -9.0
 START, WHALE = (6, 112), (-24, 118)
-HOUSE, WRECK, LIGHTHOUSE = (-36, 38), (72, 74), (-90, -62)
+HOUSE, WRECK, LIGHTHOUSE = (-34, 29), (72, 74), (-90, -62)
+# The house looks down the track, at whoever comes up from the beach; its door is this far in front.
+HOUSE_TURN, DOOR = -107, (-35.1, 32.6)
 # x, z, height: the track is walked, so it is never steep.
 TRACK = [(6, 108, 2.2), (0, 84, 3.6), (-18, 62, 5.2), (-32, 46, 6.8), (-50, 26, 8.6), (-66, 6, 11.2), (-80, -16, 16.6), (-90, -38, 22), (-90, -54, 25)]
 TO_WRECK = [(0, 84, 3.6), (22, 84, 3.4), (46, 78, 3), (66, 75, 2.8)]
@@ -137,7 +140,9 @@ offsets = {str(i): round(float(h), 1 if h < -2 else 2) for i, h in enumerate(rel
 texel = (np.arange(RES) + 0.5) / RES * SIZE - SIZE / 2
 px, pz = np.meshgrid(texel, texel)
 track = np.minimum(along(px, pz, TRACK)[0], along(px, pz, TO_WRECK)[0]) + 0.5 * fbm(px / 3, pz / 3, 80)
-on_track = (1 - smooth(0.8, 1.9, track)) * 0.92
+# A way from the track to the door, and the earth trodden around the walls.
+yard = np.minimum(along(px, pz, [(DOOR[0], DOOR[1], 0), (-37.6, 39.8, 0)])[0], np.hypot(px - HOUSE[0], pz - HOUSE[1]) - 4.2) + 0.5 * fbm(px / 3, pz / 3, 80)
+on_track = (1 - smooth(0.8, 1.9, np.minimum(track, yard))) * 0.92
 black_plain = 1 - smooth(15, 25, np.hypot(px - WRECK[0], pz - WRECK[1]) + 7 * fbm(px / 12, pz / 12, 81))
 # Meadows: around the house, and in drifts along the way.
 meadow = np.maximum(1 - smooth(20, 32, np.hypot(px - HOUSE[0], pz - HOUSE[1]) + 12 * fbm(px / 14, pz / 14, 82)), smooth(0.1, 0.3, fbm(px / 26, pz / 26, 85)) * smooth(30, 42, inland(px, pz)))
@@ -196,13 +201,12 @@ wire("stones.geometry", "solid.in0")
 wire("boulders.geometry", "solid.in1")
 # Angelica, taller than the grass, in the meadows: three stems and their umbels.
 parts = []
-for i, (x, z, tall, wide) in enumerate([(0, 0, 1.05, 0.34), (0.2, 0.1, 0.8, 0.25), (-0.15, 0.16, 0.66, 0.22)]):
-    add(f"stem{i + 1}", "object/cylinder", 420, 1500 + i * 300, segments=5, location=V(x, tall / 2, z), scale=V(0.03, tall, 0.03), pivot=V(0, 0, 0), color=0x6F7F45, roughness=1, metalness=0)
-    add(f"umbel{i + 1}", "object/sphere", 420, 2400 + i * 300, segments=8, location=V(x, tall, z), scale=V(wide, wide * 0.38, wide), pivot=V(0, 0, 0), color=0xC9CFA0, roughness=1, metalness=0)
+for i, (x, z, tall, wide) in enumerate([(0, 0, 0.98, 0.2), (0.13, 0.06, 0.84, 0.15), (-0.1, 0.1, 0.72, 0.13)]):
+    add(f"stem{i + 1}", "object/cylinder", 420, 1500 + i * 300, segments=5, location=V(x, tall / 2, z), scale=V(0.022, tall, 0.022), pivot=V(0, 0, 0), color=0x6F7F45, roughness=1, metalness=0)
+    add(f"umbel{i + 1}", "object/sphere", 420, 2400 + i * 300, segments=8, location=V(x, tall, z), scale=V(wide, wide * 0.5, wide), pivot=V(0, 0, 0), color=0xC9CFA0, roughness=1, metalness=0)
     parts += [f"stem{i + 1}", f"umbel{i + 1}"]
-add("leaves", "object/cone", 420, 3300, segments=6, location=V(0, 0.16, 0), scale=V(0.62, 0.34, 0.62), rotation=V(math.pi, 0, 0), pivot=V(0, 0, 0), color=0x4F6B30, roughness=1, metalness=0)
 add("angelica", "structure/merge", 760, 1700)
-for i, part in enumerate([*parts, "leaves"]):
+for i, part in enumerate(parts):
     wire(f"{part}.geometry", f"angelica.in{i}")
 add("sow_angelica", "physics/sample", 1160, 1700, count=650, seed=21, spacing=1.1, maxSlope=28)
 add("angelicas", "structure/instance-on-points", 1500, 1700, scaleMin=0.55, scaleMax=1.2, rotationJitter=180, axis="Y", seed=3)
@@ -231,6 +235,17 @@ wire("at_whale.inside", "show_prompt.a")
 wire("not_yet.out", "show_prompt.b")
 add("prompt", "object/text", 3660, 1500, text="E   Touch the bones", fontSize=15, depth=0.02, faceCamera=True, location=V(WHALE[0], 1.35 + 3.2, WHALE[1]), color=0x16242B, roughness=1, metalness=0)
 wire("show_prompt.out", "prompt.visible")
+
+# --------------------------------------------------------------------------------------------------- the turf house
+# A model made with Tripo (prompt in island/README.md), made ready by island/prep_model.py. It has a door at each end.
+add("house_place", "game/ground-point", 2300, 2100, position=V(HOUSE[0], -0.12, HOUSE[1]), rotation=HOUSE_TURN)
+wire("land.geometry", "house_place.landscape")
+add("house", "object/gltf", 2640, 2100, filePath="demos/turf_house.glb")
+wire("house_place.matrix", "house.matrix")
+wire("house.geometry", "solid.in2")
+add("smoke", "game/plume", 2640, 2500, preset="smoke", location=V(-33.52, 6.6, 27.44), onGround=True, size=0.12, power=0.5, colorA=0xB9BAB8, colorB=0xD6D8D8, wind=V(1.2, 0, -0.5), seed=5)
+wire("land.geometry", "smoke.landscape")
+wire("sky.atmosphere", "smoke.atmosphere")
 
 # ------------------------------------------------------------------------------------------------------- the story
 add("story", "game/story", 3320, 700, titleScreen=False, save=False, script="""\

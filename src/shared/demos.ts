@@ -45,7 +45,7 @@ export const DEMO_CATALOG: DemoCategory[] = [
         label: "The Island (in progress)",
         play: true,
         description:
-          "What the Stones Keep, remade with wires: one painted Terrain, a sea that reads its relief, grass that parts where you walk, lupins, angelica and stones, all grown by its masks, and the whale of the first island on its beach. Walk the track: the ground of the turf house, the wreck and the lighthouse is ready, the places themselves are still to come.",
+          "What the Stones Keep, remade with wires: one painted Terrain, a sea that reads its relief, grass that parts where you walk, lupins, angelica and stones, all grown by its masks, and the whale of the first island on its beach. Walk the track: it goes past a turf house; the ground of the wreck and of the lighthouse is ready, the places themselves are still to come.",
       },
       {
         file: "demo_game_snow_at_noon.tsuji",
