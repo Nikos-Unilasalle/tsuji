@@ -7,7 +7,7 @@ import type { HumanSkeleton } from "../ik/skeletons";
 import { createNodeCache } from "../nodeCaches";
 import { NATIVE_TRANSFORM_PARAM_FIELDS, numberInput } from "./object";
 import { toBoolean } from "../sockets";
-import { bodyTwist, footPivot, FootRoll, solveHuman, turnHead } from "../ik/skeletons";
+import { bodyTwist, footPivot, FootRoll, settleHead, solveHuman, turnHead } from "../ik/skeletons";
 import { bindPoseOf, publishRig } from "../ik/skinning";
 import { idleSwayOffset } from "../ik/bipedStyle";
 import { boneMatrices, bonesOf, drawEmpty, HumanRigData, motionClock, parentsOf, placeGroup, TRANSFORM_DEFAULTS, viewFor } from "./rig";
@@ -586,6 +586,8 @@ export const RIG_BIPED_MOTION_NODE: NodeDefinition = {
         ? holdRoutePose(ctx.nodeId, skeleton, data.key, walked, readHumanPose(source), wiredPoses(inputs, skeleton), routeMarks[routeNow.holding], routeNow.poseWeight)
         : walked;
     const positions = solveHuman(skeleton, pose.controls, { armPull: data.armPull, ...data.solver, pelvisRotation: pose.pelvisRotation, feet: pose.feet, chestTurn: pose.turns?.chest });
+    // A clip or a pose says where its own head goes.
+    if (!pose.turns) settleHead(skeleton, positions, state.motion * (1 - state.air.air) * influence);
     const glance = states.idlePose ? 0 : idleLook(states.idle, now, (1 - state.motion) * (1 - state.air.air) * influence);
     const twist = pose.turns
       ? bodyTwist(skeleton, positions, { ...pose.turns, look: pose.turns.look + glance }, pose.pelvisRotation)

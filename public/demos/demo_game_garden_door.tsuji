@@ -1424,6 +1424,7 @@
          "heelTime": 1.2,
          "heelStrike": 1.2,
          "leanResponse": 0.35,
+         "headStabilize": 0,
          "runLeanResponse": 0.4,
          "runStride": 1,
          "runArmSwing": 0.8,

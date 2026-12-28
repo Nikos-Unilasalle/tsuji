@@ -63,6 +63,24 @@ describe("Simon, wired into the Player group", () => {
     expect(mean(slip)).toBeLessThan(0.3);
   });
 
+  it("carries his head level, walking and running", () => {
+    const { skeleton } = (game.out("player_walk").geometry as THREE.Object3D).userData.humanRig;
+    const neck = skeleton.rig.joints[skeleton.joint.head].parent;
+    for (const keys of [["arrowup"], ["arrowup", "shift"]]) {
+      keys.forEach(simulateKeyDown);
+      game.run(1.5);
+      let most = 0;
+      game.run(2, () => {
+        const joints = game.out("player_walk").joints as THREE.Vector3[];
+        const up = joints[skeleton.joint.head].clone().sub(joints[neck]);
+        most = Math.max(most, THREE.MathUtils.radToDeg(up.angleTo(new THREE.Vector3(0, 1, 0))));
+      });
+      // The neck used to take all the slack of the spine: 29 degrees to each side, at every step.
+      expect(most).toBeLessThan(5);
+      keys.forEach(simulateKeyUp);
+    }
+  });
+
   it("comes round without falling over", () => {
     simulateKeyDown("arrowdown");
     game.run(1, () => {

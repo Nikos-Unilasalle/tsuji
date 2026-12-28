@@ -609,6 +609,23 @@ export function solveHuman(skeleton: HumanSkeleton, controls: THREE.Vector3[], o
   return positions;
 }
 
+/**
+ * The head set back in line with the trunk, in place in `positions`. In a stride the head is held steadier than the
+ * hips, so the spine is a little too long for the room it has, and all of the slack went into the shortest bone: the
+ * neck folded from side to side at every step. `amount`: 1 for all of it, 0 leaves the solve alone.
+ */
+export function settleHead(skeleton: HumanSkeleton, positions: THREE.Vector3[], amount: number): void {
+  const { rig, joint } = skeleton;
+  const neck = rig.joints[joint.head].parent;
+  if (amount <= 0 || neck < 0) return;
+  const along = (at: THREE.Vector3[], from: number, to: number) => at[to].clone().sub(at[from]);
+  const swing = new THREE.Quaternion().setFromUnitVectors(along(rig.rest, joint.pelvis, neck).normalize(), along(positions, joint.pelvis, neck).normalize());
+  const rest = along(rig.rest, neck, joint.head);
+  const dir = along(positions, neck, joint.head).normalize().lerp(rest.clone().normalize().applyQuaternion(swing), Math.min(1, amount));
+  if (dir.lengthSq() < 1e-9) return;
+  positions[joint.head].copy(positions[neck]).addScaledVector(dir.normalize(), rest.length());
+}
+
 /** How far a head turns, in radians: x the nod (+ down), y the look aside (+ to its left), z the tilt (+ toward its right shoulder). */
 export const HEAD_TURN_LIMITS = { x: 0.7, y: 1.2, z: 0.5 } as const;
 
