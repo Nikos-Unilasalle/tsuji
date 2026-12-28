@@ -19,39 +19,21 @@ import type { GroupLayer } from "./groupOverlay";
  *    input (what it will work on), or for a Select / Group node, the group
  *    it writes on its output;
  *  - a formula hovered in the group help, previewed the same way;
- *  - the groups ticked in the viewport's Groups menu, each in its colour;
  *  - the element under a Geometry Spreadsheet row the pointer is on.
  *
- * Plus the line of text the viewport shows about it (the badge) and the
- * groups the Groups menu offers.
+ * Plus the line of text the viewport shows about it (the badge).
  */
 
 export const SELECTION_COLOR = "#ff8a3d";
 export const HOVER_COLOR = "#fde047";
 export const SHEET_COLOR = "#22d3ee";
-export const GROUP_PALETTE = ["#38bdf8", "#a3e635", "#f472b6", "#fbbf24", "#c084fc", "#2dd4bf", "#f87171", "#e2e8f0"];
 
 const PLURAL: Record<AttrDomain, string> = { point: "points", edge: "edges", face: "faces", corner: "corners" };
-
-export interface AvailableGroup {
-  key: string;
-  name: string;
-  domain: AttrDomain;
-  count: number;
-  total: number;
-}
-
-export interface LegendEntry extends AvailableGroup {
-  color: string;
-}
 
 export interface GroupPreview {
   layers: GroupLayer[];
   /** One line about the selected node's group, or null when it has none. */
   badge: { text: string; error: boolean } | null;
-  legend: LegendEntry[];
-  /** Groups on the selected node's mesh, for the Groups menu. */
-  available: AvailableGroup[];
 }
 
 export interface PreviewInput {
@@ -59,8 +41,6 @@ export interface PreviewInput {
   registry: NodeRegistry;
   results: EvalResult | null;
   selectedNodeId: string | null;
-  /** Ticked in the Groups menu: `domain:name`. */
-  shownGroups: readonly string[];
   expressionHover: ExpressionHover | null;
   sheetHover: ElementRef | null;
 }
@@ -154,7 +134,7 @@ function writesGroup(node: NodeInstance): boolean {
 // ---------------------------------------------------------------- main
 
 export function computeGroupPreview(input: PreviewInput): GroupPreview {
-  const out: GroupPreview = { layers: [], badge: null, legend: [], available: [] };
+  const out: GroupPreview = { layers: [], badge: null };
   const { graph, registry, results, selectedNodeId } = input;
   if (!results) return out;
 
@@ -221,34 +201,6 @@ export function computeGroupPreview(input: PreviewInput): GroupPreview {
           });
         }
       }
-    }
-
-    // Groups on the node's result (its input when it has none of its own), for the menu.
-    const result = results.get(node.id)?.geometry;
-    const source = inputGeometry(graph, results, node.id);
-    const own = mayHaveGroups(result) ? polyOf(result) : mayHaveGroups(source) ? polyOf(source) : null;
-    if (own) {
-      const groups = listGroups(own.mesh);
-      out.available = groups.map((g) => {
-        const r = evaluate(own.mesh, g.domain, g.name);
-        return { key: `${g.domain}:${g.name}`, name: g.name, domain: g.domain, count: r.count, total: domainSize(own.mesh, g.domain) };
-      });
-      input.shownGroups.forEach((key, i) => {
-        const g = out.available.find((a) => a.key === key);
-        if (!g) return;
-        const color = GROUP_PALETTE[i % GROUP_PALETTE.length];
-        out.legend.push({ ...g, color });
-        if (g.count === 0) return;
-        out.layers.push({
-          key: `menu|${meshId(own.mesh)}|${key}|${color}`,
-          mesh: own.mesh,
-          matrix: own.matrix,
-          domain: g.domain,
-          mask: evaluate(own.mesh, g.domain, g.name).mask,
-          color,
-          context: out.layers.length === 0,
-        });
-      });
     }
   }
 

@@ -738,7 +738,7 @@ import { VirtualInterfaceHUD } from "../../windows/VirtualInterfaceHUD";
 import { VIRTUAL_INTERFACE_NODE } from "../graph/nodes/virtualInterface";
 import "./viewport.css";
 import { createGroupOverlay } from "./groupOverlay";
-import { computeGroupPreview, nearestElement, type AvailableGroup, type LegendEntry } from "./groupPreview";
+import { computeGroupPreview, nearestElement, type GroupPreview } from "./groupPreview";
 import { groupPreview } from "../graph/groupPreviewStore";
 import { readPolyMesh } from "../graph/mesh/polyIO";
 import { elementPositions } from "../graph/mesh/selectOps";
@@ -1194,18 +1194,8 @@ export function Viewport({
   uvCheckerRef.current = uvChecker;
   // UV view: the selected object's UV layout, filled in by the render loop.
   const [uvPanelOpen, setUvPanelOpen] = useState(false);
-  // Group overlay: groups ticked in the Groups menu, and what the overlay
-  // reports back each frame (badge line, legend, groups on offer) — the
-  // latter only pushed to React when it actually changes.
-  const [shownGroups, setShownGroups] = useState<string[]>([]);
-  const shownGroupsRef = useRef(shownGroups);
-  shownGroupsRef.current = shownGroups;
-  const [groupsMenuOpen, setGroupsMenuOpen] = useState(false);
-  const [groupInfo, setGroupInfo] = useState<{ badge: { text: string; error: boolean } | null; legend: LegendEntry[]; available: AvailableGroup[] }>({
-    badge: null,
-    legend: [],
-    available: [],
-  });
+  // The line of text about the selected node's group. See groupPreview.ts.
+  const [groupBadge, setGroupBadge] = useState<GroupPreview["badge"]>(null);
   const groupInfoSigRef = useRef("");
   const uvPanelOpenRef = useRef(uvPanelOpen);
   uvPanelOpenRef.current = uvPanelOpen;
@@ -7657,8 +7647,8 @@ export function Viewport({
       }
 
       // Groups and selections, drawn on the mesh: the selected node's own
-      // group, a formula hovered in the group help, the groups ticked in the
-      // Groups menu, the spreadsheet row under the pointer. See groupPreview.ts.
+      // group, a formula hovered in the group help, the
+      // spreadsheet row under the pointer. See groupPreview.ts.
       if (groupOverlay) {
         const live = groupPreview.get();
         const preview = computeGroupPreview({
@@ -7666,16 +7656,15 @@ export function Viewport({
           registry: registryRef.current,
           results,
           selectedNodeId: selectedNodeIdRef.current,
-          shownGroups: shownGroupsRef.current,
           expressionHover: live.expressionHover,
           sheetHover: live.sheetHover,
         });
         groupOverlay.sync(showUiOverlayRef.current ? preview.layers : []);
         if (groupOverlay.group.parent !== scene) scene.add(groupOverlay.group);
-        const sig = JSON.stringify([preview.badge, preview.legend, preview.available]);
+        const sig = JSON.stringify(preview.badge);
         if (sig !== groupInfoSigRef.current) {
           groupInfoSigRef.current = sig;
-          setGroupInfo({ badge: preview.badge, legend: preview.legend, available: preview.available });
+          setGroupBadge(preview.badge);
         }
       }
 
@@ -12231,57 +12220,12 @@ export function Viewport({
           );
         })()}
       {!outputMode && uvPanelOpen && <UVPreviewPanel source={uvPanelDataRef} onClose={() => setUvPanelOpen(false)} />}
-      {!outputMode && groupsMenuOpen && (
-        <div className="viewport-groups-menu" onPointerDown={(e) => e.stopPropagation()}>
-          <div className="viewport-groups-head">
-            <strong>Groups</strong>
-            {shownGroups.length > 0 && (
-              <button type="button" className="viewport-groups-link" onClick={() => setShownGroups([])}>
-                Hide all
-              </button>
-            )}
-            <button type="button" className="viewport-groups-close" onClick={() => setGroupsMenuOpen(false)} aria-label="Close">
-              ×
-            </button>
-          </div>
-          {groupInfo.available.length === 0 ? (
-            <div className="viewport-groups-empty">Select a node whose geometry carries groups (Select, Extrude, Inset…).</div>
-          ) : (
-            groupInfo.available.map((g) => {
-              const on = shownGroups.includes(g.key);
-              const color = groupInfo.legend.find((l) => l.key === g.key)?.color;
-              return (
-                <label key={g.key} className={`viewport-groups-row${on ? " is-on" : ""}`}>
-                  <input
-                    type="checkbox"
-                    checked={on}
-                    onChange={() => setShownGroups((prev) => (prev.includes(g.key) ? prev.filter((k) => k !== g.key) : [...prev, g.key]))}
-                  />
-                  <span className="viewport-groups-swatch" style={{ background: on && color ? color : "transparent" }} />
-                  <span className="viewport-groups-name">{g.name}</span>
-                  <span className="viewport-groups-count">
-                    {g.count} / {g.total} {g.domain}s
-                  </span>
-                </label>
-              );
-            })
-          )}
-        </div>
-      )}
-      {!outputMode && (groupInfo.badge || groupInfo.legend.length > 0) && (
+      {!outputMode && groupBadge && (
         <div className="viewport-group-badge">
-          {groupInfo.badge && (
-            <span className={`viewport-group-badge-line${groupInfo.badge.error ? " is-error" : ""}`}>
-              <span className="viewport-group-badge-dot" />
-              {groupInfo.badge.text}
-            </span>
-          )}
-          {groupInfo.legend.map((l) => (
-            <span key={l.key} className="viewport-group-badge-line">
-              <span className="viewport-group-badge-dot" style={{ background: l.color }} />
-              {l.name} · {l.count} {l.domain}s
-            </span>
-          ))}
+          <span className={`viewport-group-badge-line${groupBadge.error ? " is-error" : ""}`}>
+            <span className="viewport-group-badge-dot" />
+            {groupBadge.text}
+          </span>
         </div>
       )}
       {/* Top-Left Viewport HUD & Controls — editor-only, never shown in the output window */}
@@ -12341,6 +12285,7 @@ export function Viewport({
                     </svg>
                   </button>
                 )}
+                <div className="viewport-hud-divider" />
               </>
             )}
             <button
@@ -12392,17 +12337,7 @@ export function Viewport({
             >
               UV
             </button>
-            <button
-              type="button"
-              className={`viewport-hud-button ${groupsMenuOpen || shownGroups.length > 0 ? "viewport-hud-button-active" : ""}`}
-              onClick={() => setGroupsMenuOpen((prev) => !prev)}
-              title="Groups — show the groups on the selected node's mesh, each in its colour"
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 3 3 8l9 5 9-5-9-5z" />
-                <path d="m3 13 9 5 9-5" fill="currentColor" fillOpacity="0.35" />
-              </svg>
-            </button>
+            <div className="viewport-hud-divider" />
             <button
               type="button"
               className={`viewport-hud-button ${isOrthographic ? "viewport-hud-button-active" : ""}`}
@@ -12451,6 +12386,7 @@ export function Viewport({
               onChange={updateWorkbenchSettings}
               inactive={showEnvInEditor}
             />
+            <div className="viewport-hud-divider" />
             <div className="viewport-hud-legend">
               {(
                 [
@@ -12522,6 +12458,7 @@ export function Viewport({
                 </svg>
               </button>
             )}
+            {onSelectNode && <div className="viewport-hud-divider" />}
             {onSelectNode && (
               <div className="viewport-hud-gizmo-modes">
                 {(["translate", "rotate", "scale"] as const).map((mode) => (

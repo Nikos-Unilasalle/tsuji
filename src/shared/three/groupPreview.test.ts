@@ -30,7 +30,7 @@ function setup() {
   return { graph, results };
 }
 
-const base = { registry: DEFAULT_REGISTRY, shownGroups: [], expressionHover: null, sheetHover: null };
+const base = { registry: DEFAULT_REGISTRY, expressionHover: null, sheetHover: null };
 
 describe("group preview", () => {
   it("shows the group a modifier works on, on its input", () => {
@@ -63,16 +63,6 @@ describe("group preview", () => {
     expect(p.badge?.text).toContain("Unknown: nope");
   });
 
-  it("offers the mesh's groups in the menu and draws the ticked ones", () => {
-    const { graph, results } = setup();
-    const first = computeGroupPreview({ ...base, graph, results, selectedNodeId: "ext" });
-    const keys = first.available.map((g) => g.key);
-    expect(keys).toEqual(expect.arrayContaining(["face:top", "face:extrude_top", "face:extrude_side"]));
-    const shown = computeGroupPreview({ ...base, graph, results, selectedNodeId: "ext", shownGroups: ["face:extrude_side"] });
-    expect(shown.legend.map((l) => l.name)).toEqual(["extrude_side"]);
-    expect(shown.layers).toHaveLength(2);
-  });
-
   it("lights up the element under a spreadsheet row", () => {
     const { graph, results } = setup();
     const p = computeGroupPreview({ ...base, graph, results, selectedNodeId: null, sheetHover: { nodeId: "sheet", index: 3 } });
@@ -87,7 +77,7 @@ import { createGroupOverlay } from "./groupOverlay";
 describe("group overlay", () => {
   it("builds each layer once and drops the ones no longer shown", () => {
     const { graph, results } = setup();
-    const p = computeGroupPreview({ ...base, graph, results, selectedNodeId: "ext", shownGroups: ["face:extrude_side"] });
+    const p = computeGroupPreview({ ...base, graph, results, selectedNodeId: "ext", sheetHover: { nodeId: "sheet", index: 3 } });
     const overlay = createGroupOverlay();
     overlay.sync(p.layers);
     expect(overlay.group.children).toHaveLength(2);
@@ -115,7 +105,6 @@ describe("group preview on plain meshes", () => {
   it("does not weld a Text (no groups possible) just to count its points", () => {
     const p = bent(node("txt", "object/text", { text: "tsuji" }));
     expect(p.badge?.text).toBe("Works on: everything");
-    expect(p.available).toEqual([]);
   });
 
   it("still counts a modelling mesh", () => {
