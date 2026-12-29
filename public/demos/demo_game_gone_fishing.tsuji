@@ -979,7 +979,7 @@
       "titleScreen": false,
       "save": false,
       "language": "en",
-      "script": "== arrives [repeat] [side]\nwhen event board_start\ntitle {board_title} | {board_hint}\n\n== helps\nwhen event board_start\nwait 6\nthink Arrows to walk, Backspace for a step back, R to start again. Drag to look around.\n\n== steps [repeat] [side]\nwhen event board_step\nsound snowstep 1 0.7\n\n== slides [repeat] [side]\nwhen event board_slide\nsound ice 1.3 0.4\n\n== goes [repeat] [side]\nwhen event board_send\nsound whoosh 1.3 0.5\n\n== pushes [repeat] [side]\nwhen event board_push\nsound stone 0.9 0.35\n\n== unlocks [repeat] [side]\nwhen event board_enter_key\nsound chime 1.2 0.7\nwait 0.3\nsound ice 0.7 0.6\n\n== refuses [repeat] [side]\nwhen event board_refused\nsound wrong 1 0.4\n\n== eats [repeat] [side]\nwhen event board_won\nsound warm 1 0.8\nwait 1\ntitle Dinner | {board_steps} steps\n"
+      "script": "in board_start\nin board_step\nin board_slide\nin board_send\nin board_push\nin board_refused\nin takes_key\nin board_won\nin level \"\"\nin hint \"\"\nin steps\n\n== arrives [repeat] [side]\nwhen board_start\ntitle {level} | {hint}\n\n== helps\nwhen board_start\nwait 6\nthink Arrows to walk, Backspace for a step back, R to start again. Drag to look around.\n\n== steps [repeat] [side]\nwhen board_step\nsound snowstep 1 0.7\n\n== slides [repeat] [side]\nwhen board_slide\nsound ice 1.3 0.4\n\n== goes [repeat] [side]\nwhen board_send\nsound whoosh 1.3 0.5\n\n== pushes [repeat] [side]\nwhen board_push\nsound stone 0.9 0.35\n\n== unlocks [repeat] [side]\nwhen takes_key\nsound chime 1.2 0.7\nwait 0.3\nsound ice 0.7 0.6\n\n== refuses [repeat] [side]\nwhen board_refused\nsound wrong 1 0.4\n\n== eats [repeat] [side]\nwhen board_won\nsound warm 1 0.8\nwait 1\ntitle Dinner | {steps} steps\n"
      },
      "position": {
       "x": 1300,
@@ -1238,6 +1238,90 @@
      "fromSocket": "yaw",
      "toNode": "board",
      "toSocket": "view"
+    },
+    {
+     "id": "board.started->story.in:board_start",
+     "fromNode": "board",
+     "fromSocket": "started",
+     "toNode": "story",
+     "toSocket": "in:board_start"
+    },
+    {
+     "id": "board.stepped->story.in:board_step",
+     "fromNode": "board",
+     "fromSocket": "stepped",
+     "toNode": "story",
+     "toSocket": "in:board_step"
+    },
+    {
+     "id": "board.slid->story.in:board_slide",
+     "fromNode": "board",
+     "fromSocket": "slid",
+     "toNode": "story",
+     "toSocket": "in:board_slide"
+    },
+    {
+     "id": "board.sent->story.in:board_send",
+     "fromNode": "board",
+     "fromSocket": "sent",
+     "toNode": "story",
+     "toSocket": "in:board_send"
+    },
+    {
+     "id": "board.pushed->story.in:board_push",
+     "fromNode": "board",
+     "fromSocket": "pushed",
+     "toNode": "story",
+     "toSocket": "in:board_push"
+    },
+    {
+     "id": "board.refused->story.in:board_refused",
+     "fromNode": "board",
+     "fromSocket": "refused",
+     "toNode": "story",
+     "toSocket": "in:board_refused"
+    },
+    {
+     "id": "board.on:enter_key->story.in:takes_key",
+     "fromNode": "board",
+     "fromSocket": "on:enter_key",
+     "toNode": "story",
+     "toSocket": "in:takes_key"
+    },
+    {
+     "id": "board.won->story.in:board_won",
+     "fromNode": "board",
+     "fromSocket": "won",
+     "toNode": "story",
+     "toSocket": "in:board_won"
+    },
+    {
+     "id": "board.title->story.in:level",
+     "fromNode": "board",
+     "fromSocket": "title",
+     "toNode": "story",
+     "toSocket": "in:level"
+    },
+    {
+     "id": "board.hint->story.in:hint",
+     "fromNode": "board",
+     "fromSocket": "hint",
+     "toNode": "story",
+     "toSocket": "in:hint"
+    },
+    {
+     "id": "board.steps->story.in:steps",
+     "fromNode": "board",
+     "fromSocket": "steps",
+     "toNode": "story",
+     "toSocket": "in:steps"
+    },
+    {
+     "id": "story.locked->board.held",
+     "fromNode": "story",
+     "fromSocket": "locked",
+     "toNode": "board",
+     "toSocket": "held"
     }
    ],
    "keyframes": {

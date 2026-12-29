@@ -1,17 +1,17 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { NodeDefinition, NodeInstance } from "../types";
+import { NodeDefinition } from "../types";
 import type { SocketDef } from "../sockets";
 import { createNodeCache } from "../nodeCaches";
 import { ClipCast } from "../clipCopies";
 import { growingSockets } from "../dynamicInputs";
-import { nodeRef, refSlug } from "../drivenParams";
 import { setNodeIssues } from "../nodeIssues";
 import { buttonValue, getGamepadSnapshot, axisValue } from "../gamepadRuntime";
 import { asColor, numberInput } from "./object";
 import { isKeyPressed } from "./keyboard";
 import { gameDelta, isRunning, type GameClock } from "./gameShared";
-import { findStory } from "../../game/storyRuntime";
+import { readCards } from "../../game/cards/cards";
+import { TILE_EVENT_CARDS } from "../../game/cards/tileEventCards";
 import { tellMarker } from "../../game/markerActions";
 import {
   WAYS, boardScope, buildLevel, firstState, isShaded, isWon, readHappenings, readLegend, readLevels, ruleProblems, stepBoard,
@@ -79,6 +79,8 @@ interface BoardState {
   quarter: number;
   clock: GameClock;
   outbox: string[];
+  /** Restart was already asked for: it takes a new impulse to ask again. */
+  restartAsked: boolean;
   happens: TileHappenings;
   /** Kept once made, by square and kind: what a square turns into, it may turn back from. */
   made: Map<string, Square[]>;
@@ -112,7 +114,29 @@ const KEYS: Record<string, readonly string[]> = {
 
 const OBJECT = "object";
 const objectSocket = (i: number): SocketDef => ({ id: `${OBJECT}${i}`, label: `Object ${i + 1}`, type: "geometry", owns: true });
-const INPUTS: SocketDef[] = [{ id: "move", label: "Move (Vector)", type: "vector" }, { id: "enabled", label: "Enabled", type: "value" }, { id: "view", label: "View (Camera Matrix or Yaw)", type: "any" }];
+const INPUTS: SocketDef[] = [{ id: "move", label: "Move (Vector)", type: "vector" }, { id: "enabled", label: "Enabled", type: "value" }, { id: "view", label: "View (Camera Matrix or Yaw)", type: "any" }, { id: "held", label: "Held Still", type: "value" }, { id: "restart", label: "Restart", type: "value" }, { id: "level", label: "Level", type: "value" }, { id: "wash", label: "Color Spreading (0–1)", type: "value" }];
+/** What a board can say, each an output that is 1 for one frame: what the board calls it, and the socket. */
+const HAPPENED: Record<string, SocketDef> = {
+  start: { id: "started", label: "Level Begins", type: "value" }, step: { id: "stepped", label: "Step", type: "value" }, push: { id: "pushed", label: "Push", type: "value" }, slide: { id: "slid", label: "Slide", type: "value" },
+  send: { id: "sent", label: "Sent Elsewhere", type: "value" }, refused: { id: "refused", label: "Refused by the Rule", type: "value" }, blocked: { id: "blocked", label: "Blocked", type: "value" }, undo: { id: "undone", label: "Undo", type: "value" },
+};
+/** One more output for each line of What Happens: `on:enter_key` says it happened, `var:keys` is what it counts. */
+const ON = "on:";
+const VAR = "var:";
+const portsCache = new Map<string, SocketDef[]>();
+function happeningPorts(happens: string): SocketDef[] {
+  let known = portsCache.get(happens);
+  if (!known) {
+    known = [];
+    for (const { kind, values } of readCards(TILE_EVENT_CARDS, happens)) {
+      const port: SocketDef | null = kind?.id === "var" ? { id: `${VAR}${values.name}`, label: String(values.name), type: "value" } : kind?.id === "when" ? { id: `${ON}${values.moment}_${values.tile}`, label: `${values.moment} ${values.tile}`, type: "value" } : null;
+      if (port && !known.some((p) => p.id === port.id)) known.push(port);
+    }
+    if (portsCache.size > 50) portsCache.clear();
+    portsCache.set(happens, known);
+  }
+  return known;
+}
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const turnTo = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
 
@@ -152,7 +176,7 @@ export const TILE_BOARD_NODE: NodeDefinition = {
   label: "Tile Board",
   category: "game",
   description:
-    "A board of squares to paint, and a game played on it step by step: walls, blocks to push, gaps, a player, undo. Say in Tiles what each letter is and which wired object it looks like; two short conditions make the rules. With no player it just lays objects out on a grid. A Story hears every step.",
+    "A board of squares to paint, and a game played on it step by step: walls, blocks to push, gaps, a player, undo. Say in Tiles what each letter is and which wired object it looks like; two short conditions make the rules. With no player it just lays objects out on a grid. Each thing that happens is an output, for a sound, a light or a Story.",
   inputs: [...INPUTS, objectSocket(0)],
   dynamicInputs: (connections) => [...INPUTS, ...growingSockets(connections, OBJECT, objectSocket)],
   outputs: [
@@ -165,13 +189,22 @@ export const TILE_BOARD_NODE: NodeDefinition = {
     { id: "shade", label: "Player in the Shade", type: "value" },
     { id: "value", label: "Value of a Rule", type: "value" },
     { id: "won", label: "Won", type: "value" },
+    { id: "pushes", label: "Pushes", type: "value" },
     { id: "level", label: "Level", type: "value" },
+    { id: "levels", label: "How Many Levels", type: "value" },
     { id: "title", label: "Level Name", type: "text" },
     { id: "hint", label: "Level Hint", type: "text" },
+    ...Object.values(HAPPENED),
   ],
+  // Those of What Happens, then those a wire still leaves from: renaming a line must not lose the cable.
+  dynamicOutputs: (connections, _types, params) => {
+    const own = happeningPorts(String(params?.happens ?? ""));
+    const lost = [...new Set(connections.map((c) => c.fromSocket))].filter((id) => (id.startsWith(ON) || id.startsWith(VAR)) && !own.some((p) => p.id === id));
+    return [...TILE_BOARD_NODE.outputs, ...own, ...lost.map((id): SocketDef => ({ id, label: `${id.slice(id.indexOf(":") + 1)} (not in What Happens)`, type: "value" }))];
+  },
   defaultParams: {
     levels: LEVELS, level: 1, tiles: LEGEND, happens: "", valueOf: "", stepIf: "", wonIf: "crate_on_target == crate", lightTurns: 0, shadowLength: 1, showNext: true, nextColor: new THREE.Color(0x3d3a78), wash: 0, washColor: new THREE.Color(0xeaf4ff),
-    pace: 0.32, hop: 0.18, afterWin: "next", nextAfter: 4, fit: 0, pointsOf: "floor", location: new THREE.Vector3(0, 0, 0), story: "main",
+    pace: 0.32, hop: 0.18, afterWin: "next", nextAfter: 4, fit: 0, pointsOf: "floor", location: new THREE.Vector3(0, 0, 0),
   },
   paramFields: [
     { id: "levels", label: "Levels", kind: "tile_levels" },
@@ -197,14 +230,13 @@ export const TILE_BOARD_NODE: NodeDefinition = {
     { id: "valueOf", label: "Value of a Rule (keys, crate_on_target == crate…)", kind: "text", group: "Output" },
     { id: "timelinesNote", label: "A Timeline wired into Object 1, 2… plays apart for each copy. Name its markers: idle, walk, push, slide, send, arrive, blocked, refused, won for what moves; enter, leave, covered, uncovered, gone for squares.", kind: "note", group: "Look" },
     { id: "keysNote", label: "Arrows, WASD, ZQSD or gamepad · Backspace or U: undo · R: restart · Enter: next level once won", kind: "note" },
-    { id: "story", label: "Story", kind: "text", group: "Output" },
   ],
   evaluate: (inputs, params, ctx) => {
     let s = boardCache.get(ctx.nodeId);
     if (!s) {
       s = {
         group: new THREE.Group(), own: [], key: "", level: null, index: 0, asked: NaN, play: { at: -1, steps: 0, pushes: 0, pieces: [], ground: [], vars: {} }, past: [], doing: null, next: -1, held: new Map(), sun: 0, facing: 0, wonAt: null,
-        startedAt: 0, quarter: 0, clock: {}, outbox: [], happens: { vars: {}, when: [], show: [] }, made: new Map(), shapes: new Map(), shown: [], leaving: [], now: new Map(), pieces: [], player: null, dots: null,
+        startedAt: 0, quarter: 0, clock: {}, outbox: [], restartAsked: false, happens: { vars: {}, when: [], show: [] }, made: new Map(), shapes: new Map(), shown: [], leaving: [], now: new Map(), pieces: [], player: null, dots: null,
         cast: new ClipCast((nodeId, steps) => tellMarker(nodeId, steps, true)),
       };
       s.group.userData.nodeId = ctx.nodeId;
@@ -219,11 +251,9 @@ export const TILE_BOARD_NODE: NodeDefinition = {
     const levels = String(params.levels ?? "");
     const tiles = String(params.tiles ?? "");
     const happens = String(params.happens ?? "");
-    const name = refSlug(String(params.name || "") || (ctx.instance ? nodeRef(ctx.instance as NodeInstance) : "board"));
-    const story = findStory(String(params.story || "main"));
 
     /* The level ------------------------------------------------------------- */
-    const asked = Math.max(1, Math.round(n("level", 1)));
+    const asked = Math.max(1, Math.round(numberInput(inputs.level, params.level, 1)));
     if (asked !== st.asked || reset || !running) st.index = asked - 1;
     st.asked = asked;
     const wired = Object.keys(inputs).filter((id) => id.startsWith(OBJECT) && inputs[id] instanceof THREE.Object3D).map((id) => Number(id.slice(OBJECT.length)));
@@ -262,15 +292,15 @@ export const TILE_BOARD_NODE: NodeDefinition = {
     st.group.userData.rules = rulesKey;
     const level = st.level;
     if (!running) st.outbox = [];
-    if (!level) return { geometry: st.group, position: new THREE.Vector3(), light: new THREE.Matrix4(), lightAngle: 0, points: [], steps: 0, shade: 0, value: 0, won: 0, level: st.index + 1, title: "", hint: "" };
+    if (!level) return { geometry: st.group, position: new THREE.Vector3(), light: new THREE.Matrix4(), lightAngle: 0, points: [], steps: 0, shade: 0, value: 0, won: 0, pushes: 0, level: st.index + 1, levels: 0, title: "", hint: "" };
 
     /* Playing --------------------------------------------------------------- */
     const pace = Math.max(0.02, n("pace", 0.32));
-    const pressed = dt > 0 && running && numberInput(inputs.enabled, undefined, 1) > 0.5 && !story?.hud.choice && !story?.hud.letter && story?.hud.screen !== "title" ? readKeys(st, inputs.move, dt) : null;
+    const pressed = dt > 0 && running && numberInput(inputs.enabled, undefined, 1) > 0.5 && !(Number(inputs.held) > 0.5) ? readKeys(st, inputs.move, dt) : null;
     st.quarter = quarterOf(inputs.view, st.quarter);
     // Up is away from whoever looks, wherever they look from.
     if (pressed?.way !== undefined) st.next = (pressed.way + 4 - st.quarter) % 4;
-    /** What the squares gone through so far have to say: to the Story, and to their own Timelines. */
+    /** What the squares gone through so far have to say: to the outputs, and to their own Timelines. */
     const hear = (doing: Doing, reached: number) => {
       const late = doing.cues.filter((c) => c.along + (c.moment === "leave" || c.moment === "uncovered" ? 0.5 : -0.02) > reached);
       for (const c of doing.cues) {
@@ -294,13 +324,11 @@ export const TILE_BOARD_NODE: NodeDefinition = {
       hear(doing, doing.t >= 1 ? Infinity : reachOf(doing) * smooth(doing.t));
       if (doing.t >= 1) {
         st.doing = null;
-        if (st.wonAt !== null && doing.kind === "walk") {
-          st.outbox.push("won");
-          for (const id of ["player", ...st.pieces.map((_, i) => `piece${i}`), ...st.shown.map((kind, cell) => squareKey(cell, kind))]) st.now.set(id, ["won"]);
-        }
+        if (st.wonAt !== null && doing.kind === "walk") for (const id of ["player", ...st.pieces.map((_, i) => `piece${i}`), ...st.shown.map((kind, cell) => squareKey(cell, kind))]) st.now.set(id, ["won"]);
       }
     }
-    if (pressed?.restart) restart();
+    const asksRestart = Number(inputs.restart) > 0.5;
+    if (pressed?.restart || (asksRestart && !st.restartAsked && dt > 0)) restart();
     else if (pressed?.undo && !st.doing && st.past.length > 0) {
       const from = st.play;
       st.play = st.past.pop()!;
@@ -329,12 +357,12 @@ export const TILE_BOARD_NODE: NodeDefinition = {
     }
     const count = readLevels(levels).drafts.length;
     if (st.wonAt !== null && params.afterWin !== "stay" && st.index + 1 < count && dt > 0 && (time - st.wonAt > Math.max(0, n("nextAfter", 4)) || (pressed?.next && time > st.wonAt))) st.index++;
-    // A Story starts afresh on the first frame: what is said before that is said to the last one.
-    if (story && dt > 0 && time - st.startedAt > 0.1 && st.outbox.length > 0) {
-      for (const [id, value] of [["level", st.index + 1], ["levels", count], ["steps", st.play.steps], ["pushes", st.play.pushes], ["title", level.name], ["hint", level.hint], ...Object.entries(st.play.vars)] as [string, string | number][]) story.vars.set(`${name}_${id}`, value);
-      for (const event of st.outbox) story.emit(`${name}_${event}`);
-      st.outbox = [];
-    }
+    if (dt > 0) st.restartAsked = asksRestart;
+    // Said once, by the view that plays: one that only watches has nothing new to say.
+    const said = new Set(dt > 0 ? st.outbox.splice(0) : []);
+    const happened: Record<string, number> = {};
+    for (const [event, port] of Object.entries(HAPPENED)) happened[port.id] = said.has(event) ? 1 : 0;
+    for (const { id } of happeningPorts(happens)) happened[id] = id.startsWith(VAR) ? st.play.vars[id.slice(VAR.length)] ?? 0 : said.has(id.slice(ON.length)) ? 1 : 0;
 
     /* Drawing --------------------------------------------------------------- */
     const at = (cell: number, y = 0) => new THREE.Vector3((cell % level.width) - (level.width - 1) / 2, y, Math.floor(cell / level.width) - (level.depth - 1) / 2);
@@ -361,7 +389,7 @@ export const TILE_BOARD_NODE: NodeDefinition = {
       st.cast.show(key, holder, source, { now: st.now.get(key), busy, rest }, ctx);
     };
     const won = st.wonAt !== null && !d;
-    const wash = Math.max(0, Math.min(1, n("wash", 0)));
+    const wash = Math.max(0, Math.min(1, numberInput(inputs.wash, params.wash, 0)));
     const washColor = asColor(params.washColor);
     const reach = Math.hypot(level.width, level.depth);
     const centre = at(Math.max(0, st.play.at));
@@ -443,7 +471,7 @@ export const TILE_BOARD_NODE: NodeDefinition = {
     ];
     return {
       geometry: st.group, position: world(position), light: new THREE.Matrix4().setPosition(from), lightAngle: angle, points, steps: st.play.steps, shade: st.play.at >= 0 && isShaded(level, rules, st.play) ? 1 : 0,
-      value: String(params.valueOf ?? "").trim() ? evalExpr(String(params.valueOf), scope) : 0, won: st.wonAt !== null ? 1 : 0, level: st.index + 1, title: level.name, hint: level.hint,
+      value: String(params.valueOf ?? "").trim() ? evalExpr(String(params.valueOf), scope) : 0, won: won ? 1 : 0, pushes: st.play.pushes, level: st.index + 1, levels: count, title: level.name, hint: level.hint, ...happened,
     };
   },
 };

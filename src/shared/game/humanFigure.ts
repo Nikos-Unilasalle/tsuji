@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { EvalContext } from "../graph/types";
 import { createNodeCache, disposeNodeCaches } from "../graph/nodeCaches";
 import { collectMeshes } from "../graph/meshRequired";
-import { liveGraph, nodeRef, refSlug } from "../graph/drivenParams";
+import { liveGraph, nodeRef, refSlug } from "../graph/nodeNames";
 import { walkNodes } from "../graph/groups";
 import { bonesOf, parentsOf, RIG_HUMAN_NODE, viewFor, type HumanRigData } from "../graph/nodes/rig";
 import { carryBipedWalk, createBipedWalk, stepBipedWalk, type BipedWalk, type PublishedGait, type WalkGround } from "../graph/nodes/bipedMotion";

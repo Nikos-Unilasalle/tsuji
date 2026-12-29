@@ -207,9 +207,10 @@ Remplaçants : modèles glTF ; Primitives et Merge pour les formes simples ; Hex
 
 **Étape 5 faite.** Retirés : Kitbash, Landscape, Scatter on Landscape, Place on Ground, Player (One Block), Character Behavior, Interactive Object, Interaction Zones, Pickups, Moves When Unseen, Echo Pulse, Triggers to Events, Story Value ; les démos *What the Stones Keep* et *The Mill*. Tout reste dans Git. *The Painted Valley*, *The Garden Door* et *New game* ont été refaits avec des matières photographiées, des arbres et les entrées *Curves*. Un projet qui utilisait un de ces nodes ne le retrouvera pas.
 
+**Décision 4 appliquée.** La Story n'agit plus que par ses prises : `set sky.hour`, `link` et les événements nommés d'un autre node ont disparu, avec le mécanisme qui les portait. Tile Board dit tout par des sorties, dont une par ligne de *What Happens*. *Snow at Noon* n'a plus qu'un `out night`, dont cinq formules tirent la lumière, le ciel et la neige. Gardés par nom : jouer un Timeline (`play porte`), et les repères d'un Timeline qui parlent à la Story.
+
 **Reste à faire**
 
-- **Commandes par nom** (`set sky.hour`, `link`, `when event board_won`) : décision 4 pas encore appliquée. *Snow at Noon* et *Gone Fishing* écoutent leur Tile Board par ce moyen ; il lui faut d'abord des sorties.
 - La sauvegarde du Counter.
 - Plume, Weather et Birds en réglages de Particles et Flock ; Living Sky dans Lighting.
 

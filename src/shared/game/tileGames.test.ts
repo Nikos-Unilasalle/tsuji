@@ -7,15 +7,15 @@ import { DEFAULT_REGISTRY } from "../graph/nodes";
 import { simulateKeyDown, simulateKeyUp } from "../graph/nodes/keyboard";
 import { deserializeProject } from "../graph/storage";
 import type { Graph } from "../graph/types";
-import { findStory } from "./storyRuntime";
 import { buildLevel, readHappenings, readLegend, readLevels, solveBoard } from "./tileBoard";
 
-function player(graph: Graph) {
+function player(given: Graph | (() => Graph)) {
   let time = 0;
   let results: EvalResult = new Map() as EvalResult;
   const run = (seconds: number) => {
     for (let t = 0; t < seconds; t += 1 / 30) {
       time += 1 / 30;
+      const graph = typeof given === "function" ? given() : given;
       results = evaluateGraph(graph, DEFAULT_REGISTRY, { time, step: Math.round(time * 60), nodeId: "", fps: 60, currentFrame: 0, isPlaying: true, simulationRun: true, keyframes: graph.keyframes } as never);
     }
   };
@@ -64,11 +64,12 @@ describe("Snow at Noon", () => {
     }
     expect(out("board")).toMatchObject({ steps: 16, won: 1 });
     run(6);
-    expect(findStory("main")!.number("snowfall.amount")).toBeCloseTo(0.5);
+    expect(out("flakes").value).toBeCloseTo(0.5);
+    expect(out("hour").value).toBeCloseTo(22.5);
     press("r");
     run(2);
     expect(out("board")).toMatchObject({ steps: 0, won: 0 });
-    expect(findStory("main")!.number("snowfall.amount")).toBe(0);
+    expect(out("flakes").value).toBe(0);
   }, 30000);
 });
 
@@ -96,7 +97,7 @@ describe("Gone Fishing", () => {
       press(ARROWS[way], 1.2);
     }
     expect(out("board")).toMatchObject({ steps: 18, won: 1 });
-    expect(findStory("main")!.vars.get("board_keys")).toBe(1);
+    expect(out("board")["var:keys"]).toBe(1);
     expect(graph.nodes.flatMap((n) => nodeIssues(n.id))).toEqual([]);
   }, 30000);
 });
@@ -116,6 +117,40 @@ describe("a Tile Board by itself", () => {
     expect(out("b")).toMatchObject({ won: 1, level: 1 });
     run(5);
     expect(out("b")).toMatchObject({ won: 0, level: 2, title: "Two" });
+  });
+
+  it("says each thing once, by an output of its own, and is held and begun again by wires", () => {
+    let g = graph({ levels: "== A\n@k..", tiles: ". | floor | floor\n@ | me | player\nk | key | mark", happens: "var keys 0\nwhen enter key set keys = keys + 1 becomes floor", wonIf: "column == 4", nextAfter: 99 });
+    const say = (id: string, x = 0) => ({ id, type: "math/expression", params: { formula: "x", x }, position: { x: 0, y: 0 } });
+    g.nodes.push(say("held"), say("again"));
+    g.connections.push({ id: "1", fromNode: "held", fromSocket: "value", toNode: "b", toSocket: "held" }, { id: "2", fromNode: "again", fromSocket: "value", toNode: "b", toSocket: "restart" });
+    const set = (id: string, x: number) => (g = { ...g, nodes: g.nodes.map((n) => (n.id === id ? say(id, x) : n)) });
+    const { run, out } = player(() => g);
+    const heard: Record<string, number> = {};
+    const listen = (frames: number) => {
+      for (let i = 0; i < frames; i++) {
+        run(1 / 30);
+        for (const id of ["started", "stepped", "refused", "blocked", "undone", "on:enter_key"]) heard[id] = (heard[id] ?? 0) + Number(out("b")[id]);
+      }
+    };
+    const press = (key: string) => (simulateKeyDown(key), listen(1), simulateKeyUp(key), listen(14));
+    listen(5);
+    expect(heard).toMatchObject({ started: 1, stepped: 0 });
+    press("arrowright");
+    expect(heard).toMatchObject({ stepped: 1, "on:enter_key": 1 });
+    expect(out("b")["var:keys"]).toBe(1);
+    press("arrowup");
+    expect(heard).toMatchObject({ blocked: 1 });
+    set("held", 1);
+    press("arrowright");
+    expect(out("b").steps).toBe(1);
+    set("held", 0);
+    press("backspace");
+    expect(heard).toMatchObject({ undone: 1 });
+    expect(out("b")["var:keys"]).toBe(0);
+    set("again", 1);
+    listen(10);
+    expect(heard).toMatchObject({ started: 2 });
   });
 
   it("lays things out with nobody to play, and says what it cannot read", () => {

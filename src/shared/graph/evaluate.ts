@@ -1,5 +1,5 @@
 import { autoConnections, forgetAutoSession, readAuto, recordProvided, settleAuto } from "./autoWiring";
-import { applyDriven, drivenOf, setLiveGraph } from "./drivenParams";
+import { setLiveGraph } from "./nodeNames";
 import * as THREE from "three";
 import { getEvalProfiler } from "./evalProfiler";
 import { resolveDefinition } from "./groups";
@@ -845,7 +845,7 @@ export function evaluateGraph(graph: Graph, registry: NodeRegistry, ctx: EvalCon
         const incoming = connectionsByToNode.get(nodeId) ?? EMPTY_CONNECTIONS;
         wiring = wiringSignature(incoming, connectionsByFromNode.get(nodeId));
         const tracks = (ctx.keyframes || graph.keyframes)?.[nodeId];
-        keyed = (tracks !== undefined && Object.keys(tracks).length > 0) || drivenOf(instance) !== null;
+        keyed = tracks !== undefined && Object.keys(tracks).length > 0;
         const entry = memoByNode.get(nodeId)?.get(slotKey);
         if (
           entry &&
@@ -895,9 +895,6 @@ export function evaluateGraph(graph: Graph, registry: NodeRegistry, ctx: EvalCon
           params[paramKey] = keyedValue(kfStore, nodeId, paramKey, frame, params[paramKey], ctx.clipFade, def);
         }
       }
-
-      const driven = drivenOf(instance);
-      if (driven) applyDriven(params, driven);
 
       const nodeConnections = connectionsByToNode.get(nodeId) ?? EMPTY_CONNECTIONS;
       const socketDefs = def.dynamicInputs ? def.dynamicInputs(nodeConnections, undefined, params) : def.inputs;

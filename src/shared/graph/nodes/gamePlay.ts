@@ -5,7 +5,6 @@ import { numberInput } from "./object";
 import { applyStickDeadzone, axisValue, getGamepadSnapshot } from "../gamepadRuntime";
 import { sampleHeight } from "../../game/landscapeField";
 import { takeLook } from "../../game/playerInput";
-import { findStory, shotPose, type StoryRuntime } from "../../game/storyRuntime";
 import { initBvhRaycast, getBoundsTree } from "../../three/bvh";
 import { copiesNear, isSoft } from "../../three/solidCopies";
 import { LANDSCAPE_INPUT, gameDelta, isRunning, landscapeInput, placeOf, vec, type GameClock } from "./gameShared";
@@ -15,7 +14,6 @@ interface LookState {
   yaw: number;
   pitch: number;
   zoom: number;
-  teleport: number;
 }
 const lookCache = createNodeCache<LookState>();
 
@@ -38,7 +36,7 @@ export const PLAYER_LOOK_NODE: NodeDefinition = {
     { id: "pitch", label: "Pitch (rad)", type: "value" },
     { id: "zoom", label: "Zoom", type: "value" },
   ],
-  defaultParams: { mouse: "lock", sensitivity: 1, invertY: false, startYaw: 0, startPitch: 12, minPitch: -35, maxPitch: 70, autoTurn: 1, enabled: 1, story: "" },
+  defaultParams: { mouse: "lock", sensitivity: 1, invertY: false, startYaw: 0, startPitch: 12, minPitch: -35, maxPitch: 70, autoTurn: 1, enabled: 1 },
   paramFields: [
     { id: "mouse", label: "Mouse", kind: "select", options: ["lock", "drag"], optionLabels: ["Click to capture", "Hold and drag"] },
     { id: "sensitivity", label: "Sensitivity", kind: "number", step: 0.1 },
@@ -49,7 +47,6 @@ export const PLAYER_LOOK_NODE: NodeDefinition = {
     { id: "minPitch", label: "Lowest (°)", kind: "number", step: 5 },
     { id: "maxPitch", label: "Highest (°)", kind: "number", step: 5 },
     { id: "enabled", label: "Enabled", kind: "boolean" },
-    { id: "story", label: "Story (its teleports may turn the view)", kind: "text" },
   ],
   evaluate: (inputs, params, ctx) => {
     const p = (id: string, fallback: number) => numberInput(undefined, params[id], fallback);
@@ -57,7 +54,7 @@ export const PLAYER_LOOK_NODE: NodeDefinition = {
     let s = lookCache.get(ctx.nodeId);
     const startYaw = placeOf(inputs.start)?.yaw ?? rad(p("startYaw", 0));
     if (!s) {
-      s = { clock: {}, yaw: startYaw, pitch: rad(p("startPitch", 12)), zoom: 1, teleport: -1 };
+      s = { clock: {}, yaw: startYaw, pitch: rad(p("startPitch", 12)), zoom: 1 };
       lookCache.set(ctx.nodeId, s);
     }
     const { dt, reset } = gameDelta(s.clock, ctx);
@@ -83,11 +80,6 @@ export const PLAYER_LOOK_NODE: NodeDefinition = {
         // With no hand on the mouse, walking sideways brings the view round: the whole game plays on a keyboard.
         if (look.idle > 1.2 && Math.abs(stick.x) < 0.01) s.yaw -= raw.x * 1.25 * p("autoTurn", 1) * dt;
       }
-      const to = params.story ? findStory(String(params.story))?.teleport : null;
-      if (to && to.at !== s.teleport) {
-        s.teleport = to.at;
-        if (to.yaw !== null) s.yaw = to.yaw;
-      }
       if (Number(inputs.turnNow) > 0.5) s.yaw = placeOf(inputs.turnTo)?.yaw ?? s.yaw;
     }
     s.pitch = Math.max(rad(p("minPitch", -35)), Math.min(rad(p("maxPitch", 70)), s.pitch));
@@ -103,7 +95,6 @@ interface CameraState {
   distance: number;
   fov: number;
   matrix: THREE.Matrix4;
-  shot: { eye: THREE.Vector3; look: THREE.Vector3; fov: number };
   shake: number;
 }
 const cameraCache = createNodeCache<CameraState>();
@@ -111,7 +102,6 @@ const _ray = new THREE.Raycaster();
 /** Stands in for one copy of an InstancedMesh, to be looked at alone. */
 const _copy = new THREE.Mesh();
 
-const smooth = (t: number) => t * t * (3 - 2 * t);
 
 /** Distance to the first thing between the head and the camera, or `wanted` when the way is clear. */
 function clearDistance(from: THREE.Vector3, dir: THREE.Vector3, wanted: number, field: ReturnType<typeof landscapeInput>, obstacles: readonly THREE.Object3D[]): number {
@@ -182,7 +172,7 @@ export const FOLLOW_CAMERA_NODE: NodeDefinition = {
     { id: "position", label: "Position", type: "vector" },
     { id: "clear", label: "Room to Show the Player", type: "value" },
   ],
-  defaultParams: { distance: 5.2, height: 0.75, shoulder: 0.35, fov: 55, lag: 0.09, shake: 0, story: "", firstPerson: false },
+  defaultParams: { distance: 5.2, height: 0.75, shoulder: 0.35, fov: 55, lag: 0.09, shake: 0, firstPerson: false },
   paramFields: [
     { id: "firstPerson", label: "First Person (through the target's eyes)", kind: "boolean" },
     { id: "distance", label: "Distance", kind: "number", step: 0.2 },
@@ -191,14 +181,13 @@ export const FOLLOW_CAMERA_NODE: NodeDefinition = {
     { id: "fov", label: "FOV (°)", kind: "number", step: 1 },
     { id: "lag", label: "Lag (s)", kind: "number", step: 0.01 },
     { id: "shake", label: "Shake", kind: "number", step: 0.05 },
-    { id: "story", label: "Story (takes its camera shots)", kind: "text" },
   ],
   evaluate: (inputs, params, ctx) => {
     const n = (id: string, fallback: number) => numberInput(inputs[id], params[id], fallback);
     const target = vec(inputs.target);
     let s = cameraCache.get(ctx.nodeId);
     if (!s) {
-      s = { clock: {}, target: target.clone(), distance: n("distance", 5.2), fov: n("fov", 55), matrix: new THREE.Matrix4(), shot: { eye: new THREE.Vector3(), look: new THREE.Vector3(), fov: 50 }, shake: 0 };
+      s = { clock: {}, target: target.clone(), distance: n("distance", 5.2), fov: n("fov", 55), matrix: new THREE.Matrix4(), shake: 0 };
       cameraCache.set(ctx.nodeId, s);
     }
     const { dt, reset } = gameDelta(s.clock, ctx);
@@ -231,20 +220,7 @@ export const FOLLOW_CAMERA_NODE: NodeDefinition = {
     let fov = s.fov;
     const look = pivot.clone();
 
-    const story: StoryRuntime | null = params.story ? findStory(String(params.story)) : null;
     const time = ctx.time ?? 0;
-    if (story?.shot) {
-      const shot = shotPose(story.shot, time);
-      eye.copy(shot.eye);
-      look.copy(shot.look);
-      fov = shot.fov;
-      s.shot = { eye: eye.clone(), look: look.clone(), fov };
-    } else if (story?.shotReleased && time - story.shotReleased.at < story.shotReleased.blend) {
-      const t = smooth(Math.max(0, (time - story.shotReleased.at) / story.shotReleased.blend));
-      eye.lerpVectors(s.shot.eye, eye.clone(), t);
-      look.lerpVectors(s.shot.look, look.clone(), t);
-      fov = s.shot.fov + (fov - s.shot.fov) * t;
-    }
     const shake = Math.max(0, n("shake", 0));
     if (shake > 0) {
       const w = (f: number, o: number) => Math.sin(time * f + o) * Math.sin(time * f * 0.63 + o * 2.1);
@@ -263,7 +239,7 @@ export const FOLLOW_CAMERA_NODE: NodeDefinition = {
       fov += (numberInput(inputs.shotFov, undefined, fov) - fov) * away;
     }
     // Backed into a corner, the camera would be inside the hood: better no player than that.
-    return { matrix: s.matrix.clone(), fov, position: eye, clear: story?.shot || away > 0 || eye.distanceTo(pivot) > 1.05 ? 1 : 0 };
+    return { matrix: s.matrix.clone(), fov, position: eye, clear: away > 0 || eye.distanceTo(pivot) > 1.05 ? 1 : 0 };
   },
 };
 

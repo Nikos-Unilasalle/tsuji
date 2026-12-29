@@ -2,7 +2,6 @@ import * as THREE from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_REGISTRY } from "../graph/nodes";
 import { disposeEvalSession, evaluateGraph } from "../graph/evaluate";
-import { publishDriven, withdrawDriven } from "../graph/drivenParams";
 import { disposeNodeCaches } from "../graph/nodeCaches";
 import { readRig, type RigData } from "../graph/ik/skinning";
 import { buildHumanSkeleton } from "../graph/ik/skeletons";
@@ -32,7 +31,6 @@ let nodes: NodeInstance[] = [];
 afterEach(() => {
   pressed.clear();
   rigs.clear();
-  withdrawDriven("test");
   disposeNodeCaches(nodes.map((n) => n.id));
   disposeEvalSession(SESSION);
 });
@@ -173,8 +171,10 @@ describe("the Human figure of whoever is played", () => {
 describe("the Human figure of a Person", () => {
   it("walks where its place is moved, and stands again", () => {
     let moving = 0;
-    play(graphOf([node("p", "game/avatar", { name: "ada", figure: "human" })]), 6, (_, frame) => {
-      publishDriven("test", new Map([["ada.location.x", Math.min(5, Math.max(0, frame - 30) / FPS * 1.4)]]));
+    // Five metres at 1.4 m/s, from frame 30.
+    const walk = [{ frame: 30, value: 0, easeIn: "linear" as const }, { frame: 30 + Math.round((5 / 1.4) * FPS), value: 5, easeIn: "linear" as const }];
+    const graph: Graph = { ...graphOf([node("p", "game/avatar", { figure: "human" })]), keyframes: { p: { "location.x": walk } } };
+    play(graph, 6, (_, frame) => {
       if (frame > 90 && frame < 210) moving = Math.max(moving, Math.abs(at(joint.foot[0]).x - at(joint.foot[1]).x));
     });
     expect(moving).toBeGreaterThan(0.4);

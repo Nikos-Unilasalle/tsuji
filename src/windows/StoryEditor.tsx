@@ -11,9 +11,9 @@ const TEXT = "\u0000text";
 
 const describe = (s: StoryScene) => (s.when ? s.when.replace(/^event\s+start$|^start$/, "as the game begins").replace(/\bevent\s+/g, "on ").replace(/\bseen\s+/g, "after ") : "when another scene leads here");
 
-function Names({ id, from }: { id: string; from: "vars" | "knobs" | "events" }) {
-  const list = useMemo(() => (from === "events" ? [...namesFor("events").map((n) => ({ value: `event ${n.value}`, label: undefined })), ...namesFor("vars"), { value: "start" }] : namesFor(from)), [from]);
-  return <datalist id={id}>{list.map((n) => <option key={n.value} value={n.value}>{"label" in n ? n.label : undefined}</option>)}</datalist>;
+function Names({ id, from }: { id: string; from: "vars" | "events" }) {
+  const list = useMemo(() => (from === "events" ? [...namesFor("events").map((n) => ({ value: `event ${n.value}` })), ...namesFor("vars"), { value: "start" }] : namesFor(from)), [from]);
+  return <datalist id={id}>{list.map((n) => <option key={n.value} value={n.value} />)}</datalist>;
 }
 
 interface StoryEditorProps {
@@ -25,7 +25,7 @@ interface StoryEditorProps {
 
 /**
  * The whole story on one page: its scenes on the left, the steps of the open one on the right, and a button to play
- * from there. The places, variables and links of the world have a page of their own.
+ * from there. The wires, places and variables have a page of their own.
  */
 export function StoryEditor({ text, onChange, onClose, onPlayFrom }: StoryEditorProps) {
   const doc = useMemo(() => readStoryDoc(text), [text]);
@@ -33,7 +33,7 @@ export function StoryEditor({ text, onChange, onClose, onPlayFrom }: StoryEditor
   const [page, setPage] = useState<string>(() => doc.scenes[0]?.name ?? WORLD);
   const [active, setActive] = useState(-1);
   const [filter, setFilter] = useState("");
-  const ids = { events: useId(), vars: useId(), knobs: useId() };
+  const ids = { events: useId(), vars: useId() };
   const scene = doc.scenes.find((s) => s.name === page);
 
   useEffect(() => {
@@ -74,7 +74,7 @@ export function StoryEditor({ text, onChange, onClose, onPlayFrom }: StoryEditor
   return createPortal(
     <div className="story-veil" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="story-editor" role="dialog" aria-label="Story">
-        <Names id={ids.events} from="events" /><Names id={ids.vars} from="vars" /><Names id={ids.knobs} from="knobs" />
+        <Names id={ids.events} from="events" /><Names id={ids.vars} from="vars" />
         <div className="story-bar">
           <h2>Story</h2>
           <button type="button" disabled={!scene} onClick={() => scene && onPlayFrom(scene.name)} title="Plays the game as if everything before this scene had happened">▶ Play from here</button>
@@ -103,7 +103,7 @@ export function StoryEditor({ text, onChange, onClose, onPlayFrom }: StoryEditor
                   <span>Name</span>
                   <input key={scene.name} className="param-text-input" defaultValue={scene.name} onBlur={(e) => e.target.value !== scene.name && rename(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
                   <span>Happens when</span>
-                  <input className="param-text-input" list={ids.events} placeholder="start, event door, coins >= 3 & !seen hello" value={scene.when} onChange={(e) => editScene({ when: e.target.value })} />
+                  <input className="param-text-input" list={ids.events} placeholder="start, knock, coins >= 3 & !seen hello" value={scene.when} onChange={(e) => editScene({ when: e.target.value })} />
                   <span />
                   <div className="story-checks">
                     <label><input type="checkbox" checked={scene.repeat} onChange={(e) => editScene({ repeat: e.target.checked })} /> Can happen again</label>
@@ -160,20 +160,6 @@ export function StoryEditor({ text, onChange, onClose, onPlayFrom }: StoryEditor
                   })}
                 </div>
                 <button type="button" style={{ marginTop: 6 }} onClick={() => write({ vars: [...doc.vars, { name: `var_${doc.vars.length + 1}`, value: "0" }] })}>+ Add variable</button>
-                <h3>Links</h3>
-                <p>A setting of a node that follows the story all the time: a lamp's glow that is <code>lit * 2</code>, a fog that thickens with <code>fear</code>.</p>
-                <div className="story-table" style={{ gridTemplateColumns: "1fr 1fr 80px auto" }}>
-                  {doc.links.map((l, i) => {
-                    const set = (patch: Partial<typeof l>) => write({ links: doc.links.map((q, k) => (k === i ? { ...q, ...patch } : q)) });
-                    return [
-                      <input key={`t${i}`} className="param-text-input" list={ids.knobs} placeholder="lamp.glow" value={l.target} onChange={(e) => set({ target: e.target.value.replace(/\s+/g, "-") })} />,
-                      <input key={`e${i}`} className="param-text-input" list={ids.vars} placeholder="lit * 2" value={l.expr} onChange={(e) => set({ expr: e.target.value })} />,
-                      <DragNumberInput key={`o${i}`} step={0.1} value={l.over} onChange={(over) => set({ over })} />,
-                      <button key={`d${i}`} type="button" onClick={() => write({ links: doc.links.filter((_, k) => k !== i) })}>Delete</button>,
-                    ];
-                  })}
-                </div>
-                <button type="button" style={{ marginTop: 6 }} onClick={() => write({ links: [...doc.links, { target: "sky.mist", expr: "0", over: 0 }] })}>+ Add link</button>
               </>
             )}
           </div>

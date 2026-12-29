@@ -242,7 +242,7 @@ describe("a marker with actions", () => {
     const heard: string[] = [];
     const story = new StoryRuntime(parseStory(""), { sound: (k) => heard.push(k), save: () => {}, ground: () => 0 }, [], false, false);
     publishStory("main", story);
-    const idle = { advance: false, up: false, down: false, journal: false, start: false, resume: false, use: false };
+    const idle = { advance: false, up: false, down: false, journal: false, start: false, resume: false };
     try {
       const p = player(scene({}, [{ frame: 3, then: "sound chime\nset lit 1" }]));
       p.run({ isPlaying: false });

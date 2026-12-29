@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_REGISTRY } from "../graph/nodes";
 import { autoConnections } from "../graph/autoWiring";
 import { wiresOnDrop } from "../graph/dropWires";
-import { applyDriven, drivenOf, nodeRef, publishDriven, withdrawDriven } from "../graph/drivenParams";
+import { nodeIssues } from "../graph/nodeIssues";
+import { nodeRef } from "../graph/nodeNames";
 import { disposeEvalSession, evaluateGraph } from "../graph/evaluate";
 import { simulateKeyDown, simulateKeyUp } from "../graph/nodes/keyboard";
 import { createGameStarterGraph } from "../graph/gameStarter";
@@ -61,37 +62,27 @@ describe("a world without wires", () => {
   });
 });
 
-describe("settings turned by name", () => {
-  afterEach(() => withdrawDriven("me"));
-
-  it("finds a node by its name, else by what it is", () => {
+describe("what a story may touch", () => {
+  it("knows a node by its name, else by what it is", () => {
     expect(nodeRef({ type: "game/sky", params: {} })).toBe("sky");
     expect(nodeRef({ type: "game/sky", params: { name: "Le Ciel" } })).toBe("le-ciel");
   });
 
-  it("keeps the kind of value the setting had", () => {
-    const params: Record<string, unknown> = { on: false, at: new THREE.Vector3(1, 2, 3), size: 1, mode: "stay" };
-    applyDriven(params, new Map<string, number | string>([["on", 1], ["at.y", 9], ["size", 4], ["mode", "follow"]]));
-    expect(params.on).toBe(true);
-    expect((params.at as THREE.Vector3).toArray()).toEqual([1, 9, 3]);
-    expect(params.size).toBe(4);
-    expect(params.mode).toBe("follow");
+  it("changes nothing but its own outs and variables, and says how to go about it", () => {
+    const { errors } = parseStory("link lamp.glow 2\nout light 0\n\n== a\nwhen start\nset light 1\ntween sky.hour 21 8\nset lamp.glow 2");
+    expect(errors).toHaveLength(3);
+    expect(errors.join("\n")).toMatch(/line 1: "link" is gone[\s\S]*line 7: "sky.hour" is a setting of another node: declare an "out"[\s\S]*line 8/);
   });
 
-  it("moves every node of that name, and lets go", () => {
-    publishDriven("me", new Map([["lamp.glow", 2]]));
-    const lamp = node("a", "object/box", { name: "lamp" });
-    expect(drivenOf(lamp)?.get("glow")).toBe(2);
-    withdrawDriven("me");
-    expect(drivenOf(lamp)).toBeNull();
+  it("says which events nobody sends, and hears those it sends itself or a marker does", () => {
+    const door: NodeInstance = { id: "door", type: "structure/group", position: { x: 0, y: 0 }, params: { name: "door", timeline: true }, subgraph: { ...emptyGraph(), markers: [{ frame: 1, then: "emit creak" }] } };
+    play(graphOf([door, node("story", "game/story", { script: "== a\nwhen start\nemit bell\n\n== b\nwhen event bell | event creak\n\n== c\nwhen event board_won", titleScreen: false, save: false })]), 0.2);
+    expect(nodeIssues("story")).toEqual([expect.stringContaining('"board_won"')]);
   });
 
-  it("does not outlive the view that told the story", () => {
-    const sky = node("sky", "game/sky");
-    play(graphOf([sky, node("story", "game/story", { script: "var sky.hour 21\n\n== a\nwhen start\nwait 1", titleScreen: false, save: false })]), 0.2);
-    expect(drivenOf(sky)?.get("hour")).toBe(21);
-    disposeEvalSession(SESSION);
-    expect(drivenOf(sky)).toBeNull();
+  it("asks for a gesture by an output", () => {
+    const out = play(graphOf([node("story", "game/story", { script: "== a\nwhen start\naction wave", titleScreen: false, save: false })]), 0.2);
+    expect(out.get("story")!.action).toBe("wave");
   });
 });
 
@@ -116,7 +107,7 @@ describe("cards", () => {
     const [a, b] = [parseStory(told), parseStory(writeStoryDoc(readStoryDoc(told)))];
     // The editor lists a story's variables after its outputs.
     const byName = (x: { name: string }, y: { name: string }) => x.name.localeCompare(y.name);
-    const plain = (p: typeof a) => ({ beats: p.order.map((x) => [x.name, x.when, x.repeat, x.side, x.commands.map((c) => normal(`${c.name} ${c.text}`))]), places: [...p.places], initial: [...p.initial].sort(byName), links: p.links });
+    const plain = (p: typeof a) => ({ beats: p.order.map((x) => [x.name, x.when, x.repeat, x.side, x.commands.map((c) => normal(`${c.name} ${c.text}`))]), places: [...p.places], initial: [...p.initial].sort(byName) });
     expect(b.errors).toEqual([]);
     expect(plain(b)).toEqual(plain(a));
   });
@@ -132,7 +123,6 @@ describe("cards", () => {
 
 describe("the game that New Game starts", () => {
   const graph = createGameStarterGraph();
-  const byType = (type: string) => graph.nodes.find((n) => n.type === type)!;
   const from = (x: number, z: number): Graph => ({ ...graph, nodes: graph.nodes.map((n) => (n.id === "start" ? { ...n, params: { ...n.params, location: new THREE.Vector3(x, 12, z) } } : n)) });
   const position = (results: ReturnType<typeof evaluateGraph>) => results.get("player")!.position as THREE.Vector3;
 
@@ -180,7 +170,7 @@ describe("the game that New Game starts", () => {
 
   it("leaves the settings as authored until it is played", () => {
     play(graph, 0.2, undefined, false);
-    expect(drivenOf(byType("game/sky"))).toBeNull();
+    expect(findStory("main")!.scope.seen("hello")).toBe(false);
   });
 
   it("starts from any scene as if the ones before had happened", () => {

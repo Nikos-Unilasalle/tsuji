@@ -218,9 +218,9 @@ L'entrée **Character** reçoit ce que Tsuji sait déjà faire. Un fil gagne tou
 - **Quadruped Motion** se branche sur un **Quadruped Skeleton** (chien, renard, chat, loup, mouton, cerf, cheval, vache, ours, ou ses propres proportions). Il marche au pas ou à l'amble ; il court au trot, tölt, amble, petit galop, galop ou par bonds. Au repos il se tient debout, broute, s'assoit ou se couche.
 - Hors d'un jeu, l'entrée *Jump* (ou *Jump Now*, avec des clés) le fait sauter. Si un autre node déplace le corps, relier son *Grounded* à *On the Ground* : il saute et tombe avec lui.
 
-Les animaux intégrés d'**Animals** marchent avec ce même moteur : ils sautent un obstacle en courant, tombent d'un rebord, regardent celui qu'ils connaissent. `set renard.jump 1` en fait sauter un.
+Les animaux intégrés d'**Animals** marchent avec ce même moteur : ils sautent un obstacle en courant, tombent d'un rebord, regardent celui qu'ils connaissent. L'entrée *Jump* en fait sauter un.
 
-Une **Person** en *Human* marche dès que son emplacement bouge : `tween ada.location.x 12 6`.
+Une **Person** en *Human* marche dès que son emplacement bouge : avec des clés, ou une position reliée à *Position*.
 
 `action wave` fait un geste (reach, strike, sit, phone, wave, cold). Un Biped Pose ou un Biped Dance qui a un nom devient un geste de plus : `action salut`. En jeu, ce node n'est alors plus affiché à part.
 
@@ -278,7 +278,6 @@ play porte ouvrir      // la séquence « ouvrir »
 play heros marche loop // cette séquence en boucle, même si elle est réglée sur une fois
 play heros saluer in 0.3  // en fondu, en 0,3 seconde
 pause porte
-set porte.clipSpeed 2
 ```
 
 La partie sauvegardée garde les portes ouvertes. Un repère qui n'existe pas s'affiche en badge sur la node.
@@ -287,7 +286,7 @@ La partie sauvegardée garde les portes ouvertes. Un repère qui n'existe pas s'
 
 - *Stop here* : le Timeline attend là. *Play* le fait repartir de cet endroit.
 - *Go to a marker* : il continue depuis un autre repère, pour une boucle dans une partie du clip.
-- Toutes les étapes de l'histoire : un son, un événement, un réglage, un autre Timeline à jouer. Elles passent par l'histoire `main`. Sans Story dans la scène, seuls les sons et *play* / *pause* fonctionnent ; le reste s'affiche en badge.
+- Toutes les étapes de l'histoire : un son, un événement, une variable, un autre Timeline à jouer. Elles passent par l'histoire `main`. Sans Story dans la scène, seuls les sons et *play* / *pause* fonctionnent ; le reste s'affiche en badge.
 
 Une porte à une seule touche tient en deux repères : `fermee` au début et `ouverte` au milieu, chacun avec *Stop here*, et `play porte` sur la poignée.
 
@@ -382,7 +381,28 @@ Une porte a plutôt un repère par état : `show door shut if keys == 0` et `sho
 
 Sur un Tile Board, relier son *Yaw* à *View* : « haut » veut alors dire « vers le fond de l'image », d'où qu'on regarde. *View* accepte aussi la matrice d'une autre caméra. Sans fil, « haut » reste le haut du plateau.
 
-**L'histoire** entend, pour un plateau nommé `board` : `board_start`, `board_step`, `board_push`, `board_refused` (la règle dit non), `board_blocked`, `board_undo`, `board_won`, `board_slide`, `board_send`, et chaque carte *When a Square* qui a joué : `board_enter_key`, `board_leave_thin`. Elle lit ses variables (`board_keys`), `board_level`, `board_levels`, `board_steps`, `board_pushes`, `board_title`, `board_hint`, et change de niveau par `set board.level 2`. Sans histoire, la sortie *Value of a Rule* donne le résultat d'une règle au choix (`keys`, `crate_on_button > 0`) à n'importe quel node.
+**Ce que le plateau dit**, chaque fois par une sortie :
+
+| Sortie | Vaut |
+|---|---|
+| *Level Begins, Step, Push, Slide, Sent Elsewhere, Refused by the Rule, Blocked, Undo* | 1 le temps d'une image, quand cela arrive |
+| une par carte *When a Square…* (`enter key`) | 1 le temps d'une image |
+| une par *Variable* (`keys`) | sa valeur |
+| *Won* | 1 dès que le dernier pas est fait, et tant que c'est gagné |
+| *Steps, Pushes, Level, How Many Levels, Level Name, Level Hint* | où l'on en est |
+| *Value of a Rule* | le résultat d'une règle au choix (`crate_on_button > 0`) |
+
+Et ce qu'on peut lui demander, par une entrée : *Level*, *Restart* (une impulsion), *Held Still*, *Color Spreading*. Relier *Player Held* de la Story à *Held Still* : le plateau attend la fin d'un dialogue.
+
+Avec une Story, une prise `in` par chose à entendre, et un seul `out` pour ce qui change :
+
+```
+Step ─► in board_step          sound snowstep
+Won ─► in board_won            tween night 1 4
+out night ─► Expression 17.5 + 5x ─► heure du ciel
+          └► Expression 6 - 5.1x ─► force du soleil
+          └► Color Spreading du plateau
+```
 
 Deux exemples, dans Demos → *Games* : **Snow at Noon** (`tools/gen_snow_at_noon.py`) pour l'ombre et la lumière ; **Gone Fishing** (`tools/gen_gone_fishing.py`) pour la clé, la porte, la glace, les téléporteurs et les objets animés. Limites : un seul joueur, un bloc poussé à la fois, 24 cases de côté.
 
@@ -390,17 +410,12 @@ Deux exemples, dans Demos → *Games* : **Snow at Noon** (`tools/gen_snow_at_noo
 
 **Story → Open the story editor** : les scènes à gauche, les étapes de la scène à droite, en cartes. Une scène a un nom et un moment où elle arrive.
 
-Ce qui se passe dans la scène lui arrive par des fils : une prise `in` par chose à entendre (voir *La Story par des fils*). Un Tile Board et un Plume se font aussi entendre **par leur nom** : `when event board_won`.
+Elle ne parle au reste que **par des fils**. Le script déclare ses prises : `in` pour ce qu'elle entend, `out` pour ce qu'elle change (voir *La Story par des fils*). Un seul `out` suffit souvent : une **Expression** par réglage en tire l'heure, une lampe, une brume.
 
-Elle agit par ses prises `out`. Elle peut aussi **tourner n'importe quel réglage de n'importe quel node**, par son nom :
-
-```
-tween sky.hour 21 8                    // le soir tombe en 8 secondes
-set porte.visible 0
-link lampe.glow allumee * 2 over 0.5   // suit une variable, avant la première scène
-```
-
-Le nom est celui du champ *Name* du node, sinon le dernier mot de son type (`sky`, `player`). Plusieurs nodes du même nom bougent ensemble. Un fil se voit sur le graphe, un nom non : préférer `out`, garder les noms pour ce qui n'a pas d'entrée.
+- `set sky.hour 21`, `link …` n'existent plus : le node le signale et dit quoi faire. À la place : `out hour 17`, relié à *Hour* du ciel, puis `tween hour 21 8`.
+- `event bell` ne sert plus qu'entre scènes, ou depuis un repère de Timeline : quelqu'un doit écrire `emit bell`. Sinon, le node le signale.
+- `play porte` joue toujours un Timeline par son nom : il est du ressort de l'animation (voir *Animer*).
+- `action wave` sort par *Gesture Asked For*, à relier à *Action* d'une Person.
 
 Le même script en texte :
 

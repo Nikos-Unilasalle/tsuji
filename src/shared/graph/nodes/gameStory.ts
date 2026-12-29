@@ -1,9 +1,8 @@
 import * as THREE from "three";
-import { NodeDefinition } from "../types";
+import type { Graph, NodeDefinition } from "../types";
 import type { SocketDef } from "../sockets";
 import { createNodeCache } from "../nodeCaches";
 import { onEvalSessionDisposed } from "../evaluate";
-import { growingSockets } from "../dynamicInputs";
 import { isKeyPressed } from "./keyboard";
 import { buttonValue, getGamepadSnapshot } from "../gamepadRuntime";
 import { parseStory, storyPorts, type StoryPort, type StoryProgram } from "../../game/storyScript";
@@ -12,13 +11,12 @@ import { publishHud, withdrawHud } from "../../game/hudStore";
 import { clickCount } from "../../game/playerInput";
 import { playSound } from "../../game/sfx";
 import { sampleHeight, standHeight, type LandscapeField } from "../../game/landscapeField";
-import { authoredValue, publishDriven, withdrawDriven } from "../drivenParams";
+import { liveGraph } from "../nodeNames";
 import { askClips } from "../clipPlayback";
 import { setNodeIssues } from "../nodeIssues";
-import { placeOfEvent } from "../../game/directory";
+import { sentEvents } from "../../game/directory";
 import { LANDSCAPE_INPUT, gameDelta, isRunning, landscapeInput, playerInput, type GameClock } from "./gameShared";
 
-const EVENT_PREFIX = "events";
 /** The sockets the script asks for: "in key" is `in:key`, "out open 0" is `out:open`. */
 const IN = "in:";
 const OUT = "out:";
@@ -33,6 +31,7 @@ function scriptSockets(declared: StoryPort[], prefix: string, wired: Iterable<st
   return sockets;
 }
 const STARTER_STORY = `// Lines before the first beat: places and starting variables.
+in at_well
 place well 0 -8
 var coins 0
 
@@ -42,8 +41,8 @@ wait 1
 think Another grey morning.
 objective Reach the well @well
 
-== at_well
-when event well
+== the_well
+when at_well
 say Old Well: You again?
 choice What do you say? | Hello -> kind | Nothing -> silent
 
@@ -67,20 +66,16 @@ interface StoryState {
   keys: Record<string, boolean>;
   clicks: number;
   sounding: boolean;
+  /** The graph last searched for who sends the events the script waits for, and those nobody does. */
+  heardIn?: Graph;
+  unheard: string[];
   /** The last view a shot showed, to come back from. */
   view: { matrix: THREE.Matrix4; fov: number };
 }
-/* Which story nodes ran in which view: when it closes, what they were holding of other nodes' settings is let go. */
-const told = new Map<string, Set<string>>();
-onEvalSessionDisposed((session) => {
-  withdrawSessionStories(session);
-  told.get(session)?.forEach((id) => withdrawDriven(id));
-  told.delete(session);
-});
+onEvalSessionDisposed(withdrawSessionStories);
 
 const storyCache = createNodeCache<StoryState>((s) => {
   withdrawStory(s.name, s.runtime);
-  withdrawDriven(s.id);
   withdrawHud(s.id);
 });
 
@@ -109,22 +104,21 @@ export const STORY_NODE: NodeDefinition = {
   label: "Story",
   category: "game",
   description:
-    "The game's script: beats that run when something happens — dialogue, letters, choices, objectives, camera shots, sounds — and the variables they change. It hears every zone, object and pickup by name, and can change any setting of any node.",
+    "The game's script: beats that run when something happens — dialogue, letters, choices, objectives, camera shots, sounds — and the variables they change. What it hears and what it changes are wires: write \"in knock\" and \"out open 0\" at the top of the script, and it has those sockets.",
   inputs: [
     playerInput("player", "Player"),
     LANDSCAPE_INPUT,
     { id: "reveal", label: "Reveal Objective", type: "value" },
-    { id: `${EVENT_PREFIX}0`, label: "Events 1", type: "any" },
   ],
   dynamicInputs: (connections, _types, params) => [
     ...scriptSockets(storyPorts(String(params?.script ?? "")).ins, IN, connections.map((c) => c.toSocket)),
     playerInput("player", "Player"),
     LANDSCAPE_INPUT,
     { id: "reveal", label: "Reveal Objective", type: "value" as const },
-    ...growingSockets(connections, EVENT_PREFIX, (i) => ({ id: `${EVENT_PREFIX}${i}`, label: `Events ${i + 1}`, type: "any" as const })),
   ],
   outputs: [
     { id: "locked", label: "Player Held", type: "value", offers: "story:held" },
+    { id: "action", label: "Gesture Asked For", type: "text" },
     { id: "text", label: "Objective", type: "text" },
     { id: "objective", label: "Objective Position", type: "vector" },
     { id: "started", label: "Started", type: "value" },
@@ -163,7 +157,6 @@ export const STORY_NODE: NodeDefinition = {
           },
           save: (data) => keep && writeSave(name, data),
           ground: (x, z) => (holder.state?.field ? sampleHeight(holder.state.field, x, z) : 0),
-          knob: authoredValue,
           clip: askClips,
         },
         String(params.journal ?? "").split("\n").map((l) => l.trim()).filter(Boolean),
@@ -171,7 +164,7 @@ export const STORY_NODE: NodeDefinition = {
         Boolean(params.titleScreen ?? true),
         params.language === "fr" ? "fr" : "en",
       );
-      holder.state = { id: ctx.nodeId, clock, text, program, runtime, name, field, keys: {}, clicks: clickCount(), sounding: false, view: { matrix: new THREE.Matrix4(), fov: 50 } };
+      holder.state = { id: ctx.nodeId, clock, text, program, runtime, name, field, keys: {}, clicks: clickCount(), sounding: false, unheard: [], view: { matrix: new THREE.Matrix4(), fov: 50 } };
       return holder.state;
     };
     if (!s || s.text !== text || s.name !== name) {
@@ -195,20 +188,21 @@ export const STORY_NODE: NodeDefinition = {
       ...[...(ctx.connectedInputs ?? [])].filter((id) => id.startsWith(IN) && !ins.some((p) => IN + p.name === id)).map((id) => `a wire goes to "${id.slice(IN.length)}": the script has no such "in"`),
       ...[...(ctx.connectedOutputs ?? [])].filter((id) => id.startsWith(OUT) && !outs.some((p) => OUT + p.name === id)).map((id) => `a wire leaves from "${id.slice(OUT.length)}": the script has no such "out"`),
     ];
-    setNodeIssues(ctx.nodeId, orphans.length > 0 ? [...s.program.errors, ...orphans] : s.program.errors);
+    const graph = liveGraph()?.graph;
+    if (s.heardIn !== graph) {
+      s.heardIn = graph;
+      const sent = sentEvents();
+      const awaited = s.program.order.flatMap((b) => [...(b.when ?? "").matchAll(/\bevent\s+"?([\p{L}\p{N}_-]+)/gu)].map((m) => m[1]));
+      s.unheard = [...new Set(awaited)].filter((e) => e !== "start" && !sent.has(e)).map((e) => `nothing sends the event "${e}": declare "in ${e}" to hear it by a wire, and write "when ${e}"`);
+    }
+    setNodeIssues(ctx.nodeId, orphans.length + s.unheard.length > 0 ? [...s.program.errors, ...s.unheard, ...orphans] : s.program.errors);
     const taken = () => Object.fromEntries(outs.map((p) => [OUT + p.name, rt.vars.get(p.name) ?? 0]));
     if (!running) {
-      withdrawDriven(ctx.nodeId);
       withdrawHud(ctx.nodeId);
-      return { locked: 0, text: rt.objectiveText, objective: null, started: 0, teleport: null, teleported: 0, shot: s.view.matrix, shotFov: s.view.fov, shotWeight: 0, ...taken() };
+      return { locked: 0, action: "none", text: rt.objectiveText, objective: null, started: 0, teleport: null, teleported: 0, shot: s.view.matrix, shotFov: s.view.fov, shotWeight: 0, ...taken() };
     }
     const from = dt > 0 ? takeStart(name) : null;
-    if (from && rt.startFrom(from)) {
-      // Where that scene happens, when it waits for a place to be reached or an object to be used.
-      const event = rt.program.beats.get(from)?.when?.match(/event[\s("]+([\p{L}_][\p{L}\p{N}_-]*)/u)?.[1];
-      const spot = event ? placeOfEvent(event) : null;
-      if (spot) rt.teleport = { to: new THREE.Vector3(spot.x, (field ? sampleHeight(field, spot.x, spot.z) : 0) + 1.2, spot.z), yaw: null, at: ctx.time ?? 0 };
-    }
+    if (from) rt.startFrom(from);
 
     // Not from a view that only watches: the one that tells the story has already heard it.
     if (dt > 0 || reset) {
@@ -218,9 +212,6 @@ export const STORY_NODE: NodeDefinition = {
       }
     }
     if (dt > 0) {
-      for (const [id, value] of Object.entries(inputs)) {
-        if (id.startsWith(EVENT_PREFIX) && Array.isArray(value)) for (const e of value) rt.emit(String(e));
-      }
       if (Number(inputs.reveal) > 0.5) rt.reveal(10);
       if (inputs.player instanceof THREE.Vector3) rt.position.copy(inputs.player);
       const pad = getGamepadSnapshot(0);
@@ -243,11 +234,6 @@ export const STORY_NODE: NodeDefinition = {
       s.keys = down;
       s.clicks = clicks;
     }
-    publishDriven(ctx.nodeId, rt.drivenValues());
-    const session = ctx.sessionId ?? "";
-    const here = told.get(session);
-    if (here) here.add(ctx.nodeId);
-    else told.set(session, new Set([ctx.nodeId]));
 
     // Where the objective is on screen, or which edge of it to point at.
     const place = rt.objectivePlace;
@@ -282,7 +268,7 @@ export const STORY_NODE: NodeDefinition = {
     // A place alone, or a pose when the script also says which way to face.
     const to = rt.teleport;
     const teleport = to ? (to.yaw === null ? to.to.clone() : new THREE.Matrix4().makeRotationY(to.yaw).setPosition(to.to)) : null;
-    return { locked: rt.hud.locked ? 1 : 0, text: rt.objectiveText, objective, started: rt.hud.screen === "title" ? 0 : 1, teleport, teleported: to && dt > 0 && to.at === now ? 1 : 0, shot: s.view.matrix, shotFov: s.view.fov, shotWeight, ...taken() };
+    return { locked: rt.hud.locked ? 1 : 0, action: rt.action, text: rt.objectiveText, objective, started: rt.hud.screen === "title" ? 0 : 1, teleport, teleported: to && dt > 0 && to.at === now ? 1 : 0, shot: s.view.matrix, shotFov: s.view.fov, shotWeight, ...taken() };
   },
 };
 

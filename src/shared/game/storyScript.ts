@@ -42,8 +42,6 @@ export interface StoryProgram {
   order: StoryBeat[];
   places: Map<string, StoryPlace>;
   initial: { name: string; expr: string }[];
-  /** Settings that follow an expression for as long as the story runs. */
-  links: { target: string; expr: string; over: number }[];
   errors: string[];
 }
 
@@ -51,12 +49,6 @@ export const STORY_COMMANDS = new Set([
   "say", "think", "letter", "choice", "title", "note", "toast", "message", "objective", "sound", "wait", "until", "fade", "letterbox", "lock", "shot",
   "camera", "teleport", "action", "emit", "goto", "run", "set", "add", "tween", "rate", "save", "credits", "stop", "forget", "play", "pause",
 ]);
-
-/** "lamp.glow lit * 2 over 0.5" */
-export function parseLink(text: string): { target: string; expr: string; over: number } | null {
-  const m = text.match(/^(\S+\.\S+)\s+(.+?)(?:\s+over\s+([\d.]+))?$/);
-  return m ? { target: m[1], expr: m[2], over: Number(m[3]) || 0 } : null;
-}
 
 /** The commands whose argument starts with a variable and goes on with an expression. */
 const ASSIGNMENTS = new Set(["set", "add"]);
@@ -85,7 +77,7 @@ export function storyPorts(source: string): { ins: StoryPort[]; outs: StoryPort[
 }
 
 export function parseStory(source: string): StoryProgram {
-  const program: StoryProgram = { ...storyPorts(source), beats: new Map(), order: [], places: new Map(), initial: [], links: [], errors: [] };
+  const program: StoryProgram = { ...storyPorts(source), beats: new Map(), order: [], places: new Map(), initial: [], errors: [] };
   const declared = new Set<string>();
   const declare = (id: string, at: number) => {
     if (declared.has(id)) program.errors.push(`line ${at}: "${id}" is declared twice`);
@@ -136,14 +128,8 @@ export function parseStory(source: string): StoryProgram {
           declare(port[2], at);
           program.initial.push({ name: port[2], expr });
         }
-      } else if (name === "link") {
-        const link = parseLink(text);
-        if (!link) program.errors.push(`line ${at}: link needs a setting ("sky.hour") and a value`);
-        else {
-          check(link.expr, at);
-          program.links.push(link);
-        }
-      } else program.errors.push(`line ${at}: "${name}" before the first beat`);
+      } else if (name === "link") program.errors.push(`line ${at}: "link" is gone: declare an "out", and wire it to that setting`);
+      else program.errors.push(`line ${at}: "${name}" before the first beat`);
       return;
     }
     if (name === "when") {
@@ -165,7 +151,8 @@ export function parseStory(source: string): StoryProgram {
   for (const b of program.order) {
     for (const c of b.commands) {
       const written = c.text.split(/\s+/)[0];
-      if (WRITES.has(c.name) && ins.has(written)) program.errors.push(`line ${c.line}: "${written}" comes from a wire, the story cannot change it`);
+      if (WRITES.has(c.name) && written.includes(".")) program.errors.push(`line ${c.line}: "${written}" is a setting of another node: declare an "out", and wire it there`);
+      else if (WRITES.has(c.name) && ins.has(written)) program.errors.push(`line ${c.line}: "${written}" comes from a wire, the story cannot change it`);
       const targets = c.name === "goto" || c.name === "run" || c.name === "forget" ? [c.text] : c.name === "choice" ? [...c.text.matchAll(/->\s*([\p{L}\p{N}_-]+)/gu)].map((m) => m[1]) : [];
       for (const t of targets) if (!program.beats.has(t)) program.errors.push(`line ${c.line}: no beat called "${t}"`);
       if (c.name === "teleport" || c.name === "objective") {

@@ -2,7 +2,8 @@
 """Writes public/demos/demo_game_snow_at_noon.tsuji, "Snow at Noon": a puzzle made with a Tile Board.
 
 The board knows nothing of snow or of sun. Its rules are two conditions ("shade", "on_well") and a light that turns a
-quarter at each step; the figures are models (tools/models), the sun is a Directional Light the board moves, the Story does the rest.
+quarter at each step; the figures are models (tools/models), the sun is a Directional Light the board moves, what the board says goes to the Story by wires, and one number
+comes back from it: how far the night has fallen. Everything that changes then is a formula of that number.
 """
 import json
 import pathlib
@@ -27,10 +28,10 @@ SAND, STONE, TEAL, BRASS, SNOW, INK = "#e3c795", "#c58f66", "#1f7a80", "#e8b04a"
 
 # A model (tools/models): it looks along +z, as whoever walks on a board does.
 add("snowman", "object/gltf", 0, 0, name="snowman", filePath="demos/snowman.glb", scale=V(0.88, 0.88, 0.88))
-add("stone3", "object/gltf", 0, 260, name="columns", filePath="demos/stone3.glb", scale=V(1, 1, 1))
-add("block2", "object/gltf", 0, 520, name="blocks", filePath="demos/block2.glb", scale=V(1, 1, 1))
-add("block3", "object/gltf", 0, 780, name="blocks", filePath="demos/block3.glb", scale=V(1, 1, 1))
-for i, (id_, name) in enumerate([("stone1", "columns"), ("stone2", "columns"), ("block1", "blocks")]):
+add("stone3", "object/gltf", 0, 260, name="tall stone", filePath="demos/stone3.glb", scale=V(1, 1, 1))
+add("block2", "object/gltf", 0, 520, name="block", filePath="demos/block2.glb", scale=V(1, 1, 1))
+add("block3", "object/gltf", 0, 780, name="block", filePath="demos/block3.glb", scale=V(1, 1, 1))
+for i, (id_, name) in enumerate([("stone1", "low stone"), ("stone2", "stone"), ("block1", "low block")]):
     add(id_, "object/gltf", -300, 260 * i, name=name, filePath=f"demos/{id_}.glb", scale=V(1, 1, 1))
 add("well", "object/gltf", 0, 1820, name="well", filePath="demos/well.glb", scale=V(1, 1, 1))
 
@@ -65,51 +66,63 @@ add("cool", "light/ambient", 840, 1100, name="cool", color=0x5B55FF, intensity=0
 add("snowfall", "game/weather", 840, 760, name="snowfall", kind="snow", amount=0, wind=V(0.3, 0, 0.1), size=0.7, speed=0.6)
 add("camera", "calibration/camera", 1260, 0, name="camera", location=V(1.9, 12.8, 5.4), useTarget=True, target=V(0.05, 0.1, 0.35), fov=29.5)
 
-DAY = "tween cool.intensity 0.9 {t}\ntween sky.hour 17.5 {t}\ntween sky.tintAmount 0.62 {t}\ntween sun.intensity 6 {t}\ntween snowfall.amount 0 {t}\ntween board.wash 0 {t}\ntween columns.snow 0 {t}\ntween blocks.snow 0 {t}"
-add("story", "game/story", 1260, 380, titleScreen=False, save=False, language="en", script=f"""\
-var night 0
+add("story", "game/story", 1260, 380, titleScreen=False, save=False, language="en", script="""\
+in board_start
+in board_step
+in board_push
+in board_refused
+in board_undo
+in board_won
+in level ""
+in hint ""
+in steps
+out night 0
+var cooled 0
 
 == arrives [repeat] [side]
-when event board_start & night == 0
-title {{board_title}} | {{board_hint}}
+when board_start & cooled == 0
+title {level} | {hint}
 
 == helps
-when event board_start
+when board_start
 wait 6.5
 think Arrows to walk. Backspace takes a step back, R starts again.
 
 == steps [repeat] [side]
-when event board_step
+when board_step
 sound snowstep 1 0.8
 
 == pushes [repeat] [side]
-when event board_push
+when board_push
 sound stone 0.6 0.35
 
 == melts [repeat] [side]
-when event board_refused
+when board_refused
 sound splash 1.7 0.35
 
 == cool [repeat] [side]
-when event board_won
-set night 1
+when board_won
+set cooled 1
 sound chime 1 0.8
-tween sky.hour 22.5 4
-tween sky.tintAmount 0 4
-tween sun.intensity 0.9 4
-tween cool.intensity 0.45 4
-tween snowfall.amount 0.5 3
-tween board.wash 1 3.5
-tween columns.snow 1 5
-tween blocks.snow 1 5
+tween night 1 4
 wait 1.2
-title Cool at last | {{board_steps}} steps
+title Cool at last | {steps} steps
 
 == again [repeat] [side]
-when (event board_start | event board_undo) & night == 1
-set night 0
-{DAY.format(t=1)}
+when (board_start | board_undo) & cooled == 1
+set cooled 0
+tween night 0 1
 """)
+for out, into in [("started", "board_start"), ("stepped", "board_step"), ("pushed", "board_push"), ("refused", "board_refused"), ("undone", "board_undo"), ("won", "board_won"), ("title", "level"), ("hint", "hint"), ("steps", "steps")]:
+    wire("board", out, "story", f"in:{into}")
+wire("story", "locked", "board", "held")
+# x is the night: 0 at noon, 1 once the snowman is in the shade of the well.
+wire("story", "out:night", "board", "wash")
+for i, (name, formula, to, socket) in enumerate([("hour", "17.5 + 5x", "sky", "hour"), ("sunset", "0.62 (1 - x)", "sky", "tintAmount"), ("sunlight", "6 - 5.1x", "sun", "intensity"), ("shade light", "0.9 - 0.45x", "cool", "intensity"), ("flakes", "0.5x", "snowfall", "amount")]):
+    id_ = name.replace(" ", "_")
+    add(id_, "math/expression", 420, 900 + i * 220, name=name, formula=formula)
+    wire("story", "out:night", id_, "x")
+    wire(id_, "value", to, socket)
 add("output", "render", 1680, 0, timelineEnabled=False, fps=60, msaa=4)
 
 root = pathlib.Path(__file__).parent.parent

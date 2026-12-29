@@ -54,7 +54,6 @@ export interface StoryInput {
   journal: boolean;
   start: boolean;
   resume: boolean;
-  /** The key that acts on what is near, apart from the ones that turn a page. */
 }
 
 export interface StoryHooks {
@@ -62,8 +61,6 @@ export interface StoryHooks {
   save(data: StorySave): void;
   /** Ground height, to stand cameras and markers on. */
   ground(x: number, z: number): number;
-  /** What a setting ("sky.hour") is worth before the story touches it. */
-  knob?(address: string): StoryValue | undefined;
   /** Plays or pauses every Timeline of that name. */
   clip?(name: string, request: ClipRequest): void;
 }
@@ -111,7 +108,6 @@ export class StoryRuntime {
   private pulses = new Map<string, StoryValue>();
   private explicitLock = false;
   private toastId = 0;
-  private linked = new Map<string, StoryValue>();
   private now = 0;
   private started = false;
   /** Beats whose condition held last frame: a repeating beat runs when it becomes true, not for as long as it is. */
@@ -150,13 +146,6 @@ export class StoryRuntime {
   /** Told at once and beside whatever is being told: what a timeline does as it goes by. */
   aside(beat: StoryBeat): void {
     this.side.push({ beat, ip: 0, wait: 0, blocked: null, until: "" });
-  }
-
-  /** Every setting the story holds right now, by address. */
-  drivenValues(): Map<string, StoryValue> {
-    const out = new Map<string, StoryValue>(this.linked);
-    for (const [name, value] of this.vars) if (name.includes(".")) out.set(name, value);
-    return out;
   }
 
   /**
@@ -320,12 +309,6 @@ export class StoryRuntime {
       const k = t.duration <= 0 ? 1 : Math.min(1, (time - t.start) / t.duration);
       this.vars.set(name, t.from + (t.to - t.from) * (k * k * (3 - 2 * k)));
       if (k >= 1) this.tweens.delete(name);
-    }
-
-    for (const link of this.program.links) {
-      const want = evalExpr(link.expr, this.scope);
-      const old = this.linked.get(link.target);
-      this.linked.set(link.target, typeof want === "number" && typeof old === "number" && link.over > 0 ? old + (want - old) * (1 - Math.exp(-dt / link.over)) : want);
     }
 
     if (hud.screen !== "title") {
@@ -583,12 +566,12 @@ export class StoryRuntime {
         break;
       case "add": {
         const by = evalExpr(text.replace(/^\S+\s*/, "") || "1", this.scope);
-        const old = this.vars.get(words[0]) ?? this.hooks.knob?.(words[0]) ?? (typeof by === "string" ? "" : 0);
+        const old = this.vars.get(words[0]) ?? (typeof by === "string" ? "" : 0);
         this.vars.set(words[0], typeof by === "string" ? String(old) + by : Number(old) + by);
         break;
       }
       case "tween":
-        this.tweens.set(words[0], { from: this.vars.has(words[0]) ? this.number(words[0]) : Number(this.hooks.knob?.(words[0])) || 0, to: seconds(1, 0), start: this.now, duration: seconds(2, 1) });
+        this.tweens.set(words[0], { from: this.number(words[0]), to: seconds(1, 0), start: this.now, duration: seconds(2, 1) });
         break;
       case "play":
       case "pause":
@@ -617,8 +600,7 @@ export class StoryRuntime {
 /* Stories by name ----------------------------------------------------------- */
 
 /**
- * The stories being told, by name, so a door, a sky or a lantern can read "is the bridge down?" without a wire back
- * from the story — which would tie the graph in a knot, since the story itself listens to the door.
+ * The stories being told, by name: for the markers of a Timeline, which speak to one, and for "Play from here".
  */
 const stories = new Map<string, { story: StoryRuntime; session: string }>();
 

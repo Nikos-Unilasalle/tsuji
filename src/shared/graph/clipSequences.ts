@@ -1,4 +1,4 @@
-import { refSlug } from "./drivenParams";
+import { refSlug } from "./nodeNames";
 import type { Marker } from "./types";
 
 /**

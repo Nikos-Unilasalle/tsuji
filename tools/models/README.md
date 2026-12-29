@@ -15,7 +15,7 @@ The rest is carved by `tools/models/pieces.py`, in Blender, from nothing but noi
 
 | File (`public/demos/`) | Where |
 |---|---|
-| `stone1-3.glb`, `block1-3.glb`, `well.glb` | Snow at Noon: tall stones and blocks to push, under snow, and the well |
+| `stone1-3.glb`, `block1-3.glb`, `well.glb` | Snow at Noon: tall stones, blocks to push, and the well |
 | `ice_key.glb`, `ice_spikes.glb`, `ice_plate.glb`, `ice_hole.glb`, `ice_cube.glb`, `fish.glb`, `buoy.glb`, `snow_rock.glb`, `iceberg1-2.glb` | Gone Fishing |
 
 `python3 tools/models/prep.py car|penguin|snowman ORIGINAL.glb` makes the files above out of Tripo's. Its four wheels came as pieces of their own: one is kept for all four, so that they roll and steer. The red car is the blue one painted again. So is the penguin's plumage, which came with yellow and purple stains.

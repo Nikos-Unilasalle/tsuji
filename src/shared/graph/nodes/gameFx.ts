@@ -7,7 +7,6 @@ import { asAtmosphere } from "../../game/atmosphere";
 import { setAirUniforms, AIR_PARS_GLSL, FRAGMENT_END, airUniforms } from "../../game/litShader";
 import { PLUME_PRESETS, WEATHER_KINDS, burstPower, createPlumeGeometry, createPlumeMaterial, createWeatherMesh, type PlumePreset, type WeatherKind } from "../../game/plume";
 import { birdVertexShader, createBirdGeometry } from "../../game/creature";
-import { findStory } from "../../game/storyRuntime";
 import { sampleHeight } from "../../game/landscapeField";
 import { round } from "../../game/cards/cards";
 import { placeHandleDefs } from "./gameHandles";
@@ -42,7 +41,7 @@ export const PLUME_NODE: NodeDefinition = {
     { id: "launched", label: "Launched", type: "value" },
   ],
   defaultParams: {
-    preset: "steam", location: new THREE.Vector3(0, 0, 0), onGround: true, event: "", story: "main", power: 1, wind: new THREE.Vector3(0.4, 0, 0.1), size: 1, seed: 1, period: 0, burst: 2, phase: 0, launchSpeed: 0, launchRadius: 1.6,
+    preset: "steam", location: new THREE.Vector3(0, 0, 0), onGround: true, power: 1, wind: new THREE.Vector3(0.4, 0, 0.1), size: 1, seed: 1, period: 0, burst: 2, phase: 0, launchSpeed: 0, launchRadius: 1.6,
     launchDirection: new THREE.Vector3(0, 0, 0), ...PLUME_PRESETS.steam,
   },
   paramFields: [
@@ -58,7 +57,6 @@ export const PLUME_NODE: NodeDefinition = {
     { id: "launchSpeed", label: "Throws a Body at (units/s)", kind: "number", step: 1, group: "Eruption" },
     { id: "launchRadius", label: "Within", kind: "number", step: 0.1, group: "Eruption" },
     { id: "launchDirection", label: "Sideways Push", kind: "vector", group: "Eruption" },
-    { id: "event", label: "Tells the Story (event)", kind: "text", group: "Eruption" },
     { id: "count", label: "Puffs", kind: "number", step: 10, group: "Shape" },
     { id: "speed", label: "Rise Speed", kind: "number", step: 0.5, group: "Shape" },
     { id: "spread", label: "Spread", kind: "number", step: 0.05, group: "Shape" },
@@ -150,7 +148,6 @@ export const PLUME_NODE: NodeDefinition = {
         s.launchedAt = time;
         launched = 1;
         launch.copy(vec(params.launchDirection)).setY(speed);
-        if (params.event) findStory(String(params.story || "main"))?.emit(String(params.event));
       }
     }
     return { geometry: s.mesh, eruption, launch, launched, __controlPoints: [position.clone()] };

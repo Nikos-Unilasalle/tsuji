@@ -155,47 +155,61 @@ add("view", "camera/orbit", 0, 2500, name="view", target=V(0, 0, 0), distance=10
 add("camera", "calibration/camera", 1300, 0, name="camera", location=V(0, 0, 0))
 wires += [wire("view", "matrix", "camera", "matrix"), wire("view", "fov", "camera", "fov"), wire("view", "yaw", "board", "view")]
 add("story", "game/story", 1300, 380, titleScreen=False, save=False, language="en", script="""\
+in board_start
+in board_step
+in board_slide
+in board_send
+in board_push
+in board_refused
+in takes_key
+in board_won
+in level ""
+in hint ""
+in steps
+
 == arrives [repeat] [side]
-when event board_start
-title {board_title} | {board_hint}
+when board_start
+title {level} | {hint}
 
 == helps
-when event board_start
+when board_start
 wait 6
 think Arrows to walk, Backspace for a step back, R to start again. Drag to look around.
 
 == steps [repeat] [side]
-when event board_step
+when board_step
 sound snowstep 1 0.7
 
 == slides [repeat] [side]
-when event board_slide
+when board_slide
 sound ice 1.3 0.4
 
 == goes [repeat] [side]
-when event board_send
+when board_send
 sound whoosh 1.3 0.5
 
 == pushes [repeat] [side]
-when event board_push
+when board_push
 sound stone 0.9 0.35
 
 == unlocks [repeat] [side]
-when event board_enter_key
+when takes_key
 sound chime 1.2 0.7
 wait 0.3
 sound ice 0.7 0.6
 
 == refuses [repeat] [side]
-when event board_refused
+when board_refused
 sound wrong 1 0.4
 
 == eats [repeat] [side]
-when event board_won
+when board_won
 sound warm 1 0.8
 wait 1
-title Dinner | {board_steps} steps
+title Dinner | {steps} steps
 """)
+wires += [wire("board", out, "story", f"in:{into}") for out, into in [("started", "board_start"), ("stepped", "board_step"), ("slid", "board_slide"), ("sent", "board_send"), ("pushed", "board_push"), ("refused", "board_refused"), ("on:enter_key", "takes_key"), ("won", "board_won"), ("title", "level"), ("hint", "hint"), ("steps", "steps")]]
+wires.append(wire("story", "locked", "board", "held"))
 add("output", "render", 1720, 0, timelineEnabled=False, fps=60, msaa=4)
 
 root = pathlib.Path(__file__).parent.parent

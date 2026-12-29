@@ -11,8 +11,6 @@ import { burstPower } from "./plume";
 import { CAPSULE_CONTROLLER_NODE } from "../graph/nodes/character";
 import { DEFAULT_REGISTRY } from "../graph/nodes";
 import { deserializeProject } from "../graph/storage";
-import { setLiveGraph } from "../graph/drivenParams";
-import { knobs } from "./directory";
 import { createCapsuleState, DEFAULT_CAPSULE_PARAMS, stepCapsule } from "../three/controls/capsuleController";
 
 const IDLE: StoryInput = { advance: false, up: false, down: false, journal: false, start: false, resume: false };
@@ -217,13 +215,6 @@ describe("The Island's own story", () => {
   const program = parseStory(String(canvas.nodes.find((n) => n.id === "story")!.params.script));
 
   it("has no mistake", () => expect(program.errors).toEqual([]));
-
-  it("only turns settings that exist", () => {
-    setLiveGraph(canvas, DEFAULT_REGISTRY);
-    const known = new Set(knobs().map((k) => k.address));
-    const turned = [...program.links.map((l) => l.target), ...program.initial.map((v) => v.name), ...program.order.flatMap((b) => b.commands.filter((c) => /^(set|add|tween|rate)$/.test(c.name)).map((c) => c.text.split(/\s+/)[0]))];
-    expect([...new Set(turned.filter((t) => t.includes(".") && !known.has(t)))]).toEqual([]);
-  });
 });
 
 describe("the rest", () => {

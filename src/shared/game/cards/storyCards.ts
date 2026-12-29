@@ -95,8 +95,8 @@ const KINDS: CardKind[] = [
   { id: "credits", label: "Credits", hint: "Lines rolling up. \" / \" between lines, # for a big one.", group: "Show", color: SHOW, sample: () => "credits #The End / Thank you", ...whole("credits", L("text", "Lines")), title: (v) => short(v.text) },
 
   {
-    id: "tween", label: "Change a setting slowly", hint: "Any setting of any node: the hour, the mist, a light.", group: "World", color: WORLD, sample: () => "tween sky.hour 20 10",
-    ...words("tween", [T("target", "Setting", { from: "knobs" }), N("to", "Becomes", 0.1), N("seconds", "Over (s)")], ["sky.hour", 0, 1]), title: (v) => `${v.target} → ${str(v.to)}`,
+    id: "tween", label: "Change slowly", hint: "An out of the story, or a variable, on its way to another value: a light, the hour.", group: "World", color: WORLD, sample: () => "tween light 1 2",
+    ...words("tween", [T("target", "Out or variable", { from: "vars" }), N("to", "Becomes", 0.1), N("seconds", "Over (s)")], ["light", 0, 1]), title: (v) => `${v.target} → ${str(v.to)}`,
   },
   {
     id: "play", label: "Play a timeline", hint: "A Timeline by its name: all of it, or one of its sequences.", group: "World", color: WORLD, sample: () => "play door open",
@@ -106,8 +106,8 @@ const KINDS: CardKind[] = [
   },
   { id: "pause", label: "Pause a timeline", hint: "It stays where it is; Play goes on from there.", group: "World", color: WORLD, sample: () => "pause door", ...whole("pause", T("clip", "Timeline", { from: "clips" })), title: (v) => String(v.clip) },
   {
-    id: "set", label: "Set", hint: "A setting or a variable, at once.", group: "World", color: WORLD, sample: () => "set door 1",
-    fields: [T("target", "Setting or variable", { from: "knobs" }), { id: "value", label: "Becomes", kind: "expr", from: "vars" }],
+    id: "set", label: "Set", hint: "An out or a variable, at once.", group: "World", color: WORLD, sample: () => "set door 1",
+    fields: [T("target", "Out or variable", { from: "vars" }), { id: "value", label: "Becomes", kind: "expr", from: "vars" }],
     read: (line) => { const t = after(line); return { target: t.split(/\s+/)[0] ?? "", value: t.replace(/^\S+\s*/, "") }; }, write: (v) => `set ${v.target} ${v.value}`.trim(), title: (v) => `${v.target} = ${short(v.value, 24)}`,
   },
   {
@@ -132,7 +132,7 @@ const KINDS: CardKind[] = [
   { id: "until", label: "Wait until", hint: "Holds the scene until something is true.", group: "Flow", color: FLOW, sample: () => "until coins >= 3", ...whole("until", { id: "expr", label: "Condition", kind: "expr", from: "vars" }), title: (v) => short(v.expr) },
   { id: "goto", label: "Go to a scene", hint: "Leaves this one.", group: "Flow", color: FLOW, sample: () => "goto next", ...whole("goto", T("beat", "Scene", { from: "beats" })), title: (v) => String(v.beat) },
   { id: "run", label: "Also play a scene", hint: "Without leaving this one.", group: "Flow", color: FLOW, sample: () => "run other", ...whole("run", T("beat", "Scene", { from: "beats" })), title: (v) => String(v.beat) },
-  { id: "emit", label: "Send an event", hint: "As if a zone had been entered.", group: "Flow", color: FLOW, sample: () => "emit bell", ...whole("emit", T("event", "Event", { from: "events" })), title: (v) => String(v.event) },
+  { id: "emit", label: "Send an event", hint: "Another scene can wait for it: when event bell.", group: "Flow", color: FLOW, sample: () => "emit bell", ...whole("emit", T("event", "Event", { from: "events" })), title: (v) => String(v.event) },
   { id: "forget", label: "Forget a scene", hint: "So that it can happen again.", group: "Flow", color: FLOW, sample: () => "forget other", ...whole("forget", T("beat", "Scene", { from: "beats" })), title: (v) => String(v.beat) },
   { id: "save", label: "Save the game", hint: "The title screen will offer to continue here.", group: "Flow", color: FLOW, sample: () => "save", fields: [], read: () => ({}), write: () => "save", title: () => "" },
   { id: "stop", label: "End here", hint: "Skips the rest of this scene.", group: "Flow", color: FLOW, sample: () => "stop", fields: [], read: () => ({}), write: () => "stop", title: () => "" },
@@ -152,19 +152,18 @@ export interface StoryScene {
 }
 
 export interface StoryDoc {
-  /** What wires bring and take away, places, variables and links: what comes before the first scene. */
+  /** What wires bring and take away, places and variables: what comes before the first scene. */
   ins: { name: string; value: string }[];
   outs: { name: string; value: string }[];
   places: { name: string; x: number; z: number; up: number }[];
   vars: { name: string; value: string }[];
-  links: { target: string; expr: string; over: number }[];
   /** Comments of the header, kept as they are. */
   notes: string[];
   scenes: StoryScene[];
 }
 
 export function readStoryDoc(text: string): StoryDoc {
-  const doc: StoryDoc = { ins: [], outs: [], places: [], vars: [], links: [], notes: [], scenes: [] };
+  const doc: StoryDoc = { ins: [], outs: [], places: [], vars: [], notes: [], scenes: [] };
   let scene: StoryScene | null = null;
   const bodies: string[][] = [];
   for (const raw of text.split("\n")) {
@@ -185,11 +184,9 @@ export function readStoryDoc(text: string): StoryDoc {
     const place = line.match(/^place\s+(\S+)\s+(-?[\d.]+)\s+(-?[\d.]+)(?:\s+(-?[\d.]+))?/);
     const variable = line.match(/^var\s+(\S+)\s*(.*)$/);
     const port = line.match(/^(in|out)\s+(\S+)\s*(.*)$/);
-    const link = line.match(/^link\s+(\S+)\s+(.+?)(?:\s+over\s+([\d.]+))?$/);
     if (place) doc.places.push({ name: place[1], x: Number(place[2]), z: Number(place[3]), up: Number(place[4]) || 0 });
     else if (port) (port[1] === "in" ? doc.ins : doc.outs).push({ name: port[2], value: port[3] });
     else if (variable) doc.vars.push({ name: variable[1], value: variable[2] || "0" });
-    else if (link) doc.links.push({ target: link[1], expr: link[2], over: Number(link[3]) || 0 });
     else if (line) doc.notes.push(line);
   }
   doc.scenes.forEach((s, i) => (s.body = bodies[i].join("\n").replace(/^\n+|\n+$/g, "")));
@@ -203,7 +200,6 @@ export function writeStoryDoc(doc: StoryDoc): string {
     ...doc.outs.map((p) => `out ${p.name} ${p.value || "0"}`),
     ...doc.places.map((p) => `place ${p.name} ${str(p.x)} ${str(p.z)}${p.up ? ` ${str(p.up)}` : ""}`),
     ...doc.vars.map((v) => `var ${v.name} ${v.value}`),
-    ...doc.links.map((l) => `link ${l.target} ${l.expr}${l.over ? ` over ${str(l.over)}` : ""}`),
   ].join("\n");
   const scenes = doc.scenes.map((s) => [`== ${s.name}${s.repeat ? " [repeat]" : ""}${s.side ? " [side]" : ""}`, s.when ? `when ${s.when}` : "", s.body].filter(Boolean).join("\n"));
   return [head, ...scenes].filter(Boolean).join("\n\n") + "\n";
