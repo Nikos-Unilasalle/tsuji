@@ -17,6 +17,7 @@ import { KaleidoShader } from "three/examples/jsm/shaders/KaleidoShader.js";
 import { HalftonePass } from "three/examples/jsm/postprocessing/HalftonePass.js";
 import { PostProcessConfig } from "../graph/nodes/postprocessing";
 import { DryBrushShader, DuotoneShader, FilmTextureShader, Super8Shader } from "./postShaders";
+import { FilmGradeShader } from "./filmGradeShader";
 import { createMotionBlur } from "./motionBlur";
 import { ComposerSsrPass, SsrSettings } from "./ssrPass";
 import { VolumetricPass, VolumetricSettings } from "./volumetricPass";
@@ -101,6 +102,8 @@ function instantiatePass(
       return new ShaderPass(Super8Shader);
     case "dry-brush":
       return new ShaderPass(DryBrushShader);
+    case "film-grade":
+      return new ShaderPass(FilmGradeShader);
     default:
       return null;
   }
@@ -307,6 +310,15 @@ function configurePass(
       pass.uniforms["seed"].value = Number(cfg.params.seed) || 0;
       break;
     }
+    case "film-grade": {
+      for (const key of ["exposure", "contrast", "saturation", "warmth", "vignette", "frost", "grain"]) {
+        pass.uniforms[key].value = Number(cfg.params[key]) || 0;
+      }
+      pass.uniforms["filmic"].value = cfg.params.filmic ? 1 : 0;
+      pass.uniforms["time"].value = time;
+      pass.uniforms["aspect"].value = width / Math.max(1, height);
+      break;
+    }
     case "antialias": {
       pass.enabled = Boolean(cfg.params.enabled ?? true);
       if (pass.material?.uniforms["resolution"]) {
@@ -444,18 +456,8 @@ export function createPostProcessChain(deps: PostProcessChainDeps) {
         }
 
         configurePass(cached.pass, cfg, width, height, renderer.getPixelRatio(), outlineTarget, frame.time ?? 0);
-        // A cached pass owns render targets sized on its first instantiation;
-        // EffectComposer.setSize only reaches the passes currently in
-        // composer.passes, and this one only rejoins the chain here, after the
-        // last resize — so re-apply the size or a pass baked before a window
-        // resize would keep rendering at the stale resolution.
-        if (typeof cached.pass.setSize === "function") {
-          try {
-            cached.pass.setSize(width, height);
-          } catch {
-            // Some materials reject (0,0) framebuffers; resize next frame.
-          }
-        }
+        // addPass gives it the size of the drawing buffer, a pass baked before the last resize included. Giving it any
+        // other size here as well would make it throw its targets away and build them again on every frame.
         composer.addPass(cached.pass);
       }
 
@@ -476,6 +478,9 @@ export function createPostProcessChain(deps: PostProcessChainDeps) {
         }
       }
 
+      // The scene is always drawn into the first target, the only one with samples: a full-screen pass has no edge to smooth.
+      composer.readBuffer = composer.renderTarget1;
+      composer.writeBuffer = composer.renderTarget2;
       composer.render();
     },
 

@@ -8,6 +8,7 @@ import {
   portsOf,
   resolveDefinition,
 } from "./groups";
+import { isTeleport, teleportSource } from "./nodes/teleport";
 import { SocketType } from "./sockets";
 import { Connection, Graph, NodeInstance, NodeRegistry } from "./types";
 
@@ -21,9 +22,9 @@ import { Connection, Graph, NodeInstance, NodeRegistry } from "./types";
  * the undo step.
  */
 
-const BOUNDARY_GAP = 260;
+export const BOUNDARY_GAP = 260;
 
-function connectionId(fromNode: string, fromSocket: string, toNode: string, toSocket: string): string {
+export function connectionId(fromNode: string, fromSocket: string, toNode: string, toSocket: string): string {
   return `${fromNode}.${fromSocket}->${toNode}.${toSocket}`;
 }
 
@@ -41,7 +42,7 @@ function socketTypeOf(
 }
 
 /** A port id that reads like the socket it stands for, and collides with nothing already taken. */
-function uniquePortId(base: string, taken: Set<string>): string {
+export function uniquePortId(base: string, taken: Set<string>): string {
   let id = base || "port";
   let n = 2;
   while (taken.has(id)) id = `${base}_${n++}`;
@@ -49,7 +50,7 @@ function uniquePortId(base: string, taken: Set<string>): string {
   return id;
 }
 
-function boundsOf(nodes: NodeInstance[]): { minX: number; maxX: number; midX: number; midY: number } {
+export function boundsOf(nodes: NodeInstance[]): { minX: number; maxX: number; midX: number; midY: number } {
   const xs = nodes.map((n) => n.position.x);
   const ys = nodes.map((n) => n.position.y);
   const minX = xs.length ? Math.min(...xs) : 0;
@@ -227,6 +228,47 @@ export function groupSelection(
 }
 
 /**
+ * These nodes and every node upstream that serves nothing else — the skeleton, the modifiers, the material of an object.
+ * What something outside also reads stays out: a material two objects share, the ground everybody finds by itself.
+ */
+export function withWhatServesOnly(graph: Graph, ids: readonly string[], registry: NodeRegistry): string[] {
+  const inside = new Set(ids);
+  const read = new Set(graph.nodes.filter(isTeleport).map((n) => teleportSource(n)));
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const n of graph.nodes) {
+      if (inside.has(n.id) || read.has(n.id) || n.type === GROUP_INPUT_TYPE || n.type === GROUP_OUTPUT_TYPE) continue;
+      const out = graph.connections.filter((c) => c.fromNode === n.id);
+      if (out.length === 0 || !out.every((c) => inside.has(c.toNode))) continue;
+      if (registry.get(n.type)?.outputs.some((o) => o.provides)) continue;
+      inside.add(n.id);
+      grew = true;
+    }
+  }
+  return [...inside];
+}
+
+/** A Timeline with nothing in it yet: what the palette places. */
+export function emptyTimeline(position: { x: number; y: number }, newId: () => string): NodeInstance {
+  return {
+    id: newId(),
+    type: GROUP_TYPE,
+    params: { name: "Timeline", timeline: true },
+    position,
+    subgraph: {
+      nodes: [
+        { id: newId(), type: GROUP_INPUT_TYPE, params: { ports: [] }, position: { x: -BOUNDARY_GAP, y: 0 } },
+        { id: newId(), type: GROUP_OUTPUT_TYPE, params: { ports: [] }, position: { x: BOUNDARY_GAP, y: 0 } },
+      ],
+      connections: [],
+      keyframes: {},
+      markers: [],
+      exposedParams: [],
+    },
+  };
+}
+
+/**
  * A group dissolved back into the graph that holds it — the inverse of
  * groupSelection, wires included: what came in through a port lands on
  * whatever that port fed inside, and what left through one comes straight
@@ -303,7 +345,7 @@ export function ungroupNode(graph: Graph, groupId: string): Graph | null {
  * a group made empty, or one whose whole input side was deleted, still has to
  * accept a new port.
  */
-function withBoundary(
+export function withBoundary(
   subgraph: Graph,
   type: typeof GROUP_INPUT_TYPE | typeof GROUP_OUTPUT_TYPE,
   newId: () => string,
@@ -409,7 +451,7 @@ export function materializeNewPort(
   return null;
 }
 
-function connect(fromNode: string, fromSocket: string, toNode: string, toSocket: string): Connection {
+export function connect(fromNode: string, fromSocket: string, toNode: string, toSocket: string): Connection {
   return { id: connectionId(fromNode, fromSocket, toNode, toSocket), fromNode, fromSocket, toNode, toSocket };
 }
 

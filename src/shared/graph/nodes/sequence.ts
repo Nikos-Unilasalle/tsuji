@@ -203,8 +203,10 @@ export const SEQUENCE_NODE: NodeDefinition = {
   evaluate: (inputs, params, ctx) => {
     const count = stepCount(params, ctx.connectedOutputs ?? []);
     const steps = Array.from({ length: count }, (_, i) => readStep(params, i));
-    const time = clockInput(inputs, params, ctx, "time");
     const fps = ctx.fps || 30;
+    // In a clip, its steps are laid out on the clip's own timeline.
+    const local = ctx.clipId !== undefined && params.mode !== "trigger" && ctx.currentFrame !== undefined;
+    const time = clockInput(inputs, params, local ? { ...ctx, time: ctx.currentFrame! / fps } : ctx, "time");
     const markers = ctx.markers ?? [];
     const markerTime = (label: string) => {
       const m = markers.find((mk) => mk.label === label);

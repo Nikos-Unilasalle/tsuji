@@ -36,7 +36,8 @@ export function findSkinnedMesh(object: unknown): THREE.SkinnedMesh | null {
 /** The bones of `mesh` at bind time, in the mesh's own space (where its vertices are). */
 export function readImportedSkeleton(mesh: THREE.SkinnedMesh): ImportedSkeleton {
   const bones = mesh.skeleton.bones;
-  const toMesh = mesh.bindMatrixInverse;
+  // Not mesh.bindMatrixInverse: three rewrites that one from the mesh's place in the scene, every time it is moved or turned.
+  const toMesh = mesh.bindMatrix.clone().invert();
   const positions = mesh.skeleton.boneInverses.map((inverse) => new THREE.Vector3().setFromMatrixPosition(toMesh.clone().multiply(inverse.clone().invert())));
   return {
     names: bones.map((b) => b.name),

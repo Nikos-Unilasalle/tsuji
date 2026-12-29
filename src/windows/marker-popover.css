@@ -1,0 +1,63 @@
+.marker-popover {
+  position: fixed;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 320px;
+  padding: 10px;
+  overflow-y: auto;
+  transform: translateX(-50%);
+  border: 1px solid var(--chrome-border, #334155);
+  border-radius: 8px;
+  background: var(--chrome-surface, #1e2430);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  color: var(--chrome-text, #e2e8f0);
+  font-size: 12px;
+}
+
+.marker-popover > * {
+  flex-shrink: 0;
+}
+
+.marker-popover-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+
+.marker-popover-head span {
+  flex: 1;
+}
+
+.marker-popover-head button {
+  padding: 3px 8px;
+  border: 1px solid var(--chrome-border, #334155);
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.marker-popover-title {
+  color: var(--chrome-text-muted, #94a3b8);
+}
+
+/* A marker that does something. */
+.timeline-marker-pin.timeline-marker-acts::after {
+  background: #f472b6;
+}
+
+.timeline-visual-marker.timeline-marker-acts::before {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: #f472b6;
+}

@@ -529,6 +529,38 @@ input, textarea, [contenteditable="true"], .drag-number-editing, .param-text-inp
   filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35));
 }
 
+.graph-group-receives .graph-group-folder-front,
+.graph-group-receives .graph-group-folder-back {
+  outline: 3px solid var(--accent-color, #38bdf8);
+  outline-offset: 2px;
+}
+
+.graph-group-refuses .graph-group-folder {
+  opacity: 0.55;
+}
+
+/* Says what letting go will do, clear of the cursor and of the dragged node. */
+.graph-drop-hint {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  z-index: 12;
+  max-width: calc(100% - 32px);
+  padding: 7px 12px;
+  transform: translateX(-50%);
+  background: var(--chrome-surface, #3b434f);
+  border: 1px solid var(--accent-color, #38bdf8);
+  border-radius: 8px;
+  color: var(--chrome-text, #ffffff);
+  font-family: "Roboto", system-ui, sans-serif;
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.graph-drop-hint-refused {
+  border-color: #f59e0b;
+}
+
 .graph-group-folder-tab {
   position: absolute;
   top: 0;
@@ -745,4 +777,30 @@ input, textarea, [contenteditable="true"], .drag-number-editing, .param-text-inp
 
 .graph-node-teleport-mark {
   opacity: 0.8;
+}
+
+/* An input that finds its source by itself (SocketDef.auto): there to be overridden, not to be wired. */
+.graph-node-socket-auto > span {
+  opacity: 0.5;
+  font-style: italic;
+}
+.graph-node-socket-auto > .react-flow__handle {
+  background: transparent !important;
+  border: 1.5px dashed var(--chrome-text-muted, #9aa3ad);
+}
+.graph-node-issues {
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 9px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
 }

@@ -67,7 +67,10 @@ export interface LayeredTextureState {
   /** True while the node's output texture comes from the GPU pass. */
   gpuActive?: boolean;
   lastSignature?: string;
+  /** The saved text the buffer stands for, whether read from it or written to it. */
   lastSplatData?: string;
+  /** The `splatData` param at the last evaluation: a save reaches the graph a few frames after the brush wrote it. */
+  seenSplatData?: string;
   lastRes?: number;
   lastLayerCount?: number;
 }

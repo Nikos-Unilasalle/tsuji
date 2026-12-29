@@ -3,8 +3,10 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 import { installScaleGizmoTweaks } from "./gizmoScale";
+import { frameForNode } from "../graph/clipPlayback";
+import { openClipId, usePlayheadStore } from "../graph/playheadStore";
 import { ClockState, createClock, STEP_SECONDS, tickClock } from "../graph/clock";
-import { EvalResult, deepResultEntries, disposeEvalSession, evaluateGraph } from "../graph/evaluate";
+import { EvalResult, deepResultEntries, disposeEvalSession, evaluateGraph, evaluateKeyframeValue } from "../graph/evaluate";
 import { getEvalProfiler } from "../graph/evalProfiler";
 import { copyTextureToCanvas, textureSize } from "../graph/gpuTexture";
 import { CAMERA_FLY_TO_NODE, CAMERA_NODE } from "../graph/nodes/camera";
@@ -41,6 +43,7 @@ import { createPointCloudHandles } from "./pointCloudHandles";
 import { mirrorSkinWeightMaps, SKIN_COMPUTE_ACTION, SKIN_NODE, skinPaintMeshes, skinPaintTargets, skinWeightMap, skinWeightMapsParams } from "../graph/nodes/skin";
 import { SkeletonHud, SkinHud } from "./RigHuds";
 import { BipedHud } from "./BipedHud";
+import { QuadrupedHud } from "./QuadrupedHud";
 import { PoseHud } from "./PoseHud";
 import { RIG_BIPED_POSE_NODE } from "../graph/nodes/bipedPose";
 import { RIG_BIPED_DANCE_NODE, type DanceInfo } from "../graph/nodes/bipedDance";
@@ -51,6 +54,8 @@ import { EuclidHud, TuningHud } from "./MusicAlgoHuds";
 import { SectionsHud } from "./SectionsHud";
 import { ProgressionHud } from "./ProgressionHud";
 import { MusicViewerOverlay } from "./MusicViewerOverlay";
+import type { SkyPicture } from "../graph/nodes/gameWorld";
+import { GameHudOverlay } from "./GameHudOverlay";
 import { MixingConsoleOverlay } from "./MixingConsoleOverlay";
 import { scoreCache } from "../music/viewer/fromGraph";
 import { previewNote } from "../music/engine/bridge";
@@ -58,6 +63,7 @@ import { MUSIC_SEQUENCE_PASS_TYPES } from "../graph/nodes/musicAlgo";
 import { clockOf, isTrack, previewSoundOf, sequenceOf, type PreviewSound } from "../music/engine/description";
 import { RIG_HUMAN_NODE } from "../graph/nodes/rig";
 import { RIG_BIPED_MOTION_NODE, type BipedGaitInfo } from "../graph/nodes/bipedMotion";
+import { RIG_QUADRUPED_MOTION_NODE, type QuadrupedInfo } from "../graph/nodes/quadruped";
 import { PointsInfluenceHud } from "./PointsInfluenceHud";
 import { isRigNodeType, setInFront } from "./inFront";
 import {
@@ -113,7 +119,7 @@ import {
   materialInputSockets,
 } from "../graph/nodes/editMesh";
 import { createEditMeshHandles, polygonRegion, rectRegion } from "./editMeshHandles";
-import { findNodeWithGraph, walkNodes } from "../graph/groups";
+import { findNodeDeep, findNodeWithGraph, walkNodes } from "../graph/groups";
 import {
   createEditMeshController,
   findEditMeshNode,
@@ -340,7 +346,28 @@ function lockedObjectsIn(results: EvalResult | null | undefined): Set<THREE.Obje
   return locked;
 }
 
-function selectableNodeIdFor(object: THREE.Object3D, graph: Graph): string | null {
+/** The level a node sits on: what holds its wires, whichever group it is in. */
+function levelOf(root: Graph, nodeId: string | null | undefined): Graph {
+  return (nodeId ? findNodeWithGraph(root, nodeId)?.graph : undefined) ?? root;
+}
+
+/** The space a node in a group places itself in: its group's, which has a pose of its own. Null outside any. */
+function groupSpaceOf(object: THREE.Object3D | null): THREE.Matrix4 | null {
+  for (let o = object?.parent ?? null; o; o = o.parent) if (o.name.startsWith("group:")) return o.matrixWorld;
+  return null;
+}
+
+function selectableNodeIdFor(object: THREE.Object3D, root: Graph): string | null {
+  // With a Timeline open, a click inside it selects what is inside, as the canvas shows it.
+  const clip = openClipId();
+  const inside = clip ? findNodeDeep(root, clip)?.subgraph : undefined;
+  if (inside) {
+    for (let o: THREE.Object3D | null = object; o; o = o.parent) {
+      const id = o.userData?.nodeId;
+      if (typeof id === "string" && inside.nodes.some((n) => n.id === id)) return id;
+    }
+  }
+  const graph = root;
   let nearest: string | null = null;
   let curr: THREE.Object3D | null = object;
   while (curr) {
@@ -395,6 +422,19 @@ const TERRAIN_HUD_TOOLS: BrushHudTool[] = [
   { id: "erode", kind: "erode" },
   { id: "mask", kind: "mask" },
 ];
+const TERRAIN_PAINT_TOOLS: BrushHudTool[] = [
+  { id: "paint", kind: "draw", title: "Paint this layer (hold Alt to give back to the rules)" },
+  { id: "erase", kind: "mask", title: "Give back to the rules: the layers lay themselves again" },
+  { id: "smooth", kind: "smooth", title: "Soften the borders" },
+  { id: "fill", kind: "flatten", title: "Fill the whole terrain with this layer" },
+];
+
+/** The layer a terrain's brush paints, or null while it works the relief. */
+function paintedLayer(params: Record<string, unknown>): number | null {
+  const on = params.brushOn;
+  const layer = on === undefined || on === "relief" ? NaN : Number(on);
+  return Number.isInteger(layer) && layer >= 0 && layer < terrainLayerCount(params) ? layer : null;
+}
 const SCULPT_HUD_TOOLS: BrushHudTool[] = [
   { id: "draw", kind: "draw" },
   { id: "clay", kind: "clay" },
@@ -436,11 +476,13 @@ import {
   TextureMixTool,
   applyMixStroke,
 } from "./textureMixEngine";
-import { serializeSplatToPng } from "./splatSerialization";
+import { serializeSplat } from "./splatSerialization";
 import { compositeLayersAuto } from "./layeredTexture";
 import { getTexturePaintState, texturePaintP5Style } from "../graph/nodes/texturePaint";
 import { endBrushPaint } from "./brushPaintSession";
 import { getTextureMixPaintState } from "../graph/nodes/textureMixPaint";
+import { layerName, paintTerrain, savedTerrainPaint, terrainLayerCount } from "../graph/nodes/terrain";
+import { LAYER_DEFAULTS, type PaintTool } from "./terrainLayers";
 
 /**
  * Nodes painted through Texture Paint's canvas, strokes and save path —
@@ -652,12 +694,18 @@ function resolvePointerPoint(
     return onPlane ? { pos: onPlane } : null;
   }
 
+  // Where the drawing stands in the world: in a group, that is not what its own Location says.
+  const own = node.params.location instanceof THREE.Vector3 ? node.params.location : undefined;
+  const drawn = latestResults?.get(node.id)?.geometry;
+  const space = drawn instanceof THREE.Object3D ? groupSpaceOf(drawn) : null;
+  const origin = space ? (own ?? new THREE.Vector3()).clone().applyMatrix4(space) : own;
+
   const worldPos = projectScreenToDrawingPlane(clientX, clientY, {
     camera,
     domElement,
-    elevationY: node.params.location instanceof THREE.Vector3 ? node.params.location.y : 0,
+    elevationY: origin?.y ?? 0,
     mode2D,
-    objectPosition: node.params.location instanceof THREE.Vector3 ? node.params.location : undefined,
+    objectPosition: origin,
   });
 
   return worldPos ? { pos: worldPos } : null;
@@ -1000,11 +1048,18 @@ function copyLightState(src: THREE.Light, dst: THREE.Light) {
 function resolveActiveCameraResult(
   results: Map<string, Record<string, unknown>>,
   graph: Graph,
+  registry?: NodeRegistry,
 ): Record<string, unknown> | undefined {
   for (const node of walkNodes(graph)) {
     if (node.type !== CAMERA_FLY_TO_NODE.type) continue;
     const res = results.get(node.id);
     if (res && res.active !== 0 && res.active !== false) return res;
+  }
+
+  for (const node of walkNodes(graph)) {
+    if (!registry?.get(node.type)?.drivesCamera) continue;
+    const res = results.get(node.id);
+    if (res?.matrix instanceof THREE.Matrix4 && res.active) return res;
   }
 
   const cameraNodes = walkNodes(graph).filter((n) => n.type === CAMERA_NODE.type);
@@ -1048,6 +1103,11 @@ interface ViewportProps {
    * — just the rendered scene. Default false (the editor's own viewport).
    */
   outputMode?: boolean;
+  /**
+   * With outputMode: this is the only viewport of its window (the Play window), so it draws the graph's own objects
+   * instead of a fresh clone of each on every frame — clones are only there for panes that share a process.
+   */
+  exclusive?: boolean;
   /**
    * Freezes this viewport's render loop entirely — no evaluation, no draw.
    * Set on the editor panes while a video export runs: stateful nodes
@@ -1150,6 +1210,7 @@ export function Viewport({
   view2DNodeId,
   epochMs = 0,
   outputMode = false,
+  exclusive = false,
   suspended = false,
   onSelectNode,
   selectedNodeId = null,
@@ -1204,6 +1265,11 @@ export function Viewport({
 
   const currentFrameRef = useRef(currentFrame);
   currentFrameRef.current = currentFrame;
+  // What a drawing tool draws on: with a Timeline open, the frame of that one.
+  const clipFrame = usePlayheadStore((state) => state.openClip?.frame);
+  const drawnFrame = clipFrame ?? Math.max(0, currentFrame);
+  const drawnFrameRef = useRef(drawnFrame);
+  drawnFrameRef.current = drawnFrame;
   const totalFramesRef = useRef(totalFrames);
   totalFramesRef.current = totalFrames;
   const onFrameChangeRef = useRef(onFrameChange);
@@ -1516,6 +1582,8 @@ export function Viewport({
   const terrainSculptWorkingOffsetsRef = useRef<Record<number, number> | null>(null);
   const terrainMaskWorkingRef = useRef<Record<number, number> | null>(null);
   const terrainTargetHeightRef = useRef<number | null>(null);
+  /** A layer being painted: the last place the brush went over. */
+  const terrainPaintingRef = useRef<{ nodeId: string; last: { x: number; z: number } } | null>(null);
 
   // Sculpt (object/sculpt) state
   const [sculptBrushTool, setSculptBrushTool] = useState<SculptBrushTool>("draw");
@@ -1731,6 +1799,24 @@ export function Viewport({
   );
   const graphRef = useRef(graph);
   graphRef.current = graph;
+  /**
+   * The node whose points are being edited, whichever group it is in, with the points it shows at the playhead: a
+   * keyed pose is dragged from where it is, not from where it was last edited.
+   */
+  const pointsNode = (id: string | null | undefined): NodeInstance | undefined => {
+    const root = graphRef.current;
+    const node = id ? findNodeDeep(root, id) : undefined;
+    const tracks = node && root.keyframes?.[node.id];
+    const keyed = tracks ? ["pointsList", "pointOffsets"].filter((k) => tracks[k]?.length) : [];
+    if (!node || keyed.length === 0) return node;
+    const frame = frameForNode(root, node.id, currentFrameRef.current);
+    return { ...node, params: { ...node.params, ...Object.fromEntries(keyed.map((k) => [k, evaluateKeyframeValue(root.keyframes, node.id, k, frame, node.params[k])])) } };
+  };
+  /** The drawing one is on, whichever group it is in: a Timeline holds drawings of its own. */
+  const selectedPaintNode = (): NodeInstance | undefined => {
+    const node = selectedNodeIdRef.current ? findNodeDeep(graphRef.current, selectedNodeIdRef.current) : undefined;
+    return isPaintOrGreaseNode(node) ? node : undefined;
+  };
   const registryRef = useRef(registry);
   registryRef.current = registry;
   /** Reads the ref, so the closures the effects keep from the first render stay current. */
@@ -1776,7 +1862,7 @@ export function Viewport({
     setInternalTransformMode(next);
     onTransformModeChange?.(next);
     const selNode = selectedNodeIdRef.current
-      ? graphRef.current.nodes.find((n) => n.id === selectedNodeIdRef.current)
+      ? findNodeDeep(graphRef.current, selectedNodeIdRef.current)
       : null;
     if (isPaintOrGreaseNode(selNode)) {
       setGpTool("select");
@@ -2708,7 +2794,7 @@ export function Viewport({
 
     /** A Skeleton palette operation (or its D key) on the joints picked now. One result, one undo step. */
     function runSkeletonOp(op: SkeletonOp): boolean {
-      const node = graphRef.current.nodes.find((n) => n.id === curvePointsNodeId);
+      const node = pointsNode(curvePointsNodeId);
       if (!node || !isJointEditorNodeType(node.type) || !onTransformChangeRef.current) return false;
       const result = skeletonOp(op, node.params, Array.from(selectedPointIndices));
       if (!result) return false;
@@ -2724,7 +2810,7 @@ export function Viewport({
 
     /** The path curve whose handles show — not a lattice, mesh points, IK controls, a skeleton or param handles. */
     function editedPathNode() {
-      const node = graphRef.current.nodes.find((n) => n.id === curvePointsNodeId);
+      const node = pointsNode(curvePointsNodeId);
       return node && isPathCurveNode(node) ? node : null;
     }
 
@@ -2803,7 +2889,7 @@ export function Viewport({
 
     function startJointGrab(): boolean {
       if (jointGrab || !raycaster) return false;
-      const node = graphRef.current.nodes.find((n) => n.id === curvePointsNodeId);
+      const node = pointsNode(curvePointsNodeId);
       if (!node || !isJointEditorNodeType(node.type) || !onTransformChangeRef.current || selectedPointIndices.size === 0) return false;
       const handle = curveHandles.handleAt(Array.from(selectedPointIndices).pop() ?? 0);
       const space = handle?.parent?.matrixWorld.clone() ?? new THREE.Matrix4();
@@ -2912,7 +2998,7 @@ export function Viewport({
 
     function updateJointGrab(clientX: number, clientY: number) {
       if (!jointGrab) return;
-      const node = graphRef.current.nodes.find((n) => n.id === jointGrab!.nodeId);
+      const node = pointsNode(jointGrab!.nodeId);
       const hit = rayHit(clientX, clientY, jointGrab.plane);
       if (!node || !hit) return;
       const pointsList = isJointEditorNodeType(node.type) ? readSkeleton(node.params).points : toPointVectors(node.params.pointsList);
@@ -2934,7 +3020,7 @@ export function Viewport({
 
     /** The joint editor whose handles show, if any. */
     function editedJointNode() {
-      const node = graphRef.current.nodes.find((n) => n.id === curvePointsNodeId);
+      const node = pointsNode(curvePointsNodeId);
       return node && isJointEditorNodeType(node.type) ? node : null;
     }
 
@@ -3035,7 +3121,7 @@ export function Viewport({
 
     function updateRadiusGrab(clientX: number, clientY: number) {
       if (!radiusGrab) return;
-      const node = graphRef.current.nodes.find((n) => n.id === radiusGrab!.nodeId);
+      const node = pointsNode(radiusGrab!.nodeId);
       if (!node) return;
       const factor = Math.hypot(clientX - radiusGrab.center.x, clientY - radiusGrab.center.y) / radiusGrab.startDist;
       onTransformChangeRef.current?.(node.id, { radii: scaleJointRadii(node.params, radiusGrab.start, radiusGrab.picked, factor) } as TransformPatch);
@@ -3231,21 +3317,21 @@ export function Viewport({
     /** The axes a picked param handle may move along, or null for any other gizmo target. */
     function paramHandleAxesFor(object: THREE.Object3D): ("x" | "y" | "z")[] | null {
       if (!object.userData?.isCurvePointHandle || !curvePointsNodeId) return null;
-      const node = graphRef.current.nodes.find((n) => n.id === curvePointsNodeId);
+      const node = pointsNode(curvePointsNodeId);
       const def = node ? registryRef.current.get(node.type) : undefined;
       if (!def?.paramHandles) return null;
       return def.paramHandleAxes && node ? def.paramHandleAxes(object.userData.pointIndex as number, node.params) : ["x", "y", "z"];
     }
 
     function paramHandleRotatesFor(object: THREE.Object3D): boolean {
-      const node = graphRef.current.nodes.find((n) => n.id === curvePointsNodeId);
+      const node = pointsNode(curvePointsNodeId);
       const rotates = node ? registryRef.current.get(node.type)?.paramHandleRotates : undefined;
       return Boolean(rotates?.(object.userData.pointIndex as number));
     }
 
     function editPickedCurvePoint(operation: "insert" | "remove"): boolean {
       if (selectedPointIndices.size === 0 || !curvePointsNodeId) return false;
-      const node = graphRef.current.nodes.find((n) => n.id === curvePointsNodeId);
+      const node = pointsNode(curvePointsNodeId);
       if (!node || !onTransformChangeRef.current) return false;
       // A skeleton keeps parents with its joints: D deletes; E extrudes a child (startJointGrab).
       if (isJointEditorNodeType(node.type)) return operation === "remove" && runSkeletonOp("delete");
@@ -3534,10 +3620,10 @@ export function Viewport({
       // Grease Pencil tool gestures: finish a polyline, drop a lasso
       // selection, delete the selected strokes.
       const gpKeyNode = selectedNodeIdRef.current
-        ? graphRef.current.nodes.find((n) => n.id === selectedNodeIdRef.current && isPaintOrGreaseNode(n))
+        ? selectedPaintNode()
         : null;
       if (gpKeyNode) {
-        const targetFrame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+        const targetFrame = drawnFrameRef.current;
 
         if (gpToolRef.current === "polyline" && gpPolylineVerticesRef.current.length >= 2) {
           if (e.key === "Enter" || e.key === "Escape") {
@@ -3576,7 +3662,7 @@ export function Viewport({
       const bigger = e.key === "]" || e.key === "}";
       if (smaller || bigger) {
         const brushNode = selectedNodeIdRef.current
-          ? graphRef.current.nodes.find(
+          ? levelOf(graphRef.current, selectedNodeIdRef.current).nodes.find(
               (n) =>
                 n.id === selectedNodeIdRef.current &&
                 (isTerrainNode(n) ||
@@ -3647,7 +3733,7 @@ export function Viewport({
         if (event.value) {
           onTransformStartRef.current?.();
           // A param handle works every patch out from the params the drag started on.
-          const startNode = transformControls.object?.userData?.isCurvePointHandle ? graphRef.current.nodes.find((n) => n.id === curvePointsNodeId) : undefined;
+          const startNode = transformControls.object?.userData?.isCurvePointHandle ? pointsNode(curvePointsNodeId) : undefined;
           paramHandleDragStart = startNode && hasParamHandles(startNode) ? { ...startNode.params } : null;
           if (transformControls.object?.userData?.isCurveCentroidHandle) {
             const centroid = transformControls.object;
@@ -3655,7 +3741,7 @@ export function Viewport({
             dragStartCentroidQuat.copy(centroid.quaternion);
             dragStartCentroidScale.copy(centroid.scale);
             dragStartPointPositions.clear();
-            const node = graphRef.current.nodes.find((n) => n.id === curvePointsNodeId);
+            const node = pointsNode(curvePointsNodeId);
             const rawList = Array.isArray(node?.params.pointsList) ? node!.params.pointsList : [];
             selectedPointIndices.forEach((idx) => {
               const handle = curveHandles.handleAt(idx);
@@ -3810,14 +3896,15 @@ export function Viewport({
 
         // Native object gizmo anchored directly at the pivot point
         if (object === gizmoPivotProxy && gizmoPivotProxyNodeId && gizmoPivotProxyRealObject && onTransformChangeRef.current) {
-          const node = graphRef.current.nodes.find((n) => n.id === gizmoPivotProxyNodeId);
+          const level = levelOf(graphRef.current, gizmoPivotProxyNodeId);
+          const node = level.nodes.find((n) => n.id === gizmoPivotProxyNodeId);
           if (!node) return;
           const piv =
             gizmoPivotProxyRealObject.userData && gizmoPivotProxyRealObject.userData.pivot
               ? asVector3(gizmoPivotProxyRealObject.userData.pivot, new THREE.Vector3())
               : asVector3(node.params.pivot, new THREE.Vector3());
           const targetNodeId = gizmoPivotProxyNodeId;
-          const deltaConn = graphRef.current.connections.find((c) => c.toNode === targetNodeId && c.toSocket === "matrix");
+          const deltaConn = level.connections.find((c) => c.toNode === targetNodeId && c.toSocket === "matrix");
           const upstreamNodeId = deltaConn ? deltaConn.fromNode : null;
           const upstreamResult = upstreamNodeId ? latestResults?.get(upstreamNodeId)?.matrix : undefined;
           // A node whose pose sits on top of a parent frame the graph can't
@@ -3835,6 +3922,9 @@ export function Viewport({
                 ? upstreamResult
                 : new THREE.Matrix4();
           const upstreamInv = upstream.clone().invert();
+          // The handle moves in the world, the node writes its pose in its group's space.
+          const space = publishedParent instanceof THREE.Matrix4 ? null : groupSpaceOf(gizmoPivotProxyRealObject);
+          if (space) upstreamInv.multiply(space.clone().invert());
 
           const worldMatrix = new THREE.Matrix4().compose(gizmoPivotProxy.position, gizmoPivotProxy.quaternion, gizmoPivotProxy.scale);
           const parentMatrix = upstreamInv.clone().multiply(worldMatrix);
@@ -3852,7 +3942,7 @@ export function Viewport({
           const solvedScale = parentScale.clone();
 
           const wiredSockets = new Set(
-            graphRef.current.connections.filter((c) => c.toNode === targetNodeId).map((c) => c.toSocket),
+            level.connections.filter((c) => c.toNode === targetNodeId).map((c) => c.toSocket),
           );
 
           const patch: TransformPatch = {};
@@ -3891,7 +3981,7 @@ export function Viewport({
         // `pointsList` stores, so it goes back verbatim.
         if (object.userData?.isCurvePointHandle) {
           const pointIdx = object.userData.pointIndex as number;
-          const node = graphRef.current.nodes.find((n) => n.id === curvePointsNodeId);
+          const node = pointsNode(curvePointsNodeId);
           if (!node || !onTransformChangeRef.current) return;
           // A param handle: the node says which params put it where it was dropped.
           const toParams = registryRef.current.get(node.type)?.paramHandles;
@@ -3941,7 +4031,7 @@ export function Viewport({
         // Multi-point centroid drag: applies relative translation, rotation, and scaling
         // around the selection center to all selected control points simultaneously.
         if (object.userData?.isCurveCentroidHandle) {
-          const node = graphRef.current.nodes.find((n) => n.id === curvePointsNodeId);
+          const node = pointsNode(curvePointsNodeId);
           if (!node || !onTransformChangeRef.current) return;
           // Param handles each mean something different: there is no moving several at once.
           if (hasParamHandles(node)) return;
@@ -4024,14 +4114,14 @@ export function Viewport({
               : null;
         const upstreamResult = upstreamNodeId ? latestResults?.get(upstreamNodeId)?.matrix : undefined;
 
-        const nodeForPivot = graphRef.current.nodes.find((n) => n.id === targetNodeId);
+        const nodeForPivot = findNodeDeep(graphRef.current, targetNodeId);
         const patch = computeGizmoWriteback({
           target: attachedGizmoTarget,
           mode: transformModeRef.current,
           object,
           upstreamMatrix: upstreamResult instanceof THREE.Matrix4 ? upstreamResult : null,
           wiredSockets: new Set(
-            graphRef.current.connections.filter((c) => c.toNode === targetNodeId).map((c) => c.toSocket),
+            levelOf(graphRef.current, targetNodeId).connections.filter((c) => c.toNode === targetNodeId).map((c) => c.toSocket),
           ),
           pivot: nodeForPivot ? asVector3(nodeForPivot.params?.pivot, new THREE.Vector3()) : undefined,
           params: nodeForPivot ? paramsWithDefaults(nodeForPivot) : undefined,
@@ -4158,6 +4248,17 @@ export function Viewport({
       ];
     }
 
+    /** Lays paint on a terrain's layer, if that is what its brush is for. `at` in the terrain's own space. */
+    function paintTerrainAt(node: NodeInstance, at: THREE.Vector3, from: { x: number; z: number } | null, giveBack: boolean): boolean {
+      const layer = paintedLayer(node.params);
+      if (layer === null) return false;
+      const tool = (node.params.paintTool as PaintTool) || "paint";
+      return paintTerrain(node.id, {
+        tool: tool === "paint" && (giveBack || terrainInvertRef.current) ? "erase" : tool,
+        layer, radius: Number(node.params.brushSize) || 4, strength: Number(node.params.brushStrength) || 0.5, falloff: String(node.params.brushFalloff ?? "smooth"), at: { x: at.x, z: at.z }, from,
+      });
+    }
+
     /** Publishes the accumulated live-preview points to React, once. */
     function flushGpLivePreview() {
       setGpLivePreview(gpLivePreviewRef.current);
@@ -4183,6 +4284,9 @@ export function Viewport({
         if (node.type === SKIN_NODE.type) {
           const patch = skinWeightMapsParams(nodeId, node.params);
           if (patch) onParamChangeRef.current?.(patch, undefined, nodeId, { coalesce: false });
+        } else if (isTerrainNode(node)) {
+          const paint = savedTerrainPaint(nodeId);
+          if (paint !== null) onParamChangeRef.current?.("layerPaint", paint, nodeId, { coalesce: false });
         } else if (isTexturePaintNode(node)) {
           const state = getTexturePaintState(nodeId);
           if (state.canvas) {
@@ -4191,10 +4295,9 @@ export function Viewport({
         } else if (isTextureMixNode(node)) {
           const state = getTextureMixPaintState(nodeId);
           if (state.splatBuffer && state.res) {
-            // PNG-packed rather than raw base64: the same map goes from
-            // megabytes of base64 to tens of kilobytes, which is the
-            // difference between fitting in the autosave quota and not.
-            const encoded = serializeSplatToPng(
+            // Compressed rather than raw base64: megabytes would not fit in
+            // the autosave quota.
+            const encoded = serializeSplat(
               state.splatBuffer,
               state.res,
               state.res,
@@ -4238,7 +4341,7 @@ export function Viewport({
         ...clayRoleOf(gpNode.params),
       };
 
-      const targetFrame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+      const targetFrame = drawnFrameRef.current;
       const currentFrames = gpEditFrames(gpNode, targetFrame);
       const nextFrames = addStrokeToFrames(currentFrames, targetFrame, newStroke);
       onParamChangeRef.current?.("frames", nextFrames, gpNode.id, { coalesce: false });
@@ -4331,7 +4434,7 @@ export function Viewport({
         return;
       }
       const ray = pointerRay(clientX, clientY);
-      const frame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+      const frame = drawnFrameRef.current;
       const strokes = resolveActiveDrawing(gpEditFrames(gpNode, frame), frame)?.strokes ?? [];
       const end = nearestStrokeEnd(strokes, { x: clientX, y: clientY }, s.snapRadius, makeGpProjector(gpNode));
       const anchor = chooseAnchor(
@@ -4353,7 +4456,7 @@ export function Viewport({
     /** Shift + right-click: the 3D cursor goes to the stroke point, else the surface, under the pointer, else stays at its depth. */
     function placeGpCursor(gpNode: NonNullable<ReturnType<typeof findGpNode>>, clientX: number, clientY: number) {
       const ray = pointerRay(clientX, clientY);
-      const frame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+      const frame = drawnFrameRef.current;
       const project = makeGpProjector(gpNode);
       let best: StrokePoint | null = null;
       let bestD = 14;
@@ -4407,7 +4510,7 @@ export function Viewport({
         clientX,
         clientY,
         gpNode,
-        graphRef.current,
+        levelOf(graphRef.current, gpNode.id),
         latestResultsRef.current,
         camera,
         renderer.domElement,
@@ -4493,7 +4596,7 @@ export function Viewport({
      */
     function runGpFill(gpNode: NonNullable<ReturnType<typeof findGpNode>>, seed: { x: number; y: number }) {
       const rect = renderer.domElement.getBoundingClientRect();
-      const targetFrame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+      const targetFrame = drawnFrameRef.current;
       const drawing = resolveActiveDrawing(gpEditFrames(gpNode, targetFrame), targetFrame);
       if (!drawing || drawing.strokes.length === 0) {
         setGpToolHint("Nothing to fill — draw a closed shape first");
@@ -4554,7 +4657,7 @@ export function Viewport({
         setGpSelectionOverlay([]);
         return;
       }
-      const frame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+      const frame = drawnFrameRef.current;
       const drawing = resolveActiveDrawing(gpEditFrames(gpNode, frame), frame);
       const selected = (drawing?.strokes ?? []).filter((s) => ids.has(s.id));
       setGpSelectionOverlay(projectStrokes(gpNode, selected));
@@ -4582,7 +4685,7 @@ export function Viewport({
 
     function findGpNode() {
       return selectedNodeIdRef.current
-        ? graphRef.current.nodes.find((n) => n.id === selectedNodeIdRef.current && isPaintOrGreaseNode(n)) ?? null
+        ? selectedPaintNode() ?? null
         : null;
     }
 
@@ -4794,7 +4897,7 @@ export function Viewport({
       const isMarqueeModifier = e.metaKey;
 
       const gpNode = selectedNodeIdRef.current
-        ? graphRef.current.nodes.find((n) => n.id === selectedNodeIdRef.current && isPaintOrGreaseNode(n))
+        ? selectedPaintNode()
         : null;
 
       // Grease Pencil: Shift + right-click places the 3D cursor. Any other
@@ -4830,8 +4933,13 @@ export function Viewport({
           if (intersects.length > 0) {
             const hit = intersects[0];
             const localHit = terrainMesh.worldToLocal(hit.point.clone());
-            isTerrainSculptingRef.current = true;
             controls.enabled = false;
+            if (paintTerrainAt(terrainNode, localHit, null, e.altKey)) {
+              terrainPaintingRef.current = { nodeId: terrainNode.id, last: { x: localHit.x, z: localHit.z } };
+              e.stopImmediatePropagation();
+              return;
+            }
+            isTerrainSculptingRef.current = true;
 
             const workingOffsets = { ...((terrainNode.params.sculptOffsets as Record<number, number>) || {}) };
             terrainSculptWorkingOffsetsRef.current = workingOffsets;
@@ -4864,7 +4972,7 @@ export function Viewport({
             applySculptStroke(terrainMesh.geometry, terrainConfig, heightmapPixels, workingOffsets, strokeParams, workingMask);
             const terrainMaskActive = hasAnyMaskWeight(workingMask);
             const terrainMat = terrainMesh.material as THREE.MeshStandardMaterial;
-            const terrainWantsVertexColors = Boolean(terrainNode.params.slopeShading) || terrainMaskActive;
+            const terrainWantsVertexColors = Boolean(terrainConfig.slopeShading) || terrainMaskActive;
             if (terrainMat.vertexColors !== terrainWantsVertexColors) {
               terrainMat.vertexColors = terrainWantsVertexColors;
               terrainMat.needsUpdate = true;
@@ -5135,7 +5243,7 @@ export function Viewport({
         if (GP_LASSO_TOOLS.has(tool)) {
           controls.enabled = false;
           const projector = makeGpProjector(gpNode);
-          const targetFrame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+          const targetFrame = drawnFrameRef.current;
           const frames = gpEditFrames(gpNode, targetFrame);
           const drawing = resolveActiveDrawing(frames, targetFrame);
 
@@ -5169,7 +5277,7 @@ export function Viewport({
         if (tool === "grab") {
           // Grab: weigh the points under the brush once, then drag them in
           // the camera-facing plane through their weighted centre.
-          const targetFrame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+          const targetFrame = drawnFrameRef.current;
           const frames = gpEditFrames(gpNode, targetFrame);
           const strokes = resolveActiveDrawing(frames, targetFrame)?.strokes ?? [];
           const radius = Number(gpNode.params.grabRadius) || 80;
@@ -5240,7 +5348,7 @@ export function Viewport({
         const ptData = gpPoint(e.clientX, e.clientY, gpNode);
         const worldPos = ptData?.pos ?? null;
 
-        gpWorkingFramesRef.current = gpEditFrames(gpNode, currentFrameRef.current >= 0 ? currentFrameRef.current : 0);
+        gpWorkingFramesRef.current = gpEditFrames(gpNode, drawnFrameRef.current);
         const bSize = Number(gpNode.params.brushSize) || 4;
         const toolRadius = Math.max(0.85, bSize * 0.1);
 
@@ -5249,7 +5357,7 @@ export function Viewport({
           const localPos = worldPos.clone().applyMatrix4(invMatrix);
           const localNormal = ptData?.normal ? ptData.normal.clone().transformDirection(invMatrix) : undefined;
           const currentFrames = gpWorkingFramesRef.current;
-          const targetFrame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+          const targetFrame = drawnFrameRef.current;
           const brush = gpBrushProbe(gpNode, e.clientX, e.clientY, localPos, toolRadius);
           if (GP_SHAPE_TOOLS.has(gpToolRef.current)) {
             // Shapes only need their anchor on press; the outline is rebuilt
@@ -5361,6 +5469,15 @@ export function Viewport({
               terrainBrushGizmo.scale.set(brushRadius, brushRadius, brushRadius);
             }
 
+            const painting = terrainPaintingRef.current;
+            if (painting?.nodeId === terrainNode.id) {
+              // A fill is done once, on the press.
+              if (terrainNode.params.paintTool !== "fill") paintTerrainAt(terrainNode, localHit, painting.last, e.altKey);
+              painting.last = { x: localHit.x, z: localHit.z };
+              e.stopImmediatePropagation();
+              return;
+            }
+
             if (isTerrainSculptingRef.current && terrainSculptWorkingOffsetsRef.current) {
               const brushStrength = Number(terrainNode.params.brushStrength) || 0.5;
               const tool = (terrainNode.params.brushTool as TerrainBrushTool) || terrainBrushToolRef.current;
@@ -5393,7 +5510,7 @@ export function Viewport({
               );
               const terrainMaskActive = hasAnyMaskWeight(terrainMaskWorkingRef.current);
               const terrainMat = terrainMesh.material as THREE.MeshStandardMaterial;
-              const terrainWantsVertexColors = Boolean(terrainNode.params.slopeShading) || terrainMaskActive;
+              const terrainWantsVertexColors = Boolean(terrainConfig.slopeShading) || terrainMaskActive;
               if (terrainMat.vertexColors !== terrainWantsVertexColors) {
                 terrainMat.vertexColors = terrainWantsVertexColors;
                 terrainMat.needsUpdate = true;
@@ -5750,7 +5867,7 @@ export function Viewport({
       }
 
       const gpNode = selectedNodeIdRef.current
-        ? graphRef.current.nodes.find((n) => n.id === selectedNodeIdRef.current && isPaintOrGreaseNode(n))
+        ? selectedPaintNode()
         : null;
 
       // Grab brush: its ring follows the pointer; a drag pulls the weighted points.
@@ -5777,7 +5894,7 @@ export function Viewport({
           const a = from.pos.clone().applyMatrix4(invMatrix);
           const b = to.pos.clone().applyMatrix4(invMatrix);
           const frames = gpWorkingFramesRef.current || ((gpNode.params.frames as KeyframeDrawing[]) || []);
-          const targetFrame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+          const targetFrame = drawnFrameRef.current;
           const moved = translateStrokes(frames, targetFrame, gpSelectedStrokeIdsRef.current, {
             x: b.x - a.x,
             y: b.y - a.y,
@@ -5841,7 +5958,7 @@ export function Viewport({
           const invMatrix = getGpInverseMatrix(gpNode, latestResultsRef.current);
           const localPos = worldPos.clone().applyMatrix4(invMatrix);
           const currentFrames = gpWorkingFramesRef.current || (gpNode.params.frames as KeyframeDrawing[]) || [];
-          const targetFrame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+          const targetFrame = drawnFrameRef.current;
           const bSize = Number(gpNode.params.brushSize) || 4;
           const toolRadius = Math.max(0.85, bSize * 0.1);
           const brush = gpBrushProbe(gpNode, e.clientX, e.clientY, localPos, toolRadius);
@@ -6004,6 +6121,13 @@ export function Viewport({
         return;
       }
 
+      if (terrainPaintingRef.current) {
+        scheduleTextureSnapshot(terrainPaintingRef.current.nodeId);
+        terrainPaintingRef.current = null;
+        controls.enabled = true;
+        return;
+      }
+
       if (isTerrainSculptingRef.current) {
         isTerrainSculptingRef.current = false;
         controls.enabled = true;
@@ -6076,7 +6200,7 @@ export function Viewport({
       }
 
       const gpNode = selectedNodeIdRef.current
-        ? graphRef.current.nodes.find((n) => n.id === selectedNodeIdRef.current && isPaintOrGreaseNode(n))
+        ? selectedPaintNode()
         : null;
 
       // End of a Grab drag.
@@ -6107,7 +6231,7 @@ export function Viewport({
         setGpLassoPreview([]);
 
         if (polygon.length >= 3) {
-          const targetFrame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+          const targetFrame = drawnFrameRef.current;
           const frames = gpEditFrames(gpNode, targetFrame);
           const projector = makeGpProjector(gpNode);
 
@@ -6248,7 +6372,7 @@ export function Viewport({
             ...clayRoleOf(gpNode.params),
           };
 
-          const targetFrame = currentFrameRef.current >= 0 ? currentFrameRef.current : 0;
+          const targetFrame = drawnFrameRef.current;
           const currentFrames = gpEditFrames(gpNode, targetFrame);
           const nextFrames = addStrokeToFrames(currentFrames, targetFrame, newStroke);
           onParamChangeRef.current?.("frames", nextFrames, gpNode.id);
@@ -6985,7 +7109,7 @@ export function Viewport({
       // has been evaluated) — one frame of lag on a flight's *start* pose,
       // which is imperceptible.
       const activeCameraPose = latestResults
-        ? activeCameraPoseFrom(resolveActiveCameraResult(latestResults, graphRef.current))
+        ? activeCameraPoseFrom(resolveActiveCameraResult(latestResults, graphRef.current, registryRef.current))
         : null;
 
       let results;
@@ -7106,7 +7230,7 @@ export function Viewport({
           // output pane holds its own disposable clone instead (same rule
           // as the geometry clones further down in tick()); it needs no
           // stable identity, and copyLightState() below keeps it in sync.
-          const toAdd = outputMode ? light.clone() : light;
+          const toAdd = outputMode && !exclusive ? light.clone() : light;
           if (!toAdd.parent) {
             scene.add(toAdd);
           }
@@ -7115,7 +7239,8 @@ export function Viewport({
           }
           activeLights.set(uuid, toAdd);
 
-          if (!outputMode) {
+          // A sky's sun has no place of its own to show.
+          if (!outputMode && !results.get(nodeId)?.__picture) {
             let helper: THREE.Object3D | null = null;
             if (light instanceof THREE.DirectionalLight) {
               helper = new THREE.DirectionalLightHelper(light, 1, light.color);
@@ -7197,7 +7322,7 @@ export function Viewport({
       // scene, not for judging alignment — that judgment only means
       // anything against the actual projected output (see OutputWindow).
       // Prioritize Fly To if active or in flight, then fallback to Camera nodes.
-      const activeCameraResult = resolveActiveCameraResult(results, graphRef.current);
+      const activeCameraResult = resolveActiveCameraResult(results, graphRef.current, registryRef.current);
 
       const cameraResult = activeCameraResult;
 
@@ -7283,8 +7408,14 @@ export function Viewport({
           projectionOverridden = true;
         } else if (camera instanceof THREE.PerspectiveCamera) {
           const fov = Number(cameraResult?.fov) || camera.fov;
-          const fovChanged = camera.fov !== fov;
-          if (fovChanged) camera.fov = fov;
+          const near = Number(cameraResult?.near) || 0.1;
+          const far = Math.max(near + 0.1, Number(cameraResult?.far) || 100);
+          const fovChanged = camera.fov !== fov || camera.near !== near || camera.far !== far;
+          if (fovChanged) {
+            camera.fov = fov;
+            camera.near = near;
+            camera.far = far;
+          }
           restoreProjection();
           if (fovChanged) camera.updateProjectionMatrix();
         } else {
@@ -7307,9 +7438,7 @@ export function Viewport({
         // frame regardless of pointer state, and would otherwise flip
         // `enabled` back to true mid-drag within one frame of the
         // 'dragging-changed' listener turning it off.
-        const selectedGpNode = graphRef.current.nodes.find(
-          (n) => n.id === selectedNodeIdRef.current && isPaintOrGreaseNode(n),
-        );
+        const selectedGpNode = selectedPaintNode();
         if (!selectedGpNode && isGpDrawingRef.current) {
           isGpDrawingRef.current = false;
           setIsGpDrawing(false);
@@ -7405,7 +7534,7 @@ export function Viewport({
         // deep-copies the hierarchy but shares geometry/material by
         // reference — cheap, and nothing GPU-owned needs disposing when the
         // old clone is dropped.
-        desiredContents.set(nodeId, outputMode ? object.clone(true) : object);
+        desiredContents.set(nodeId, outputMode && !exclusive ? object.clone(true) : object);
       }
       sceneContents.sync(desiredContents);
       displayedContentsRef.current = desiredContents;
@@ -7420,8 +7549,8 @@ export function Viewport({
       // Curve control-point handles for the selected curve, drawn through the
       // world matrix of whatever object draws that curve so they track the
       // tube when it is moved, rotated or scaled.
-      const curveTarget = outputMode ? null : resolveCurveEditTarget(graphRef.current, selectedNodeIdRef.current, hasParamHandles);
-      const curveNode = curveTarget ? graphRef.current.nodes.find((n) => n.id === curveTarget.pointsNodeId) : undefined;
+      const curveTarget = outputMode ? null : resolveCurveEditTarget(levelOf(graphRef.current, selectedNodeIdRef.current), selectedNodeIdRef.current, hasParamHandles);
+      const curveNode = curveTarget ? pointsNode(curveTarget.pointsNodeId) : undefined;
       // Handles that edit a node's params (Biped Motion's gait): placed by the node, every frame.
       const isParamHandleNode = curveNode ? hasParamHandles(curveNode) : false;
       // A lattice's handles go on its *deformed* cage, not on the raw stored
@@ -7463,7 +7592,7 @@ export function Viewport({
 
       const isSkeletonNode = isJointEditorNodeType(curveNode?.type);
       let ringsShown = false;
-      if (curveTarget && curveNode && curveNode.type !== EDIT_MESH_POINTS_NODE.type && curvePoints.length >= (isSkeletonNode ? 1 : 2) && !overMeshPointsCap) {
+      if (curveTarget && curveNode && curveNode.type !== EDIT_MESH_POINTS_NODE.type && curvePoints.length >= (isSkeletonNode || isParamHandleNode ? 1 : 2) && !overMeshPointsCap) {
         if (curvePointsNodeId !== curveNode.id) {
           curvePointsNodeId = curveNode.id;
           selectedPointIndices.clear();
@@ -7478,9 +7607,14 @@ export function Viewport({
         // so it has to be recomputed rather than read.
         const spaceObject = results.get(curveTarget.spaceNodeId)?.geometry;
         const spaceMatrix = new THREE.Matrix4();
-        if (spaceObject instanceof THREE.Object3D) {
+        const anchored = Boolean(isParamHandleNode && registryRef.current.get(curveNode.type)?.paramHandleDots);
+        if (spaceObject instanceof THREE.Object3D && !anchored) {
           spaceObject.updateWorldMatrix(true, false, true);
           spaceMatrix.copy(spaceObject.matrixWorld);
+        } else if (spaceObject instanceof THREE.Object3D) {
+          // Drawn where the node says, whatever pose its object has — but still in its group's space.
+          const group = groupSpaceOf(spaceObject);
+          if (group) spaceMatrix.copy(group);
         }
 
         const isDraggingHandle =
@@ -7495,7 +7629,7 @@ export function Viewport({
         const hideStraightLine =
           isLatticeNode || curveNode?.type === "curve/from_points" || isEditMeshPointsNode || isIkControlNode(curveNode) || isSkeletonNode || isParamHandleNode;
         const isPath = isPathCurveNode(curveNode);
-        curveHandles.setLook(isPath ? "curve" : "dot", `#${poseProxyColor.getHexString()}`);
+        curveHandles.setLook(isPath ? "curve" : anchored ? "anchor" : "dot", `#${poseProxyColor.getHexString()}`);
         curveHandles.setCurvePath(isPath ? sampledCurvePath(curveNode.id, curvePoints, Boolean(curveNode.params.closed)) : null);
         curveHandles.sync(curvePoints, spaceMatrix, selectedPointIndices, frozenIndices, !hideStraightLine, camera, host.clientHeight, isParamHandleNode);
         if (isPath) {
@@ -7553,10 +7687,10 @@ export function Viewport({
       // "In Front": inside a mesh it would otherwise be hidden by the very
       // mesh it moves. A selected Skin brings the rig wired into it forward too.
       const frontIds = new Set<string>();
-      const frontSelected = !outputMode ? graphRef.current.nodes.find((n) => n.id === selectedNodeIdRef.current) : undefined;
+      const frontSelected = !outputMode && selectedNodeIdRef.current ? findNodeDeep(graphRef.current, selectedNodeIdRef.current) : undefined;
       if (frontSelected && isRigNodeType(frontSelected.type)) frontIds.add(frontSelected.id);
       if (frontSelected?.type === SKIN_NODE.type) {
-        for (const c of graphRef.current.connections) if (c.toNode === frontSelected.id && c.toSocket === "rig") frontIds.add(c.fromNode);
+        for (const c of levelOf(graphRef.current, frontSelected.id).connections) if (c.toNode === frontSelected.id && c.toSocket === "rig") frontIds.add(c.fromNode);
       }
       for (const id of [...rigsInFront]) {
         if (frontIds.has(id)) continue;
@@ -8182,7 +8316,7 @@ export function Viewport({
         for (const parked of [...gizmoAnchorScene.children]) gizmoAnchorScene.remove(parked);
       } else if (transformControls && !transformControls.dragging) {
         const isGp = selectedNodeIdRef.current
-          ? isPaintOrGreaseNode(graphRef.current.nodes.find((n) => n.id === selectedNodeIdRef.current))
+          ? selectedPaintNode() !== undefined
           : false;
         if (selectedNodeIdRef.current) {
           // The selected node's own result first — it is the authoritative
@@ -8235,7 +8369,7 @@ export function Viewport({
             }
           }
         }
-        const gizmoTarget = targetObject ? resolveGizmoTarget(graphRef.current, selectedNodeIdRef.current!) : null;
+        const gizmoTarget = targetObject ? resolveGizmoTarget(levelOf(graphRef.current, selectedNodeIdRef.current), selectedNodeIdRef.current!) : null;
 
         if (targetObject && gizmoTarget) {
           if (gizmoTarget.kind === "native") {
@@ -8254,7 +8388,7 @@ export function Viewport({
 
             if (!transformControls?.dragging || transformControls.object !== gizmoPivotProxy) {
               targetObject.updateWorldMatrix(true, false);
-              const node = graphRef.current.nodes.find((n) => n.id === gizmoTarget.objectNodeId);
+              const node = findNodeDeep(graphRef.current, gizmoTarget.objectNodeId);
               const pivOffset =
                 targetObject.userData && targetObject.userData.pivot
                   ? asVector3(targetObject.userData.pivot, new THREE.Vector3())
@@ -8401,8 +8535,18 @@ export function Viewport({
 
       // Sync Environment & HDRI / Background Color
       const renderResult = results.get(renderNodeIdRef.current);
-      const activeEnv = resolveActiveEnvironment(results, renderNodeIdRef.current);
-      const applyEnv = outputMode || showEnvInEditorRef.current;
+      // A Living Sky brings its own light, haze and look: seen through the camera it is always the real picture, and
+      // even in the free view the studio lights step aside for it.
+      let sky: SkyPicture | null = null;
+      for (const [, res] of deepResultEntries(results)) if (res.__picture) sky = res.__picture as SkyPicture;
+      const activeEnv = sky ? null : resolveActiveEnvironment(results, renderNodeIdRef.current);
+      const applyEnv = outputMode || showEnvInEditorRef.current || (sky !== null && isCameraViewRef.current);
+      // The free view's own camera sees far enough for a landscape while there is one.
+      const reach = sky ? 3000 : 100;
+      if (!shouldDriveCamera && camera instanceof THREE.PerspectiveCamera && camera.far !== reach) {
+        camera.far = reach;
+        camera.updateProjectionMatrix();
+      }
       applyEnvironment(
         applyEnv ? activeEnv : null,
         { scene, bgScene, fallbackBackground: viewportBackground, ambientLight, sunLight },
@@ -8413,7 +8557,12 @@ export function Viewport({
       // Normal (non-preview) editor mode: the studio rig lights the scene
       // instead of the render's ambient + sun. The scene's own Light nodes
       // keep shining either way.
-      const workbench = !applyEnv;
+      const workbench = !applyEnv && !sky;
+      if (sky) {
+        ambientLight.visible = false;
+        sunLight.visible = false;
+        scene.environment = null;
+      }
       if (workbench) {
         ambientLight.visible = false;
         sunLight.visible = false;
@@ -8642,8 +8791,12 @@ export function Viewport({
       // Editor viewport: post-prod effects only show with the environment
       // toggle on (applyEnv); the output window always applies them.
       const postConfigs = applyEnv && Array.isArray(renderResult?.postprocess)
-        ? (renderResult.postprocess as PostProcessConfig[])
+        ? [...(renderResult.postprocess as PostProcessConfig[])]
         : [];
+      if (sky && applyEnv) {
+        if (postConfigs.length === 0) postConfigs.push(...sky.effects);
+        if (!postConfigs.some((c) => c?.type === "fog")) postConfigs.unshift(sky.fog);
+      }
 
       // Collect per-object modifier outlines for 3D meshes
       const modifierOutlineConfigs: PostProcessConfig[] = [];
@@ -8785,6 +8938,11 @@ export function Viewport({
         scene.environment = sceneReflectionProbe.update(renderer, scene, activeEnv);
       }
       const postChainActive = postChain.isActive(effectivePostConfigs, motionBlur, volumetric);
+      const samples = Number(renderResult?.msaa) || (sky ? 4 : 0);
+      if (composer.renderTarget1.samples !== samples) {
+        composer.renderTarget1.dispose();
+        composer.renderTarget1.samples = samples;
+      }
       try {
         if (postChainActive) {
           postChainWasActive = true;
@@ -9584,11 +9742,11 @@ export function Viewport({
               points={gpLivePreview.map((p) => `${p.screenX},${p.screenY}`).join(" ")}
               fill={
                 parseColorHex(
-                  graph.nodes.find((n) => n.id === selectedNodeId)?.params.fillColor,
+                  selectedPaintNode()?.params.fillColor,
                   "",
                 ) ||
                 parseColorHex(
-                  graph.nodes.find((n) => n.id === selectedNodeId)?.params.activeColor,
+                  selectedPaintNode()?.params.activeColor,
                   "#38bdf8",
                 )
               }
@@ -9599,11 +9757,11 @@ export function Viewport({
             points={gpLivePreview.map((p) => `${p.screenX},${p.screenY}`).join(" ")}
             fill="none"
             stroke={parseColorHex(
-              graph.nodes.find((n) => n.id === selectedNodeId)?.params.activeColor,
+              selectedPaintNode()?.params.activeColor,
               "#38bdf8",
             )}
             strokeWidth={
-              Number(graph.nodes.find((n) => n.id === selectedNodeId)?.params.brushSize) || 4
+              Number(selectedPaintNode()?.params.brushSize) || 4
             }
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -9672,7 +9830,7 @@ export function Viewport({
         gpGrabSlider &&
         selectedNodeId &&
         (() => {
-          const node = graph.nodes.find((n) => n.id === selectedNodeId && n.type === GREASE_PENCIL_NODE.type);
+          const node = levelOf(graph, selectedNodeId).nodes.find((n) => n.id === selectedNodeId && n.type === GREASE_PENCIL_NODE.type);
           if (!node) return null;
           const radius = Math.round(Number(node.params.grabRadius) || 80);
           const close = () => setGpGrabSlider(null);
@@ -9833,9 +9991,9 @@ export function Viewport({
         gpSelectionOverlay.length > 0 &&
         selectedNodeId &&
         (() => {
-          const node = graph.nodes.find((n) => n.id === selectedNodeId && isPaintOrGreaseNode(n));
+          const node = selectedPaintNode();
           if (!node || node.type !== GREASE_PENCIL_NODE.type) return null;
-          const frame = currentFrame >= 0 ? currentFrame : 0;
+          const frame = drawnFrame;
           const frames = gpEditFrames(node, frame);
           const picked = (resolveActiveDrawing(frames, frame)?.strokes ?? []).filter((st) => gpSelectedStrokeIdsRef.current.has(st.id));
           const all = (f: (st: GreaseStroke) => boolean) => picked.length > 0 && picked.every(f);
@@ -9921,9 +10079,7 @@ export function Viewport({
         !elevationView &&
         selectedNodeId &&
         (() => {
-          const gpNode = graph.nodes.find(
-            (n) => n.id === selectedNodeId && isPaintOrGreaseNode(n),
-          );
+          const gpNode = selectedPaintNode();
           if (!gpNode) return null;
           const activeColor = parseColorHex(gpNode.params.activeColor, "#38bdf8");
           const fillColor = parseColorHex(gpNode.params.fillColor, "");
@@ -10250,7 +10406,7 @@ export function Viewport({
                   }}
                   title="Current frame"
                 >
-                  {currentFrame >= 0 ? currentFrame : 0}
+                  {drawnFrame}
                 </div>
 
                 <HudSeparator />
@@ -10454,7 +10610,7 @@ export function Viewport({
                     const currentFrames =
                       (gpNode.params.frames as KeyframeDrawing[]) || [];
                     const targetFrame =
-                      currentFrame >= 0 ? currentFrame : 0;
+                      drawnFrame;
                     // An inbetween on screen is keyed as it is (a breakdown).
                     const keyed = gpEditFrames(gpNode, targetFrame);
                     const updated =
@@ -10486,7 +10642,7 @@ export function Viewport({
                   className="viewport-hud-button"
                   onClick={() => {
                     const targetFrame =
-                      (currentFrame >= 0 ? currentFrame : 0) + 1;
+                      drawnFrame + 1;
                     const currentFrames =
                       (gpNode.params.frames as KeyframeDrawing[]) || [];
                     const updated = createBlankDrawing(
@@ -10518,7 +10674,7 @@ export function Viewport({
                   type="button"
                   className="viewport-hud-button"
                   onClick={() => {
-                    const curF = currentFrame >= 0 ? currentFrame : 0;
+                    const curF = drawnFrame;
                     const targetFrame = curF + 1;
                     const currentFrames =
                       (gpNode.params.frames as KeyframeDrawing[]) || [];
@@ -10552,7 +10708,7 @@ export function Viewport({
                   type="button"
                   className="viewport-hud-button"
                   onClick={() => {
-                    const curF = currentFrame >= 0 ? currentFrame : 0;
+                    const curF = drawnFrame;
                     const currentFrames =
                       (gpNode.params.frames as KeyframeDrawing[]) || [];
                     const updated = clearDrawingAtFrame(currentFrames, curF);
@@ -10831,7 +10987,7 @@ export function Viewport({
       {!outputMode && !elevationView && selectedNodeId && curveEdit && (
         <CurveHud
           info={curveEdit}
-          node={graph.nodes.find((n) => n.id === curveEdit.nodeId) ?? null}
+          node={pointsNode(curveEdit.nodeId) ?? null}
           maxRows={hudToolMaxRows}
           left={hudToolColumnLeft}
           onOp={(op) => curveCommandsRef.current?.run(op)}
@@ -10844,12 +11000,15 @@ export function Viewport({
         !elevationView &&
         selectedNodeId &&
         (() => {
-          const rigNode = graph.nodes.find(
-            (n) =>
-              n.id === selectedNodeId &&
+          const level = levelOf(graph, selectedNodeId);
+          const rigNode = [pointsNode(selectedNodeId)].find(
+            (n): n is NodeInstance =>
+              n !== undefined &&
               (isJointEditorNodeType(n.type) ||
-                n.type === SKIN_NODE.type ||
+                // Painting weights only reaches the top level's skins for now.
+                (n.type === SKIN_NODE.type && level === graph) ||
                 n.type === RIG_BIPED_MOTION_NODE.type ||
+                n.type === RIG_QUADRUPED_MOTION_NODE.type ||
                 n.type === RIG_BIPED_POSE_NODE.type ||
                 n.type === RIG_BIPED_DANCE_NODE.type ||
                 n.type === RIG_HUMAN_NODE.type),
@@ -10874,10 +11033,10 @@ export function Viewport({
             return (
               <DanceHud
                 node={rigNode}
-                laneNames={graph.connections
+                laneNames={level.connections
                   .filter((c) => c.toNode === rigNode.id && /^pose\d+$/.test(c.toSocket))
                   .reduce<string[]>((names, c) => {
-                    const from = graph.nodes.find((n) => n.id === c.fromNode);
+                    const from = level.nodes.find((n) => n.id === c.fromNode);
                     names[Number(c.toSocket.slice(4))] = String(from?.params.name || from?.type.replace("rig/", "") || "pose");
                     return names;
                   }, [])}
@@ -10886,14 +11045,23 @@ export function Viewport({
               />
             );
           }
+          if (rigNode.type === RIG_QUADRUPED_MOTION_NODE.type) {
+            return (
+              <QuadrupedHud
+                node={rigNode}
+                readInfo={() => (latestResultsRef.current?.get(rigNode.id)?.__quadrupedInfo as QuadrupedInfo | undefined) ?? null}
+                onParams={(params, nodeId) => onParamChange?.(params, nodeId)}
+              />
+            );
+          }
           if (rigNode.type === RIG_BIPED_MOTION_NODE.type) {
             return (
               <BipedHud
                 node={rigNode}
-                poseNames={graph.connections
+                poseNames={level.connections
                   .filter((c) => c.toNode === rigNode.id && /^pose\d+$/.test(c.toSocket))
                   .reduce<string[]>((names, c) => {
-                    const from = graph.nodes.find((n) => n.id === c.fromNode);
+                    const from = level.nodes.find((n) => n.id === c.fromNode);
                     names[Number(c.toSocket.slice(4))] = String(from?.params.name || from?.type.replace("rig/", "") || "pose");
                     return names;
                   }, [])}
@@ -11561,26 +11729,46 @@ export function Viewport({
           const brushSize = Number(tNode.params.brushSize) || 4;
           const brushStrength = Number(tNode.params.brushStrength) || 0.5;
           const brushFalloff = (tNode.params.brushFalloff as TerrainBrushFalloff) || terrainBrushFalloff;
+          const layer = paintedLayer(tNode.params);
+          const layers = Array.from({ length: terrainLayerCount(tNode.params) }, (_, i) => layerName(tNode.params, i));
+          const swatch = (i: number) => {
+            const c = tNode.params[`layerColor${i}`];
+            return `#${(c instanceof THREE.Color ? c : new THREE.Color(LAYER_DEFAULTS[i].color)).getHexString()}`;
+          };
 
           return (
             <BrushHud
               badge="TERRAIN"
-              badgeTitle="Terrain Sculpting Tool"
+              badgeTitle={layer === null ? "Terrain: shaping the relief" : `Terrain: painting ${layers[layer]}`}
+              lead={layers.length > 0 && [null, ...layers.keys()].map((i) => (
+                <button
+                  key={i ?? "relief"}
+                  type="button"
+                  className={`viewport-hud-button ${layer === i ? "viewport-hud-button-active" : ""}`}
+                  onClick={() => onParamChange?.("brushOn", i === null ? "relief" : String(i), tNode.id)}
+                  title={i === null ? "Shape the relief" : `Paint ${layers[i]}`}
+                  style={{ display: "flex", alignItems: "center", gap: 5, fontSize: "11px", padding: "2px 8px", width: "auto" }}
+                >
+                  {i !== null && <span style={{ width: 9, height: 9, borderRadius: 5, background: swatch(i), border: "1px solid rgba(255,255,255,0.4)" }} />}
+                  {i === null ? "Relief" : layers[i]}
+                </button>
+              ))}
               accentRgb="16, 185, 129"
               accentHex="#10b981"
-              tools={TERRAIN_HUD_TOOLS}
-              currentTool={currentTool}
+              tools={layer === null ? TERRAIN_HUD_TOOLS : TERRAIN_PAINT_TOOLS}
+              currentTool={layer === null ? currentTool : String(tNode.params.paintTool || "paint")}
               onTool={(id) => {
+                if (layer !== null) return onParamChange?.("paintTool", id, tNode.id);
                 setTerrainBrushTool(id as TerrainBrushTool);
                 onParamChange?.("brushTool", id, tNode.id);
               }}
               invert={terrainInvert}
-              invertTitles={{
+              invertTitles={layer === null ? {
                 on: "Inverted: Digging / Lowering (or hold Alt)",
                 off: "Normal: Raising (or hold Alt to invert)",
-              }}
+              } : { on: "Giving back to the rules (or hold Alt)", off: "Painting (or hold Alt to give back to the rules)" }}
               onInvert={() => setTerrainInvert(!terrainInvert)}
-              symmetry={(["symmetryX", "symmetryZ"] as const).map((key) => ({
+              symmetry={(layer === null ? (["symmetryX", "symmetryZ"] as const) : []).map((key) => ({
                 axis: key === "symmetryX" ? "X" : "Z",
                 active: Boolean(tNode.params[key]),
                 onToggle: () => onParamChange?.(key, !tNode.params[key], tNode.id),
@@ -11601,8 +11789,12 @@ export function Viewport({
                   onParamChange?.("brushFalloff", f, tNode.id);
                 },
               }}
-              resetTitle="Reset manual sculpting offsets"
+              resetTitle={layer === null ? "Reset manual sculpting offsets" : "Take all the paint off, every layer: the rules lay them again"}
               onReset={() => {
+                if (layer !== null) {
+                  if (window.confirm("Take all the paint off this terrain, on every layer?")) onParamChange?.("layerPaint", "", tNode.id);
+                  return;
+                }
                 if (window.confirm("Reset all manual sculpt offsets on this terrain?")) {
                   onParamChange?.({ sculptOffsets: {}, maskWeights: {} }, tNode.id);
                 }
@@ -12617,6 +12809,10 @@ export function Viewport({
           onRename={onRenameExposedParam}
           onBindMidi={onBindExposedMidi}
         />
+      )}
+
+      {(outputMode || isCameraView) && graph.nodes.some((n) => n.type === "game/story") && (
+        <GameHudOverlay frame={renderFrame} />
       )}
 
       {/* 2D HUD overlay — shown over the camera view whenever a render node

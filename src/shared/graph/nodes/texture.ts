@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { NodeDefinition } from "../types";
+import { wearTexture } from "../textureView";
 import { composeTextureUv, setTextureUv } from "../textureUv";
 import { toBoolean } from "../sockets";
 import { createNodeCache, disposeObject3D } from "../nodeCaches";
@@ -474,15 +475,7 @@ export const TEXTURE_PLANE_NODE: NodeDefinition = {
       mat.alphaTest = isTransparent ? Math.max(0, Number(params.alphaCutoff ?? 0.001)) : 0;
       mat.depthWrite = !isTransparent || mat.alphaTest > 0;
 
-      if (activeTexture) {
-        mat.map = activeTexture;
-        mat.map.colorSpace = THREE.SRGBColorSpace;
-        mat.map.repeat.set(scaleX, scaleY);
-        mat.map.offset.set(offsetX, offsetY);
-        mat.map.needsUpdate = true;
-      } else {
-        mat.map = null;
-      }
+      wearTexture(mat, "map", activeTexture ?? null, { scaleX, scaleY, offsetX, offsetY }, THREE.SRGBColorSpace);
       mat.alphaMap = maskTexture;
       if (maskTexture) {
         // The mask must be able to blend, whatever the cutoff does for the image's own alpha.

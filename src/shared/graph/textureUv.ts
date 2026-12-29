@@ -4,16 +4,23 @@ import * as THREE from "three";
  * A texture node's own UV Scale / UV Offset (Image Texture, Procedural
  * Texture, AI Texture), carried on the texture it outputs.
  *
- * The object the texture dresses (a primitive, Texture to Plane...) sets the
- * map's repeat / offset from its own UV Scale / Offset on every evaluation,
- * which used to overwrite whatever the texture node had set: wiring a
- * Compose Vector into the texture node's UV Scale did nothing. The texture
- * node now records its tiling here, and the object composes the two.
+ * The object the texture dresses (a primitive, Texture to Plane...) has a UV
+ * Scale / Offset too. The texture node records its tiling here, the object
+ * composes the two, and wears the result without writing it on the texture,
+ * which others may be wearing as well (see textureView.ts).
  */
 
 export interface TextureUv {
   scale: [number, number];
   offset: [number, number];
+}
+
+/** A map's repeat and offset. */
+export interface UvTiling {
+  scaleX: number;
+  scaleY: number;
+  offsetX: number;
+  offsetY: number;
 }
 
 const IDENTITY: TextureUv = { scale: [1, 1], offset: [0, 0] };
@@ -42,9 +49,9 @@ export function textureUvOf(texture: THREE.Texture | null | undefined): TextureU
  * texture node — u' = (u · objectScale + objectOffset) · textureScale + textureOffset.
  */
 export function composeTextureUv(
-  own: { scaleX: number; scaleY: number; offsetX: number; offsetY: number },
+  own: UvTiling,
   texture: THREE.Texture | null | undefined,
-): { scaleX: number; scaleY: number; offsetX: number; offsetY: number } {
+): UvTiling {
   const t = textureUvOf(texture);
   return {
     scaleX: own.scaleX * t.scale[0],

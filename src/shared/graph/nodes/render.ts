@@ -35,6 +35,7 @@ export const RENDER_NODE: NodeDefinition = {
     height: 1080,
     holdout: false,
     timelineEnabled: true,
+    msaa: 0,
   },
   paramFields: [
     { id: "timelineEnabled", label: "Timeline (Frame Count)", kind: "boolean" },
@@ -64,6 +65,7 @@ export const RENDER_NODE: NodeDefinition = {
     { id: "height", label: "Height (px)", kind: "number", step: 1 },
     { id: "holdout", label: "Holdout (mask outside camera view)", kind: "boolean" },
     { id: "motionBlur", label: "Motion Blur", kind: "number", step: 0.05 },
+    { id: "msaa", label: "Edge Smoothing with Post-Process (0, 2, 4 samples)", kind: "number", step: 2 },
   ],
   evaluate: (inputs, params) => {
     let width = Math.max(1, Number(params.width) || 1920);
@@ -88,6 +90,7 @@ export const RENDER_NODE: NodeDefinition = {
       postprocess: inputs.postprocess,
       motionBlur: Math.max(0, Math.min(1, numberInput(inputs.motionBlur, params.motionBlur, 0))),
       holdout: Boolean(params.holdout),
+      msaa: Math.max(0, Math.min(8, Math.round(Number(params.msaa) || 0))),
       width,
       height,
       aspect,

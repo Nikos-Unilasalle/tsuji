@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { FootRoll, HumanSkeleton } from "./skeletons";
+import type { BodyTurns, FootRoll, HumanSkeleton } from "./skeletons";
 
 /**
  * A human pose as the rig nodes pass it along: the ten IK controls
@@ -13,11 +13,15 @@ export interface HumanPose {
   pelvisRotation: THREE.Quaternion;
   /** How each foot meets the ground, where something animates it (a walk); missing, the automatic roll. */
   feet?: (FootRoll | undefined)[];
+  /** How the chest and the head are turned, where something says so (a recorded animation). */
+  turns?: BodyTurns;
+  /** Recorded rather than posed: every part of it counts, however near to rest (see poseMask). */
+  whole?: boolean;
   /** Where the skeleton's space sits in the world. */
   matrix: THREE.Matrix4;
 }
 
-type PoseParts = { controls: THREE.Vector3[]; pelvisRotation: THREE.Quaternion; feet?: (FootRoll | undefined)[] };
+export type PoseParts = { controls: THREE.Vector3[]; pelvisRotation: THREE.Quaternion; feet?: (FootRoll | undefined)[]; turns?: BodyTurns; whole?: boolean };
 
 export const CONTROL = {
   pelvis: 0,
@@ -50,10 +54,13 @@ export function readHumanPose(source: unknown): HumanPose | null {
 export function blendPose(a: PoseParts, b: PoseParts, weight: (index: number) => number, pelvisWeight: number): PoseParts {
   const clamp = (w: number) => (Number.isFinite(w) ? Math.max(0, Math.min(1, w)) : 0);
   const feet = blendFeet(a.feet, b.feet, (s) => clamp(weight(CONTROL.foot[s])));
+  const upper = clamp(weight(CONTROL.head));
+  const mix = (k: keyof BodyTurns) => (a.turns?.[k] ?? 0) * (1 - upper) + (b.turns?.[k] ?? 0) * upper;
   return {
     controls: a.controls.map((c, i) => c.clone().lerp(b.controls[i] ?? c, clamp(weight(i)))),
     pelvisRotation: a.pelvisRotation.clone().slerp(b.pelvisRotation, clamp(pelvisWeight)),
     ...(feet ? { feet } : {}),
+    ...(a.turns || b.turns ? { turns: { chest: mix("chest"), look: mix("look") } } : {}),
   };
 }
 
@@ -132,6 +139,9 @@ export function poseMask(
   return { controls: moved, pelvisTurn: smoothstep(MASK_TURN_RANGE[0], MASK_TURN_RANGE[1], Number.isFinite(angle) ? angle : 0) };
 }
 
+/** Every part carried in full. */
+export const WHOLE_POSE: PoseMask = { controls: Array.from({ length: 10 }, () => 1), pelvisTurn: 1 };
+
 /** Left and right swapped, as in a mirror: the whole pose flipped across the body's centre plane. */
 export function flipPose(controls: THREE.Vector3[]): THREE.Vector3[] {
   const flipped = controls.map((c) => new THREE.Vector3(-c.x, c.y, c.z));
@@ -192,7 +202,7 @@ export interface PosePreset {
 }
 
 /** Built from the skeleton's natural stance, in fractions of its height, so they fit any proportions. */
-function poseFrom(skeleton: HumanSkeleton, edit: (c: THREE.Vector3[], k: PoseKit) => void): THREE.Vector3[] {
+export function poseFrom(skeleton: HumanSkeleton, edit: (c: THREE.Vector3[], k: PoseKit) => void): THREE.Vector3[] {
   const c = skeleton.relaxedControls.map((v) => v.clone());
   const rest = skeleton.relaxedRest;
   const { joint, rig } = skeleton;
@@ -204,7 +214,7 @@ function poseFrom(skeleton: HumanSkeleton, edit: (c: THREE.Vector3[], k: PoseKit
   return c;
 }
 
-interface PoseKit {
+export interface PoseKit {
   H: number;
   shoulder: THREE.Vector3[];
   hip: THREE.Vector3[];
@@ -351,6 +361,25 @@ export function readPoseList(list: unknown, fallback: THREE.Vector3[]): { contro
     controls: fallback.map((f, i) => (stored ? vec(raw[i], f) : f.clone())),
     turn: stored && raw.length > 10 ? vec(raw[10], new THREE.Vector3()) : new THREE.Vector3(),
   };
+}
+
+/** A pose as it goes down a Pose wire: the ten controls and the pelvis turn, then, for a recorded one, each foot's pitch and heading, and the turn of the chest and the head. */
+export function writePoseList(pose: PoseParts): THREE.Vector3[] {
+  const turn = new THREE.Euler().setFromQuaternion(pose.pelvisRotation, "YXZ");
+  const feet = pose.whole ? [0, 1].map((s) => new THREE.Vector3(pose.feet?.[s]?.pitch ?? 0, Math.atan2(pose.feet?.[s]?.forward?.x ?? 0, pose.feet?.[s]?.forward?.z ?? 1), 0)) : [];
+  if (pose.whole) feet.push(new THREE.Vector3(pose.turns?.chest ?? 0, pose.turns?.look ?? 0, 0));
+  return [...pose.controls.map((c) => c.clone()), new THREE.Vector3(turn.x, turn.y, turn.z), ...feet];
+}
+
+/** The pose a Pose wire brings, or undefined while it brings none. */
+export function readPoseWire(list: unknown, fallback: THREE.Vector3[]): PoseParts | undefined {
+  if (!Array.isArray(list) || list.length < 10) return undefined;
+  const { controls, turn } = readPoseList(list, fallback);
+  const pose: PoseParts = { controls, pelvisRotation: turnQuaternion(turn) };
+  const extra = list.slice(11, 14);
+  if (extra.length < 3 || !extra.every((f) => f instanceof THREE.Vector3)) return pose;
+  const [left, right, turns] = extra as THREE.Vector3[];
+  return { ...pose, whole: true, turns: { chest: turns.x, look: turns.y }, feet: [left, right].map((f) => ({ pitch: f.x, forward: new THREE.Vector3(Math.sin(f.y), 0, Math.cos(f.y)) })) };
 }
 
 export const turnQuaternion = (turn: THREE.Vector3) => new THREE.Quaternion().setFromEuler(new THREE.Euler(turn.x, turn.y, turn.z, "YXZ"));

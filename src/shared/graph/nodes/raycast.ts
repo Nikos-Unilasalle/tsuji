@@ -4,6 +4,9 @@ import { isRealMesh } from "../../three/objectKinds";
 import { clearMeshWarning, warnMeshRequired } from "../meshRequired";
 import { createNodeCache } from "../nodeCaches";
 import { getBoundsTree, sampleSurfacePoints, sampleVolumePoints } from "../../three/bvh";
+import { scatterWhere, type ScatterRules } from "../../three/scatterWhere";
+import { geometryVersionKey } from "../../three/layeredTexture";
+import { worldMatrixOf } from "../objectPosition";
 import { asColor, numberInput } from "./object";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
@@ -436,6 +439,8 @@ export const RAY_BURST_NODE: NodeDefinition = {
   },
 };
 
+const scatterCache = createNodeCache<{ key: string; positions: THREE.Vector3[]; normals: THREE.Vector3[] }>();
+
 /** Sample Surface Node — N random points + normals over a mesh's surface (area-weighted). */
 export const SAMPLE_SURFACE_NODE: NodeDefinition = {
   type: "physics/sample",
@@ -445,6 +450,7 @@ export const SAMPLE_SURFACE_NODE: NodeDefinition = {
     { id: "geometry", label: "Surface", type: "geometry" },
     { id: "count", label: "Count", type: "value" },
     { id: "seed", label: "Seed", type: "value" },
+    { id: "mask", label: "Mask (where white)", type: "texture" },
   ],
   outputs: [
     { id: "points", label: "Points", type: "list" },
@@ -453,10 +459,20 @@ export const SAMPLE_SURFACE_NODE: NodeDefinition = {
   defaultParams: {
     count: 50,
     seed: 1,
+    spacing: 0,
+    minSlope: 0,
+    maxSlope: 180,
+    minHeight: -100000,
+    maxHeight: 100000,
   },
   dynamicParamFields: () => [
-    { id: "count", label: "Count", kind: "number", step: 5 },
+    { id: "count", label: "Count (at most)", kind: "number", step: 5 },
     { id: "seed", label: "Seed", kind: "number", step: 1 },
+    { id: "spacing", label: "Apart by at Least", kind: "number", step: 0.1, group: "Only Where" },
+    { id: "minSlope", label: "Steeper Than (°)", kind: "number", step: 1, group: "Only Where" },
+    { id: "maxSlope", label: "Flatter Than (°)", kind: "number", step: 1, group: "Only Where" },
+    { id: "minHeight", label: "Higher Than", kind: "number", step: 0.5, group: "Only Where" },
+    { id: "maxHeight", label: "Lower Than", kind: "number", step: 0.5, group: "Only Where" },
   ],
   evaluate: (inputs, params, ctx) => {
     const object = inputs.geometry instanceof THREE.Object3D ? inputs.geometry : null;
@@ -465,6 +481,22 @@ export const SAMPLE_SURFACE_NODE: NodeDefinition = {
     const count = Math.max(0, Math.min(20000, Math.round(numberInput(inputs.count, params.count, 50))));
     const seed = numberInput(inputs.seed, params.seed, 1);
     const prng = createPrng(seed);
+
+    const n = (id: string, fallback: number) => numberInput(undefined, params[id], fallback);
+    const where: ScatterRules = {
+      mask: inputs.mask instanceof THREE.Texture ? inputs.mask : null, spacing: Math.max(0, n("spacing", 0)),
+      slope: [n("minSlope", 0), n("maxSlope", 180)], height: [n("minHeight", -1e5), n("maxHeight", 1e5)],
+    };
+    const masked = ctx.connectedInputs?.has("mask") ?? where.mask !== null;
+    // A mask still on its way is nowhere yet, not everywhere.
+    if (masked && !where.mask) return { points: [], normals: [] };
+    if (masked || where.spacing > 0 || where.slope[0] > 0 || where.slope[1] < 180 || where.height[0] > -1e5 || where.height[1] < 1e5) {
+      const key = [count, seed, where.mask?.uuid, where.mask?.version, JSON.stringify([where.spacing, where.slope, where.height, where.mask?.userData.mapPlacement ?? null]), geometryVersionKey(object), worldMatrixOf(object).elements.join()].join("|");
+      let known = scatterCache.get(ctx.nodeId);
+      if (known?.key !== key) scatterCache.set(ctx.nodeId, (known = { key, ...scatterWhere(object, count, prng, where) }));
+      // Lists of their own: whoever reads them may change them.
+      return { points: known.positions.map((p) => p.clone()), normals: known.normals.map((v) => v.clone()) };
+    }
 
     const { positions, normals } = sampleSurfacePoints(object, count, prng);
     if (positions.length === 0 && count > 0) warnMeshRequired(ctx.nodeId, "Sample Surface", object);

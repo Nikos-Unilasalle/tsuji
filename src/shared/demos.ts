@@ -13,6 +13,8 @@ export interface DemoEntry {
   file: string;
   label: string;
   description: string;
+  /** A game: the menu also offers to play it full window (PlayWindow.tsx), without the editor around it. */
+  play?: boolean;
 }
 
 export interface DemoCategory {
@@ -21,6 +23,60 @@ export interface DemoCategory {
 }
 
 export const DEMO_CATALOG: DemoCategory[] = [
+  {
+    title: "Games",
+    demos: [
+      {
+        file: "demo_game_garden_door.tsuji",
+        label: "The Garden Door",
+        play: true,
+        description:
+          "A key, a locked door, and every rule on a wire. Trigger Zones say where the player is, a Counter is the pocket, a Boolean is \"at the door and E pressed\". The Story hears them through sockets of its own (\"in knock\" in the script) and answers through one output (\"out open\"), which turns the door and lights the lamps. The smallest example of a game wired like anything else in Tsuji.",
+      },
+      {
+        file: "demo_game_painted_valley.tsuji",
+        label: "The Painted Valley",
+        play: true,
+        description:
+          "One Terrain, painted. Rock and snow lay themselves by slope and height; the wood is brushed on. Two curves wired into it dig a stream and level the path that fords it. Each layer hands out its mask: the grass grows by one, the trees are sown by another, the stones by a third. Select the terrain, pick a layer under the 3D view and paint: everything follows. Then walk it.",
+      },
+      {
+        file: "demo_game_island.tsuji",
+        label: "The Island",
+        play: true,
+        description:
+          "An adventure in Iceland, by wires alone: one painted Terrain, a sea that reads its relief, grass that parts where you walk, lupins, angelica and stones, all grown by its masks, and the ribs of a whale on its beach. Walk the track: it leads to a turf house, the wreck of a plane and a lighthouse on its cape, whose light is out. Somebody lives in the house, and lends a lantern to whoever knocks. A rock by the plane comes closer whenever nobody looks at it. Finding out why the light went out, and mending it, is wired like the rest: Trigger Zones, a Counter for a pocket, and a Story that answers through three numbers. One of them lights the lamp, its beams and the cape; another brings the dusk.",
+      },
+      {
+        file: "demo_game_hill_race.tsuji",
+        label: "Hill Race",
+        play: true,
+        description:
+          "Three laps against a red coupe. A car is three Integrates (speed, heading, place) and a Snap to Surface that lays it on the hills; its wheels roll and steer. The road is one formula, which places the gates, the posts, the guard rails and the rival; off it, the grass brakes, and a tree stops. Terrain layers with photographed asphalt, meadow and rock, trees from the Tree node sown by a mask, grass that follows the car. Both cars come out of the same group.",
+      },
+      {
+        file: "demo_game_night_gallery.tsuji",
+        label: "The Night Gallery",
+        play: true,
+        description:
+          "An exhibition at night, through your own eyes, whose works only live while you look at them. One group says it for all six: a Trigger Zone shaped as the camera's view, and an Integrate that is the work's own clock. Every work is a formula of that clock: a sea, a sunflower, pendulums, a city, a knot, slow rain. See the six of them, and the last room opens. Replace a work by one of yours: the gallery does the rest.",
+      },
+      {
+        file: "demo_game_snow_at_noon.tsuji",
+        label: "Snow at Noon",
+        play: true,
+        description:
+          "A puzzle in one level: a snowman crosses a courtyard at noon. It can only stand in the shade, and every step it takes turns the sun a quarter. Push the tall stones to carry the shade along. One Tile Board holds the squares and two short rules; the figures, the sun, the sky and the words are ordinary nodes. Select the board to paint levels of your own: it says at once whether they can be won.",
+      },
+      {
+        file: "demo_game_gone_fishing.tsuji",
+        label: "Gone Fishing",
+        play: true,
+        description:
+          "A puzzle in one level: a penguin, a fish, and a gate in between. There is a key to fetch, ice that slides whoever steps on it, two holes that lead to one another and a cube to push. The same Tile Board as Snow at Noon, with a variable and a few lines in What Happens. The penguin and all it meets have a Timeline of their own: open one to see its markers (idle, walk, slide, push), which the board plays for each copy apart. Drag to look around: an Orbit Camera, wired into the board so that up is always away from you.",
+      },
+    ],
+  },
   {
     title: "Objects",
     demos: [
@@ -729,6 +785,12 @@ export const DEMO_CATALOG: DemoCategory[] = [
         file: "demo_rig_skin_graph.tsuji",
         label: "Skin Graph T-rex",
         description: "A cute T-rex modelled as joints with radii (Skin Graph, Cute T-rex template), mirrored across X. Select it and drag the joints to reshape it: S, Alt + wheel or a ring drag sets a radius, Cmd-click extrudes, double-click on a bone inserts.",
+      },
+      {
+        file: "demo_rig_character_timeline.tsuji",
+        label: "Character in Sequences",
+        description:
+          "Waiting, walking and waving: three sequences of one Timeline, keyed on a Human Skeleton that a Skin dresses, each fading into the next. Press Play: ↑ or Z walks, ← → turn, E waves. Double-click the pink folder to see the bands, watch them with ▶, and drag the skeleton's hands and feet to change a pose.",
       },
       {
         file: "demo_rig_skin.tsuji",

@@ -17,6 +17,7 @@ import {
   createGrassMaterial,
 } from "../../three/vegetation/grassField";
 import { GroundHeightField, bakeGroundHeight, groundSignature } from "../../three/vegetation/groundHeight";
+import { SOFT } from "../../three/solidCopies";
 import { drawSourceToCanvas, replaceCanvasTexture } from "./texture";
 import {
   DEFAULT_TREE_PARAMS,
@@ -779,6 +780,7 @@ export const TREE_NODE: NodeDefinition = {
         leaves.geometry.setAttribute("aLeafHeight", createLeafHeightAttribute(leafMatrices));
         leaves.castShadow = true;
         leaves.frustumCulled = false;
+        leaves.userData[SOFT] = true;
         group.add(leaves);
       }
 

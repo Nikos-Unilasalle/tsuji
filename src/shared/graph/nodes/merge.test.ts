@@ -156,4 +156,18 @@ describe("MERGE_NODE", () => {
     expect(disposed).toBe(0);
     expect(child.parent).toBeNull();
   });
+
+  test("takes the shadows of what it holds, and gives back those it took", () => {
+    const casts = new THREE.Mesh(new THREE.BoxGeometry());
+    casts.castShadow = true;
+    const never = new THREE.Mesh(new THREE.BoxGeometry());
+    const run = (nodeId: string, castShadow: boolean) => MERGE_NODE.evaluate({ in0: casts, in1: never }, { ...MERGE_NODE.defaultParams, castShadow }, { ...CTX, nodeId });
+    run("merge-shadow", false);
+    expect(casts.castShadow).toBe(false);
+    // Another Merge around it does not undo that.
+    run("merge-around", true);
+    expect(casts.castShadow).toBe(false);
+    run("merge-shadow", true);
+    expect([casts.castShadow, never.castShadow]).toEqual([true, false]);
+  });
 });

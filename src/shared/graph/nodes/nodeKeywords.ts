@@ -7,7 +7,13 @@ import type { NodeDefinition } from "../types";
  * shown as labels.
  */
 export const NODE_KEYWORDS: Record<string, readonly string[]> = {
+  // Air
+  "game/plume": ["steam", "smoke", "geyser", "fire", "embers", "fireflies", "lava", "spray", "particles", "chimney"],
+  "game/weather": ["weather", "rain", "snow", "ash", "storm", "precipitation"],
+  "game/birds": ["seagulls", "colony", "flock"],
+  "game/sky": ["sun", "nishita", "sky texture", "day and night", "time of day", "clouds", "fog", "aurora", "atmosphere"],
   // Geometry
+  "rig/animation-clip": ["mixamo", "fbx", "mocap", "motion capture", "recorded animation", "idle", "retarget"],
   "rig/motionbricks": ["nvidia", "motion generation", "locomotion", "walk cycle", "neural animation", "onnx", "humanoid", "robot", "soma", "unitree"],
   "attribute/expression": ["wrangle", "vex", "attribute wrangle", "point wrangle", "formula"],
   "attribute/create": ["store named attribute", "add attribute"],
@@ -17,6 +23,8 @@ export const NODE_KEYWORDS: Record<string, readonly string[]> = {
   "attribute/visualize": ["heatmap", "color by attribute", "debug"],
   "modeling/geodesic-distance": ["shortest path", "distance along surface", "heat method"],
   "select/basic": ["group create", "select", "bounding", "random selection"],
+  "transform/snap-to-surface": ["place on ground", "drop to floor", "project", "shrinkwrap", "raycast", "terrain", "conform", "align to normal"],
+  "object/terrain": ["landscape", "ground", "heightfield", "river", "path", "road", "carve", "splat"],
   "structure/lock": ["disable selection", "unselectable", "freeze", "block", "hide from selection"],
   "select/manual": ["pick", "click selection", "paint selection"],
   "group/combine": ["group combine", "boolean group", "union", "intersect"],
@@ -75,6 +83,7 @@ export const NODE_KEYWORDS: Record<string, readonly string[]> = {
   "curve/fillet": ["round corners", "fillet"],
   "object/text": ["text", "3d text", "string to curves"],
   // Scene & appearance
+  "structure/timeline": ["movie clip", "flash", "local timeline", "animation", "loop", "keyframes"],
   "structure/group": ["subnet", "node group", "loop", "for each", "repeat zone"],
   "structure/loop-info": ["for each", "iteration", "repeat zone"],
   "utility/frame": ["frame", "comment", "note", "backdrop"],

@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { composeTextureUv } from "../textureUv";
+import { composeTextureUv, type UvTiling } from "../textureUv";
+import { wearTexture } from "../textureView";
 import { FONT_FILE_ACCEPT, parseFontFile } from "../../three/fonts/fontFile";
 import { buildTextGeometry } from "../../three/fonts/textGeometry";
 import { faceCamera } from "../billboard";
@@ -127,13 +128,7 @@ function getOrCreatePrimitiveTextureState(nodeId: string): PrimitiveTextureState
   return state;
 }
 
-/** A map's repeat and offset. */
-export interface UvTiling {
-  scaleX: number;
-  scaleY: number;
-  offsetX: number;
-  offsetY: number;
-}
+const NO_TILING: UvTiling = { scaleX: 1, scaleY: 1, offsetX: 0, offsetY: 0 };
 
 export interface TextureParams {
   activeDiffuse: THREE.Texture | null;
@@ -692,17 +687,7 @@ export function applyMaterialParams(
     mat.opacity = matParams.opacity;
     mat.side = defaultSide;
 
-    if (texParams?.activeDiffuse) {
-      mat.map = texParams.activeDiffuse;
-      mat.map.colorSpace = THREE.SRGBColorSpace;
-      mat.map.wrapS = THREE.RepeatWrapping;
-      mat.map.wrapT = THREE.RepeatWrapping;
-      mat.map.repeat.set(texParams.scaleX, texParams.scaleY);
-      mat.map.offset.set(texParams.offsetX, texParams.offsetY);
-      mat.map.needsUpdate = true;
-    } else {
-      mat.map = null;
-    }
+    wearTexture(mat, "map", texParams?.activeDiffuse ?? null, texParams ?? NO_TILING, THREE.SRGBColorSpace);
 
     // needsUpdate forces a full shader recompile — only the *defines* (which
     // map slots are filled, whether it draws transparent) actually need
@@ -758,42 +743,12 @@ export function applyMaterialParams(
       physical.thickness = matParams.thickness;
     }
 
-    if (texParams?.activeDiffuse) {
-      mat.map = texParams.activeDiffuse;
-      mat.map.colorSpace = THREE.SRGBColorSpace;
-      mat.map.wrapS = THREE.RepeatWrapping;
-      mat.map.wrapT = THREE.RepeatWrapping;
-      mat.map.repeat.set(texParams.scaleX, texParams.scaleY);
-      mat.map.offset.set(texParams.offsetX, texParams.offsetY);
-      mat.map.needsUpdate = true;
-    } else {
-      mat.map = null;
-    }
+    wearTexture(mat, "map", texParams?.activeDiffuse ?? null, texParams ?? NO_TILING, THREE.SRGBColorSpace);
 
-    if (texParams?.activeNormal) {
-      mat.normalMap = texParams.activeNormal;
-      mat.normalMap.wrapS = THREE.RepeatWrapping;
-      mat.normalMap.wrapT = THREE.RepeatWrapping;
-      const uv = texParams.normalUv ?? texParams;
-      mat.normalMap.repeat.set(uv.scaleX, uv.scaleY);
-      mat.normalMap.offset.set(uv.offsetX, uv.offsetY);
-      mat.normalMap.needsUpdate = true;
-    } else {
-      mat.normalMap = null;
-    }
+    wearTexture(mat, "normalMap", texParams?.activeNormal ?? null, texParams?.normalUv ?? texParams ?? NO_TILING);
 
     const prevRoughnessMap = mat.roughnessMap ?? null;
-    if (texParams?.activeRoughness) {
-      mat.roughnessMap = texParams.activeRoughness;
-      mat.roughnessMap.wrapS = THREE.RepeatWrapping;
-      mat.roughnessMap.wrapT = THREE.RepeatWrapping;
-      const uv = texParams.roughnessUv ?? texParams;
-      mat.roughnessMap.repeat.set(uv.scaleX, uv.scaleY);
-      mat.roughnessMap.offset.set(uv.offsetX, uv.offsetY);
-      mat.roughnessMap.needsUpdate = true;
-    } else {
-      mat.roughnessMap = null;
-    }
+    wearTexture(mat, "roughnessMap", texParams?.activeRoughness ?? null, texParams?.roughnessUv ?? texParams ?? NO_TILING);
 
     // See the shadeless branch above: only the *defines* need a recompile.
     if (

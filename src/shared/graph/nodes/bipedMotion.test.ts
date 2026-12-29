@@ -7,6 +7,7 @@ import { evaluateKeyframeValue } from "../evaluate";
 import { bodyMetrics, NATURAL_STYLE, solveGait, wantsToRun } from "../ik/gaitModel";
 import { GAIT_PRESET_KEYS } from "../ik/gaitPresets";
 import { HumanSkeleton } from "../ik/skeletons";
+import { POSE_PRESETS } from "../ik/humanPose";
 
 const ctx = (nodeId: string, extra: Partial<EvalContext> = {}): EvalContext => ({ time: 0, step: 0, nodeId, ...extra });
 
@@ -206,7 +207,7 @@ describe("Biped Motion files from before the gait model", () => {
     expect(up.leanResponse).toBeCloseTo(2);
     expect(up.gait).toBe("run");
     expect("stepRadius" in up).toBe(false);
-    const current = { stride: 1.2, armSwing: 0.8 };
+    const current = { stride: 1.2, armSwing: 0.8, idleBreath: 1 };
     expect(RIG_BIPED_MOTION_NODE.upgradeParams!(current)).toBe(current);
   });
 });
@@ -415,5 +416,74 @@ describe("wrists set on the Human Skeleton", () => {
     const { hand, elbow, fingers } = flexed.skeleton.joint;
     const angle = out.joints[fingers[0]].clone().sub(out.joints[hand[0]]).angleTo(out.joints[hand[0]].clone().sub(out.joints[elbow[0]]));
     expect((angle * 180) / Math.PI).toBeCloseTo(50, 3);
+  });
+});
+
+describe("Biped Motion's states", () => {
+  const fps = 60;
+  const D = RIG_BIPED_MOTION_NODE.defaultParams;
+  const at = (id: string, frame: number, params: Record<string, unknown>, inputs: Record<string, unknown> = {}) =>
+    RIG_BIPED_MOTION_NODE.evaluate({ skeleton: adult.geometry, ...inputs }, { ...D, ...params }, ctx(id, { time: frame / fps, currentFrame: frame, fps, sessionId: "states", connectedInputs: new Set(Object.keys(inputs)) })) as Out;
+  const { joint } = adult.skeleton;
+  const lowest = (o: Out) => Math.min(...joint.foot.map((j) => o.joints[j].y));
+
+  it("jumps as high as it is told, comes back down, and gives the same jump when scrubbed", () => {
+    const params = { show: "jump", jumpHeight: 0.6, jumpWindup: 0.1 };
+    const frames = Array.from({ length: 80 }, (_, f) => at("st-jump", f, params));
+    const root = frames.map((o) => new THREE.Vector3().setFromMatrixPosition(o.matrix).y);
+    expect(Math.max(...root)).toBeCloseTo(0.6, 1);
+    expect(root[79]).toBeCloseTo(0, 5);
+    expect(frames.some((o) => o.airborne === 1)).toBe(true);
+    const direct = at("st-jump-direct", 40, params);
+    direct.joints.forEach((p, i) => expect(p.distanceTo(frames[40].joints[i])).toBeLessThan(1e-6));
+  });
+
+  it("gathers before it leaves and folds as it lands", () => {
+    const pelvis = (h: number) => Array.from({ length: 90 }, (_, f) => at(`st-fold-${h}`, f, { show: "jump", jumpWindup: 0.2, fallLanding: h }).joints[joint.pelvis].y);
+    const soft = pelvis(0);
+    const deep = pelvis(2);
+    expect(soft[28]).toBeLessThan(soft[10] - 0.05);
+    expect(Math.min(...deep.slice(60))).toBeLessThan(Math.min(...soft.slice(60)) - 0.05);
+  });
+
+  it("jumps, then falls, for a body something else lifts", () => {
+    const feet: number[] = [];
+    const states = new Set<string>();
+    for (let f = 0; f < 60; f++) {
+      const t = f / fps;
+      const y = Math.max(0, 4 * t - 0.5 * 9.81 * t * t);
+      const o = at("st-lift", f, {}, { matrix: new THREE.Matrix4().makeTranslation(0, y, 0), grounded: y > 0 ? 0 : 1 });
+      feet.push(lowest(o) - y);
+      states.add(o.__gaitInfo.state);
+    }
+    expect([...states]).toEqual(expect.arrayContaining(["Jumping", "Falling", "Standing"]));
+    expect(Math.max(...feet)).toBeGreaterThan(0.15);
+  });
+
+  it("runs its own way, and walks the other", () => {
+    const run = { runStyle: "custom", runArmForward: 80 };
+    const hand = (o: Out) => joint.hand.map((j) => o.joints[j].z - o.joints[joint.chest].z).reduce((a, b) => a + b);
+    for (const [show, differs] of [["run", true], ["walk", false]] as const) {
+      const own = hand(at(`st-${show}-own`, 60, { show, ...run }));
+      const same = hand(at(`st-${show}-same`, 60, { show }));
+      expect(Math.abs(own - same) > 0.1, show).toBe(differs);
+    }
+  });
+
+  it("stands as an older file left it, and breathes and glances in a new one", () => {
+    const move = (id: string, params: Record<string, unknown>) => {
+      const heads = [0, 40, 80, 120, 160].map((f) => at(id, f, params).joints[joint.head]);
+      return Math.max(...heads.map((h) => h.distanceTo(heads[0])));
+    };
+    expect(move("st-old", RIG_BIPED_MOTION_NODE.upgradeParams!({ stride: 1 }))).toBeLessThan(1e-3);
+    expect(move("st-new", {})).toBeGreaterThan(0.003);
+  });
+
+  it("takes the poses wired in for the idle, the jump and the fall", () => {
+    const list = POSE_PRESETS.tPose.build(adult.skeleton);
+    const wide = (o: Out) => o.joints[joint.hand[0]].x - o.joints[joint.hand[1]].x;
+    for (const [show, socket] of [["idle", "idlePose"], ["fall", "fallPose"]] as const) {
+      expect(wide(at(`st-pose-${show}`, 90, { show }, { [socket]: list }))).toBeGreaterThan(wide(at(`st-nopose-${show}`, 90, { show })) + 0.3);
+    }
   });
 });

@@ -5,7 +5,7 @@ import { numberInput } from "./object";
 import { asVector3 } from "./transform";
 import { toBoolean } from "../sockets";
 import { TOGGLE_POINTS_KEYFRAME_ACTION } from "./curve";
-import { HumanSkeleton, solveHuman } from "../ik/skeletons";
+import { bodyTwist, HumanSkeleton, solveHuman } from "../ik/skeletons";
 import { bindPoseOf, publishRig } from "../ik/skinning";
 import { boneMatrices, bonesOf, drawEmpty, HumanRigData, parentsOf, viewFor } from "./rig";
 import { blendPose, CONTROL, editPoseList, wigglePose, HumanPose, POSE_REGIONS, readHumanPose, readPoseList, turnQuaternion } from "../ik/humanPose";
@@ -41,6 +41,23 @@ export const POSE_HANDLE_COLORS = [0x22d3ee, 0xa78bfa, 0xf472b6, 0xf472b6, 0xf97
 
 const regionOf = (index: number): "body" | "arms" | "legs" =>
   (POSE_REGIONS.arms as readonly number[]).includes(index) ? "arms" : (POSE_REGIONS.legs as readonly number[]).includes(index) ? "legs" : "body";
+
+/**
+ * Previewing, the bones and joint balls become helpers: drawn in the editor, left out of the render.
+ * Only those — the viewport shows every helper, and the view also holds meshes it keeps hidden (a
+ * polypede's body sphere), which flagging would bring up.
+ */
+export function standAside(group: THREE.Object3D, aside: boolean): void {
+  for (const child of group.children) {
+    if (!(child instanceof THREE.InstancedMesh)) {
+      // Undo a flag an earlier version put on everything.
+      if ("helperOwn" in child.userData) child.userData.isHelper = child.userData.helperOwn;
+      continue;
+    }
+    child.userData.helperOwn ??= Boolean(child.userData.isHelper);
+    child.userData.isHelper = child.userData.helperOwn || aside;
+  }
+}
 
 export const RIG_BIPED_POSE_NODE: NodeDefinition = {
   type: "rig/biped-pose",
@@ -132,7 +149,7 @@ export const RIG_BIPED_POSE_NODE: NodeDefinition = {
     const pose = blendPose(upstream, living, (i) => influence * region[regionOf(i)], influence * region.body);
 
     const solver = { armPull: data.armPull, ...data.solver };
-    const positions = solveHuman(skeleton, pose.controls, { ...solver, pelvisRotation: pose.pelvisRotation, feet: pose.feet });
+    const positions = solveHuman(skeleton, pose.controls, { ...solver, pelvisRotation: pose.pelvisRotation, feet: pose.feet, chestTurn: pose.turns?.chest });
     // Limbs swing about the joints of the pose being edited, not of the blend.
     const ownJoints = influence >= 1 && !wiggling ? positions : solveHuman(skeleton, own.controls, { ...solver, pelvisRotation: own.pelvisRotation });
     contexts.set(ctx.nodeId, { skeleton, joints: ownJoints, controls: own.controls });
@@ -152,21 +169,13 @@ export const RIG_BIPED_POSE_NODE: NodeDefinition = {
       paths: showControls ? own.controls.slice(6).map((at, k) => ({ points: [at, ownJoints[poleJoint[k]]], color: 0x8a7a2a })) : [],
     });
 
-    // Previewing, the bones and joint balls become helpers: drawn in the editor, left out of the
-    // render. Only those — the viewport shows every helper, and the view also holds meshes it keeps
-    // hidden (a polypede's body sphere), which flagging would bring up.
-    for (const child of group.children) {
-      if (!(child instanceof THREE.InstancedMesh)) {
-        // Undo a flag an earlier version put on everything.
-        if ("helperOwn" in child.userData) child.userData.isHelper = child.userData.helperOwn;
-        continue;
-      }
-      child.userData.helperOwn ??= Boolean(child.userData.isHelper);
-      child.userData.isHelper = child.userData.helperOwn || sourceOnly;
-    }
-    publishRig(group, parentsOf(skeleton.rig), skeleton.rig.rest, positions, group.matrix, skeleton.names, undefined, bindPoseOf(source, skeleton.rig.rest));
+    standAside(group, sourceOnly);
+    publishRig(group, parentsOf(skeleton.rig), skeleton.rig.rest, positions, group.matrix, skeleton.names, pose.turns && bodyTwist(skeleton, positions, pose.turns, pose.pelvisRotation), bindPoseOf(source, skeleton.rig.rest));
     group.userData.humanRig = data;
-    group.userData.humanPose = { controls: pose.controls, pelvisRotation: pose.pelvisRotation, feet: pose.feet, matrix: group.matrix.clone() } satisfies HumanPose;
+    // For a game's figure: this is how it stands (see game/humanFigure.ts), and how it walks is still the walk wired in.
+    group.userData.stance = true;
+    group.userData.gait = source?.userData.gait;
+    group.userData.humanPose = { controls: pose.controls, pelvisRotation: pose.pelvisRotation, feet: pose.feet, turns: pose.turns, matrix: group.matrix.clone() } satisfies HumanPose;
     group.updateMatrixWorld(true);
     const world = positions.map((p) => p.clone().applyMatrix4(group.matrix));
     return {

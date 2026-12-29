@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { HUD_PANEL_STYLE, HudBar, HudSeparator } from "./HudToolbars";
 import { CommitSlider } from "./RigHuds";
-import { bipedPresetParams, readGaitStyle, type BipedGaitInfo } from "../graph/nodes/bipedMotion";
+import { bipedPresetParams, readGaitStyle, RIG_BIPED_MOTION_NODE, type BipedGaitInfo } from "../graph/nodes/bipedMotion";
 import { readSavedWalks, savedWalkParams } from "../graph/nodes/bipedWalks";
 import { GAIT_HANDLES, HANDLE_COLORS } from "../graph/nodes/bipedHandles";
 import { GAIT_PRESET_KEYS, GAIT_PRESETS, type GaitPresetKey } from "../graph/ik/gaitPresets";
-import type { NodeInstance } from "../graph/types";
+import type { NodeDefinition, NodeInstance } from "../graph/types";
 import { RouteHud } from "./RouteHud";
 
 /**
@@ -23,10 +23,10 @@ const wide = { width: "auto", padding: "0 9px" } as const;
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, "0")}`;
 
-function useLiveInfo(read: () => BipedGaitInfo | null): BipedGaitInfo | null {
+export function useLiveInfo<T>(read: () => T | null): T | null {
   const readRef = useRef(read);
   readRef.current = read;
-  const [info, setInfo] = useState<BipedGaitInfo | null>(() => read());
+  const [info, setInfo] = useState<T | null>(() => read());
   useEffect(() => {
     const id = window.setInterval(() => setInfo(readRef.current()), 200);
     return () => window.clearInterval(id);
@@ -37,7 +37,7 @@ function useLiveInfo(read: () => BipedGaitInfo | null): BipedGaitInfo | null {
 const selectStyle = { background: "rgba(0,0,0,0.35)", color: "#fff", border: "1px solid rgba(255,255,255,0.2)", borderRadius: 4, padding: "3px 6px", fontSize: 12 } as const;
 
 /** A labelled dropdown in the bar: the choice shown, the alternatives a click away, one line whatever their number. */
-function Choice<T extends string>({ value, options, onChange, title }: { value: T; options: readonly (readonly [T, string, string])[]; onChange: (v: T) => void; title: string }) {
+export function Choice<T extends string>({ value, options, onChange, title }: { value: T; options: readonly (readonly [T, string, string])[]; onChange: (v: T) => void; title: string }) {
   const current = options.find(([v]) => v === value);
   return (
     <select value={value} onChange={(e) => onChange(e.target.value as T)} title={current ? `${title}: ${current[2]}` : title} style={selectStyle}>
@@ -56,6 +56,38 @@ const LOCOMOTIONS = [
   ["inPlace", "In Place", "A treadmill: the body stays, the feet cycle under it (loops, game cycles)"],
   ["route", "Route", "Walk a route drawn in the viewport, with stops, runs and poses along it"],
 ] as const;
+
+/** Shared with Quadruped Motion: which state is played on the spot, to be set. */
+export const SHOWS = [
+  ["auto", "As it moves", "The body does what its speed, its jumps and its falls ask for"],
+  ["idle", "Idle", "Set how it stands"],
+  ["walk", "Walk", "Set how it walks"],
+  ["run", "Run", "Set how it runs"],
+  ["jump", "Jump", "Set how it jumps, over and over"],
+  ["fall", "Fall", "Set how it falls, held in the air"],
+] as const;
+
+export function StateButtons({ value, onChange }: { value: string; onChange: (show: string) => void }) {
+  return (
+    <>
+      {SHOWS.map(([v, label, hint]) => (
+        <button key={v} type="button" className={segment(value === v)} style={wide} title={hint} onClick={() => onChange(v)}>
+          {label}
+        </button>
+      ))}
+    </>
+  );
+}
+
+const STATE_STYLE: Record<string, string> = { idle: "idle", run: "runStyle", jump: "jumpStyle", fall: "fallStyle" };
+
+/** The ready-made ways of doing the state being set, read off the node's own select: picking one writes its settings. */
+export function StateStyle({ def, params, show, onParams }: { def: NodeDefinition; params: Record<string, unknown>; show: string; onParams: (params: Record<string, unknown>) => void }) {
+  const field = def.paramFields?.find((f) => f.id === STATE_STYLE[show]);
+  if (field?.kind !== "select") return null;
+  const options = field.options.map((v, i) => [v, field.optionLabels?.[i] ?? v, field.label] as const);
+  return <Choice value={String(params[field.id] ?? field.options[0])} options={options} onChange={(v) => onParams({ [field.id]: v, ...field.presets?.[v] })} title={field.label} />;
+}
 
 const GAITS = [
   ["auto", "Auto gait", "Walk, and run past the Froude transition (≈ 0.5)"],
@@ -84,9 +116,16 @@ export function BipedHud({ node, readInfo, onParams, poseNames = [] }: { node: N
     ["off", "No handles", "Hide the handles and guides"],
   ] as const;
 
+  const show = String(p.show ?? "auto");
+  const walking = show === "auto" || show === "walk";
   return (
     <>
       <HudBar>
+        <StateButtons value={show} onChange={(v) => set({ show: v })} />
+        <HudSeparator />
+        <StateStyle def={RIG_BIPED_MOTION_NODE} params={p} show={show} onParams={set} />
+        {walking && (
+        <>
         <select
           value={GAIT_PRESET_KEYS.includes(preset as GaitPresetKey) || mine ? preset : "custom"}
           onChange={(e) => {
@@ -162,9 +201,12 @@ export function BipedHud({ node, readInfo, onParams, poseNames = [] }: { node: N
             ★ Save
           </button>
         )}
-        <Choice value={locomotion} options={LOCOMOTIONS} onChange={(v) => set({ locomotion: v })} title="How the body moves" />
-        <Choice value={gait} options={GAITS} onChange={(v) => set({ gait: v })} title="Walk or run" />
-        {locomotion !== "follow" && (
+        </>
+        )}
+        {show === "auto" && <Choice value={locomotion} options={LOCOMOTIONS} onChange={(v) => set({ locomotion: v })} title="How the body moves" />}
+        {show === "auto" && <Choice value={gait} options={GAITS} onChange={(v) => set({ gait: v })} title="Walk or run" />}
+        {show === "run" && <CommitSlider label="m/s" value={Number(p.runSpeed ?? 2.8)} min={0} max={10} step={0.1} title="Running speed shown here, and on a Route" onCommit={(runSpeed) => set({ runSpeed })} />}
+        {(show === "walk" || (show === "auto" && locomotion !== "follow")) && (
           <CommitSlider
             label="m/s"
             value={Number(p.speed ?? 1.3)}
@@ -175,10 +217,10 @@ export function BipedHud({ node, readInfo, onParams, poseNames = [] }: { node: N
             onCommit={(speed) => set({ speed })}
           />
         )}
-        {locomotion === "drive" && (
+        {show === "auto" && locomotion === "drive" && (
           <CommitSlider label="°/s" value={Number(p.turnRate ?? 0)} min={-180} max={180} step={5} title="Turn rate: positive turns left. The body leans into the turn" onCommit={(turnRate) => set({ turnRate })} />
         )}
-        {info && locomotion === "follow" && (
+        {info && show === "auto" && locomotion === "follow" && (
           <button
             type="button"
             className="viewport-hud-button"
@@ -203,17 +245,17 @@ export function BipedHud({ node, readInfo, onParams, poseNames = [] }: { node: N
         >
           {clock === "timeline" ? "⏱ Timeline" : "● Live"}
         </button>
-        <Choice
+        {(walking || show === "run") && <Choice
           value={handles}
           options={handleOptions}
           onChange={(v) => set(v === "off" ? { showGuides: false } : { showGuides: true, handleSet: v })}
           title="Handles on the body"
-        />
+        />}
       </HudBar>
-      {locomotion === "route" && handles === "route" ? (
+      {show === "auto" && locomotion === "route" && handles === "route" ? (
         <RouteHud node={node} info={info} onParams={onParams} poseNames={poseNames} />
       ) : (
-        <GaitReadout info={info} showGuides={showGuides} />
+        <GaitReadout info={info} showGuides={showGuides && (walking || show === "run")} />
       )}
     </>
   );

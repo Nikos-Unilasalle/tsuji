@@ -224,7 +224,7 @@ describe("evaluateGraph", () => {
     // each one added — it crossed vitest's 5s default at ~60 demos and
     // started failing at random depending on machine load, which reads as a
     // real regression rather than the test simply outgrowing its budget.
-  }, 30_000);
+  }, 120_000);
 });
 
 describe("the visible socket", () => {

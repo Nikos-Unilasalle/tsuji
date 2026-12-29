@@ -31,7 +31,7 @@ const LINE_RENDER_ORDER = 998;
  * control polygon, and the curve itself as a thin bright line over everything
  * so it reads even inside the tube it shapes.
  */
-export type CurveHandleLook = "dot" | "curve";
+export type CurveHandleLook = "dot" | "curve" | "anchor";
 const CURVE_DOT_PX = 10;
 const CURVE_END_PX = 12;
 const CURVE_PICKED_PX = 14;
@@ -253,14 +253,15 @@ export function createCurvePointHandles(): CurvePointHandles {
           : 0;
 
       const curveLook = look === "curve";
-      const dots = curveLook ? textures() : null;
+      const dotted = look !== "dot";
+      const dots = dotted ? textures() : null;
       points.forEach((point, idx) => {
         const handle = handles[idx];
         if (!handle) return;
         const picked = selectedSet.has(idx);
-        const isEnd = idx === 0 || idx === points.length - 1;
+        const isEnd = curveLook && (idx === 0 || idx === points.length - 1);
         const kind: DotKind = picked ? "picked" : isEnd ? "end" : "point";
-        const sizePx = curveLook ? (picked ? CURVE_PICKED_PX : isEnd ? CURVE_END_PX : CURVE_DOT_PX) : HANDLE_SIZE_PX;
+        const sizePx = dotted ? (picked ? CURVE_PICKED_PX : isEnd ? CURVE_END_PX : CURVE_DOT_PX) : HANDLE_SIZE_PX;
         // The handle being dragged owns its own position for the duration of
         // the drag — the graph is one frame behind it.
         if (!frozenSet.has(idx)) handle.position.copy(point);
@@ -279,7 +280,7 @@ export function createCurvePointHandles(): CurvePointHandles {
                 ? (orthoFrustumHeight * sizePx) / viewportHeightPx
                 : sizePx / 50;
           }
-          if (alignToSpace) handle.quaternion.identity();
+          if (alignToSpace && !dotted) handle.quaternion.identity();
           else handle.lookAt(camera.position);
           handle.scale.set(sizeWorld * counterScale.x, sizeWorld * counterScale.y, counterScale.z);
         } else {
@@ -294,8 +295,8 @@ export function createCurvePointHandles(): CurvePointHandles {
         }
         if (map) material.color.setHex(0xffffff);
         else material.color.setHex(picked ? HANDLE_SELECTED_COLOR : HANDLE_COLOR);
-        material.colorWrite = !alignToSpace;
-        material.depthWrite = !alignToSpace;
+        material.colorWrite = dotted || !alignToSpace;
+        material.depthWrite = !dotted && !alignToSpace;
       });
 
       if (line) {

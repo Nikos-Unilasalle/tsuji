@@ -1,3 +1,5 @@
+import { autoConnections, forgetAutoSession, readAuto, recordProvided, settleAuto } from "./autoWiring";
+import { setLiveGraph } from "./nodeNames";
 import * as THREE from "three";
 import { getEvalProfiler } from "./evalProfiler";
 import { resolveDefinition } from "./groups";
@@ -6,7 +8,7 @@ import { isNodeAwaiting, nodeRevision } from "./nodeInvalidation";
 import { applyBakedTransform, applyPoseSockets } from "./poseSockets";
 import { coerceInput } from "./socketCoercion";
 import { isTeleport, teleportSource } from "./nodes/teleport";
-import { Connection, EasingType, EvalContext, Graph, Keyframe, KeyframeStore, NodeDefinition, NodeInstance, NodeRegistry } from "./types";
+import { ClipFade, Connection, EasingType, EvalContext, Graph, Keyframe, KeyframeStore, NodeDefinition, NodeInstance, NodeRegistry } from "./types";
 
 export interface TopoResult {
   /** Node ids in dependency order — safe to evaluate front to back. */
@@ -338,6 +340,41 @@ export function evaluateKeyframeValue(
   return fallbackValue;
 }
 
+const angleParams = new WeakMap<NodeDefinition, Set<string>>();
+
+/** The settings of a type that are angles: half a turn too many is the same pose, and a fade must not travel it. */
+function anglesOf(def: NodeDefinition): Set<string> {
+  let ids = angleParams.get(def);
+  if (!ids) {
+    ids = new Set(["rotation", ...(def.paramFields ?? []).filter((f) => "degrees" in f && f.degrees).map((f) => f.id)]);
+    angleParams.set(def, ids);
+  }
+  return ids;
+}
+
+const TURN = Math.PI * 2;
+const nearestTurn = (from: number, to: number): number => from + Math.round((to - from) / TURN) * TURN;
+
+/** Between two poses of a setting. What has no in-between — a word, a drawing of another shape — is the new one at once. */
+function mixValues(from: any, to: any, weight: number, angle: boolean): any {
+  if (typeof from === "number" && typeof to === "number") return interpolateValue(angle ? nearestTurn(from, to) : from, to, weight, "linear");
+  if (from instanceof THREE.Vector3 && to instanceof THREE.Vector3) {
+    const start = angle ? new THREE.Vector3(nearestTurn(from.x, to.x), nearestTurn(from.y, to.y), nearestTurn(from.z, to.z)) : from;
+    return interpolateValue(start, to, weight, "linear");
+  }
+  if (Array.isArray(from) && Array.isArray(to)) return from.length === to.length ? to.map((v, i) => mixValues(from[i], v, weight, false)) : to;
+  if (typeof from === "object" && typeof to === "object" && from !== null && to !== null && (("x" in from && "x" in to) || ("r" in from && "r" in to))) return interpolateValue(from, to, weight, "linear");
+  return to;
+}
+
+/** evaluateKeyframeValue, for a node in a Timeline that may be fading from one sequence to another. */
+function keyedValue(store: KeyframeStore | undefined, nodeId: string, param: string, frame: number, fallback: any, fade: ClipFade | undefined, def: NodeDefinition): any {
+  const value = evaluateKeyframeValue(store, nodeId, param, frame, fallback);
+  if (!fade || !store?.[nodeId] || frame < 0) return value;
+  const from = keyedValue(store, nodeId, param, fade.from.frame, fallback, fade.from.fade, def);
+  return mixValues(from, value, fade.weight, anglesOf(def).has(param));
+}
+
 /**
  * Kahn's algorithm. A node graph editor lets a user wire a cycle by mistake
  * sooner or later — this reports which nodes are caught in one rather than
@@ -581,6 +618,7 @@ export function disposeEvalSession(sessionId: string): void {
     }
   }
   previousFrameOutputsBySession.delete(sessionId);
+  forgetAutoSession(sessionId);
   const prefix = `${sessionId}::`;
   for (const key of previousFrameOutputsBySession.keys()) {
     if (key.startsWith(prefix)) previousFrameOutputsBySession.delete(key);
@@ -669,6 +707,7 @@ interface GraphStructuralCache {
   connectionsByToNode: Map<string, Connection[]>;
   connectionByToNodeSocket: Map<string, Connection>;
   connectionsByFromNode: Map<string, Connection[]>;
+  storeFed: ReadonlySet<string>;
 }
 
 // One entry per live graph rather than a single "last graph" slot: a group
@@ -678,10 +717,12 @@ interface GraphStructuralCache {
 // canvas that is no longer being evaluated drop its entry on its own.
 const structuralCaches = new WeakMap<Graph, GraphStructuralCache>();
 
-function getGraphStructuralCache(graph: Graph): GraphStructuralCache {
+function getGraphStructuralCache(graph: Graph, registry: NodeRegistry): GraphStructuralCache {
   const cached = structuralCaches.get(graph);
   if (cached) return cached;
-  const topo = topoSort(graph);
+  const auto = autoConnections(graph, registry);
+  const connections = auto.connections.length > 0 ? [...graph.connections, ...auto.connections] : graph.connections;
+  const topo = topoSort(connections === graph.connections ? graph : { ...graph, connections });
   const nodesById = new Map<string, NodeInstance>();
   for (let i = 0; i < graph.nodes.length; i++) {
     const n = graph.nodes[i];
@@ -692,8 +733,8 @@ function getGraphStructuralCache(graph: Graph): GraphStructuralCache {
   const connectionByToNodeSocket = new Map<string, Connection>();
   const connectionsByFromNode = new Map<string, Connection[]>();
 
-  for (let i = 0; i < graph.connections.length; i++) {
-    const conn = graph.connections[i];
+  for (let i = 0; i < connections.length; i++) {
+    const conn = connections[i];
     let list = connectionsByToNode.get(conn.toNode);
     if (!list) {
       list = [];
@@ -716,6 +757,7 @@ function getGraphStructuralCache(graph: Graph): GraphStructuralCache {
     connectionsByToNode,
     connectionByToNodeSocket,
     connectionsByFromNode,
+    storeFed: auto.storeFed,
   };
   structuralCaches.set(graph, cache);
   return cache;
@@ -756,7 +798,7 @@ const EMPTY_CONNECTIONS: Connection[] = [];
 let evalDepth = 0;
 
 export function evaluateGraph(graph: Graph, registry: NodeRegistry, ctx: EvalContext): EvalResult {
-  const { topo, nodesById, connectionsByToNode, connectionByToNodeSocket, connectionsByFromNode } = getGraphStructuralCache(graph);
+  const { topo, nodesById, connectionsByToNode, connectionByToNodeSocket, connectionsByFromNode, storeFed } = getGraphStructuralCache(graph, registry);
   const { order, cyclic } = topo;
   const slotKey = frameSlotKey(ctx);
   const previousFrameOutputs = previousFrameOutputsBySession.get(slotKey) ?? null;
@@ -769,6 +811,8 @@ export function evaluateGraph(graph: Graph, registry: NodeRegistry, ctx: EvalCon
   const ran = new Set<string>();
   let skipped = 0;
   evalDepth++;
+  const autoSession = ctx.sessionId ?? DEFAULT_SESSION;
+  if (evalDepth === 1) setLiveGraph(graph, registry);
   try {
     for (const nodeId of [...order, ...cyclic]) {
       const instance = nodesById.get(nodeId);
@@ -794,7 +838,7 @@ export function evaluateGraph(graph: Graph, registry: NodeRegistry, ctx: EvalCon
       // the node: a reused node costs a few lookups, not a params copy.
       let wiring = "";
       let keyed = false;
-      const memoizable = memo && def.pure === true && cyclicSet?.has(nodeId) !== true && nodeId !== ctx.liveEditNodeId;
+      const memoizable = memo && def.pure === true && cyclicSet?.has(nodeId) !== true && nodeId !== ctx.liveEditNodeId && !storeFed.has(nodeId);
       // Read before evaluating: an invalidation during the node's own evaluate still means "run again".
       const revision = memoizable ? nodeRevision(nodeId) : 0;
       if (memoizable) {
@@ -848,7 +892,7 @@ export function evaluateGraph(graph: Graph, registry: NodeRegistry, ctx: EvalCon
       if (kfStore && frame >= 0 && kfStore[nodeId]) {
         for (const paramKey of Object.keys(params)) {
           if ((def.type === "curve/grease-pencil" || def.type === "curve/paint-on-geometry") && paramKey === "frames") continue;
-          params[paramKey] = evaluateKeyframeValue(kfStore, nodeId, paramKey, frame, params[paramKey]);
+          params[paramKey] = keyedValue(kfStore, nodeId, paramKey, frame, params[paramKey], ctx.clipFade, def);
         }
       }
 
@@ -878,6 +922,7 @@ export function evaluateGraph(graph: Graph, registry: NodeRegistry, ctx: EvalCon
         if (sdfOnlyOutputs) collectSdfOnlyOutputs(outgoing, nodesById, registry, sdfOnlyOutputs);
       }
 
+      let autoValue: unknown;
       for (let i = 0; i < socketDefs.length; i++) {
         const socket = socketDefs[i];
         const conn = connectionByToNodeSocket.get(`${nodeId}:${socket.id}`);
@@ -892,16 +937,13 @@ export function evaluateGraph(graph: Graph, registry: NodeRegistry, ctx: EvalCon
             fresh !== undefined ? fresh : previousFrameOutputs?.get(conn.fromNode)?.[conn.fromSocket],
             socket.type,
           );
+        } else if (socket.auto && (autoValue = readAuto(autoSession, socket)) !== undefined) {
+          connectedInputs.add(socket.id);
+          inputs[socket.id] = autoValue;
         } else {
           // Unconnected socket: evaluate keyframe interpolation if keyframes exist
           const fallback = params[socket.id];
-          inputs[socket.id] = evaluateKeyframeValue(
-            ctx.keyframes || graph.keyframes,
-            nodeId,
-            socket.id,
-            ctx.currentFrame ?? -1,
-            fallback,
-          );
+          inputs[socket.id] = keyedValue(ctx.keyframes || graph.keyframes, nodeId, socket.id, ctx.currentFrame ?? -1, fallback, ctx.clipFade, def);
         }
       }
 
@@ -931,6 +973,7 @@ export function evaluateGraph(graph: Graph, registry: NodeRegistry, ctx: EvalCon
           __evaluatedInputs: inputs,
         };
         results.set(nodeId, result);
+        recordProvided(autoSession, nodeId, def.outputs, result);
         if (memoizable) {
           let bySlot = memoByNode.get(nodeId);
           if (!bySlot) {
@@ -951,6 +994,7 @@ export function evaluateGraph(graph: Graph, registry: NodeRegistry, ctx: EvalCon
         profiler.recordNode(nodeId, def.type, ms, profiler.counter ? profiler.counter() - allocStart : 0);
       }
     }
+    if (evalDepth === 1) settleAuto(autoSession, results);
   } finally {
     evalDepth--;
   }

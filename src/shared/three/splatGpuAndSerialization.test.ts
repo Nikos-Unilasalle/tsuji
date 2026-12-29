@@ -8,14 +8,14 @@ import {
   splatTextureCount,
 } from "./splatCompositorGPU";
 import {
-  LAYERS_PER_IMAGE,
+  SplatMap,
   bytesToBase64,
-  imageCountFor,
+  fillMissingWeight,
+  fitSplat,
   isSplatEnvelope,
-  packLayerGroup,
   parseSplatEnvelope,
-  restoreSplatAuto,
-  serializeSplatToPng,
+  restoreSplat,
+  serializeSplat,
   unpackLayerGroup,
 } from "./splatSerialization";
 import { createSplatBuffer, serializeSplatBuffer } from "./textureMixEngine";
@@ -104,99 +104,74 @@ describe("compositeOnGpu", () => {
   });
 });
 
-describe("splat PNG packing", () => {
-  it("round-trips weights through the RGBA packing", () => {
-    const w = 4;
-    const h = 4;
-    const layers = 3;
-    const weights = new Float32Array(w * h * layers);
-    for (let p = 0; p < w * h; p++) {
-      weights[p * layers] = 0.25;
-      weights[p * layers + 1] = 0.5;
-      weights[p * layers + 2] = 0.25;
+/** Smooth weights over every layer, summing to 1 in bytes. */
+function painted(res: number, layers: number): Float32Array {
+  const weights = createSplatBuffer(res, res, layers);
+  for (let p = 0; p < res * res; p++) {
+    let left = 255;
+    for (let l = 1; l < layers; l++) {
+      const w = Math.min(left, Math.round(60 * (1 + Math.sin(p / 40 + l))));
+      weights[p * layers + l] = w / 255;
+      left -= w;
     }
+    weights[p * layers] = left / 255;
+  }
+  return weights;
+}
 
-    const bytes = packLayerGroup(weights, w, h, layers, 0);
-    const restored = new Float32Array(w * h * layers);
-    unpackLayerGroup(restored, bytes, w, h, layers, 0);
+function restored(text: string, res: number): SplatMap | null {
+  let map: SplatMap | null = null;
+  restoreSplat(text, res, (m) => {
+    map = m;
+  });
+  return map;
+}
 
-    for (let i = 0; i < weights.length; i++) {
-      expect(restored[i]).toBeCloseTo(weights[i], 2);
-    }
+describe("splat persistence", () => {
+  it.each([1, 2, 3, 4, 5, 8])("gives back every weight of %i layers", (layers) => {
+    const weights = painted(32, layers);
+    const map = restored(serializeSplat(weights, 32, 32, layers), 32);
+    expect(map).toMatchObject({ width: 32, height: 32, layerCount: layers });
+    expect(map!.weights).toEqual(weights);
   });
 
-  it("round-trips a layer that lives in the second image", () => {
-    const layers = 6;
-    const weights = new Float32Array(2 * 2 * layers);
-    weights[0 * layers + 4] = 1;
-    weights[3 * layers + 5] = 0.5;
-
-    const group1 = packLayerGroup(weights, 2, 2, layers, 1);
-    const restored = new Float32Array(2 * 2 * layers);
-    unpackLayerGroup(restored, group1, 2, 2, layers, 1);
-
-    expect(restored[0 * layers + 4]).toBeCloseTo(1, 2);
-    expect(restored[3 * layers + 5]).toBeCloseTo(0.5, 2);
+  it("stays small on a full-size map", () => {
+    expect(serializeSplat(painted(1024, 4), 1024, 1024, 4).length).toBeLessThan(400_000);
   });
 
-  it("needs one image per four layers", () => {
-    expect(imageCountFor(1)).toBe(1);
-    expect(imageCountFor(LAYERS_PER_IMAGE)).toBe(1);
-    expect(imageCountFor(LAYERS_PER_IMAGE + 1)).toBe(2);
-    expect(imageCountFor(8)).toBe(2);
+  it("still restores files written in the raw format", () => {
+    const weights = painted(16, 3);
+    expect(restored(serializeSplatBuffer(weights), 16)?.weights).toEqual(weights);
   });
-});
 
-describe("splat envelope", () => {
-  it("recognizes its own payloads and rejects the legacy format", () => {
+  it("recognizes the PNG envelopes of older files", () => {
     const envelope = JSON.stringify({ v: 1, w: 4, h: 4, l: 2, png: ["data:image/png;base64,x"] });
-    expect(isSplatEnvelope(envelope)).toBe(true);
     expect(parseSplatEnvelope(envelope)?.l).toBe(2);
-
-    const legacy = serializeSplatBuffer(createSplatBuffer(4, 4, 2));
-    expect(isSplatEnvelope(legacy)).toBe(false);
-    expect(parseSplatEnvelope(legacy)).toBeNull();
+    expect(isSplatEnvelope(serializeSplat(createSplatBuffer(4, 4, 2), 4, 4, 2))).toBe(false);
     expect(parseSplatEnvelope("{\"v\":1, broken")).toBeNull();
   });
 
-  it("still restores files written in the legacy raw format", () => {
-    const weights = createSplatBuffer(4, 4, 2);
-    weights[0] = 0.5;
-    weights[1] = 0.5;
-    const legacy = serializeSplatBuffer(weights);
-
-    let restored: Float32Array | null = null;
-    restoreSplatAuto(legacy, 4, 4, 2, (w) => {
-      restored = w;
-    });
-
-    expect(restored).not.toBeNull();
-    expect((restored as unknown as Float32Array)[0]).toBeCloseTo(0.5, 2);
+  it("leaves no texel black where an older file lost its weights", () => {
+    const map: SplatMap = { width: 2, height: 1, layerCount: 6, weights: new Float32Array(12) };
+    unpackLayerGroup(map, new Uint8ClampedArray([0, 0, 0, 0, 0, 0, 0, 255]), 0);
+    unpackLayerGroup(map, new Uint8ClampedArray(8), 1);
+    fillMissingWeight(map);
+    expect([...map.weights]).toEqual([1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0]);
   });
 
-  it("refuses a payload baked at another resolution rather than stretching it", () => {
-    const envelope = JSON.stringify({ v: 1, w: 512, h: 512, l: 2, png: ["data:image/png;base64,x"] });
-    let called = false;
-    let value: Float32Array | null = new Float32Array(1);
-    restoreSplatAuto(envelope, 1024, 1024, 2, (w) => {
-      called = true;
-      value = w;
-    });
-    expect(called).toBe(true);
-    expect(value).toBeNull();
+  it("answers nothing for an empty or broken payload", () => {
+    for (const text of ["", "splat2:4:4:2:AAAA", "splat2:4:4", "{\"v\":1, broken", "%%%"]) {
+      expect(restored(text, 4)).toBeNull();
+    }
   });
 
-  it("reports nothing for an empty payload", () => {
-    let value: Float32Array | null = new Float32Array(1);
-    restoreSplatAuto("", 4, 4, 2, (w) => {
-      value = w;
-    });
-    expect(value).toBeNull();
-  });
-
-  it("degrades to an empty payload when there is no canvas to encode with", () => {
-    // Headless: the live buffer stays authoritative rather than being lost.
-    expect(serializeSplatToPng(createSplatBuffer(4, 4, 2), 4, 4, 2)).toBe("");
+  it("fits a painting to another resolution and layer count", () => {
+    const map: SplatMap = { width: 2, height: 2, layerCount: 2, weights: new Float32Array([1, 0, 0, 1, 1, 0, 0, 1]) };
+    const wider = fitSplat(map, 4, 3);
+    expect(wider.length).toBe(4 * 4 * 3);
+    expect([...wider.slice(0, 3)]).toEqual([1, 0, 0]);
+    expect([...wider.slice(9, 12)]).toEqual([0, 1, 0]);
+    expect([...fitSplat(map, 2, 1)]).toEqual([1, 1, 1, 1]);
   });
 });
 

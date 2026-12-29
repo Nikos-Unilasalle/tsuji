@@ -1,4 +1,5 @@
 import { Fragment, useState } from "react";
+import { frameForNode } from "../shared/graph/clipPlayback";
 import { useEvaluatedResults } from "../shared/graph/playheadStore";
 import { findNodeWithGraph, resolveDefinition } from "../shared/graph/groups";
 import { paramPanelValues } from "../shared/graph/paramPanelValues";
@@ -78,7 +79,8 @@ export function ViewportParamHUD({
     byNode.get(ref.nodeId)!.push(ref);
   }
 
-  const frame = keyframesEnabled ? currentFrame : undefined;
+  // A pin may be on a node inside a Timeline, whose keys are at that Timeline's frame.
+  const frameAt = (nodeId: string) => (keyframesEnabled ? frameForNode(graph, nodeId, currentFrame) : undefined);
 
   // Each pinned node, resolved once: for the rows, and for MIDI even while the panel is collapsed.
   const nodes = Array.from(byNode.entries()).flatMap(([nodeId, nodeRefs]) => {
@@ -94,7 +96,7 @@ export function ViewportParamHUD({
     const fields = def.dynamicParamFields
       ? def.dynamicParamFields(instance, owningGraph.connections.filter((c) => c.toNode === nodeId || c.fromNode === nodeId))
       : (def.paramFields ?? []);
-    const values = paramPanelValues(owningGraph, instance, def, evaluatedResults, frame);
+    const values = paramPanelValues(owningGraph, instance, def, evaluatedResults, frameAt(nodeId));
     if (onBindMidi) {
       for (const ref of nodeRefs) {
         const resolved = resolveExposedField(fields, values, ref.paramId);
@@ -118,6 +120,7 @@ export function ViewportParamHUD({
       {!collapsed && (
         <div className="viewport-param-hud-body">
           {nodes.map(({ nodeId, nodeRefs, def, fields, values }) => {
+            const nodeFrame = frameAt(nodeId) ?? currentFrame;
             const showNodeHeader = nodeRefs.length > 1;
 
             return (
@@ -128,7 +131,7 @@ export function ViewportParamHUD({
                   if (!resolved) return null;
                   const field: ParamFieldDef = resolved.field;
                   // An axis keys as "position.y", the key ParamPanel's vector shows its status by too.
-                  const status = keyframesEnabled ? getKeyframeStatus(keyframes, nodeId, field.id, currentFrame) : "none";
+                  const status = keyframesEnabled ? getKeyframeStatus(keyframes, nodeId, field.id, nodeFrame) : "none";
                   const value = resolved.value;
                   const set = (v: unknown) => onChange(resolved.baseId, resolved.toStored(v), nodeId);
 
@@ -185,7 +188,7 @@ export function ViewportParamHUD({
                             (v) => set(v),
                             nodeId,
                             keyframes,
-                            currentFrame,
+                            nodeFrame,
                             keyframesEnabled,
                             () => {},
                           )}

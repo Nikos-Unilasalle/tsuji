@@ -19,6 +19,7 @@ import { EDIT_MESH_POINTS_NODE } from "./editMeshPoints";
 import { CHART_AXIS_NODE, LINE_GRAPH_NODE, PIE_CHART_NODE, POINT_CLOUD_NODE, SCATTER_PLOT_NODE } from "./chart";
 import { CANVAS_GOTO_NODE } from "./canvas";
 import { RENDER_NODE } from "./render";
+import { ORBIT_CAMERA_NODE } from "./orbitCamera";
 import { TEXTURE_CAMERA_NODE } from "./textureCamera";
 import { VIEW2D_NODE } from "./view2d";
 import { FRAME_NODE, TIME_NODE } from "./time";
@@ -56,6 +57,16 @@ import { MIXING_CONSOLE_NODE } from "./mixingConsole";
 import { RANDOM_LIST_NODE, RANDOM_MATRIX_NODE, RANDOM_VALUE_NODE, RANDOM_VECTOR_NODE } from "./random";
 import { KEYBOARD_NODE } from "./keyboard";
 import { VIRTUAL_INTERFACE_NODE } from "./virtualInterface";
+import { GAME_WORLD_NODES } from "./gameWorld";
+import { GAME_FX_NODES } from "./gameFx";
+import { GAME_ACTOR_NODES } from "./gameActors";
+import { GAME_PLAY_NODES } from "./gamePlay";
+import { GAME_STORY_NODES } from "./gameStory";
+import { COUNTER_NODE, TRIGGER_ZONE_NODE } from "./trigger";
+import { ATTACH_NODE } from "./attach";
+import { SNAP_TO_SURFACE_NODE } from "./snapToSurface";
+import { GAME_SOUND_NODES } from "./gameSound";
+import { GAME_TILE_NODES } from "./gameTiles";
 import { MOUSE_NODE } from "./mouse";
 import { CLICK_NODE } from "./click";
 import { ARRAY_NODE } from "./array";
@@ -64,7 +75,7 @@ import { LIST_GROUP_NODE } from "./listGroup";
 import { SPAWN_NODE } from "./spawn";
 import { REROUTE_NODE } from "./reroute";
 import { CANVAS_FRAME_NODE } from "./frame";
-import { GROUP_INPUT_NODE, GROUP_NODE, GROUP_OUTPUT_NODE } from "./group";
+import { GROUP_INPUT_NODE, GROUP_NODE, GROUP_OUTPUT_NODE, PLAYER_GROUP_NODE, TIMELINE_NODE } from "./group";
 import { GET_VARIABLE_NODE, SET_VARIABLE_NODE } from "./variable";
 import { GEOMETRY_TRANSFORM_NODE, GET_INSTANCE_NODE, INSTANCES_TO_LIST_NODE, SET_INSTANCE_COLOR_NODE, SET_INSTANCE_TRANSFORM_NODE } from "./instance";
 import { LIGHT_AMBIENT_NODE, LIGHT_DIRECTIONAL_NODE, LIGHT_POINT_NODE, LIGHT_SPOT_NODE } from "./light";
@@ -202,9 +213,11 @@ import { UV_UNWRAP_NODE } from "./uvUnwrap";
 import { VISUAL_SLICE_NODE, CLIP_BOX_NODE } from "./visualSlice";
 import { RIG_NODES } from "./rig";
 import { RIG_BIPED_MOTION_NODE } from "./bipedMotion";
+import { RIG_QUADRUPED_MOTION_NODE, RIG_QUADRUPED_NODE } from "./quadruped";
 import { RIG_MOTIONBRICKS_NODE } from "./motionBricks";
 import { RIG_BIPED_POSE_NODE } from "./bipedPose";
 import { RIG_BIPED_DANCE_NODE } from "./bipedDance";
+import { RIG_ANIMATION_CLIP_NODE } from "./animationClip";
 import { SKIN_NODE } from "./skin";
 import { RIG_SKELETON_NODE } from "./skeleton";
 import { WIGGLE_NODE, WIGGLE_NUMBER_NODE, WIGGLE_VECTOR_NODE } from "./wiggle";
@@ -288,6 +301,7 @@ export const STARTER_NODES = [
   // nodes together. Registered because every graph pass resolves a definition
   // by type, files included.
   GROUP_NODE,
+  TIMELINE_NODE,
   GROUP_INPUT_NODE,
   GROUP_OUTPUT_NODE,
   SET_VARIABLE_NODE,
@@ -332,6 +346,8 @@ export const STARTER_NODES = [
   DECOMPOSE_MATRIX_NODE,
   PARENT_NODE,
   LOOK_AT_NODE,
+  ATTACH_NODE,
+  SNAP_TO_SURFACE_NODE,
   MATRIX_TRANSFORM_NODE,
   MATRIX_DELAY_NODE,
   TRANSFORM_VECTOR_NODE,
@@ -422,6 +438,8 @@ export const STARTER_NODES = [
   COMPARE_NODE,
   BOOLEAN_LOGIC_NODE,
   TRIGGER_NODE,
+  TRIGGER_ZONE_NODE,
+  COUNTER_NODE,
   TOGGLE_NODE,
   GATE_NODE,
   LOGIC_BRIDGE_NODE,
@@ -476,6 +494,7 @@ export const STARTER_NODES = [
   RANDOM_MATRIX_NODE,
   RANDOM_LIST_NODE,
   CAMERA_NODE,
+  ORBIT_CAMERA_NODE,
   CAMERA_FLY_TO_NODE,
   GRID_NODE,
   ROOM_CORNER_NODE,
@@ -587,9 +606,12 @@ export const STARTER_NODES = [
   WIGGLE_VECTOR_NODE,
   ...RIG_NODES,
   RIG_BIPED_MOTION_NODE,
+  RIG_QUADRUPED_NODE,
+  RIG_QUADRUPED_MOTION_NODE,
   RIG_MOTIONBRICKS_NODE,
   RIG_BIPED_POSE_NODE,
   RIG_BIPED_DANCE_NODE,
+  RIG_ANIMATION_CLIP_NODE,
   RIG_SKELETON_NODE,
   SKIN_NODE,
   MATERIAL_NODE,
@@ -674,6 +696,14 @@ export const STARTER_NODES = [
   PHYSICS_WORLD_NODE,
   RIGID_BODY_NODE,
   PHYSICS_CHARACTER_NODE,
+  PLAYER_GROUP_NODE,
+  ...GAME_WORLD_NODES,
+  ...GAME_FX_NODES,
+  ...GAME_ACTOR_NODES,
+  ...GAME_PLAY_NODES,
+  ...GAME_STORY_NODES,
+  ...GAME_SOUND_NODES,
+  ...GAME_TILE_NODES,
   VEHICLE_NODE,
   CONSTRAINT_NODE,
   CHAIN_NODE,
@@ -822,3 +852,11 @@ export * from "./writeOn";
 export * from "./strokePaint";
 export * from "./noisePeaks";
 export * from "./motionBricks";
+export * from "./gameWorld";
+export * from "./gameFx";
+export * from "./gameActors";
+export * from "./gamePlay";
+export * from "./gameStory";
+export * from "./trigger";
+export * from "./gameSound";
+export * from "./gameTiles";

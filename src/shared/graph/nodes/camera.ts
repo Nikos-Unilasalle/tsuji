@@ -198,6 +198,8 @@ export const CAMERA_NODE: NodeDefinition = {
     active: true,
     mode: "manual",
     projectionType: "perspective",
+    near: 0,
+    far: 0,
     calibrationPicks: { ...DEFAULT_PICKS },
   },
   paramFields: [
@@ -210,6 +212,8 @@ export const CAMERA_NODE: NodeDefinition = {
     { id: "target", label: "Target (fallback)", kind: "vector" },
     { id: "up", label: "Up", kind: "vector" },
     { id: "fov", label: "FOV (deg)", kind: "number" },
+    { id: "near", label: "Near (0 = the view's own)", kind: "number", step: 0.05, group: "Clipping" },
+    { id: "far", label: "Far (0 = the view's own)", kind: "number", step: 10, group: "Clipping" },
   ],
   evaluate: (inputs, params, ctx) => {
     const rawActive = inputs.active !== undefined ? inputs.active : params.active;
@@ -275,6 +279,8 @@ export const CAMERA_NODE: NodeDefinition = {
       // actually on screen, same as primitiveOutputs does in object.ts.
       matrix: group.matrix.clone(),
       projectionType: String(params.projectionType || "perspective"),
+      near: Math.max(0, Number(params.near) || 0),
+      far: Math.max(0, Number(params.far) || 0),
       geometry: group,
       active: isActive ? 1 : 0,
     };

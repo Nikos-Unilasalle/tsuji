@@ -1,26 +1,33 @@
 /**
  * Persistence for multi-layer splat weights.
  *
- * The first implementation quantized the weights to bytes and base64'd them
- * one `String.fromCharCode` at a time. At 1024² with four layers that is a
- * 4.2-million-iteration string concat on the main thread, producing ~5.6 MB of
- * base64 — written into the node's params at the end of every brush stroke,
- * saved into the .tsuji, and pushed at the autosave's localStorage quota
- * (which is around 5 MB, so autosave simply stopped working).
- *
- * Weights are 8-bit and spatially smooth, which is exactly what PNG is good
- * at. Packing four layers into one RGBA image and letting the encoder do its
- * job takes the same data to tens of kilobytes, and the encode happens in
- * native code rather than in a character loop.
- *
- * Old files keep loading: a payload that is plain base64 of the expected raw
- * length is still decoded the original way.
+ * Three formats have existed:
+ * - raw bytes in base64: exact, but 5.6 MB for 1024² and four layers, more
+ *   than the autosave quota;
+ * - `{"v":1,...}`: four layers to the RGBA channels of a PNG, through a canvas.
+ *   A canvas multiplies colour by alpha, and alpha was the fourth layer's
+ *   weight: wherever that layer was absent the other three were erased. Files
+ *   saved that way are still read, for what is left in them;
+ * - `splat2:...`, written now: the bytes layer after layer, each as its
+ *   difference from the texel before, packed with zlib. Exact and compact, and
+ *   no canvas comes near the weights.
  */
 
-import { restoreSplatBuffer } from "./textureMixEngine";
+import { unzlibSync, zlibSync } from "three/examples/jsm/libs/fflate.module.js";
 
-/** Layers packed per PNG image, one per RGBA channel. */
+/** Layers packed per PNG image in v1 files, one per RGBA channel. */
 export const LAYERS_PER_IMAGE = 4;
+
+const HEAD = "splat2";
+
+/** Weights with the size they were painted at. */
+export interface SplatMap {
+  width: number;
+  height: number;
+  layerCount: number;
+  /** width * height * layerCount, layers interleaved. */
+  weights: Float32Array;
+}
 
 export interface SplatEnvelope {
   v: 1;
@@ -32,7 +39,7 @@ export interface SplatEnvelope {
   png: string[];
 }
 
-/** True when the string is one of the new PNG envelopes. */
+/** True when the string is one of the v1 PNG envelopes. */
 export function isSplatEnvelope(serialized: string): boolean {
   return typeof serialized === "string" && serialized.startsWith('{"v":1');
 }
@@ -48,147 +55,104 @@ export function parseSplatEnvelope(serialized: string): SplatEnvelope | null {
   }
 }
 
-/**
- * Quantizes a group of four layers into one RGBA byte array.
- *
- * Channels past the layer count are zeroed rather than left undefined, so the
- * PNG compresses them away to nothing.
- */
-export function packLayerGroup(
-  weights: Float32Array,
-  width: number,
-  height: number,
-  layerCount: number,
-  groupIndex: number,
-): Uint8ClampedArray {
+const validSize = (w: number, h: number, l: number) =>
+  Number.isInteger(w) && Number.isInteger(h) && Number.isInteger(l) &&
+  w > 0 && h > 0 && l > 0 && w <= 4096 && h <= 4096 && l <= 32;
+
+/** The weights as text, exact to the 8 bits they are stored in. */
+export function serializeSplat(weights: Float32Array, width: number, height: number, layerCount: number): string {
   const count = Math.max(1, layerCount);
-  const bytes = new Uint8ClampedArray(width * height * 4);
+  const pixels = width * height;
+  if (weights.length !== pixels * count) return "";
+
+  const bytes = new Uint8Array(pixels * count);
+  for (let l = 0; l < count; l++) {
+    let before = 0;
+    for (let i = 0; i < pixels; i++) {
+      const v = Math.round(Math.max(0, Math.min(1, weights[i * count + l])) * 255);
+      bytes[l * pixels + i] = v - before;
+      before = v;
+    }
+  }
+  return `${HEAD}:${width}:${height}:${count}:${bytesToBase64(zlibSync(bytes, { level: 6 }))}`;
+}
+
+function decodeSplat(serialized: string): SplatMap | null {
+  const [, w, h, l, data] = serialized.split(":");
+  const [width, height, layerCount] = [Number(w), Number(h), Number(l)];
+  if (!validSize(width, height, layerCount) || !data) return null;
+  try {
+    const bytes = unzlibSync(base64ToBytes(data));
+    const pixels = width * height;
+    if (bytes.length !== pixels * layerCount) return null;
+    const weights = new Float32Array(bytes.length);
+    for (let layer = 0; layer < layerCount; layer++) {
+      let v = 0;
+      for (let i = 0; i < pixels; i++) {
+        v = (v + bytes[layer * pixels + i]) & 255;
+        weights[i * layerCount + layer] = v / 255;
+      }
+    }
+    return { width, height, layerCount, weights };
+  } catch {
+    return null;
+  }
+}
+
+/** The first format carries no size: `res` says how to cut it into layers. */
+function decodeRaw(serialized: string, res: number): SplatMap | null {
+  try {
+    const bytes = base64ToBytes(serialized);
+    const layerCount = bytes.length / (res * res);
+    if (!validSize(res, res, layerCount)) return null;
+    return { width: res, height: res, layerCount, weights: Float32Array.from(bytes, (b) => b / 255) };
+  } catch {
+    return null;
+  }
+}
+
+/** Reads one v1 image's RGBA bytes into the four layers it holds. */
+export function unpackLayerGroup(map: SplatMap, bytes: Uint8ClampedArray, groupIndex: number): void {
+  const { width, height, layerCount, weights } = map;
   const base = groupIndex * LAYERS_PER_IMAGE;
-
   for (let pixel = 0; pixel < width * height; pixel++) {
-    const src = pixel * count;
-    const dst = pixel * 4;
-    for (let c = 0; c < LAYERS_PER_IMAGE; c++) {
-      const layer = base + c;
-      bytes[dst + c] = layer < count ? Math.round(Math.max(0, Math.min(1, weights[src + layer])) * 255) : 0;
-    }
-  }
-  return bytes;
-}
-
-/** Reverses packLayerGroup into the float weight buffer. */
-export function unpackLayerGroup(
-  weights: Float32Array,
-  bytes: Uint8ClampedArray,
-  width: number,
-  height: number,
-  layerCount: number,
-  groupIndex: number,
-): void {
-  const count = Math.max(1, layerCount);
-  const base = groupIndex * LAYERS_PER_IMAGE;
-
-  for (let pixel = 0; pixel < width * height; pixel++) {
-    const src = pixel * 4;
-    const dst = pixel * count;
-    for (let c = 0; c < LAYERS_PER_IMAGE; c++) {
-      const layer = base + c;
-      if (layer >= count) break;
-      weights[dst + layer] = bytes[src + c] / 255;
+    for (let c = 0; c < LAYERS_PER_IMAGE && base + c < layerCount; c++) {
+      weights[pixel * layerCount + base + c] = bytes[pixel * 4 + c] / 255;
     }
   }
 }
 
-/** How many PNG images a layer count needs. */
-export function imageCountFor(layerCount: number): number {
-  return Math.max(1, Math.ceil(Math.max(1, layerCount) / LAYERS_PER_IMAGE));
-}
-
-/**
- * Encodes the weights as a PNG envelope.
- *
- * Returns "" where there is no canvas to encode with (headless), which the
- * caller treats as "nothing to persist this time" rather than as data loss:
- * the in-memory buffer is still the live one.
- */
-export function serializeSplatToPng(
-  weights: Float32Array,
-  width: number,
-  height: number,
-  layerCount: number,
-): string {
-  if (typeof document === "undefined") return "";
-
-  const images: string[] = [];
-  const groups = imageCountFor(layerCount);
-
-  for (let g = 0; g < groups; g++) {
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return "";
-
-    const bytes = packLayerGroup(weights, width, height, layerCount, g);
-    const image = ctx.createImageData(width, height);
-    image.data.set(bytes);
-    ctx.putImageData(image, 0, 0);
-
-    try {
-      images.push(canvas.toDataURL("image/png"));
-    } catch {
-      return "";
-    }
+/** Gives the first layer whatever weight is missing, so that no texel is left to nothing (black). */
+export function fillMissingWeight(map: SplatMap): void {
+  const { layerCount, weights } = map;
+  for (let at = 0; at < weights.length; at += layerCount) {
+    let sum = 0;
+    for (let l = 0; l < layerCount; l++) sum += weights[at + l];
+    if (sum < 1) weights[at] += 1 - sum;
   }
-
-  const envelope: SplatEnvelope = { v: 1, w: width, h: height, l: layerCount, png: images };
-  return JSON.stringify(envelope);
 }
 
-/**
- * Restores weights from either format.
- *
- * PNG decoding is asynchronous, so the buffer arrives through `onDone` rather
- * than as a return value; legacy payloads still resolve synchronously and are
- * also delivered through the callback so callers have one code path.
- */
-export function restoreSplatAuto(
-  serialized: string,
-  width: number,
-  height: number,
-  layerCount: number,
-  onDone: (weights: Float32Array | null) => void,
-): void {
-  if (!serialized) {
+function restoreEnvelope(envelope: SplatEnvelope, onDone: (map: SplatMap | null) => void): void {
+  const { w: width, h: height, l: layerCount, png } = envelope;
+  if (!validSize(width, height, layerCount) || png.length === 0 || typeof Image === "undefined") {
     onDone(null);
     return;
   }
 
-  const envelope = parseSplatEnvelope(serialized);
-  if (!envelope) {
-    // Pre-PNG file: raw quantized base64.
-    onDone(restoreSplatBuffer(serialized, width, height, layerCount));
-    return;
-  }
-
-  if (envelope.w !== width || envelope.h !== height || typeof Image === "undefined") {
-    // A resolution change invalidates the stored map; better to keep the
-    // current weights than to stretch someone's painting.
-    onDone(null);
-    return;
-  }
-
-  const count = Math.max(1, layerCount);
-  const weights = new Float32Array(width * height * count);
-  let remaining = envelope.png.length;
+  const map: SplatMap = { width, height, layerCount, weights: new Float32Array(width * height * layerCount) };
+  let remaining = png.length;
   let failed = false;
+  const landed = () => {
+    if (--remaining > 0) return;
+    if (failed) {
+      onDone(null);
+      return;
+    }
+    fillMissingWeight(map);
+    onDone(map);
+  };
 
-  if (remaining === 0) {
-    onDone(null);
-    return;
-  }
-
-  envelope.png.forEach((dataUrl, groupIndex) => {
+  png.forEach((dataUrl, groupIndex) => {
     const img = new Image();
     img.onload = () => {
       try {
@@ -198,37 +162,93 @@ export function restoreSplatAuto(
         const ctx = canvas.getContext("2d", { willReadFrequently: true });
         if (ctx) {
           ctx.drawImage(img, 0, 0, width, height);
-          const data = ctx.getImageData(0, 0, width, height).data;
-          unpackLayerGroup(weights, data, width, height, count, groupIndex);
+          unpackLayerGroup(map, ctx.getImageData(0, 0, width, height).data, groupIndex);
         } else {
           failed = true;
         }
       } catch {
         failed = true;
       }
-      if (--remaining === 0) onDone(failed ? null : weights);
+      landed();
     };
     img.onerror = () => {
       failed = true;
-      if (--remaining === 0) onDone(null);
+      landed();
     };
     img.src = dataUrl;
   });
 }
 
 /**
- * Base64 for a byte array, in chunks.
+ * Restores weights from any format, at the size they were painted at.
  *
- * Kept for any caller still producing raw payloads: building the binary string
- * one `+=` at a time is O(n) allocations and was measurably seconds of frozen
- * UI on a large map.
+ * Only v1 files answer later (an image decodes asynchronously); the others
+ * call `onDone` before returning.
+ */
+export function restoreSplat(serialized: string, res: number, onDone: (map: SplatMap | null) => void): void {
+  if (!serialized) {
+    onDone(null);
+    return;
+  }
+  if (serialized.startsWith(`${HEAD}:`)) {
+    onDone(decodeSplat(serialized));
+    return;
+  }
+  if (isSplatEnvelope(serialized)) {
+    const envelope = parseSplatEnvelope(serialized);
+    if (envelope) restoreEnvelope(envelope, onDone);
+    else onDone(null);
+    return;
+  }
+  onDone(decodeRaw(serialized, res));
+}
+
+/** The same painting at another resolution or layer count. What a removed layer covered goes to the first one. */
+export function fitSplat(from: SplatMap, res: number, layerCount: number): Float32Array {
+  const count = Math.max(1, layerCount);
+  if (from.width === res && from.height === res && from.layerCount === count) return from.weights;
+
+  const to: SplatMap = { width: res, height: res, layerCount: count, weights: new Float32Array(res * res * count) };
+  const kept = Math.min(from.layerCount, count);
+  const at = (x: number, y: number, l: number) => from.weights[(y * from.width + x) * from.layerCount + l];
+  for (let y = 0; y < res; y++) {
+    const sy = Math.max(0, Math.min(from.height - 1, ((y + 0.5) * from.height) / res - 0.5));
+    const y0 = Math.floor(sy);
+    const y1 = Math.min(from.height - 1, y0 + 1);
+    const ty = sy - y0;
+    for (let x = 0; x < res; x++) {
+      const sx = Math.max(0, Math.min(from.width - 1, ((x + 0.5) * from.width) / res - 0.5));
+      const x0 = Math.floor(sx);
+      const x1 = Math.min(from.width - 1, x0 + 1);
+      const tx = sx - x0;
+      for (let l = 0; l < kept; l++) {
+        to.weights[(y * res + x) * count + l] =
+          (at(x0, y0, l) * (1 - tx) + at(x1, y0, l) * tx) * (1 - ty) +
+          (at(x0, y1, l) * (1 - tx) + at(x1, y1, l) * tx) * ty;
+      }
+    }
+  }
+  fillMissingWeight(to);
+  return to.weights;
+}
+
+function base64ToBytes(text: string): Uint8Array {
+  const binary = atob(text);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+/**
+ * Base64 for a byte array, in chunks: building the binary string one `+=` at a
+ * time was measurably seconds of frozen UI on a large map.
  */
 export function bytesToBase64(bytes: Uint8Array): string {
   if (typeof btoa === "undefined") return "";
   const CHUNK = 0x8000;
   const parts: string[] = [];
   for (let i = 0; i < bytes.length; i += CHUNK) {
-    parts.push(String.fromCharCode.apply(null, Array.from(bytes.subarray(i, i + CHUNK))));
+    parts.push(String.fromCharCode(...bytes.subarray(i, i + CHUNK)));
   }
   return btoa(parts.join(""));
 }

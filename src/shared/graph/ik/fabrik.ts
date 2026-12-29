@@ -127,12 +127,15 @@ function prepare(rig: IkRig): Prepared {
   return result;
 }
 
+/** A bone's swing with a turn about itself first. */
+const twisted = (swing: THREE.Quaternion, restDir: THREE.Vector3, twist: number | undefined) => (twist ? swing.multiply(new THREE.Quaternion().setFromAxisAngle(restDir, twist)) : swing);
+
 /**
  * Frame of each joint: the swing from its rest bone direction to its current
  * one. A rigid joint's bone does not define a frame of its own (it would just
  * reproduce its parent's), so it inherits its parent's frame.
  */
-function frames(rig: IkRig, prep: Prepared, positions: THREE.Vector3[], rootRotation: THREE.Quaternion): THREE.Quaternion[] {
+function frames(rig: IkRig, prep: Prepared, positions: THREE.Vector3[], rootRotation: THREE.Quaternion, twists?: number[]): THREE.Quaternion[] {
   const out: THREE.Quaternion[] = [];
   const dir = new THREE.Vector3();
   rig.joints.forEach((joint, i) => {
@@ -144,7 +147,7 @@ function frames(rig: IkRig, prep: Prepared, positions: THREE.Vector3[], rootRota
     } else {
       dir.subVectors(positions[i], positions[joint.parent]);
       const len = dir.length();
-      out.push(len > 1e-9 ? new THREE.Quaternion().setFromUnitVectors(restDir, dir.divideScalar(len)) : out[joint.parent].clone());
+      out.push(len > 1e-9 ? twisted(new THREE.Quaternion().setFromUnitVectors(restDir, dir.divideScalar(len)), restDir, twists?.[i]) : out[joint.parent].clone());
     }
   });
   return out;
@@ -237,7 +240,7 @@ export function applyPoles(rig: IkRig, positions: THREE.Vector3[], poles: IkPole
 export function solveFabrik(
   rig: IkRig,
   effectors: IkEffector[],
-  options: FabrikOptions & { start?: THREE.Vector3[]; poles?: IkPole[]; rootRotation?: THREE.Quaternion } = {},
+  options: FabrikOptions & { start?: THREE.Vector3[]; poles?: IkPole[]; rootRotation?: THREE.Quaternion; /** Radians per joint: its bone turned about itself, taking what rides rigidly on it along. */ twists?: number[] } = {},
 ): FabrikResult {
   const prep = prepare(rig);
   const n = rig.joints.length;
@@ -284,7 +287,7 @@ export function solveFabrik(
     // Backward: leaves first, every joint pulled toward where its targeted
     // children want it. The rigid frames are read once from the pose the
     // pass starts on — they depend on the bones this pass is moving.
-    const rot = frames(rig, prep, positions, rootRotation);
+    const rot = frames(rig, prep, positions, rootRotation, options.twists);
     for (let i = n - 1; i > 0; i--) {
       if (!active[i]) continue;
       const target = targetOf.get(i);
@@ -340,7 +343,7 @@ export function solveFabrik(
         forwardRot.push(forwardRot[p].clone());
       } else {
         dir.subVectors(positions[i], positions[p]).normalize();
-        forwardRot.push(new THREE.Quaternion().setFromUnitVectors(restDir, dir));
+        forwardRot.push(twisted(new THREE.Quaternion().setFromUnitVectors(restDir, dir), restDir, options.twists?.[i]));
       }
     }
     err = error();

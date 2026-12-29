@@ -1,0 +1,2087 @@
+{
+ "activeCanvas": 0,
+ "keyframeEasing": "arrival",
+ "rotationModel": "modes",
+ "canvases": [
+  {
+   "nodes": [
+    {
+     "id": "penguin",
+     "type": "structure/group",
+     "params": {
+      "name": "penguin",
+      "timeline": true,
+      "clipLength": 340,
+      "clipAutoplay": false,
+      "clipFade": 0.1
+     },
+     "position": {
+      "x": 0,
+      "y": 0
+     },
+     "subgraph": {
+      "nodes": [
+       {
+        "id": "p_body",
+        "type": "object/gltf",
+        "params": {
+         "name": "body",
+         "filePath": "demos/penguin.glb",
+         "location": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+         },
+         "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+         },
+         "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+         }
+        },
+        "position": {
+         "x": 100,
+         "y": 0
+        }
+       }
+      ],
+      "connections": [],
+      "keyframes": {},
+      "exposedParams": [],
+      "markers": [
+       {
+        "frame": 0,
+        "label": "idle",
+        "loop": true
+       },
+       {
+        "frame": 120,
+        "label": "walk",
+        "ownEnd": true
+       },
+       {
+        "frame": 144,
+        "label": "slide",
+        "loop": true
+       },
+       {
+        "frame": 164,
+        "label": "arrive",
+        "ownEnd": true
+       },
+       {
+        "frame": 196,
+        "label": "push",
+        "ownEnd": true
+       },
+       {
+        "frame": 220,
+        "label": "refused",
+        "ownEnd": true
+       },
+       {
+        "frame": 248,
+        "label": "blocked",
+        "ownEnd": true
+       },
+       {
+        "frame": 270,
+        "label": "won",
+        "loop": true
+       }
+      ]
+     }
+    },
+    {
+     "id": "key",
+     "type": "structure/group",
+     "params": {
+      "name": "key",
+      "timeline": true,
+      "clipLength": 160,
+      "clipAutoplay": false
+     },
+     "position": {
+      "x": 0,
+      "y": 320
+     },
+     "subgraph": {
+      "nodes": [
+       {
+        "id": "k_key",
+        "type": "object/gltf",
+        "params": {
+         "name": "gold",
+         "filePath": "demos/ice_key.glb",
+         "location": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+         },
+         "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+         },
+         "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+         }
+        },
+        "position": {
+         "x": 0,
+         "y": 0
+        }
+       }
+      ],
+      "connections": [],
+      "keyframes": {},
+      "exposedParams": [],
+      "markers": [
+       {
+        "frame": 0,
+        "label": "idle",
+        "loop": true
+       },
+       {
+        "frame": 120,
+        "label": "gone",
+        "ownEnd": true
+       }
+      ]
+     }
+    },
+    {
+     "id": "gate",
+     "type": "structure/group",
+     "params": {
+      "name": "gate",
+      "timeline": true,
+      "clipLength": 61,
+      "clipAutoplay": false
+     },
+     "position": {
+      "x": 0,
+      "y": 640
+     },
+     "subgraph": {
+      "nodes": [
+       {
+        "id": "g_spikes",
+        "type": "object/gltf",
+        "params": {
+         "name": "spikes",
+         "filePath": "demos/ice_spikes.glb",
+         "location": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+         },
+         "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+         },
+         "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+         }
+        },
+        "position": {
+         "x": 0,
+         "y": 0
+        }
+       },
+       {
+        "id": "g_plate",
+        "type": "object/gltf",
+        "params": {
+         "name": "plate",
+         "filePath": "demos/ice_plate.glb",
+         "location": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+         },
+         "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+         },
+         "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+         }
+        },
+        "position": {
+         "x": 0,
+         "y": 300
+        }
+       }
+      ],
+      "connections": [],
+      "keyframes": {},
+      "exposedParams": [],
+      "markers": [
+       {
+        "frame": 0,
+        "label": "shut",
+        "ownEnd": true
+       },
+       {
+        "frame": 30,
+        "label": "open",
+        "ownEnd": true
+       }
+      ]
+     }
+    },
+    {
+     "id": "hole",
+     "type": "structure/group",
+     "params": {
+      "name": "hole",
+      "timeline": true,
+      "clipLength": 150,
+      "clipAutoplay": false
+     },
+     "position": {
+      "x": 0,
+      "y": 960
+     },
+     "subgraph": {
+      "nodes": [
+       {
+        "id": "h_swirl",
+        "type": "object/gltf",
+        "params": {
+         "name": "swirl",
+         "filePath": "demos/ice_hole.glb",
+         "location": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+         },
+         "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+         },
+         "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+         }
+        },
+        "position": {
+         "x": 0,
+         "y": 0
+        }
+       }
+      ],
+      "connections": [],
+      "keyframes": {},
+      "exposedParams": [],
+      "markers": [
+       {
+        "frame": 0,
+        "label": "idle",
+        "loop": true
+       },
+       {
+        "frame": 120,
+        "label": "enter",
+        "ownEnd": true
+       }
+      ]
+     }
+    },
+    {
+     "id": "cube",
+     "type": "structure/group",
+     "params": {
+      "name": "cube",
+      "timeline": true,
+      "clipLength": 60,
+      "clipAutoplay": false
+     },
+     "position": {
+      "x": 0,
+      "y": 1280
+     },
+     "subgraph": {
+      "nodes": [
+       {
+        "id": "c_cube",
+        "type": "object/gltf",
+        "params": {
+         "name": "cube",
+         "filePath": "demos/ice_cube.glb",
+         "location": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+         },
+         "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+         },
+         "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+         }
+        },
+        "position": {
+         "x": 0,
+         "y": 0
+        }
+       }
+      ],
+      "connections": [],
+      "keyframes": {},
+      "exposedParams": [],
+      "markers": [
+       {
+        "frame": 0,
+        "label": "idle",
+        "loop": true
+       },
+       {
+        "frame": 30,
+        "label": "push",
+        "ownEnd": true
+       }
+      ]
+     }
+    },
+    {
+     "id": "fish",
+     "type": "structure/group",
+     "params": {
+      "name": "fish",
+      "timeline": true,
+      "clipLength": 150,
+      "clipAutoplay": false
+     },
+     "position": {
+      "x": 0,
+      "y": 1600
+     },
+     "subgraph": {
+      "nodes": [
+       {
+        "id": "f_fish",
+        "type": "object/gltf",
+        "params": {
+         "name": "fish",
+         "filePath": "demos/fish.glb",
+         "location": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+         },
+         "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+         },
+         "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+         }
+        },
+        "position": {
+         "x": 0,
+         "y": 0
+        }
+       },
+       {
+        "id": "f_plate",
+        "type": "object/gltf",
+        "params": {
+         "name": "ring",
+         "filePath": "demos/buoy.glb",
+         "location": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+         },
+         "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+         },
+         "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+         }
+        },
+        "position": {
+         "x": 0,
+         "y": 300
+        }
+       }
+      ],
+      "connections": [],
+      "keyframes": {},
+      "exposedParams": [],
+      "markers": [
+       {
+        "frame": 0,
+        "label": "idle",
+        "loop": true
+       },
+       {
+        "frame": 100,
+        "label": "gone",
+        "ownEnd": true
+       }
+      ]
+     }
+    },
+    {
+     "id": "rock",
+     "type": "object/gltf",
+     "params": {
+      "name": "rock",
+      "filePath": "demos/snow_rock.glb",
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 1920
+     }
+    },
+    {
+     "id": "board",
+     "type": "game/tile-board",
+     "params": {
+      "name": "board",
+      "levels": "== Gone Fishing\nhint The fish is right there. The way to it is not.\n..i.i.i\n.~x~.i#\nii.i0i#\ni~GH#ii\n~@0~k..\n",
+      "tiles": ". | snow | floor | 0 | #f2f8ff\ni | ice | floor | 0 | #86d3f2 | | | slide\n~ | sea | gap\n# | rock | wall | 0.6 | #6b7fa8 | 7\nx | cube | block | 0.6 | #4fb3e8 | 5\n@ | penguin | player | 0 | #24324f | 1\nk | key | mark | 0 | #ffc93c | 2\nG | gate | mark | 0 | #ffc93c | 3\n0 | hole | mark | 0 | #8d6bff | 4 | | send\nH | fish | mark | 0 | #ff6f61 | 6",
+      "happens": "var keys 0\nwhen enter key set keys = keys + 1 becomes snow\nshow gate shut if keys == 0\nshow gate open if keys > 0\nwhen enter fish becomes snow",
+      "stepIf": "(!on_gate | keys > 0) & cube_on_gate == 0",
+      "wonIf": "fish == 0",
+      "showNext": false,
+      "fit": 7,
+      "pace": 0.34,
+      "hop": 0.1
+     },
+     "position": {
+      "x": 460,
+      "y": 320
+     }
+    },
+    {
+     "id": "swell",
+     "type": "animation/oscillator",
+     "params": {
+      "name": "swell",
+      "type": "sine",
+      "frequency": 0.16,
+      "amplitude": 0.06,
+      "offset": -0.21
+     },
+     "position": {
+      "x": 0,
+      "y": 2240
+     }
+    },
+    {
+     "id": "sea",
+     "type": "game/water",
+     "params": {
+      "name": "sea",
+      "extent": 420,
+      "waves": 0.8,
+      "shallow": 4170692,
+      "deep": 1331324
+     },
+     "position": {
+      "x": 460,
+      "y": 1300
+     }
+    },
+    {
+     "id": "iceberg1",
+     "type": "object/gltf",
+     "params": {
+      "name": "iceberg 1",
+      "filePath": "demos/iceberg1.glb",
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      }
+     },
+     "position": {
+      "x": 460,
+      "y": 1620
+     }
+    },
+    {
+     "id": "berg00",
+     "type": "object/empty",
+     "params": {
+      "name": "iceberg place 1",
+      "location": {
+       "x": -13,
+       "y": -0.8250000000000001,
+       "z": -15
+      }
+     },
+     "position": {
+      "x": 840,
+      "y": 1620
+     }
+    },
+    {
+     "id": "berg01",
+     "type": "object/empty",
+     "params": {
+      "name": "iceberg place 2",
+      "location": {
+       "x": -30,
+       "y": -1.9800000000000002,
+       "z": -38
+      }
+     },
+     "position": {
+      "x": 840,
+      "y": 1770
+     }
+    },
+    {
+     "id": "berg02",
+     "type": "object/empty",
+     "params": {
+      "name": "iceberg place 3",
+      "location": {
+       "x": 2,
+       "y": -2.75,
+       "z": -62
+      }
+     },
+     "position": {
+      "x": 840,
+      "y": 1920
+     }
+    },
+    {
+     "id": "berg03",
+     "type": "object/empty",
+     "params": {
+      "name": "iceberg place 4",
+      "location": {
+       "x": -18,
+       "y": -0.66,
+       "z": 6
+      }
+     },
+     "position": {
+      "x": 840,
+      "y": 2070
+     }
+    },
+    {
+     "id": "berg04",
+     "type": "object/empty",
+     "params": {
+      "name": "iceberg place 5",
+      "location": {
+       "x": -9,
+       "y": -0.8800000000000001,
+       "z": 21
+      }
+     },
+     "position": {
+      "x": 840,
+      "y": 2220
+     }
+    },
+    {
+     "id": "berg05",
+     "type": "object/empty",
+     "params": {
+      "name": "iceberg place 6",
+      "location": {
+       "x": 55,
+       "y": -3.575,
+       "z": -84
+      }
+     },
+     "position": {
+      "x": 840,
+      "y": 2370
+     }
+    },
+    {
+     "id": "bergs_at0",
+     "type": "list/group",
+     "params": {
+      "name": "places"
+     },
+     "position": {
+      "x": 1180,
+      "y": 1620
+     }
+    },
+    {
+     "id": "sizes_n0",
+     "type": "list/generate",
+     "params": {
+      "name": "sizes count",
+      "count": 6,
+      "start": 0,
+      "step": 1
+     },
+     "position": {
+      "x": 840,
+      "y": 3500
+     }
+    },
+    {
+     "id": "sizes0",
+     "type": "math/expression",
+     "params": {
+      "name": "sizes",
+      "formula": "x < 0.5 ? 1.5 : x < 1.5 ? 3.6 : x < 2.5 ? 5 : x < 3.5 ? 1.2 : x < 4.5 ? 1.6 : 6.5"
+     },
+     "position": {
+      "x": 1180,
+      "y": 3500
+     }
+    },
+    {
+     "id": "turns_n0",
+     "type": "list/generate",
+     "params": {
+      "name": "turns count",
+      "count": 6,
+      "start": 0,
+      "step": 1
+     },
+     "position": {
+      "x": 840,
+      "y": 3500
+     }
+    },
+    {
+     "id": "turns0",
+     "type": "math/expression",
+     "params": {
+      "name": "turns",
+      "formula": "x < 0.5 ? 20 : x < 1.5 ? 40 : x < 2.5 ? 80 : x < 3.5 ? 50 : x < 4.5 ? 70 : 45"
+     },
+     "position": {
+      "x": 1180,
+      "y": 3500
+     }
+    },
+    {
+     "id": "bergs0",
+     "type": "structure/instance-on-points",
+     "params": {
+      "name": "icebergs",
+      "axis": "Y"
+     },
+     "position": {
+      "x": 1520,
+      "y": 1620
+     }
+    },
+    {
+     "id": "iceberg2",
+     "type": "object/gltf",
+     "params": {
+      "name": "iceberg 2",
+      "filePath": "demos/iceberg2.glb",
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      }
+     },
+     "position": {
+      "x": 460,
+      "y": 1940
+     }
+    },
+    {
+     "id": "berg10",
+     "type": "object/empty",
+     "params": {
+      "name": "iceberg place 6",
+      "location": {
+       "x": 11,
+       "y": -1.1550000000000002,
+       "z": -20
+      }
+     },
+     "position": {
+      "x": 840,
+      "y": 2520
+     }
+    },
+    {
+     "id": "berg11",
+     "type": "object/empty",
+     "params": {
+      "name": "iceberg place 7",
+      "location": {
+       "x": 27,
+       "y": -1.7600000000000002,
+       "z": -44
+      }
+     },
+     "position": {
+      "x": 840,
+      "y": 2670
+     }
+    },
+    {
+     "id": "berg12",
+     "type": "object/empty",
+     "params": {
+      "name": "iceberg place 8",
+      "location": {
+       "x": 19,
+       "y": -0.55,
+       "z": -5
+      }
+     },
+     "position": {
+      "x": 840,
+      "y": 2820
+     }
+    },
+    {
+     "id": "berg13",
+     "type": "object/empty",
+     "params": {
+      "name": "iceberg place 9",
+      "location": {
+       "x": 12,
+       "y": -0.7150000000000001,
+       "z": 17
+      }
+     },
+     "position": {
+      "x": 840,
+      "y": 2970
+     }
+    },
+    {
+     "id": "berg14",
+     "type": "object/empty",
+     "params": {
+      "name": "iceberg place 10",
+      "location": {
+       "x": -52,
+       "y": -3.3000000000000003,
+       "z": -70
+      }
+     },
+     "position": {
+      "x": 840,
+      "y": 3120
+     }
+    },
+    {
+     "id": "bergs_at1",
+     "type": "list/group",
+     "params": {
+      "name": "places"
+     },
+     "position": {
+      "x": 1180,
+      "y": 2520
+     }
+    },
+    {
+     "id": "sizes_n1",
+     "type": "list/generate",
+     "params": {
+      "name": "sizes count",
+      "count": 5,
+      "start": 0,
+      "step": 1
+     },
+     "position": {
+      "x": 840,
+      "y": 3900
+     }
+    },
+    {
+     "id": "sizes1",
+     "type": "math/expression",
+     "params": {
+      "name": "sizes",
+      "formula": "x < 0.5 ? 2.1 : x < 1.5 ? 3.2 : x < 2.5 ? 1 : x < 3.5 ? 1.3 : 6"
+     },
+     "position": {
+      "x": 1180,
+      "y": 3900
+     }
+    },
+    {
+     "id": "turns_n1",
+     "type": "list/generate",
+     "params": {
+      "name": "turns count",
+      "count": 5,
+      "start": 0,
+      "step": 1
+     },
+     "position": {
+      "x": 840,
+      "y": 3900
+     }
+    },
+    {
+     "id": "turns1",
+     "type": "math/expression",
+     "params": {
+      "name": "turns",
+      "formula": "x < 0.5 ? 65 : x < 1.5 ? 10 : x < 2.5 ? 35 : x < 3.5 ? 15 : 25"
+     },
+     "position": {
+      "x": 1180,
+      "y": 3900
+     }
+    },
+    {
+     "id": "bergs1",
+     "type": "structure/instance-on-points",
+     "params": {
+      "name": "icebergs",
+      "axis": "Y"
+     },
+     "position": {
+      "x": 1520,
+      "y": 2520
+     }
+    },
+    {
+     "id": "sun",
+     "type": "light/directional",
+     "params": {
+      "name": "sun",
+      "location": {
+       "x": -6,
+       "y": 9,
+       "z": 5
+      },
+      "color": 16771535,
+      "intensity": 2.3,
+      "shadowSoftness": 1.5
+     },
+     "position": {
+      "x": 880,
+      "y": 0
+     }
+    },
+    {
+     "id": "cool",
+     "type": "light/ambient",
+     "params": {
+      "name": "cool",
+      "color": 11127039,
+      "intensity": 0.8
+     },
+     "position": {
+      "x": 880,
+      "y": 760
+     }
+    },
+    {
+     "id": "sky",
+     "type": "game/sky",
+     "params": {
+      "name": "sky",
+      "hour": 9,
+      "tint": 10147061,
+      "tintAmount": 0.3,
+      "grain": 0,
+      "sunStrength": 0,
+      "shadows": false,
+      "clouds": 0.35,
+      "skyStrength": 0.8,
+      "bloom": 0.12,
+      "vignette": 0.2,
+      "clearDensity": 0.002
+     },
+     "position": {
+      "x": 880,
+      "y": 380
+     }
+    },
+    {
+     "id": "view",
+     "type": "camera/orbit",
+     "params": {
+      "name": "view",
+      "target": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "distance": 10.5,
+      "yaw": 8,
+      "pitch": 35,
+      "lift": 11,
+      "fov": 53,
+      "minPitch": 12,
+      "maxPitch": 80,
+      "closest": 0.6,
+      "farthest": 1.6
+     },
+     "position": {
+      "x": 0,
+      "y": 2500
+     }
+    },
+    {
+     "id": "camera",
+     "type": "calibration/camera",
+     "params": {
+      "name": "camera",
+      "location": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      }
+     },
+     "position": {
+      "x": 1300,
+      "y": 0
+     }
+    },
+    {
+     "id": "story",
+     "type": "game/story",
+     "params": {
+      "titleScreen": false,
+      "save": false,
+      "language": "en",
+      "script": "in board_start\nin board_step\nin board_slide\nin board_send\nin board_push\nin board_refused\nin takes_key\nin board_won\nin level \"\"\nin hint \"\"\nin steps\n\n== arrives [repeat] [side]\nwhen board_start\ntitle {level} | {hint}\n\n== helps\nwhen board_start\nwait 6\nthink Arrows to walk, Backspace for a step back, R to start again. Drag to look around.\n\n== steps [repeat] [side]\nwhen board_step\nsound snowstep 1 0.7\n\n== slides [repeat] [side]\nwhen board_slide\nsound ice 1.3 0.4\n\n== goes [repeat] [side]\nwhen board_send\nsound whoosh 1.3 0.5\n\n== pushes [repeat] [side]\nwhen board_push\nsound stone 0.9 0.35\n\n== unlocks [repeat] [side]\nwhen takes_key\nsound chime 1.2 0.7\nwait 0.3\nsound ice 0.7 0.6\n\n== refuses [repeat] [side]\nwhen board_refused\nsound wrong 1 0.4\n\n== eats [repeat] [side]\nwhen board_won\nsound warm 1 0.8\nwait 1\ntitle Dinner | {steps} steps\n"
+     },
+     "position": {
+      "x": 1300,
+      "y": 380
+     }
+    },
+    {
+     "id": "output",
+     "type": "render",
+     "params": {
+      "timelineEnabled": false,
+      "fps": 60,
+      "msaa": 4
+     },
+     "position": {
+      "x": 1720,
+      "y": 0
+     }
+    }
+   ],
+   "connections": [
+    {
+     "id": "penguin.geometry->board.object0",
+     "fromNode": "penguin",
+     "fromSocket": "geometry",
+     "toNode": "board",
+     "toSocket": "object0"
+    },
+    {
+     "id": "key.geometry->board.object1",
+     "fromNode": "key",
+     "fromSocket": "geometry",
+     "toNode": "board",
+     "toSocket": "object1"
+    },
+    {
+     "id": "gate.geometry->board.object2",
+     "fromNode": "gate",
+     "fromSocket": "geometry",
+     "toNode": "board",
+     "toSocket": "object2"
+    },
+    {
+     "id": "hole.geometry->board.object3",
+     "fromNode": "hole",
+     "fromSocket": "geometry",
+     "toNode": "board",
+     "toSocket": "object3"
+    },
+    {
+     "id": "cube.geometry->board.object4",
+     "fromNode": "cube",
+     "fromSocket": "geometry",
+     "toNode": "board",
+     "toSocket": "object4"
+    },
+    {
+     "id": "fish.geometry->board.object5",
+     "fromNode": "fish",
+     "fromSocket": "geometry",
+     "toNode": "board",
+     "toSocket": "object5"
+    },
+    {
+     "id": "rock.geometry->board.object6",
+     "fromNode": "rock",
+     "fromSocket": "geometry",
+     "toNode": "board",
+     "toSocket": "object6"
+    },
+    {
+     "id": "swell.out->sea.level",
+     "fromNode": "swell",
+     "fromSocket": "out",
+     "toNode": "sea",
+     "toSocket": "level"
+    },
+    {
+     "id": "berg00.location->bergs_at0.in0",
+     "fromNode": "berg00",
+     "fromSocket": "location",
+     "toNode": "bergs_at0",
+     "toSocket": "in0"
+    },
+    {
+     "id": "berg01.location->bergs_at0.in1",
+     "fromNode": "berg01",
+     "fromSocket": "location",
+     "toNode": "bergs_at0",
+     "toSocket": "in1"
+    },
+    {
+     "id": "berg02.location->bergs_at0.in2",
+     "fromNode": "berg02",
+     "fromSocket": "location",
+     "toNode": "bergs_at0",
+     "toSocket": "in2"
+    },
+    {
+     "id": "berg03.location->bergs_at0.in3",
+     "fromNode": "berg03",
+     "fromSocket": "location",
+     "toNode": "bergs_at0",
+     "toSocket": "in3"
+    },
+    {
+     "id": "berg04.location->bergs_at0.in4",
+     "fromNode": "berg04",
+     "fromSocket": "location",
+     "toNode": "bergs_at0",
+     "toSocket": "in4"
+    },
+    {
+     "id": "berg05.location->bergs_at0.in5",
+     "fromNode": "berg05",
+     "fromSocket": "location",
+     "toNode": "bergs_at0",
+     "toSocket": "in5"
+    },
+    {
+     "id": "sizes_n0.list->sizes0.x",
+     "fromNode": "sizes_n0",
+     "fromSocket": "list",
+     "toNode": "sizes0",
+     "toSocket": "x"
+    },
+    {
+     "id": "turns_n0.list->turns0.x",
+     "fromNode": "turns_n0",
+     "fromSocket": "list",
+     "toNode": "turns0",
+     "toSocket": "x"
+    },
+    {
+     "id": "iceberg1.geometry->bergs0.geometry",
+     "fromNode": "iceberg1",
+     "fromSocket": "geometry",
+     "toNode": "bergs0",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "bergs_at0.list->bergs0.points",
+     "fromNode": "bergs_at0",
+     "fromSocket": "list",
+     "toNode": "bergs0",
+     "toSocket": "points"
+    },
+    {
+     "id": "sizes0.list->bergs0.scales",
+     "fromNode": "sizes0",
+     "fromSocket": "list",
+     "toNode": "bergs0",
+     "toSocket": "scales"
+    },
+    {
+     "id": "turns0.list->bergs0.rotations",
+     "fromNode": "turns0",
+     "fromSocket": "list",
+     "toNode": "bergs0",
+     "toSocket": "rotations"
+    },
+    {
+     "id": "berg10.location->bergs_at1.in0",
+     "fromNode": "berg10",
+     "fromSocket": "location",
+     "toNode": "bergs_at1",
+     "toSocket": "in0"
+    },
+    {
+     "id": "berg11.location->bergs_at1.in1",
+     "fromNode": "berg11",
+     "fromSocket": "location",
+     "toNode": "bergs_at1",
+     "toSocket": "in1"
+    },
+    {
+     "id": "berg12.location->bergs_at1.in2",
+     "fromNode": "berg12",
+     "fromSocket": "location",
+     "toNode": "bergs_at1",
+     "toSocket": "in2"
+    },
+    {
+     "id": "berg13.location->bergs_at1.in3",
+     "fromNode": "berg13",
+     "fromSocket": "location",
+     "toNode": "bergs_at1",
+     "toSocket": "in3"
+    },
+    {
+     "id": "berg14.location->bergs_at1.in4",
+     "fromNode": "berg14",
+     "fromSocket": "location",
+     "toNode": "bergs_at1",
+     "toSocket": "in4"
+    },
+    {
+     "id": "sizes_n1.list->sizes1.x",
+     "fromNode": "sizes_n1",
+     "fromSocket": "list",
+     "toNode": "sizes1",
+     "toSocket": "x"
+    },
+    {
+     "id": "turns_n1.list->turns1.x",
+     "fromNode": "turns_n1",
+     "fromSocket": "list",
+     "toNode": "turns1",
+     "toSocket": "x"
+    },
+    {
+     "id": "iceberg2.geometry->bergs1.geometry",
+     "fromNode": "iceberg2",
+     "fromSocket": "geometry",
+     "toNode": "bergs1",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "bergs_at1.list->bergs1.points",
+     "fromNode": "bergs_at1",
+     "fromSocket": "list",
+     "toNode": "bergs1",
+     "toSocket": "points"
+    },
+    {
+     "id": "sizes1.list->bergs1.scales",
+     "fromNode": "sizes1",
+     "fromSocket": "list",
+     "toNode": "bergs1",
+     "toSocket": "scales"
+    },
+    {
+     "id": "turns1.list->bergs1.rotations",
+     "fromNode": "turns1",
+     "fromSocket": "list",
+     "toNode": "bergs1",
+     "toSocket": "rotations"
+    },
+    {
+     "id": "view.matrix->camera.matrix",
+     "fromNode": "view",
+     "fromSocket": "matrix",
+     "toNode": "camera",
+     "toSocket": "matrix"
+    },
+    {
+     "id": "view.fov->camera.fov",
+     "fromNode": "view",
+     "fromSocket": "fov",
+     "toNode": "camera",
+     "toSocket": "fov"
+    },
+    {
+     "id": "view.yaw->board.view",
+     "fromNode": "view",
+     "fromSocket": "yaw",
+     "toNode": "board",
+     "toSocket": "view"
+    },
+    {
+     "id": "board.started->story.in:board_start",
+     "fromNode": "board",
+     "fromSocket": "started",
+     "toNode": "story",
+     "toSocket": "in:board_start"
+    },
+    {
+     "id": "board.stepped->story.in:board_step",
+     "fromNode": "board",
+     "fromSocket": "stepped",
+     "toNode": "story",
+     "toSocket": "in:board_step"
+    },
+    {
+     "id": "board.slid->story.in:board_slide",
+     "fromNode": "board",
+     "fromSocket": "slid",
+     "toNode": "story",
+     "toSocket": "in:board_slide"
+    },
+    {
+     "id": "board.sent->story.in:board_send",
+     "fromNode": "board",
+     "fromSocket": "sent",
+     "toNode": "story",
+     "toSocket": "in:board_send"
+    },
+    {
+     "id": "board.pushed->story.in:board_push",
+     "fromNode": "board",
+     "fromSocket": "pushed",
+     "toNode": "story",
+     "toSocket": "in:board_push"
+    },
+    {
+     "id": "board.refused->story.in:board_refused",
+     "fromNode": "board",
+     "fromSocket": "refused",
+     "toNode": "story",
+     "toSocket": "in:board_refused"
+    },
+    {
+     "id": "board.on:enter_key->story.in:takes_key",
+     "fromNode": "board",
+     "fromSocket": "on:enter_key",
+     "toNode": "story",
+     "toSocket": "in:takes_key"
+    },
+    {
+     "id": "board.won->story.in:board_won",
+     "fromNode": "board",
+     "fromSocket": "won",
+     "toNode": "story",
+     "toSocket": "in:board_won"
+    },
+    {
+     "id": "board.title->story.in:level",
+     "fromNode": "board",
+     "fromSocket": "title",
+     "toNode": "story",
+     "toSocket": "in:level"
+    },
+    {
+     "id": "board.hint->story.in:hint",
+     "fromNode": "board",
+     "fromSocket": "hint",
+     "toNode": "story",
+     "toSocket": "in:hint"
+    },
+    {
+     "id": "board.steps->story.in:steps",
+     "fromNode": "board",
+     "fromSocket": "steps",
+     "toNode": "story",
+     "toSocket": "in:steps"
+    },
+    {
+     "id": "story.locked->board.held",
+     "fromNode": "story",
+     "fromSocket": "locked",
+     "toNode": "board",
+     "toSocket": "held"
+    }
+   ],
+   "keyframes": {
+    "p_body": {
+     "rotation.z": [
+      {
+       "frame": 0,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 120,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 126,
+       "value": 0.2,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 138,
+       "value": -0.2,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 143,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 339,
+       "value": 0,
+       "easeIn": "smooth"
+      }
+     ],
+     "rotation.x": [
+      {
+       "frame": 0,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 143,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 144,
+       "value": 1.4,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 163,
+       "value": 1.4,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 164,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 196,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 204,
+       "value": 0.3,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 219,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 248,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 254,
+       "value": 0.22,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 269,
+       "value": 0,
+       "easeIn": "smooth"
+      }
+     ],
+     "rotation.y": [
+      {
+       "frame": 0,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 30,
+       "value": 0.35,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 70,
+       "value": -0.35,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 110,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 163,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 164,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 195,
+       "value": 6.283185307179586,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 196,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 220,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 226,
+       "value": 0.5,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 234,
+       "value": -0.5,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 247,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 269,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 270,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 339,
+       "value": 6.283185307179586,
+       "easeIn": "smooth"
+      }
+     ],
+     "location.y": [
+      {
+       "frame": 0,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 143,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 144,
+       "value": 0.3,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 163,
+       "value": 0.3,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 164,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 178,
+       "value": 0.3,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 195,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 269,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 270,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 287,
+       "value": 0.4,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 304,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 322,
+       "value": 0.4,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 339,
+       "value": 0,
+       "easeIn": "smooth"
+      }
+     ],
+     "location.z": [
+      {
+       "frame": 0,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 143,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 144,
+       "value": -0.36,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 163,
+       "value": -0.36,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 164,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 339,
+       "value": 0,
+       "easeIn": "smooth"
+      }
+     ],
+     "scale.y": [
+      {
+       "frame": 0,
+       "value": 1,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 60,
+       "value": 1.035,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 119,
+       "value": 1,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 339,
+       "value": 1,
+       "easeIn": "smooth"
+      }
+     ]
+    },
+    "k_key": {
+     "rotation.y": [
+      {
+       "frame": 0,
+       "value": 0,
+       "easeIn": "linear"
+      },
+      {
+       "frame": 120,
+       "value": 6.283185307179586,
+       "easeIn": "linear"
+      },
+      {
+       "frame": 159,
+       "value": 21.991148575128552,
+       "easeIn": "linear"
+      }
+     ],
+     "location.y": [
+      {
+       "frame": 0,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 60,
+       "value": 0.12,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 119,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 120,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 159,
+       "value": 1.1,
+       "easeIn": "smooth"
+      }
+     ],
+     "scale.x": [
+      {
+       "frame": 0,
+       "value": 1,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 130,
+       "value": 1,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 159,
+       "value": 0.01,
+       "easeIn": "smooth"
+      }
+     ],
+     "scale.y": [
+      {
+       "frame": 0,
+       "value": 1,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 130,
+       "value": 1,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 159,
+       "value": 0.01,
+       "easeIn": "smooth"
+      }
+     ],
+     "scale.z": [
+      {
+       "frame": 0,
+       "value": 1,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 130,
+       "value": 1,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 159,
+       "value": 0.01,
+       "easeIn": "smooth"
+      }
+     ]
+    },
+    "g_spikes": {
+     "scale.y": [
+      {
+       "frame": 0,
+       "value": 1,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 30,
+       "value": 1,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 38,
+       "value": 1.15,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 60,
+       "value": 0.02,
+       "easeIn": "smooth"
+      }
+     ]
+    },
+    "h_swirl": {
+     "rotation.y": [
+      {
+       "frame": 0,
+       "value": 0,
+       "easeIn": "linear"
+      },
+      {
+       "frame": 120,
+       "value": 6.283185307179586,
+       "easeIn": "linear"
+      },
+      {
+       "frame": 149,
+       "value": 15.707963267948966,
+       "easeIn": "linear"
+      }
+     ],
+     "scale.y": [
+      {
+       "frame": 0,
+       "value": 1,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 119,
+       "value": 1,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 128,
+       "value": 2.2,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 149,
+       "value": 1,
+       "easeIn": "smooth"
+      }
+     ]
+    },
+    "c_cube": {
+     "scale.y": [
+      {
+       "frame": 0,
+       "value": 1,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 30,
+       "value": 1,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 36,
+       "value": 0.84,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 46,
+       "value": 1.08,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 59,
+       "value": 1,
+       "easeIn": "smooth"
+      }
+     ],
+     "scale.x": [
+      {
+       "frame": 0,
+       "value": 1,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 30,
+       "value": 1,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 36,
+       "value": 1.09,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 46,
+       "value": 0.96,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 59,
+       "value": 1,
+       "easeIn": "smooth"
+      }
+     ],
+     "scale.z": [
+      {
+       "frame": 0,
+       "value": 1,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 30,
+       "value": 1,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 36,
+       "value": 1.09,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 46,
+       "value": 0.96,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 59,
+       "value": 1,
+       "easeIn": "smooth"
+      }
+     ]
+    },
+    "f_fish": {
+     "location.y": [
+      {
+       "frame": 0,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 25,
+       "value": 0.16,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 50,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 75,
+       "value": 0.16,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 99,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 100,
+       "value": 0,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 125,
+       "value": 0.9,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 149,
+       "value": 0.55,
+       "easeIn": "smooth"
+      }
+     ],
+     "rotation.y": [
+      {
+       "frame": 0,
+       "value": -0.5,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 50,
+       "value": 0.5,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 99,
+       "value": -0.5,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 149,
+       "value": 9,
+       "easeIn": "smooth"
+      }
+     ],
+     "rotation.z": [
+      {
+       "frame": 0,
+       "value": 0.2,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 25,
+       "value": -0.2,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 50,
+       "value": 0.2,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 75,
+       "value": -0.2,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 99,
+       "value": 0.2,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 149,
+       "value": 1.4,
+       "easeIn": "smooth"
+      }
+     ],
+     "scale.x": [
+      {
+       "frame": 0,
+       "value": 1,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 125,
+       "value": 1,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 149,
+       "value": 0.01,
+       "easeIn": "smooth"
+      }
+     ],
+     "scale.y": [
+      {
+       "frame": 0,
+       "value": 1,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 125,
+       "value": 1,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 149,
+       "value": 0.01,
+       "easeIn": "smooth"
+      }
+     ],
+     "scale.z": [
+      {
+       "frame": 0,
+       "value": 1,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 125,
+       "value": 1,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 149,
+       "value": 0.01,
+       "easeIn": "smooth"
+      }
+     ]
+    },
+    "f_plate": {
+     "scale.x": [
+      {
+       "frame": 0,
+       "value": 1,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 110,
+       "value": 1,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 149,
+       "value": 0.01,
+       "easeIn": "smooth"
+      }
+     ],
+     "scale.z": [
+      {
+       "frame": 0,
+       "value": 1,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 110,
+       "value": 1,
+       "easeIn": "smooth"
+      },
+      {
+       "frame": 149,
+       "value": 0.01,
+       "easeIn": "smooth"
+      }
+     ]
+    }
+   },
+   "markers": [],
+   "exposedParams": []
+  },
+  {
+   "nodes": [],
+   "connections": [],
+   "keyframes": {},
+   "markers": [],
+   "exposedParams": []
+  },
+  {
+   "nodes": [],
+   "connections": [],
+   "keyframes": {},
+   "markers": [],
+   "exposedParams": []
+  },
+  {
+   "nodes": [],
+   "connections": [],
+   "keyframes": {},
+   "markers": [],
+   "exposedParams": []
+  },
+  {
+   "nodes": [],
+   "connections": [],
+   "keyframes": {},
+   "markers": [],
+   "exposedParams": []
+  },
+  {
+   "nodes": [],
+   "connections": [],
+   "keyframes": {},
+   "markers": [],
+   "exposedParams": []
+  }
+ ]
+}

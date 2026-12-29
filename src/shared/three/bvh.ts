@@ -43,7 +43,9 @@ export function getBoundsTree(geometry: THREE.BufferGeometry): MeshBVH {
   if (geometry.boundsTree) {
     geometry.disposeBoundsTree();
   }
-  geometry.computeBoundsTree();
+  // Indirect: the tree keeps an order of its own. Otherwise it sorts the geometry's own triangles, and whatever reads
+  // them in order changes once something has bumped into them: a forest sown on a terrain would move.
+  geometry.computeBoundsTree({ indirect: true });
   const bvh = geometry.boundsTree as MeshBVH;
   boundsTreeCache.set(geometry, { version, bvh });
   return bvh;

@@ -56,6 +56,7 @@ export type NodeCategory =
   | "math"
   | "text"
   // Interaction & audio
+  | "game"
   | "io"
   | "music"
   | "sound";
@@ -102,6 +103,7 @@ export const CATEGORY_FAMILY: Record<NodeCategory, NodeFamily> = {
   logic: "data",
   math: "data",
   text: "data",
+  game: "interaction",
   io: "interaction",
   music: "interaction",
   sound: "interaction",
@@ -138,6 +140,7 @@ export const CATEGORY_LABEL: Record<NodeCategory, string> = {
   logic: "Logic",
   math: "Math",
   text: "Text",
+  game: "Game",
   io: "Input & HUD",
   music: "Music",
   sound: "Sound",
@@ -198,6 +201,7 @@ export const CATEGORY_COLOR: Record<NodeCategory, string> = {
   text: "#ddd6fe",
   dataviz: "#9f7aea",
   // Interaction & audio — rose → red
+  game: "#ff8fa3",
   io: "#fb7185",
   sound: "#f43f5e",
   music: "#fda4af",

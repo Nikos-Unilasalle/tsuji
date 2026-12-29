@@ -111,16 +111,16 @@ def place(x, y, sign=0.0, lift=0.0):
 # purpose: Voronoi 2D cuts them at the outline. Sign: ridge (+) / valley (-), Riek & Kukalova-Peck,
 # simplified.
 VEINS = [
-    ("Sc — sous-costale (finit au nodus)", -1, [(-0.05, 0.12), (0.8, 0.09), (1.6, 0.05), (2.3, 0.0), (2.36, -0.03)]),
-    ("R1 — radiale 1 (jusqu'à l'apex)", +1, [(-0.05, 0.2), (0.8, 0.17), (1.6, 0.12), (2.4, 0.1), (3.3, 0.08), (4.0, 0.12), (4.6, 0.24), (4.9, 0.5), (5.03, 0.85)]),
-    ("RP / R2 — radiale postérieure", -1, [(0.6, 0.27), (1.2, 0.24), (1.9, 0.2), (2.4, 0.18), (3.2, 0.19), (4.0, 0.27), (4.6, 0.48), (4.9, 0.85), (4.98, 1.03)]),
-    ("IR2 — intercalaire radiale 2", +1, [(2.5, 0.26), (3.3, 0.31), (4.0, 0.43), (4.5, 0.66), (4.75, 1.03)]),
-    ("R3 — radiale 3", -1, [(2.25, 0.22), (3.0, 0.34), (3.7, 0.5), (4.2, 0.76), (4.42, 1.03)]),
-    ("IR3 — intercalaire radiale 3", +1, [(2.1, 0.32), (2.8, 0.45), (3.5, 0.66), (3.92, 1.03)]),
-    ("R4 — radiale 4", -1, [(0.6, 0.32), (1.3, 0.34), (2.0, 0.42), (2.8, 0.6), (3.3, 0.85), (3.47, 1.03)]),
-    ("MA — médiane antérieure", +1, [(0.6, 0.37), (1.3, 0.42), (2.0, 0.5), (2.7, 0.68), (3.17, 1.03)]),
-    ("CuA — cubitale antérieure", -1, [(1.0, 0.6), (1.6, 0.67), (2.3, 0.8), (2.78, 1.03)]),
-    ("A1 — anale", +1, [(0.03, 0.6), (0.4, 0.74), (0.8, 0.84), (1.2, 0.92), (1.6, 1.03)]),
+    ("Sc — subcosta (ends at the nodus)", -1, [(-0.05, 0.12), (0.8, 0.09), (1.6, 0.05), (2.3, 0.0), (2.36, -0.03)]),
+    ("R1 — radius 1 (to the tip)", +1, [(-0.05, 0.2), (0.8, 0.17), (1.6, 0.12), (2.4, 0.1), (3.3, 0.08), (4.0, 0.12), (4.6, 0.24), (4.9, 0.5), (5.03, 0.85)]),
+    ("RP / R2 — posterior radius", -1, [(0.6, 0.27), (1.2, 0.24), (1.9, 0.2), (2.4, 0.18), (3.2, 0.19), (4.0, 0.27), (4.6, 0.48), (4.9, 0.85), (4.98, 1.03)]),
+    ("IR2 — intercalary radial 2", +1, [(2.5, 0.26), (3.3, 0.31), (4.0, 0.43), (4.5, 0.66), (4.75, 1.03)]),
+    ("R3 — radius 3", -1, [(2.25, 0.22), (3.0, 0.34), (3.7, 0.5), (4.2, 0.76), (4.42, 1.03)]),
+    ("IR3 — intercalary radial 3", +1, [(2.1, 0.32), (2.8, 0.45), (3.5, 0.66), (3.92, 1.03)]),
+    ("R4 — radius 4", -1, [(0.6, 0.32), (1.3, 0.34), (2.0, 0.42), (2.8, 0.6), (3.3, 0.85), (3.47, 1.03)]),
+    ("MA — anterior media", +1, [(0.6, 0.37), (1.3, 0.42), (2.0, 0.5), (2.7, 0.68), (3.17, 1.03)]),
+    ("CuA — anterior cubitus", -1, [(1.0, 0.6), (1.6, 0.67), (2.3, 0.8), (2.78, 1.03)]),
+    ("A1 — anal vein", +1, [(0.03, 0.6), (0.4, 0.74), (0.8, 0.84), (1.2, 0.92), (1.6, 1.03)]),
 ]
 COSTA = [(x, 0.012) for x in (0.0, 0.5, 1.0, 1.5, 2.0, 2.4, 2.9, 3.4, 3.9, 4.4, 4.8)]
 PTEROSTIGMA = [(4.0, 0.025), (4.62, 0.045), (4.62, 0.19), (4.0, 0.11)]
@@ -157,17 +157,17 @@ def curve(nid, name, px, py, pts, closed=False, ctype="catmull", sign=0.0, lift=
 # 307x160, Voronoi 2D 472x400, Height from Lines 344x120, Profiled Tubes 204x280.
 OX, TOP = -3700, -600   # left edge of the first frame, top of every frame
 CX, CY = 215, 245       # curve grid pitch
-frame("f_drawn", "1 · Anatomie dessinée — contour, costa, Sc, R1, nodus, ptérostigma (murs)",
+frame("f_drawn", "1 · Drawn anatomy — outline, costa, Sc, R1, nodus, pterostigma (walls)",
       OX, TOP, 660, 1040, 0x8A6A3A)
-frame("f_traced", "2 · Veines relevées (cachées) — guident l'étirement et la corrugation",
+frame("f_traced", "2 · Traced veins (hidden) — they guide the stretch and the corrugation",
       OX + 700, TOP, 660, 1040, 0x6B7280)
-frame("f_long", "3 · Nervures longitudinales — Voronoi lâche, étiré le long des veines",
+frame("f_long", "3 · Longitudinal veins — loose Voronoi, stretched along the veins",
       OX + 1400, TOP, 870, 500, 0x3B82F6)
-frame("f_cells", "4 · Cellules + nervures transverses — Voronoi dense, panneau par panneau",
+frame("f_cells", "4 · Cells + cross-veins — dense Voronoi, panel by panel",
       OX + 1400, TOP + 540, 870, 500, 0x10B981)
-frame("f_fold", "5 · Corrugation — crêtes (+) et vallées (−)", OX + 2310, TOP, 780, 820, 0xA855F7)
-frame("f_tubes", "6 · Tubes (rayons en cm) et ptérostigma", OX + 3130, TOP, 500, 1240, 0xEF4444)
-frame("f_tunnel", "7 · Soufflerie 2D — 7 coupes le long de l'envergure (bouton Compute)",
+frame("f_fold", "5 · Corrugation — ridges (+) and valleys (−)", OX + 2310, TOP, 780, 820, 0xA855F7)
+frame("f_tubes", "6 · Tubes (radii in cm) and pterostigma", OX + 3130, TOP, 500, 1240, 0xEF4444)
+frame("f_tunnel", "7 · 2D wind tunnel — 7 sections along the span (Compute button)",
       OX + 1400, TOP + 1300, 870, 420, 0x0EA5E9)
 
 
@@ -177,11 +177,11 @@ def at(fx, col, row):
 
 # Frames 1-2: outline, the drawn leading-edge veins (costa, Sc, R1, nodus, pterostigma), and the
 # traced main veins — hidden, they only steer the generated network and its corrugation.
-curve("outline", "Contour de l'aile", *at(0, 0, 0), OUTLINE, closed=True, chord=False)
-curve("costa", "C — costa (bord d'attaque)", *at(0, 0, 1), COSTA, sign=+1)
-curve("nodus", "Nodus — nervure nodale (C → Sc → R1)", *at(0, 1, 0), NODUS, ctype="linear")
+curve("outline", "Wing outline", *at(0, 0, 0), OUTLINE, closed=True, chord=False)
+curve("costa", "C — costa (leading edge)", *at(0, 0, 1), COSTA, sign=+1)
+curve("nodus", "Nodus — nodal vein (C → Sc → R1)", *at(0, 1, 0), NODUS, ctype="linear")
 curve("subnodus", "Subnodus (R1 → RP)", *at(0, 1, 1), SUBNODUS, ctype="linear")
-curve("pterostigma", "Ptérostigma", *at(0, 1, 2), PTEROSTIGMA + PTEROSTIGMA[:1], ctype="linear", sign=+0.4)
+curve("pterostigma", "Pterostigma", *at(0, 1, 2), PTEROSTIGMA + PTEROSTIGMA[:1], ctype="linear", sign=+0.4)
 traced = []
 for i, (name, sign, pts) in enumerate(VEINS):
     # Sc and R1 are drawn (frame 1); the eight others are traced guides (frame 2, 2 columns).
@@ -189,20 +189,20 @@ for i, (name, sign, pts) in enumerate(VEINS):
     curve(f"vein_{i}", name, *pos, pts, sign=sign)
     traced.append(f"vein_{i}")
 
-n.append(node("leading", "list/group", OX + 30 + 2 * CX, TOP + 50, name="Murs : Sc, R1, nodus, ptérostigma"))
+n.append(node("leading", "list/group", OX + 30 + 2 * CX, TOP + 50, name="Walls: Sc, R1, nodus, pterostigma"))
 for i, w in enumerate(["vein_0", "vein_1", "nodus", "subnodus", "pterostigma"]):
     c.append(wire(w, "curve", "leading", f"in{i}"))
-n.append(node("flow", "list/group", OX + 730 + 2 * CX, TOP + 50, name="Guides : écoulement + signes de corrugation"))
+n.append(node("flow", "list/group", OX + 730 + 2 * CX, TOP + 50, name="Guides: flow + corrugation signs"))
 for i, w in enumerate(traced + ["costa"]):
     c.append(wire(w, "curve", "flow", f"in{i}"))
 
 # Frame 2: the longitudinal (thick) vein network — a loose Voronoi stretched along the flow of the
 # traced veins (Stretch Follows Guides). Its cells are the wing's main panels, its edges the thick veins.
 lx = OX + 1430
-n.append(node("vein_seeds", "list/poisson-disk-2d", lx, TOP + 50, name="Graines des nervures longitudinales",
+n.append(node("vein_seeds", "list/poisson-disk-2d", lx, TOP + 50, name="Longitudinal vein seeds",
               plane="XZ", spacing=VEIN_GAP * SPAN / REF_SPAN,
               formula="s * (0.7 + 0.5 * v)", stretch=VEIN_STRETCH, stretchFollow=True, seed=11, maxPoints=2000))
-n.append(node("veins", "curve/voronoi-2d", lx + 340, TOP + 50, name="Nervures longitudinales (panneaux)",
+n.append(node("veins", "curve/voronoi-2d", lx + 340, TOP + 50, name="Longitudinal veins (panels)",
               plane="XZ", relax=1, stretch=VEIN_STRETCH, stretchFollow=True,
               fieldResolution=500, boundarySamples=240, wallSamples=96, visible=0))
 c += [wire("outline", "curve", "vein_seeds", "boundary"),
@@ -215,10 +215,10 @@ c += [wire("outline", "curve", "vein_seeds", "boundary"),
 # Frame 3: cells and cross veins — a dense Voronoi inside each panel (Regions). Spacing grows from
 # the trailing edge (v = 1, dense) to the leading edge (v = 0, about 6x looser), a little toward the
 # tip. Wall Rows: ladders / grids along the panel borders.
-n.append(node("centres", "list/poisson-disk-2d", lx, TOP + 590, name="Centres des cellules (gradient de densité)",
+n.append(node("centres", "list/poisson-disk-2d", lx, TOP + 590, name="Cell centres (density gradient)",
               plane="XZ", spacing=CELL * SPAN / REF_SPAN,
               formula=CELL_FORMULA, seed=7, maxPoints=8000))
-n.append(node("cells", "curve/voronoi-2d", lx + 340, TOP + 590, name="Cellules alaires (membrane)",
+n.append(node("cells", "curve/voronoi-2d", lx + 340, TOP + 590, name="Wing cells (membrane)",
               plane="XZ", relax=2, inset=0, wallSpacing=0, wallRows=2,
               boundarySamples=240, wallSamples=96,
               color=MEMBRANE, opacity=0.32, roughness=0.15, metalness=0.0, visible=1))
@@ -229,25 +229,25 @@ c += [wire("outline", "curve", "centres", "boundary"),
 # Frame 4: corrugation. The thick veins take their height from the traced veins (ridges +,
 # valleys -), then everything else folds flat between the thick veins, the drawn veins and the costa.
 fx = OX + 2340
-n.append(node("fold_veins", "geometry/height-from-lines", fx, TOP + 50, name="Hauteur des nervures longitudinales",
+n.append(node("fold_veins", "geometry/height-from-lines", fx, TOP + 50, name="Height of the longitudinal veins",
               plane="XZ", count=4, power=2, scale=1))
 c += [wire("veins", "edges", "fold_veins", "points"), wire("flow", "list", "fold_veins", "guides")]
-n.append(node("creases", "list/group", fx, TOP + 200, name="Plis : nervures épaisses + C, Sc, R1"))
+n.append(node("creases", "list/group", fx, TOP + 200, name="Folds: thick veins + C, Sc, R1"))
 c += [wire("fold_veins", "points", "creases", "in0"), wire("veins", "walls", "creases", "in1"), wire("costa", "curve", "creases", "in2")]
 n.append(node("nodal", "list/group", fx, TOP + 350, name="Nodus + subnodus"))
 c += [wire("nodus", "curve", "nodal", "in0"), wire("subnodus", "curve", "nodal", "in1")]
 folds = {
-    "fold_membrane": ("cells", "geometry", "geometry", "Pli de la membrane"),
-    "fold_cross": ("cells", "edges", "points", "Pli des nervures transverses"),
-    "fold_margin": ("veins", "outline", "points", "Pli de la nervure marginale"),
-    "fold_nodus": ("nodal", "list", "points", "Pli du nodus"),
+    "fold_membrane": ("cells", "geometry", "geometry", "Membrane fold"),
+    "fold_cross": ("cells", "edges", "points", "Cross-vein fold"),
+    "fold_margin": ("veins", "outline", "points", "Marginal vein fold"),
+    "fold_nodus": ("nodal", "list", "points", "Nodus fold"),
 }
 for i, (fid, (src, out, into, name)) in enumerate(folds.items()):
     n.append(node(fid, "geometry/height-from-lines", fx + 370, TOP + 50 + i * 150, name=name,
                   plane="XZ", count=6, power=2, scale=1))
     c += [wire(src, out, fid, into), wire("creases", "list", fid, "guides")]
 n.append(node("costa_list", "list/group", fx, TOP + 650, name="Costa"))
-n.append(node("fold_costa", "geometry/height-from-lines", fx + 370, TOP + 650, name="Hauteur de la costa",
+n.append(node("fold_costa", "geometry/height-from-lines", fx + 370, TOP + 650, name="Costa height",
               plane="XZ", count=1, power=1, scale=1, curveSamples=96))
 c += [wire("costa", "curve", "costa_list", "in0"),
       wire("costa_list", "list", "fold_costa", "points"),
@@ -256,11 +256,11 @@ c += [wire("costa", "curve", "costa_list", "in0"),
 # Frame 5: veins as tubes (radii in cm; measured order of magnitude, see docs/dragonfly-wing.md).
 tube = dict(heightRatio=1, radialSegments=6, upright=True, patches=False, color=VEIN_BROWN, roughness=0.45, metalness=0.05)
 tubes = [
-    ("thick_veins", "Tubes — nervures longitudinales", "fold_veins", "points", 0.0050, FLAT, {}),
-    ("leading_veins", "Tubes — Sc, R1, ptérostigma", "veins", "walls", 0.0065, TAPER, {}),
+    ("thick_veins", "Tubes — longitudinal veins", "fold_veins", "points", 0.0050, FLAT, {}),
+    ("leading_veins", "Tubes — Sc, R1, pterostigma", "veins", "walls", 0.0065, TAPER, {}),
     ("nodus_vein", "Tube — nodus", "fold_nodus", "points", 0.0120, FLAT, {"color": NODUS_BROWN}),
-    ("cross_veins", "Tubes — nervures transverses", "fold_cross", "points", 0.0020, FLAT, {}),
-    ("margin_vein", "Tube — nervure marginale", "fold_margin", "points", 0.0035, FLAT, {}),
+    ("cross_veins", "Tubes — cross-veins", "fold_cross", "points", 0.0020, FLAT, {}),
+    ("margin_vein", "Tube — marginal vein", "fold_margin", "points", 0.0035, FLAT, {}),
     ("costa_vein", "Tube — costa", "fold_costa", "points", 0.0090, TAPER, {}),
 ]
 for i, (tid, name, src, out, radius, prof, extra) in enumerate(tubes):
@@ -268,18 +268,18 @@ for i, (tid, name, src, out, radius, prof, extra) in enumerate(tubes):
                   radius=radius, widthProfile=prof, heightProfile=prof, **{**tube, **extra}))
     c.append(wire(src, out, tid, "pointLists"))
 
-n.append(node("stigma_fill", "curve/fill", OX + 3160, TOP + 950, name="Ptérostigma (rempli)",
+n.append(node("stigma_fill", "curve/fill", OX + 3160, TOP + 950, name="Pterostigma (filled)",
               color=STIGMA, opacity=1))
 c.append(wire("pterostigma", "curve", "stigma_fill", "curve"))
 
 # Frame 7: wind tunnel. The folded membrane and the veins are the obstacle; one node cuts them with
 # TUNNEL_SLICES planes across the span and runs a 2D flow in each slice, drawn back in 3D (vorticity,
 # streamlines, pressure bars, lift / drag arrows, and the spanwise lift curve joining the arrows).
-n.append(node("tunnel_obstacle", "list/group", OX + 1430, TOP + 1350, name="Obstacle : membrane + nervures"))
+n.append(node("tunnel_obstacle", "list/group", OX + 1430, TOP + 1350, name="Obstacle: membrane + veins"))
 for i, src in enumerate(["fold_membrane", "thick_veins", "leading_veins", "nodus_vein", "margin_vein", "costa_vein"]):
     c.append(wire(src, "geometry", "tunnel_obstacle", f"in{i}"))
 n.append(node("tunnel", "physics/wind-tunnel-2d", OX + 1630, TOP + 1350,
-              name=f"Soufflerie — {TUNNEL_SLICES} coupes, {int(TUNNEL_FROM * 100)} → {int(TUNNEL_TO * 100)} % de l'envergure",
+              name=f"Wind tunnel — {TUNNEL_SLICES} sections, {int(TUNNEL_FROM * 100)} → {int(TUNNEL_TO * 100)}% of the span",
               sliceAxis="X", sliceCount=TUNNEL_SLICES,
               stationFrom=round(TUNNEL_FROM * SPAN - SPAN / 2, 4), stationTo=round(TUNNEL_TO * SPAN - SPAN / 2, 4),
               flowAxis="+Z", angle=TUNNEL_AOA, reynolds=TUNNEL_RE, reynoldsMode="airspeed",

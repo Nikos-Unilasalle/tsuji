@@ -739,7 +739,8 @@ describe("PRIMITIVES & MATERIAL PROPERTIES (DISC, SHADELESS)", () => {
     );
     const mesh = res.geometry as THREE.Mesh;
     const mat = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as THREE.MeshStandardMaterial;
-    expect(mat.map).toBe(texture);
+    // A view of it, tiled its own way (textureView.ts).
+    expect(mat.map?.source).toBe(texture.source);
     expect(mat.map?.repeat.x).toBe(2);
     expect(mat.map?.repeat.y).toBe(3);
   });

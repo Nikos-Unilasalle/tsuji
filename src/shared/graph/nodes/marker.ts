@@ -36,6 +36,8 @@ export const MARKER_NODE: NodeDefinition = {
     }
 
     const currentFrame = ctx.currentFrame ?? ctx.time * fps;
+    // In a clip the markers are the clip's, and so is the time since one.
+    const now = ctx.clipId !== undefined ? currentFrame / fps : ctx.time;
 
     let index = -1;
     for (let i = 0; i < markers.length; i++) {
@@ -64,9 +66,9 @@ export const MARKER_NODE: NodeDefinition = {
       index,
       time: markerTime,
       label: marker.label ?? "",
-      sinceMarker: Math.max(0, ctx.time - markerTime),
+      sinceMarker: Math.max(0, now - markerTime),
       duration: next ? Math.max(0, nextTime - markerTime) : 0,
-      triggered: currentFrame === marker.frame ? 1 : 0,
+      triggered: Math.floor(currentFrame) === marker.frame ? 1 : 0,
     };
   },
 };

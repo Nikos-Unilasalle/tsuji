@@ -79,6 +79,14 @@ export interface SocketDef {
   label: string;
   type: SocketType;
   /**
+   * Inputs: left unwired, this socket finds the node whose output `provides` the same thing (see autoWiring.ts).
+   */
+  auto?: string;
+  /** Outputs: what this is, for the `auto` inputs that look for one. */
+  provides?: string;
+  /** Outputs: what a group's port that `finds` it is wired to when dropped (dropWires.ts). Never a hidden link. */
+  offers?: string;
+  /**
    * Input sockets only: this node takes ownership of the geometry wired into
    * it — it reparents, clones, deforms or passes on the object, and is from
    * then on responsible for putting it on screen. The source node stops

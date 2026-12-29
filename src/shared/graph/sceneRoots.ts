@@ -1,4 +1,4 @@
-import { resolveDefinition } from "./groups";
+import { GROUP_SCENE_OUTPUT, isGroupInstance, resolveDefinition } from "./groups";
 import { isTeleport, teleportSource } from "./nodes/teleport";
 import { Graph, NodeDefinition, NodeInstance, NodeRegistry } from "./types";
 
@@ -34,7 +34,7 @@ import { Graph, NodeDefinition, NodeInstance, NodeRegistry } from "./types";
 const GEOMETRY_BEARING_TYPES = new Set(["geometry", "any"]);
 
 /** Output sockets of this instance: a node whose sockets follow a param (an effect applied to the screen or to an object) declares them per instance. */
-function outputSocketsOf(def: NodeDefinition, graph: Graph, node: NodeInstance | undefined) {
+export function outputSocketsOf(def: NodeDefinition, graph: Graph, node: NodeInstance | undefined) {
   if (!def.dynamicOutputs || !node) return def.outputs;
   const outgoing = graph.connections.filter((c) => c.fromNode === node.id);
   return def.dynamicOutputs(outgoing, undefined, node.params) ?? def.outputs;
@@ -55,24 +55,29 @@ function inputSocketsOf(def: NodeDefinition, graph: Graph, node: NodeInstance) {
   return def.dynamicInputs(incoming, undefined, node.params) ?? def.inputs;
 }
 
-/** Does any connection out of `nodeId` hand its geometry to a socket that claims ownership of it? */
-function isOwnedDownstream(
+/**
+ * Does any connection out of `nodeId` — or out of its `socketId` alone — hand
+ * its geometry to a socket that claims ownership of it?
+ */
+export function isOwnedDownstream(
   graph: Graph,
   registry: NodeRegistry,
   nodeId: string,
-  visited = new Set<string>()
+  visited = new Set<string>(),
+  socketId?: string,
 ): boolean {
   if (visited.has(nodeId)) return false;
   visited.add(nodeId);
 
   // A teleport stands in for its source: what its wires feed counts as fed by the source.
   const viaTeleport = graph.nodes.some(
-    (n) => isTeleport(n) && teleportSource(n) === nodeId && isOwnedDownstream(graph, registry, n.id, visited),
+    (n) => isTeleport(n) && teleportSource(n) === nodeId && isOwnedDownstream(graph, registry, n.id, visited, socketId),
   );
   if (viaTeleport) return true;
 
   return graph.connections.some((connection) => {
     if (connection.fromNode !== nodeId) return false;
+    if (socketId !== undefined && connection.fromSocket !== socketId) return false;
     const consumer = graph.nodes.find((n) => n.id === connection.toNode);
     if (!consumer) return false;
     const consumerDef = resolveDefinition(consumer, registry);
@@ -130,7 +135,9 @@ export function resolveSceneRoots(graph: Graph, registry: NodeRegistry): string[
       // A teleport's geometry is its source's own object, already drawn (or owned) through the source.
       if (!def || def.managedByViewport || isTeleport(node)) return false;
       if (!producesGeometry(def, graph, node)) return false;
-      return !isOwnedDownstream(graph, registry, node.id);
+      // A group hands out several objects, one per port, and draws only the one on `geometry`: a Merge that takes
+      // another port's object has not taken what the group itself shows.
+      return !isOwnedDownstream(graph, registry, node.id, undefined, isGroupInstance(node) ? GROUP_SCENE_OUTPUT.id : undefined);
     })
     .map((node) => node.id);
 }

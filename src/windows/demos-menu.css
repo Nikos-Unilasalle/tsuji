@@ -151,3 +151,17 @@
   font-size: 11px;
   color: #f2c14e;
 }
+
+.demos-menu-item-play {
+  align-self: flex-start;
+  margin-top: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #ffcf7d;
+  color: #1b1815;
+  font-size: 11px;
+  font-weight: 700;
+}
+.demos-menu-item-play:hover {
+  background: #ffe0a8;
+}

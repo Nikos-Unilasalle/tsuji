@@ -141,9 +141,11 @@ const QUICK_ADD_ITEMS: QuickAddItem[] = [
 interface QuickAddToolbarProps {
   onAddNode: (type: string) => void;
   onOpenSearch?: () => void;
+  /** Find a node already on the canvas, as opposed to one to add. */
+  onFind?: () => void;
 }
 
-export function QuickAddToolbar({ onAddNode, onOpenSearch }: QuickAddToolbarProps) {
+export function QuickAddToolbar({ onAddNode, onOpenSearch, onFind }: QuickAddToolbarProps) {
   const [collapsed, setCollapsed] = useState(false);
 
   if (collapsed) {
@@ -179,7 +181,7 @@ export function QuickAddToolbar({ onAddNode, onOpenSearch }: QuickAddToolbarProp
         type="button"
         className="quick-add-button"
         onClick={onOpenSearch}
-        title="Search nodes (Cmd+Space)"
+        title="Add a node by name (Cmd+Space)"
       >
         <svg {...ICON_PROPS}>
           <circle cx="11" cy="11" r="8" />
@@ -187,6 +189,13 @@ export function QuickAddToolbar({ onAddNode, onOpenSearch }: QuickAddToolbarProp
         </svg>
       </button>
       <div className="quick-add-divider" />
+      <button type="button" className="quick-add-button" onClick={onFind} title="Find a node on this canvas (Ctrl+F)">
+        <svg {...ICON_PROPS}>
+          <circle cx="12" cy="12" r="6" />
+          <circle cx="12" cy="12" r="1" />
+          <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
+        </svg>
+      </button>
       <button
         type="button"
         className="quick-add-button quick-add-hide"

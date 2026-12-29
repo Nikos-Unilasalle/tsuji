@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { createNodeCache } from "../nodeCaches";
-import { NodeDefinition } from "../types";
+import { EvalContext, NodeDefinition } from "../types";
 import { clearMeshWarning, collectMeshes, warnMeshRequired } from "../meshRequired";
 import { toBoolean } from "../sockets";
 import { numberInput } from "./object";
@@ -467,6 +467,20 @@ function fileWeights(source: THREE.Mesh, frame: THREE.Matrix4, joints: THREE.Vec
   return weights ? { weights, pivots: importedPivots(positions, boneMap, bones.map((b) => b.head)) } : null;
 }
 
+/** What each Skin output was made from. Off the object: userData is copied through JSON by clone(). */
+const recipes = new WeakMap<THREE.Object3D, { inputs: Record<string, unknown>; params: Record<string, unknown> }>();
+
+/** The rig a Skin's output is bound to, and a way to have the same skin worn by another pose of it, as a copy of its own (`nodeId`). */
+export function skinRecipe(object: THREE.Object3D): { rig: unknown; wear: (rig: THREE.Object3D, ctx: EvalContext) => THREE.Object3D } | null {
+  const recipe = recipes.get(object);
+  if (!recipe) return null;
+  return {
+    rig: recipe.inputs.rig,
+    // `capturing`: a copy asks the editor to store nothing.
+    wear: (rig, ctx) => SKIN_NODE.evaluate({ ...recipe.inputs, rig }, { ...recipe.params, showRig: true, showWeights: false, weightMaps: {} }, { ...ctx, capturing: true }).geometry as THREE.Object3D,
+  };
+}
+
 export const SKIN_NODE: NodeDefinition = {
   type: "rig/skin",
   label: "Skin",
@@ -627,6 +641,8 @@ export const SKIN_NODE: NodeDefinition = {
     hideRig(state, inputs.rig, toBoolean(params.showRig ?? true));
     raw.updateMatrixWorld(true);
     const frames = sources.map((mesh) => frameOf(raw, mesh, inputs.matrix));
+    const offset = inputs.rig instanceof THREE.Object3D ? ((inputs.rig.userData.humanRig as { modelOffset?: THREE.Vector3 } | undefined)?.modelOffset) : undefined;
+    if (offset && String(params.bindSpace ?? "Rig") !== "World") for (const frame of frames) frame.premultiply(new THREE.Matrix4().makeTranslation(-offset.x, -offset.y, -offset.z));
     if (!rig || rig.rest.length === 0) {
       forgetBindPose(ctx.nodeId, params, state, ctx.capturing);
       return { geometry: raw, matrix: frames[0] };
@@ -852,6 +868,7 @@ export const SKIN_NODE: NodeDefinition = {
       nodeId: ctx.nodeId,
       skinEdit: { joints: worldJoints, names: rig.names, parents: rig.parents, selected, mirror: state.jointMirror },
     };
+    recipes.set(state.object, { inputs, params });
     return { geometry: state.object, matrix: single ? meshes[0].output.matrix : place(frames[0]) };
   },
 };

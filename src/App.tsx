@@ -79,6 +79,10 @@ import {
   setGraphKeyBindings,
   setPlaybackActive,
 } from "./shared/graph/playbackKeys";
+import { sameValues } from "./shared/graph/sameValues";
+import { isAutoKeyed, withFirstKeys } from "./shared/graph/autoKey";
+import { clipSequences, markerKey, sequenceFrame, type ClipSequence } from "./shared/graph/clipSequences";
+import { askClip, clipFrameNow, clipHolding, clipLength, frameForNode, isClip, nodesOnTimeline, scrubClip } from "./shared/graph/clipPlayback";
 import { collectAllNodeIds, findNodeDeep, findNodeWithGraph, nodeConnections, resolveDefinition, updateGraphHolding, updateNodeDeep } from "./shared/graph/groups";
 import { disposeNodeCaches } from "./shared/graph/nodeCaches";
 import { AutosaveRecord, projectHasContent, readAutosave, writeAutosave } from "./shared/graph/autosave";
@@ -112,7 +116,7 @@ import {
   getHeightSlopeMixState,
 } from "./shared/graph/nodes/textureHeightSlopeMix";
 import { TEXTURE_MIX_PAINT_NODE } from "./shared/graph/nodes/textureMixPaint";
-import { serializeSplatToPng } from "./shared/three/splatSerialization";
+import { serializeSplat } from "./shared/three/splatSerialization";
 import { broadcastCamera, broadcastGraph, maximizeMainWindow, PreviewCameraPose, startBroadcasting } from "./shared/ipc";
 import { createCanvasTour, type CanvasTour } from "./shared/export/canvasTour";
 import { exportVideo, mimeToExtension, saveVideoBlob } from "./shared/export/videoExport";
@@ -130,6 +134,8 @@ import "./shared/three/viewport.css";
 import { GIZMO_SELECTABLE_TYPES, resolveGizmoTarget } from "./shared/graph/transformLookup";
 import { CalibrationOverlay } from "./windows/CalibrationOverlay";
 import { GraphEditor } from "./windows/GraphEditor";
+import { PLAY_FROM_ACTION, requestStart } from "./shared/game/storyRuntime";
+import { PlayWindow } from "./windows/PlayWindow";
 import { OutputWindow } from "./windows/OutputWindow";
 import { View2DWindow } from "./windows/View2DWindow";
 import { parseVector3, ParamPanel } from "./windows/ParamPanel";
@@ -143,7 +149,10 @@ import {
   resetPlayheadFrames,
   setEvaluatedResults,
   setPlayheadFrame,
+  openClipId,
+  setOpenClip,
   usePlayheadFrame,
+  useShownFrame,
   usePlayheadStore,
 } from "./shared/graph/playheadStore";
 import { useShallow } from "zustand/react/shallow";
@@ -204,7 +213,8 @@ function applyKeyframedParamUpdate(
     let newList: Keyframe[];
     if (idx >= 0) {
       newList = [...list];
-      newList[idx] = { frame: currentFrame, value: val };
+      // Its easing stays: a new value is not a new key.
+      newList[idx] = { ...newList[idx], value: val };
     } else {
       newList = [...list, { frame: currentFrame, value: val }].sort((a, b) => a.frame - b.frame);
     }
@@ -239,6 +249,8 @@ function applyKeyframedParamUpdate(
 
 /** The views shown on a first open (nothing saved yet): 3D view and graph, timeline hidden. */
 const DEFAULT_SPACES: WorkspaceSpaces = { view3D: true, camera: false, view2D: false, canvas: true, timeline: false };
+
+const NO_MARKERS: Marker[] = [];
 
 /** Undo depth. */
 const HISTORY_LIMIT = 50;
@@ -284,6 +296,11 @@ function WithPlayhead({ canvas, children }: { canvas: number; children: (frame: 
   return <>{children(usePlayheadFrame(canvas))}</>;
 }
 
+/** The same for the playhead on screen: an open Timeline's own, else the project's. */
+function WithShownPlayhead({ canvas, children }: { canvas: number; children: (frame: number) => React.ReactNode }) {
+  return <>{children(useShownFrame(canvas))}</>;
+}
+
 /**
  * Hands `children` the playhead and whatever `select` derives from it and the
  * latest evaluation results. Results arrive every evaluated frame; a shallow
@@ -292,15 +309,25 @@ function WithPlayhead({ canvas, children }: { canvas: number; children: (frame: 
  */
 function WithEvaluation<T extends object>({
   canvas,
+  clip,
   select,
   children,
 }: {
   canvas: number;
+  /** The Timeline the shown node lives in, when it is the open one. */
+  clip: string | null;
   select: (frame: number, results: Map<string, Record<string, unknown>> | null) => T;
   children: (frame: number, selected: T) => React.ReactNode;
 }) {
-  const frame = usePlayheadFrame(canvas);
-  const selected = usePlayheadStore(useShallow((state) => select(state.frames[canvas] ?? 0, state.evaluatedResults)));
+  const frameIn = (state: { frames: number[]; openClip: { id: string; frame: number } | null }) =>
+    clip !== null && state.openClip?.id === clip ? state.openClip.frame : (state.frames[canvas] ?? 0);
+  const frame = usePlayheadStore(frameIn);
+  // Kept as long as it shows the same: a fresh object on every read would have React read it again without end.
+  const shown = useRef<T | null>(null);
+  const selected = usePlayheadStore((state) => {
+    const next = select(frameIn(state), state.evaluatedResults);
+    return shown.current && sameValues(shown.current, next) ? shown.current : (shown.current = next);
+  });
   return <>{children(frame, selected)}</>;
 }
 
@@ -354,7 +381,7 @@ function LiveTimelineBar({
   React.ComponentProps<typeof TimelineBar>,
   "currentFrame" | "waveformUrl" | "waveformStartFrame" | "waveformDuration" | "waveformActive"
 > & { canvas: number; nodes: NodeInstance[] }) {
-  const currentFrame = usePlayheadFrame(canvas);
+  const currentFrame = useShownFrame(canvas);
   const clip = usePlayheadStore(useShallow((state) => waveformClipOf(nodes, state.evaluatedResults)));
   const active = useMemo(() => (clip ? { from: clip.activeFrom, to: clip.activeTo } : undefined), [clip]);
   return (
@@ -380,6 +407,9 @@ function LiveTimelineBar({
 function App() {
   if (window.location.hash === "#/output") {
     return <OutputWindow />;
+  }
+  if (window.location.hash.startsWith("#/play/")) {
+    return <PlayWindow />;
   }
   if (window.location.hash === "#/view2d") {
     return <View2DWindow />;
@@ -483,9 +513,10 @@ function MainEditor() {
   });
 
   /** New project: the workspace as on a first open — timeline hidden, vertical layout. */
-  const resetWorkspaceDefaults = useCallback(() => {
+  const resetWorkspaceDefaults = useCallback((kind?: "game") => {
     setSpaces((prev) => {
-      const next = { ...prev, timeline: DEFAULT_SPACES.timeline };
+      // A game is seen through its own camera.
+      const next = { ...prev, timeline: DEFAULT_SPACES.timeline, ...(kind === "game" ? { camera: true, view3D: true, canvas: true } : {}) };
       try {
         localStorage.setItem("tsuji_active_spaces_v1", JSON.stringify(next));
       } catch {}
@@ -586,7 +617,27 @@ function MainEditor() {
   // real booleans — `0 !== false` is true in JS, so a strict `!== false` check
   // here never actually caught the checkbox being unchecked.
   const timelineParamEnabled = Number(renderNodeInstance?.params?.timelineEnabled ?? 1) !== 0;
-  const keyframesEnabled = !!renderNodeInstance && timelineParamEnabled;
+  /** The project's own timeline: what plays, what is exported. */
+  const projectTimeline = !!renderNodeInstance && timelineParamEnabled;
+  // The Timeline (a group with its own playhead) being edited: the bar, the drawer and the keys are then its own.
+  /** Which group the canvas is inside of: it survives the canvas being rebuilt, as undo does. */
+  const graphPathRef = useRef<string[]>([]);
+  const [openedClip, setOpenedClip] = useState<string | null>(null);
+  const openClipNode = openedClip ? findNodeDeep(graph, openedClip) : undefined;
+  const clipNode = isClip(openClipNode) ? openClipNode : undefined;
+  const clipNodeId = clipNode?.id ?? null;
+  useEffect(() => {
+    setOpenClip(clipNodeId, clipNodeId ? clipFrameNow(clipNodeId) : 0);
+    return () => setOpenClip(null);
+  }, [clipNodeId]);
+  const keyframesEnabled = projectTimeline || clipNodeId !== null;
+  const shownFrames = clipNode ? clipLength(clipNode.params) : totalFrames;
+  const shownMarkers = (clipNode?.subgraph ?? graph).markers ?? NO_MARKERS;
+  // What the drawer lists: the nodes keyed on the timeline it shows, those in plain groups too.
+  const timelineGraph = useMemo(
+    () => ({ ...graph, nodes: nodesOnTimeline(clipNode?.subgraph ?? graph) }),
+    [graph, clipNode],
+  );
   const exportFps = Math.max(1, Number(renderNodeInstance?.params?.fps) || 30);
   const exportWidth = Math.max(1, Number(renderNodeInstance?.params?.width) || 1920);
   const exportHeight = Math.max(1, Number(renderNodeInstance?.params?.height) || 1080);
@@ -780,6 +831,8 @@ function MainEditor() {
   }, [graph, selectedNodeIds, currentFilename]);
 
   const [isPlaying, setIsPlaying] = useState(false);
+  /** Every change is keyed where the playhead is. Off at each opening: left on unseen, it would animate everything. */
+  const [autoKey, setAutoKey] = useState(false);
   // Per canvas: each has its own Render node and so its own frame count, and
   // coming back to a canvas should find it where you left it rather than
   // wherever another canvas's playhead happens to be.
@@ -792,6 +845,18 @@ function MainEditor() {
   const setCurrentFrame = useCallback((nextOrUpdater: number | ((prev: number) => number)) => {
     setPlayheadFrame(activeCanvasRef.current, nextOrUpdater);
   }, []);
+  /** Ends the preview of a sequence, when there is one. */
+  const stopPreviewRef = useRef<(() => void) | null>(null);
+  /** The author's hand on the timeline shown, whichever it is. */
+  const setShownFrame = useCallback((frame: number) => {
+    stopPreviewRef.current?.();
+    const clip = openClipId();
+    if (clip) scrubClip(clip, frame);
+    else setCurrentFrame(frame);
+  }, [setCurrentFrame]);
+  /** The frame a node's keys are written at: its Timeline's, when it lives in one. */
+  const frameOfNode = (nodeId: string | null | undefined): number =>
+    frameForNode(graphRef.current, nodeId, getPlayheadFrame(activeCanvasRef.current));
 
   /**
    * Runs after every evaluation the viewport does. A Go To Canvas node can't
@@ -887,10 +952,10 @@ function MainEditor() {
   }, [graph.nodes]);
 
   useEffect(() => {
-    if (keyframesEnabled && totalFrames > 0) {
+    if (projectTimeline && totalFrames > 0) {
       setCurrentFrame((prev) => Math.max(0, Math.min(totalFrames - 1, prev)));
     }
-  }, [totalFrames, keyframesEnabled, setCurrentFrame]);
+  }, [totalFrames, projectTimeline, setCurrentFrame]);
 
   useEffect(() => {
     // No Render node, or Frame Count off: there is no timeline length left to
@@ -912,11 +977,11 @@ function MainEditor() {
       // With the timeline off (Render's Frame Count checkbox), there is no
       // fixed length to advance a playhead along — the scrubber stays put
       // instead of silently ticking in the background.
-      if (!keyframesEnabled) return;
+      if (!projectTimeline) return;
       viewportDrivenAtRef.current = Date.now();
       setCurrentFrame(frame);
     },
-    [keyframesEnabled, setCurrentFrame],
+    [projectTimeline, setCurrentFrame],
   );
 
   /**
@@ -930,7 +995,7 @@ function MainEditor() {
    * that. So it yields whenever the viewport has reported recently.
    */
   useEffect(() => {
-    if (!keyframesEnabled || !isPlaying || totalFrames <= 0) return;
+    if (!projectTimeline || !isPlaying || totalFrames <= 0) return;
     // On the wall clock at the Render node's fps, as the viewport does (advancePlayhead): a frame per tick ran the
     // timeline — and a song following it with every view closed — at 60 / fps times its speed.
     let state = IDLE_PLAYHEAD;
@@ -951,7 +1016,7 @@ function MainEditor() {
       setCurrentFrame(stepped.frame);
     }, 1000 / 60);
     return () => clearInterval(interval);
-  }, [keyframesEnabled, isPlaying, totalFrames, exportFps, setCurrentFrame]);
+  }, [projectTimeline, isPlaying, totalFrames, exportFps, setCurrentFrame]);
 
   useHeadlessMusic({
     active: !isExporting && !spaces.view3D && !spaces.camera && !spaces.view2D,
@@ -1084,9 +1149,11 @@ function MainEditor() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [keyframesEnabled, handleResetSimulations, toggleSpace]);
 
+  // Filled in further down, where the history lives.
+  const setGraphWithHistoryRef = useRef<(edit: (prev: Graph) => Graph, coalesceKey?: string) => void>(() => {});
   const onToggleKeyframe = useCallback(
     (nodeId: string, paramKey: string, frame: number, currentValue: any) => {
-      setGraph((prevGraph) => {
+      setGraphWithHistoryRef.current((prevGraph) => {
         const currentKeyframes = prevGraph.keyframes || {};
         const nodeKeyframes = currentKeyframes[nodeId] || {};
         const paramList = nodeKeyframes[paramKey] || [];
@@ -1177,7 +1244,7 @@ function MainEditor() {
   const needsTransformHint =
     !!selectedInstance &&
     GIZMO_SELECTABLE_TYPES.includes(selectedInstance.type) &&
-    resolveGizmoTarget(graph, selectedInstance.id) === null;
+    resolveGizmoTarget(findNodeWithGraph(graph, selectedInstance.id)?.graph ?? graph, selectedInstance.id) === null;
 
   // Handshake responder: an output window that opens after this one already
   // has state emits "output:ready" on mount; this answers with current
@@ -1294,6 +1361,8 @@ function MainEditor() {
     [pushHistory, setGraph],
   );
 
+  setGraphWithHistoryRef.current = setGraphWithHistory;
+
   const undo = useCallback(() => {
     const history = canvasHistory();
     if (history.past.length === 0) return;
@@ -1310,13 +1379,13 @@ function MainEditor() {
 
     let targetId: string | null = null;
     let targetIds: string[] = [];
-    if (currentSelectedId && previous.graph.nodes.some((n) => n.id === currentSelectedId)) {
+    if (currentSelectedId && findNodeDeep(previous.graph, currentSelectedId)) {
       targetId = currentSelectedId;
-      targetIds = currentSelectedIds.filter((id) => previous.graph.nodes.some((n) => n.id === id));
+      targetIds = currentSelectedIds.filter((id) => findNodeDeep(previous.graph, id) !== undefined);
       if (targetIds.length === 0) targetIds = [currentSelectedId];
-    } else if (previous.selectedNodeId && previous.graph.nodes.some((n) => n.id === previous.selectedNodeId)) {
+    } else if (previous.selectedNodeId && findNodeDeep(previous.graph, previous.selectedNodeId)) {
       targetId = previous.selectedNodeId;
-      targetIds = previous.selectedNodeIds.filter((id) => previous.graph.nodes.some((n) => n.id === id));
+      targetIds = previous.selectedNodeIds.filter((id) => findNodeDeep(previous.graph, id) !== undefined);
       if (targetIds.length === 0) targetIds = [targetId];
     }
 
@@ -1343,13 +1412,13 @@ function MainEditor() {
 
     let targetId: string | null = null;
     let targetIds: string[] = [];
-    if (currentSelectedId && next.graph.nodes.some((n) => n.id === currentSelectedId)) {
+    if (currentSelectedId && findNodeDeep(next.graph, currentSelectedId)) {
       targetId = currentSelectedId;
-      targetIds = currentSelectedIds.filter((id) => next.graph.nodes.some((n) => n.id === id));
+      targetIds = currentSelectedIds.filter((id) => findNodeDeep(next.graph, id) !== undefined);
       if (targetIds.length === 0) targetIds = [currentSelectedId];
-    } else if (next.selectedNodeId && next.graph.nodes.some((n) => n.id === next.selectedNodeId)) {
+    } else if (next.selectedNodeId && findNodeDeep(next.graph, next.selectedNodeId)) {
       targetId = next.selectedNodeId;
-      targetIds = next.selectedNodeIds.filter((id) => next.graph.nodes.some((n) => n.id === id));
+      targetIds = next.selectedNodeIds.filter((id) => findNodeDeep(next.graph, id) !== undefined);
       if (targetIds.length === 0) targetIds = [targetId];
     }
 
@@ -1595,13 +1664,22 @@ function MainEditor() {
   const onKeyframesEdit = (edit: (store: KeyframeStore) => KeyframeStore, coalesceKey?: string) =>
     setGraphWithHistory((prev) => ({ ...prev, keyframes: edit(prev.keyframes ?? {}) }), coalesceKey);
 
+  /** Auto-key's part in an edit: the tracks it starts (autoKey.ts). None while playing, or with the button off. */
+  const firstKeys = (store: KeyframeStore | undefined, node: NodeInstance, param: string, value: unknown, frame: number) => {
+    if (!autoKey || isPlaying || !isAutoKeyed(node, resolveDefinition(node, DEFAULT_REGISTRY), param)) return store;
+    let before = withDefaultParams(node)[param];
+    // A skeleton at rest stores no controls: it leaves from the ones it shows.
+    if (param === "pointsList" && (!Array.isArray(before) || before.length === 0)) before = getEvaluatedResults()?.get(node.id)?.__controlPoints;
+    return withFirstKeys(store, node.id, param, before, value, frame);
+  };
+
   const onParamChange = (
     paramId: string | Record<string, unknown>,
     value?: unknown,
     targetNodeId?: string,
     options?: { coalesce?: boolean },
   ) => {
-    const currentFrame = getPlayheadFrame(activeCanvasRef.current);
+    const currentFrame = frameOfNode(targetNodeId ?? selectedNodeId);
     if (typeof paramId === "object" && paramId !== null) {
       const updates = paramId as Record<string, unknown>;
       const nodeIdToUpdate = (value as string | undefined) ?? selectedNodeId;
@@ -1629,7 +1707,7 @@ function MainEditor() {
 
       let nextKeyframes =
         keyframesEnabled && currentFrame >= 0 && nodeIdToUpdate && paramId !== "frames"
-          ? applyKeyframedParamUpdate(prevGraph.keyframes, nodeIdToUpdate, paramId, value, currentFrame)
+          ? applyKeyframedParamUpdate(firstKeys(prevGraph.keyframes, instance, paramId, value, currentFrame), nodeIdToUpdate, paramId, value, currentFrame)
           : prevGraph.keyframes;
 
       if (
@@ -1827,7 +1905,15 @@ function MainEditor() {
   /** Handles a "button" ParamFieldDef click (see ParamPanel's onAction). */
   const onParamAction = useCallback(
     (nodeId: string, action: string) => {
-      const currentFrame = getPlayheadFrame(activeCanvasRef.current);
+      if (action.startsWith(PLAY_FROM_ACTION)) {
+        const story = findNodeDeep(graph, nodeId);
+        requestStart(String(story?.params.story || "main"), action.slice(PLAY_FROM_ACTION.length));
+        resetSimulations();
+        setSpaces((prev) => (prev.camera ? prev : { ...prev, camera: true }));
+        setIsPlaying(true);
+        return;
+      }
+      const currentFrame = frameOfNode(nodeId);
       const evaluatedResults = getEvaluatedResults();
       if (action === TOGGLE_POINTS_KEYFRAME_ACTION) {
         const node = findNodeDeep(graph, nodeId);
@@ -2029,7 +2115,7 @@ function MainEditor() {
           return;
         }
         const layerCount = state.layerCount ?? 3;
-        const splatData = serializeSplatToPng(state.splatBuffer, state.res, state.res, layerCount);
+        const splatData = serializeSplat(state.splatBuffer, state.res, state.res, layerCount);
 
         const carried: Record<string, unknown> = {};
         for (const [key, value] of Object.entries(node.params)) {
@@ -2519,7 +2605,7 @@ function MainEditor() {
   const onTransformStart = useCallback(() => pushHistory(), [pushHistory]);
 
   const onTransformChange = (transformNodeId: string, patch: TransformPatch) => {
-    const currentFrame = getPlayheadFrame(activeCanvasRef.current);
+    const currentFrame = frameOfNode(transformNodeId);
     setGraph((prevGraph) => {
       let fullPatch = { ...patch };
       if (fullPatch.pivot && !fullPatch.location) {
@@ -2550,7 +2636,10 @@ function MainEditor() {
       // the align button) is checked independently.
       let nextKeyframes = prevGraph.keyframes;
       if (keyframesEnabled && currentFrame >= 0) {
+        const node = findNodeDeep(prevGraph, transformNodeId);
         for (const [key, value] of Object.entries(fullPatch)) {
+          // The location that makes up for a moved pivot is not a move.
+          if (node && !(key === "location" && patch.location === undefined)) nextKeyframes = firstKeys(nextKeyframes, node, key, value, currentFrame);
           nextKeyframes = applyKeyframedParamUpdate(nextKeyframes, transformNodeId, key, value, currentFrame);
         }
       }
@@ -2734,7 +2823,7 @@ function MainEditor() {
       }
 
       // Also ensure any Grease Pencil keyframed drawings are directly reflected on the timeline
-      const selectedNode = graph.nodes.find((n) => n.id === selectedNodeId);
+      const selectedNode = findNodeDeep(graph, selectedNodeId);
       if (selectedNode?.type === "curve/grease-pencil" || selectedNode?.type === "curve/paint-on-geometry") {
         const frames = (selectedNode.params.frames as KeyframeDrawing[]) || [];
         for (const f of frames) {
@@ -3191,39 +3280,95 @@ function MainEditor() {
     [setGraphWithHistory],
   );
 
-  const onToggleMarker = useCallback((frame: number) => {
+  /** The markers of the timeline shown: the open Timeline's own, else the project's. */
+  const editMarkers = useCallback((edit: (markers: Marker[]) => Marker[], coalesceKey: string) => {
+    const clip = openClipId();
     setGraphWithHistory((prevGraph) => {
-      const currentMarkers = prevGraph.markers || [];
-      const idx = currentMarkers.findIndex((m) => m.frame === frame);
-      let nextMarkers: Marker[];
-      if (idx >= 0) {
-        nextMarkers = currentMarkers.filter((m) => m.frame !== frame);
-      } else {
-        nextMarkers = [...currentMarkers, { frame }].sort((a, b) => a.frame - b.frame);
-      }
-      return { ...prevGraph, markers: nextMarkers };
-    }, `marker:toggle:${frame}`);
+      if (!clip) return { ...prevGraph, markers: edit(prevGraph.markers ?? []) };
+      return updateNodeDeep(prevGraph, clip, (n) => (n.subgraph ? { ...n, subgraph: { ...n.subgraph, markers: edit(n.subgraph.markers ?? []) } } : n));
+    }, coalesceKey);
   }, [setGraphWithHistory]);
+
+  const onToggleMarker = useCallback((frame: number) => {
+    const clip = openClipId();
+    editMarkers(
+      (markers) =>
+        markers.some((m) => m.frame === frame)
+          ? markers.filter((m) => m.frame !== frame)
+          : [...markers, clip ? { frame, id: randomId() } : { frame }].sort((a, b) => a.frame - b.frame),
+      `marker:toggle:${frame}`,
+    );
+  }, [editMarkers]);
 
   const onMoveMarker = useCallback((oldFrame: number, newFrame: number) => {
-    setGraphWithHistory((prevGraph) => {
-      const currentMarkers = prevGraph.markers || [];
-      const moved = currentMarkers.find((m) => m.frame === oldFrame);
-      const filtered = currentMarkers.filter((m) => m.frame !== oldFrame && m.frame !== newFrame);
-      const nextMarkers = [...filtered, { ...moved, frame: newFrame }].sort((a, b) => a.frame - b.frame);
-      return { ...prevGraph, markers: nextMarkers };
+    editMarkers((markers) => {
+      const moved = markers.find((m) => m.frame === oldFrame);
+      const others = markers.filter((m) => m.frame !== oldFrame && m.frame !== newFrame);
+      return [...others, { ...moved, frame: newFrame }].sort((a, b) => a.frame - b.frame);
     }, `marker:move:${oldFrame}->${newFrame}`);
-  }, [setGraphWithHistory]);
+  }, [editMarkers]);
 
   const onRenameMarker = useCallback((frame: number, label: string) => {
-    setGraphWithHistory((prevGraph) => {
-      const currentMarkers = prevGraph.markers || [];
-      const nextMarkers = currentMarkers.map((m) =>
-        m.frame === frame ? { ...m, ...(label ? { label } : { label: undefined }) } : m,
-      );
-      return { ...prevGraph, markers: nextMarkers };
-    }, `marker:rename:${frame}`);
-  }, [setGraphWithHistory]);
+    editMarkers(
+      // Under a new name it answers to the same wires.
+      (markers) => markers.map((m) => (m.frame === frame ? { ...m, ...(m.id || !m.label ? {} : { id: markerKey(m) }), label: label || undefined } : m)),
+      `marker:rename:${frame}`,
+    );
+  }, [editMarkers]);
+
+  const onMarkerActions = useCallback((frame: number, then: string) => {
+    editMarkers(
+      (markers) => markers.map((m) => (m.frame === frame ? { ...m, then: then.trim() ? then : undefined } : m)),
+      `marker:actions:${frame}`,
+    );
+  }, [editMarkers]);
+
+  // Watching a sequence moves the open Timeline's playhead and nothing else: the game, its story and its sounds stay still.
+  const [previewing, setPreviewing] = useState<string | null>(null);
+  const previewSequence = (sequence: ClipSequence) => {
+    const clip = openClipId();
+    const again = previewing === sequence.key;
+    stopPreviewRef.current?.();
+    if (!clip || again) return;
+    // The project is playing: then it is played for good.
+    if (isPlaying) return askClip(clip, { kind: "play", label: sequence.label });
+    // One the story holds still (speed 0) is watched at its normal pace.
+    const speed = Number(clipNode?.params.clipSpeed ?? 1) || 1;
+    const from = performance.now();
+    let handle = 0;
+    stopPreviewRef.current = () => {
+      cancelAnimationFrame(handle);
+      stopPreviewRef.current = null;
+      setPreviewing(null);
+    };
+    const step = () => {
+      const at = sequenceFrame(sequence, ((performance.now() - from) / 1000) * exportFps * Math.abs(speed), speed < 0);
+      scrubClip(clip, at.frame);
+      if (at.ended) stopPreviewRef.current?.();
+      else handle = requestAnimationFrame(step);
+    };
+    setPreviewing(sequence.key);
+    step();
+  };
+  // Any of these ends it: Play, another Timeline, an edit of the markers it runs between.
+  const clipMarkers = clipNode?.subgraph?.markers;
+  useEffect(() => () => stopPreviewRef.current?.(), [clipNodeId, isPlaying, clipMarkers]);
+
+  const sequences = useMemo(() => (clipNodeId ? clipSequences(clipMarkers ?? [], shownFrames) : []), [clipNodeId, clipMarkers, shownFrames]);
+  const sequenceTools = clipNodeId
+    ? {
+        sequences,
+        previewing,
+        onPreview: previewSequence,
+        onLoop: (s: ClipSequence, loop: boolean) =>
+          editMarkers((markers) => markers.map((m) => (m.frame === s.start ? { ...m, loop: loop || undefined } : m)), `marker:loop:${s.start}`),
+        onOwnEnd: (s: ClipSequence, ownEnd: boolean) =>
+          editMarkers((markers) => markers.map((m) => (m.frame === s.start ? { ...m, ownEnd: ownEnd || undefined } : m)), `marker:ownEnd:${s.start}`),
+        onLength: (frames: number) => onParamChange("clipLength", frames, clipNodeId),
+      }
+    : undefined;
+
+  const toggleAutoKey = useCallback(() => setAutoKey((on) => !on), []);
 
   const anyView = spaces.view3D || spaces.camera || spaces.view2D;
   const vertical = workspaceLayout === "vertical";
@@ -3290,20 +3435,25 @@ function MainEditor() {
   const liveBar = keyframesEnabled ? (
           <LiveTimelineBar
             canvas={activeCanvas}
-            nodes={graph.nodes}
-            totalFrames={totalFrames}
+            nodes={(clipNode?.subgraph ?? graph).nodes}
+            totalFrames={shownFrames}
+            autoKey={autoKey}
+            onToggleAutoKey={toggleAutoKey}
+            clipName={clipNode ? String(clipNode.params.name || "Timeline") : undefined}
             isPlaying={isPlaying}
             keyframesEnabled={keyframesEnabled}
             selectedKeyframes={selectedKeyframesRecord}
-            markers={graph.markers ?? []}
+            markers={shownMarkers}
             fps={exportFps}
             onToggleMarker={onToggleMarker}
             onMoveMarker={onMoveMarker}
             onRenameMarker={onRenameMarker}
+            sequences={sequences}
+            onMarkerActions={clipNode ? onMarkerActions : undefined}
             onMoveKeyframe={onMoveKeyframe}
             onUpdateKeyframeEasing={onUpdateKeyframeEasing}
             onDeleteKeyframe={onDeleteKeyframe}
-            onFrameChange={setCurrentFrame}
+            onFrameChange={setShownFrame}
             onSplitHandleMouseDown={!vertical && anyView && (spaces.canvas || spaces.timeline) ? onSplitHandleMouseDown : () => {}}
             canResizeSplit={!vertical && anyView && (spaces.canvas || spaces.timeline)}
             isDrawerOpen={spaces.timeline}
@@ -3311,20 +3461,23 @@ function MainEditor() {
           />
   ) : null;
   const drawerEl = (
-          <WithPlayhead canvas={activeCanvas}>
+          <WithShownPlayhead canvas={activeCanvas}>
             {(currentFrame) => (
           <TimelineDrawer
             isOpen={spaces.timeline}
             onClose={() => toggleSpace("timeline")}
             currentFrame={currentFrame}
-            totalFrames={totalFrames}
+            totalFrames={shownFrames}
+            autoKey={autoKey}
+            onToggleAutoKey={toggleAutoKey}
+            clipName={clipNode ? String(clipNode.params.name || "Timeline") : undefined}
             isPlaying={isPlaying}
             keyframesEnabled={keyframesEnabled}
-            graph={graph}
+            graph={timelineGraph}
             registry={DEFAULT_REGISTRY}
             selectedNodeIds={selectedNodeIds}
             onSelectNode={handleSelectNode}
-            onFrameChange={setCurrentFrame}
+            onFrameChange={setShownFrame}
             onTogglePlay={() => setIsPlaying((p) => !p)}
             onToggleKeyframe={onToggleKeyframe}
             onBatchMoveKeyframes={onBatchMoveKeyframes}
@@ -3335,10 +3488,12 @@ function MainEditor() {
             onEditKeyframes={onEditKeyframes}
             fps={exportFps}
             onPasteKeyframes={onPasteKeyframes}
-            markers={graph.markers ?? []}
+            markers={shownMarkers}
             onToggleMarker={onToggleMarker}
             onMoveMarker={onMoveMarker}
             onRenameMarker={onRenameMarker}
+            sequenceTools={sequenceTools}
+            onMarkerActions={clipNode ? onMarkerActions : undefined}
             drawerHeight={timelineDrawerHeight}
             onDrawerHeightChange={setTimelineDrawerHeight}
             onSplitHandleMouseDown={!vertical && anyView && spaces.canvas ? onSplitHandleMouseDown : () => {}}
@@ -3346,7 +3501,7 @@ function MainEditor() {
             isDraggingDrawer={isDraggingDrawer}
           />
             )}
-          </WithPlayhead>
+          </WithShownPlayhead>
   );
   const graphEditorEl = (
             <GraphEditor
@@ -3363,6 +3518,8 @@ function MainEditor() {
               emptyCanvases={emptyCanvases}
               onSelectCanvas={switchCanvas}
               onNodeAction={onNodeAction}
+              onOpenClip={setOpenedClip}
+              pathRef={graphPathRef}
             />
   );
 
@@ -3388,8 +3545,8 @@ function MainEditor() {
         onFilesLoaded={() => setCanvases((prev) => [...prev])}
         onUndo={undo}
         onRedo={redo}
-        onExportVideo={keyframesEnabled ? handleExportVideo : undefined}
-        onExportSequence={keyframesEnabled ? handleExportSequence : undefined}
+        onExportVideo={projectTimeline ? handleExportVideo : undefined}
+        onExportSequence={projectTimeline ? handleExportSequence : undefined}
         onExportGraphSvg={handleExportGraphSvg}
         isExporting={isExporting}
         exportMode={exportMode}
@@ -3493,6 +3650,7 @@ function MainEditor() {
       {selectedInstance && selectedDef && (
         <WithEvaluation
           canvas={activeCanvas}
+          clip={clipHolding(graph, selectedInstance.id)}
           select={(frame, evaluatedResults) =>
             paramPanelValues(graph, selectedInstance, selectedDef, evaluatedResults, keyframesEnabled ? frame : undefined)
           }

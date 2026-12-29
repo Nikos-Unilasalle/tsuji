@@ -1,0 +1,654 @@
+{
+ "nodes": [
+  {
+   "id": "in",
+   "type": "structure/group-input",
+   "position": {
+    "x": 0,
+    "y": 120
+   },
+   "params": {
+    "ports": [
+     {
+      "id": "start",
+      "label": "Starts At",
+      "type": "any"
+     },
+     {
+      "id": "character",
+      "label": "Character",
+      "type": "geometry",
+      "owns": true
+     },
+     {
+      "id": "ground",
+      "label": "Ground",
+      "type": "any",
+      "finds": "landscape"
+     },
+     {
+      "id": "solids",
+      "label": "Solid Things",
+      "type": "any"
+     },
+     {
+      "id": "held",
+      "label": "Held Still",
+      "type": "value",
+      "finds": "story:held"
+     },
+     {
+      "id": "teleport",
+      "label": "Teleport To",
+      "type": "any",
+      "finds": "story:teleport"
+     },
+     {
+      "id": "teleported",
+      "label": "Teleport Now",
+      "type": "value",
+      "finds": "story:teleported"
+     },
+     {
+      "id": "shot",
+      "label": "Other View",
+      "type": "matrix",
+      "finds": "story:shot"
+     },
+     {
+      "id": "shotFov",
+      "label": "Other View's FOV",
+      "type": "value",
+      "finds": "story:shotFov"
+     },
+     {
+      "id": "shotWeight",
+      "label": "Goes to It (0–1)",
+      "type": "value",
+      "finds": "story:shotWeight"
+     }
+    ]
+   }
+  },
+  {
+   "id": "free",
+   "type": "logic/boolean",
+   "position": {
+    "x": 400,
+    "y": 0
+   },
+   "params": {
+    "op": "not",
+    "name": "free to move"
+   }
+  },
+  {
+   "id": "keys",
+   "type": "io/move-input",
+   "position": {
+    "x": 400,
+    "y": 200
+   },
+   "params": {
+    "layout": "zqsd+wasd+arrows",
+    "smoothing": 0.06
+   }
+  },
+  {
+   "id": "look",
+   "type": "game/player-look",
+   "position": {
+    "x": 800,
+    "y": 0
+   },
+   "params": {
+    "startPitch": 10
+   }
+  },
+  {
+   "id": "pace",
+   "type": "math/expression",
+   "position": {
+    "x": 800,
+    "y": 360
+   },
+   "params": {
+    "formula": "a (1 + b x)",
+    "a": 1.2,
+    "b": 1.9,
+    "name": "walking speed"
+   }
+  },
+  {
+   "id": "body",
+   "type": "physics/capsule-controller",
+   "position": {
+    "x": 1200,
+    "y": 120
+   },
+   "params": {
+    "height": 1.8,
+    "radius": 0.32,
+    "acceleration": 4.5,
+    "friction": 6,
+    "jumpSpeed": 4.6,
+    "gravity": 16,
+    "airControl": 0.4,
+    "airBrake": 0.9,
+    "coyoteTime": 0.15,
+    "maxSlope": 0.8552113334772214,
+    "minGround": -0.55,
+    "respawnBelow": -40,
+    "rescueFall": 9,
+    "rescueBelow": 3.5,
+    "flatFloor": true,
+    "turnSpeed": 360
+   }
+  },
+  {
+   "id": "camera",
+   "type": "game/follow-camera",
+   "position": {
+    "x": 1600,
+    "y": -160
+   },
+   "params": {
+    "distance": 5,
+    "height": 0.62,
+    "shoulder": 0.4,
+    "fov": 56
+   }
+  },
+  {
+   "id": "footstep",
+   "type": "sound/effect",
+   "position": {
+    "x": 2800,
+    "y": 620
+   },
+   "params": {
+    "kind": "step",
+    "volume": 0.5
+   }
+  },
+  {
+   "id": "view",
+   "type": "calibration/camera",
+   "position": {
+    "x": 2000,
+    "y": -160
+   },
+   "params": {
+    "location": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "near": 0.12,
+    "far": 1500
+   }
+  },
+  {
+   "id": "out",
+   "type": "structure/group-output",
+   "position": {
+    "x": 3200,
+    "y": 120
+   },
+   "params": {
+    "ports": [
+     {
+      "id": "geometry",
+      "label": "Geometry",
+      "type": "geometry"
+     },
+     {
+      "id": "position",
+      "label": "Position",
+      "type": "vector",
+      "provides": "player"
+     },
+     {
+      "id": "speed",
+      "label": "Speed",
+      "type": "value"
+     },
+     {
+      "id": "grounded",
+      "label": "On the Ground",
+      "type": "value"
+     },
+     {
+      "id": "view",
+      "label": "Camera Matrix",
+      "type": "matrix"
+     },
+     {
+      "id": "fov",
+      "label": "Camera FOV",
+      "type": "value"
+     },
+     {
+      "id": "hand",
+      "label": "Right Hand",
+      "type": "matrix"
+     }
+    ]
+   }
+  },
+  {
+   "id": "human",
+   "type": "rig/human",
+   "position": {
+    "x": 1200,
+    "y": 760
+   },
+   "params": {
+    "name": "its bones",
+    "autoFit": true,
+    "showControls": false
+   }
+  },
+  {
+   "id": "walk",
+   "type": "rig/biped-motion",
+   "position": {
+    "x": 1700,
+    "y": 400
+   },
+   "params": {
+    "name": "its walk",
+    "clock": "scene",
+    "runStyle": "custom",
+    "showGuides": false,
+    "preset": "custom",
+    "stride": 0.9,
+    "bob": 1.9,
+    "heelLift": 1.4,
+    "heelTime": 1.2,
+    "heelStrike": 1.2,
+    "leanResponse": 0.35,
+    "headStabilize": 0,
+    "runLeanResponse": 0.4,
+    "runStride": 1,
+    "runArmSwing": 0.8,
+    "runHeelStrike": 0.6
+   }
+  },
+  {
+   "id": "skin",
+   "type": "rig/skin",
+   "position": {
+    "x": 2200,
+    "y": 560
+   },
+   "params": {
+    "name": "its body",
+    "weightsFrom": "file",
+    "showRig": false,
+    "bindTo": "rest"
+   }
+  },
+  {
+   "id": "shown",
+   "type": "structure/merge",
+   "position": {
+    "x": 2800,
+    "y": 260
+   },
+   "params": {
+    "name": "shown"
+   }
+  },
+  {
+   "id": "hand",
+   "type": "list/get-item",
+   "position": {
+    "x": 2000,
+    "y": 760
+   },
+   "params": {
+    "name": "right hand",
+    "index": 18
+   }
+  }
+ ],
+ "connections": [
+  {
+   "id": "in.held->free.a",
+   "fromNode": "in",
+   "fromSocket": "held",
+   "toNode": "free",
+   "toSocket": "a"
+  },
+  {
+   "id": "free.out->keys.enabled",
+   "fromNode": "free",
+   "fromSocket": "out",
+   "toNode": "keys",
+   "toSocket": "enabled"
+  },
+  {
+   "id": "free.out->look.enabled",
+   "fromNode": "free",
+   "fromSocket": "out",
+   "toNode": "look",
+   "toSocket": "enabled"
+  },
+  {
+   "id": "keys.move->look.move",
+   "fromNode": "keys",
+   "fromSocket": "move",
+   "toNode": "look",
+   "toSocket": "move"
+  },
+  {
+   "id": "in.start->look.start",
+   "fromNode": "in",
+   "fromSocket": "start",
+   "toNode": "look",
+   "toSocket": "start"
+  },
+  {
+   "id": "in.teleport->look.turnTo",
+   "fromNode": "in",
+   "fromSocket": "teleport",
+   "toNode": "look",
+   "toSocket": "turnTo"
+  },
+  {
+   "id": "in.teleported->look.turnNow",
+   "fromNode": "in",
+   "fromSocket": "teleported",
+   "toNode": "look",
+   "toSocket": "turnNow"
+  },
+  {
+   "id": "keys.sprint->pace.x",
+   "fromNode": "keys",
+   "fromSocket": "sprint",
+   "toNode": "pace",
+   "toSocket": "x"
+  },
+  {
+   "id": "look.move->body.move",
+   "fromNode": "look",
+   "fromSocket": "move",
+   "toNode": "body",
+   "toSocket": "move"
+  },
+  {
+   "id": "keys.jump->body.jump",
+   "fromNode": "keys",
+   "fromSocket": "jump",
+   "toNode": "body",
+   "toSocket": "jump"
+  },
+  {
+   "id": "pace.value->body.walkSpeed",
+   "fromNode": "pace",
+   "fromSocket": "value",
+   "toNode": "body",
+   "toSocket": "walkSpeed"
+  },
+  {
+   "id": "in.start->body.start",
+   "fromNode": "in",
+   "fromSocket": "start",
+   "toNode": "body",
+   "toSocket": "start"
+  },
+  {
+   "id": "in.ground->body.ground",
+   "fromNode": "in",
+   "fromSocket": "ground",
+   "toNode": "body",
+   "toSocket": "ground"
+  },
+  {
+   "id": "in.solids->body.collider",
+   "fromNode": "in",
+   "fromSocket": "solids",
+   "toNode": "body",
+   "toSocket": "collider"
+  },
+  {
+   "id": "in.teleport->body.teleport",
+   "fromNode": "in",
+   "fromSocket": "teleport",
+   "toNode": "body",
+   "toSocket": "teleport"
+  },
+  {
+   "id": "in.teleported->body.teleportNow",
+   "fromNode": "in",
+   "fromSocket": "teleported",
+   "toNode": "body",
+   "toSocket": "teleportNow"
+  },
+  {
+   "id": "body.position->camera.target",
+   "fromNode": "body",
+   "fromSocket": "position",
+   "toNode": "camera",
+   "toSocket": "target"
+  },
+  {
+   "id": "body.speed->camera.speed",
+   "fromNode": "body",
+   "fromSocket": "speed",
+   "toNode": "camera",
+   "toSocket": "speed"
+  },
+  {
+   "id": "look.yaw->camera.yaw",
+   "fromNode": "look",
+   "fromSocket": "yaw",
+   "toNode": "camera",
+   "toSocket": "yaw"
+  },
+  {
+   "id": "look.pitch->camera.pitch",
+   "fromNode": "look",
+   "fromSocket": "pitch",
+   "toNode": "camera",
+   "toSocket": "pitch"
+  },
+  {
+   "id": "look.zoom->camera.zoom",
+   "fromNode": "look",
+   "fromSocket": "zoom",
+   "toNode": "camera",
+   "toSocket": "zoom"
+  },
+  {
+   "id": "in.ground->camera.landscape",
+   "fromNode": "in",
+   "fromSocket": "ground",
+   "toNode": "camera",
+   "toSocket": "landscape"
+  },
+  {
+   "id": "in.solids->camera.obstacles",
+   "fromNode": "in",
+   "fromSocket": "solids",
+   "toNode": "camera",
+   "toSocket": "obstacles"
+  },
+  {
+   "id": "in.shot->camera.shot",
+   "fromNode": "in",
+   "fromSocket": "shot",
+   "toNode": "camera",
+   "toSocket": "shot"
+  },
+  {
+   "id": "in.shotFov->camera.shotFov",
+   "fromNode": "in",
+   "fromSocket": "shotFov",
+   "toNode": "camera",
+   "toSocket": "shotFov"
+  },
+  {
+   "id": "in.shotWeight->camera.shotWeight",
+   "fromNode": "in",
+   "fromSocket": "shotWeight",
+   "toNode": "camera",
+   "toSocket": "shotWeight"
+  },
+  {
+   "id": "camera.matrix->view.matrix",
+   "fromNode": "camera",
+   "fromSocket": "matrix",
+   "toNode": "view",
+   "toSocket": "matrix"
+  },
+  {
+   "id": "camera.fov->view.fov",
+   "fromNode": "camera",
+   "fromSocket": "fov",
+   "toNode": "view",
+   "toSocket": "fov"
+  },
+  {
+   "id": "body.position->out.position",
+   "fromNode": "body",
+   "fromSocket": "position",
+   "toNode": "out",
+   "toSocket": "position"
+  },
+  {
+   "id": "body.speed->out.speed",
+   "fromNode": "body",
+   "fromSocket": "speed",
+   "toNode": "out",
+   "toSocket": "speed"
+  },
+  {
+   "id": "body.grounded->out.grounded",
+   "fromNode": "body",
+   "fromSocket": "grounded",
+   "toNode": "out",
+   "toSocket": "grounded"
+  },
+  {
+   "id": "view.matrix->out.view",
+   "fromNode": "view",
+   "fromSocket": "matrix",
+   "toNode": "out",
+   "toSocket": "view"
+  },
+  {
+   "id": "view.fov->out.fov",
+   "fromNode": "view",
+   "fromSocket": "fov",
+   "toNode": "out",
+   "toSocket": "fov"
+  },
+  {
+   "id": "in.character->human.fitTo",
+   "fromNode": "in",
+   "fromSocket": "character",
+   "toNode": "human",
+   "toSocket": "fitTo"
+  },
+  {
+   "id": "in.character->skin.geometry",
+   "fromNode": "in",
+   "fromSocket": "character",
+   "toNode": "skin",
+   "toSocket": "geometry"
+  },
+  {
+   "id": "human.geometry->walk.skeleton",
+   "fromNode": "human",
+   "fromSocket": "geometry",
+   "toNode": "walk",
+   "toSocket": "skeleton"
+  },
+  {
+   "id": "body.pose->walk.matrix",
+   "fromNode": "body",
+   "fromSocket": "pose",
+   "toNode": "walk",
+   "toSocket": "matrix"
+  },
+  {
+   "id": "body.velocity->walk.velocity",
+   "fromNode": "body",
+   "fromSocket": "velocity",
+   "toNode": "walk",
+   "toSocket": "velocity"
+  },
+  {
+   "id": "body.grounded->walk.grounded",
+   "fromNode": "body",
+   "fromSocket": "grounded",
+   "toNode": "walk",
+   "toSocket": "grounded"
+  },
+  {
+   "id": "in.ground->walk.ground",
+   "fromNode": "in",
+   "fromSocket": "ground",
+   "toNode": "walk",
+   "toSocket": "ground"
+  },
+  {
+   "id": "walk.geometry->skin.rig",
+   "fromNode": "walk",
+   "fromSocket": "geometry",
+   "toNode": "skin",
+   "toSocket": "rig"
+  },
+  {
+   "id": "skin.geometry->shown.in0",
+   "fromNode": "skin",
+   "fromSocket": "geometry",
+   "toNode": "shown",
+   "toSocket": "in0"
+  },
+  {
+   "id": "walk.geometry->shown.in1",
+   "fromNode": "walk",
+   "fromSocket": "geometry",
+   "toNode": "shown",
+   "toSocket": "in1"
+  },
+  {
+   "id": "camera.clear->shown.visible",
+   "fromNode": "camera",
+   "fromSocket": "clear",
+   "toNode": "shown",
+   "toSocket": "visible"
+  },
+  {
+   "id": "shown.geometry->out.geometry",
+   "fromNode": "shown",
+   "fromSocket": "geometry",
+   "toNode": "out",
+   "toSocket": "geometry"
+  },
+  {
+   "id": "walk.footfall->footstep.trigger",
+   "fromNode": "walk",
+   "fromSocket": "footfall",
+   "toNode": "footstep",
+   "toSocket": "trigger"
+  },
+  {
+   "id": "walk.bones->hand.list",
+   "fromNode": "walk",
+   "fromSocket": "bones",
+   "toNode": "hand",
+   "toSocket": "list"
+  },
+  {
+   "id": "hand.item->out.hand",
+   "fromNode": "hand",
+   "fromSocket": "item",
+   "toNode": "out",
+   "toSocket": "hand"
+  }
+ ]
+}
