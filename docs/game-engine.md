@@ -85,6 +85,15 @@ Trigger Zone (phare) + touche E ─► entrée « press_light » de la Story
 sortie « lit » de la Story ─► lampe, lumière, faisceaux        sortie « evening » ─► heure du ciel
 ```
 
+**Ce qui bouge quand on ne le regarde pas**, toujours dans *The Island* :
+
+```
+Player (Camera Matrix) ─► Trigger Zone (cône, 135°) ◄─ position du troll
+Inside ─► Expression  1 - vu  ─► × direction du joueur × vitesse ─► Integrate Vector ─► Place on Ground ─► troll
+```
+
+Vu, sa vitesse vaut 0 et *Integrate Vector* garde la place. Un second **Integrate** garde l'orientation de la même façon. Le cône est plus large que l'image, pour que rien ne bouge au bord. Garder la distance d'arrêt plus grande que celle de la caméra (ici 8 m pour 5 m), sinon la chose vient se coller à l'objectif.
+
 La Story dit une chose à la fois : une touche pressée pendant qu'elle parle est entendue, et sa scène vient après.
 
 ## Ouvrir le Player

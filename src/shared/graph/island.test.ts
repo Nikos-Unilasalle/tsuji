@@ -209,6 +209,57 @@ describe("The Island", { timeout: 60000 }, () => {
     expect(out.get("lantern_level")!.value).toBe(0);
   });
 
+  it("has a troll that follows whoever does not look at it, and is a rock for whoever does", () => {
+    const graph = load();
+    // Somebody who stands somewhere and looks somewhere, without a body.
+    const at = new THREE.Vector3(76, 2.8, 100);
+    graph.nodes.push({ id: "ghost", type: "object/empty", position: { x: 0, y: 0 }, params: { ...DEFAULT_REGISTRY.get("object/empty")!.defaultParams, location: at } });
+    graph.connections = graph.connections.map((c) => (c.fromNode !== "player" || !/^(troll_seen|to_player|near_rock)$/.test(c.toNode) ? c : { ...c, fromNode: "ghost", fromSocket: c.fromSocket === "view" ? "matrix" : "location" }));
+    const params = graph.nodes.find((n) => n.id === "story")!.params;
+    const script = String(params.script).replace(/== arrival[^]*?(?=== whale)/, "");
+    params.script = script;
+    epoch++;
+    let out: Outputs = new Map();
+    let step = 0;
+    /** Looking north (0) or south (half a turn), for so long: how far the troll went, and turned. */
+    const look = (yaw: number, seconds: number, x = at.x, z = at.z) => {
+      const ghost = graph.nodes.find((n) => n.id === "ghost")!;
+      ghost.params = { ...ghost.params, location: new THREE.Vector3(x, 2.8, z), rotation: new THREE.Vector3(0, yaw, 0) };
+      const frame = () => (out = evaluateGraph(graph, DEFAULT_REGISTRY, { time: step / 30, step: step++, nodeId: "", fps: 30, currentFrame: -1, sessionId: "island_troll", isPlaying: true, simulationRun: true, simulationEpoch: epoch } as never));
+      frame();
+      frame();
+      const from = (out.get("troll_place")!.matrix as THREE.Matrix4).clone();
+      for (let i = 0; i < seconds * 30; i++) frame();
+      const to = out.get("troll_place")!.matrix as THREE.Matrix4;
+      return { went: position(out, "troll_place").distanceTo(new THREE.Vector3().setFromMatrixPosition(from)), same: to.elements.every((v, i) => Math.abs(v - from.elements[i]) < 1e-9) };
+    };
+    const gap = () => Math.hypot(position(out, "troll_place").x - at.x, position(out, "troll_place").z - at.z);
+
+    // Before the lens is taken it is a rock, looked at or not.
+    expect(look(Math.PI, 2).same).toBe(true);
+    // The story lets it go: the lens is in the pocket.
+    params.script = script.replace("out troll 0", "out troll 1");
+    epoch++;
+    step = 0;
+    expect(look(0, 3).same).toBe(true);
+    expect(look(Math.PI, 2).went).toBeGreaterThan(8);
+    const halfway = gap();
+    expect(halfway).toBeGreaterThan(12);
+    expect(look(0, 3).same).toBe(true);
+    // It stops out of reach of the camera, and looks at whoever it follows: the model looks along its own x.
+    look(Math.PI, 20);
+    expect(gap()).toBeGreaterThan(7.9);
+    expect(gap()).toBeLessThan(9);
+    const way = new THREE.Vector3().setFromMatrixColumn(out.get("troll_place")!.matrix as THREE.Matrix4, 0).setY(0).normalize();
+    expect(way.dot(at.clone().sub(position(out, "troll_place")).setY(0).normalize())).toBeGreaterThan(0.98);
+    // It can be bumped into, where it is now.
+    const solid = out.get("solid")!.geometry as THREE.Object3D;
+    solid.updateMatrixWorld(true);
+    // Without its file, a model is a small cube.
+    const body = new THREE.Box3().setFromObject(solid.children[5]).getCenter(new THREE.Vector3());
+    expect(body.setY(0).distanceTo(position(out, "troll_place").clone().setY(0))).toBeLessThan(0.3);
+  });
+
   it("lets nobody walk out into the sea", () => {
     let lowest = Infinity;
     const out = play("island_sea", [-4, 126], Math.PI, 25, [["arrowup", 0.2, 25]], (o) => (lowest = Math.min(lowest, position(o).y)));

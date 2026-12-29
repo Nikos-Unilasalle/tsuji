@@ -3,8 +3,8 @@
 
 One Terrain, six layers, and what grows by their masks; a sea that reads the relief; the whale of the first island, now
 Frozen Geometry (island/whale.json), laid on the beach by a Place on Ground. The Story hears the graph through "in" and
-answers through "out". The turf house, the wreck and the lighthouse stand in their
-places, with nobody in them yet.
+answers through "out". Sigrún lives in the turf house, the lens of the lighthouse waits in the wreck, and a
+troll follows whoever does not look at it.
 
 x goes east, z south; the sea is at 0. Whoever plays arrives on the south beach.
 """
@@ -420,6 +420,63 @@ add("lantern_light", "light/point", 9380, 800, location=V(0, -0.2, 0), color=0xF
 wire("in_hand.matrix", "lantern_light.matrix")
 wire("lantern_level.value", "lantern_light.intensity")
 
+# ------------------------------------------------------------------------------------------------------------ the troll
+# It moves when nobody looks, and no node knows that rule: a Trigger Zone shaped like the view of the player says
+# whether it is seen, and two Integrates hold its place and its turn, which only change while it is not. It follows
+# once the story says so ("troll"), never closer than the camera, and further off when the lantern is lit.
+TROLL, TROLL_TURN = (75, 58.5), 150
+add("troll_place", "game/ground-point", 10200, 0, position=V(TROLL[0], -0.06, TROLL[1]), rotation=TROLL_TURN, tilt=0.35)
+wire("land.geometry", "troll_place.landscape")
+wire("troll_at.value", "troll_place.position")
+wire("troll_facing.value", "troll_place.rotation")
+add("troll", "object/gltf", 10540, 0, filePath="demos/troll.glb")
+wire("troll_place.matrix", "troll.matrix")
+wire("troll.geometry", "solid.in5")
+# Wider than the picture: nothing of it shows at the edge of a wide screen while it walks.
+add("troll_seen", "logic/trigger-zone", 9040, 1500, shape="cone", radius=500, angle=135)
+wire("player.view", "troll_seen.zone")
+wire("troll_place.position", "troll_seen.target")
+add("troll_free", "math/expression", 9380, 1500, formula="a (1 - b) (1 - c)")
+wire("story.out:troll", "troll_free.a")
+wire("troll_seen.inside", "troll_free.b")
+wire("story.locked", "troll_free.c")
+add("to_player", "vector/math", 9040, 1900, op="subtract")
+wire("player.position", "to_player.a")
+wire("troll_place.position", "to_player.b")
+add("gap", "vector/decompose", 9040, 2200)
+wire("to_player.out", "gap.vector")
+add("troll_pace", "math/expression", 9380, 1900, formula="a max(0, min(6, hypot(x, z) - 8 - 4b))")
+add("troll_step", "math/expression", 9720, 1900, formula="(a x / max(1, hypot(x, z)), 0, a z / max(1, hypot(x, z)))")
+add("troll_turning", "math/expression", 9720, 2300, formula="230 a sin(atan2(-z, x) - b pi / 180)")
+for axis in "xz":
+    for target in ["troll_pace", "troll_step", "troll_turning"]:
+        wire(f"gap.{axis}", f"{target}.{axis}")
+wire("troll_free.value", "troll_pace.a")
+wire("lantern_glow.value", "troll_pace.b")
+wire("troll_pace.value", "troll_step.a")
+wire("troll_free.value", "troll_turning.a")
+wire("troll_facing.value", "troll_turning.b")
+add("troll_at", "vector/integrate", 10060, 1900, initial=V(TROLL[0], -0.06, TROLL[1]))
+wire("troll_step.vector", "troll_at.rate")
+add("troll_facing", "math/integrate", 10060, 2300, initial=TROLL_TURN)
+wire("troll_turning.value", "troll_facing.rate")
+# How far it has come, for the story, and for a heavy step every metre and a half, heard behind one's back.
+add("troll_came", "math/integrate", 9720, 1500)
+wire("troll_pace.value", "troll_came.rate")
+add("troll_foot", "math/expression", 10060, 1500, formula="min(1, 4a) max(0, sin(4.2x))")
+wire("troll_pace.value", "troll_foot.a")
+wire("troll_came.value", "troll_foot.x")
+add("troll_sound", "sound/effect", 10400, 1500, kind="land", pitch=0.55, volume=0.5, spatial=True, innerRadius=8, outerRadius=45)
+wire("troll_foot.value", "troll_sound.trigger")
+wire("troll_place.position", "troll_sound.position")
+add("near_rock", "logic/trigger-zone", 10540, 500, shape="sphere", radius=13)
+wire("troll_place.position", "near_rock.zone")
+wire("player.position", "near_rock.target")
+add("rock_behind", "math/expression", 10540, 900, formula="a max(0, sign(32 - hypot(x, z)))")
+wire("troll_seen.inside", "rock_behind.a")
+for axis in "xz":
+    wire(f"gap.{axis}", f"rock_behind.{axis}")
+
 # ------------------------------------------------------------------------------------------------------- the story
 # On the doorstep, seen from the side, one step back in the time it takes to say hello.
 EYE, EYE2, LOOK = before_house(8.5, -3.5), before_house(8.0, -3.1), before_house(5.6, -0.5)
@@ -431,7 +488,12 @@ in at_light
 in press_light
 in lens
 in press_house
+in near_rock
+in rock_behind
+in rock_came
 out touched 0
+out troll 0
+var told 0
 out sigrun 0
 out lantern 0
 var met 0
@@ -470,6 +532,21 @@ toast The lens | Wrapped in a sailor's jumper. Not a scratch.
 tween evening 0.7 50
 think It had one flight to make. I can walk the rest of it.
 objective Take the lens to the lighthouse @lighthouse
+set troll 1
+
+== a_rock
+when near_rock & !lens
+think That rock has a nose. Look long enough at any rock here, and it has a nose.
+
+== not_there_before
+when lens & rock_behind & rock_came > 6 & lit == 0
+sound rumble 0.7 0.5
+think That rock was not there.
+think It does not move. It does not move while I look at it.
+
+== closer
+when lens & rock_behind & rock_came > 60 & lit == 0
+think Still behind me. I have heard it walk. I have never seen it walk.
 
 == knocks
 when press_house & met == 0
@@ -522,8 +599,14 @@ objective Take the lens to the lighthouse @lighthouse
 when press_house & met == 2 & !lens
 say Sigrún: Back to the beach, then left, and keep the sea on your right. You cannot miss it. It could not miss us.
 
+== tells_of_trolls
+when press_house & met == 2 & lens & lit == 0 & rock_came > 6 & told == 0
+set told 1
+say Sigrún: And you brought company. No, do not turn round, it is shy.
+say Sigrún: The dark woke it, the day the light went out. Keep the lantern lit, and it will keep its distance.
+
 == shows_lens [repeat]
-when press_house & met == 2 & lens & lit == 0
+when press_house & met == 2 & lens & lit == 0 & (told == 1 | rock_came <= 6)
 say Sigrún: Is that it? Then do not stand there showing it to me. Up you go.
 
 == afterwards [repeat]
@@ -543,6 +626,7 @@ shot -66 -34 5 -> -90 -62 11 ; -72 -30 9 -> -90 -62 12 in 11 fov 52
 fade in 1
 wait 1.2
 sound open 0.8 0.7
+set troll 0
 tween lit 1 3
 wait 3
 sound warm 1 0.8
@@ -552,8 +636,14 @@ camera player 2.5
 lock off
 wait 2
 think Nobody asked me to. That must be why it feels like this.
+
+== stone_again
+when lit == 1 & rock_came > 20
+wait 9
+think The rock has followed me all the way up. It is looking at the light.
+think I turn my back, to be sure. Nothing. It is a rock again. It can sleep now.
 """)
-for source, socket in [("at_whale.inside", "at_whale"), ("touch.out", "touch"), ("at_light.inside", "at_light"), ("press_light.out", "press_light"), ("pocket.value", "lens"), ("press_house.out", "press_house")]:
+for source, socket in [("at_whale.inside", "at_whale"), ("touch.out", "touch"), ("at_light.inside", "at_light"), ("press_light.out", "press_light"), ("pocket.value", "lens"), ("press_house.out", "press_house"), ("near_rock.inside", "near_rock"), ("rock_behind.value", "rock_behind"), ("troll_came.value", "rock_came")]:
     wire(source, f"story.in:{socket}")
 wire("land.geometry", "story.landscape")
 

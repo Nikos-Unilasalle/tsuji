@@ -5,6 +5,7 @@
 | `public/demos/turf_house.glb` | Tripo `v3.1-20260211`, text to model, 12,000 faces, texture, no PBR | 20 credits |
 | `public/demos/plane_wreck.glb` | the same | 20 credits |
 | `public/demos/lighthouse.glb` | the same | 20 credits |
+| `public/demos/troll.glb` | the same as the house | 20 credits |
 | `public/demos/sigrun.glb` | the same with 14,000 faces, then `animations/rig` (model `v2.5-20260210`, spec `mixamo`) | 20 + 25 credits |
 
 Prompt of the turf house:
@@ -24,6 +25,12 @@ Prompt of the lighthouse:
 > Small old Icelandic lighthouse. Square tapering tower of whitewashed concrete with one wide faded orange-red band, weathered paint, a wooden door at the foot, two small windows one above the other, a railed gallery at the top around a glass lantern room with a dark red domed roof, low base of dark basalt stones. Stylized low-poly game asset, hand-painted matte texture, muted natural colors, clean silhouette
 
 Then `prep_model.py original.glb public/demos/lighthouse.glb 15.5 --dim 0.92`.
+
+Prompt of the troll:
+
+> Icelandic mountain troll turned to stone, full body statue, three meters tall. Hunched massive body of rough dark grey basalt, long heavy arms hanging almost to the knees, short thick legs caught in mid-step, one foot ahead of the other. Big round nose, deep-set small eyes, wide closed mouth, craggy brow, looking straight ahead. Moss and pale lichen growing on shoulders, back and head, a few tufts of dry grass as hair. Mysterious and a little sad, not aggressive. Stylized low-poly game asset, hand-painted matte texture, muted natural colors, clean silhouette
+
+Then `prep_model.py original.glb public/demos/troll.glb 3.1 --dim 0.85`. It has no skeleton: nobody ever sees it move. It looks along +x.
 
 Prompt of Sigrún:
 
