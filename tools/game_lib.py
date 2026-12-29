@@ -14,6 +14,13 @@ def V(x, y, z):
     return {"x": x, "y": y, "z": z}
 
 
+# What the Tree node grows best: see docs/game-engine.md.
+OAK = dict(species="cherry", seed=13, sizeScale=1.3, childCount=6, trunkHeight=3.4, trunkRadius=0.19, leavesPerBranch=7, leafSize=0.72, clumpRadius=1.9, leafColorA=0x3B6322, leafColorB=0x7A9A38)
+LIME = dict(species="cherry", seed=29, sizeScale=1.15, childCount=6, trunkHeight=3.8, trunkRadius=0.17, leavesPerBranch=7, leafSize=0.66, clumpRadius=2, leafColorA=0x527C2C, leafColorB=0x97AC45)
+BIRCH = dict(species="birch", seed=41, sizeScale=1.3, childCount=7, curvature=0.08, trunkHeight=4, trunkRadius=0.12, leavesPerBranch=8, leafSize=0.52, clumpRadius=2.1, leafColorA=0x5D8430, leafColorB=0xB1BE4C)
+BUSH = dict(species="bush", seed=83, sizeScale=0.5, childCount=5, clumpsPerBranch=2, clumpRadius=1.9, leavesPerBranch=4, leafSize=0.55, radialSegments=4, leafColorA=0x456B2A, leafColorB=0x8DA645)
+
+
 class Sheet:
     def __init__(self):
         self.nodes, self.wires, self.sections = [], [], []
@@ -54,6 +61,30 @@ class Sheet:
         """A photographed material of public/demos/textures (Poly Haven, CC0)."""
         repeat = repeat if isinstance(repeat, tuple) else (repeat, repeat)
         self.add(id_, "texture/image", filePath=f"demos/textures/{name}.jpg", uvScaleX=repeat[0], uvScaleY=repeat[1])
+
+    def forest(self, points, kinds, bark=("bark", "bark_relief")):
+        """Trees of several kinds on one list of points, each kind taking its share of them. `kinds`: name, how many
+        of the points, scale from, scale to, what the Tree node is told. Returns what to wire a player's solids to."""
+        for name, picture in zip(bark, ("bark", "bark_relief")):
+            self.picture(name, picture, (2, 5))
+        start, made = 0, []
+        for i, (name, count, low, high, look) in enumerate(kinds):
+            self.add(name, "object/tree", **{**dict(levels=3, trunkFlare=0.4, segments=3, radialSegments=5, leafLevels=2, foliageMode="clumps", clumpsPerBranch=3, canopyShade=0.5, lightDirection=V(0.5, 0.8, 0.4)), **look})
+            self.merge(f"{name}_trunk", [f"{name}.trunk"], roughness=1, metalness=0, color=0xE9E6E0 if look["species"] == "birch" else 0xB8A898)
+            self.wire(f"{bark[0]}.texture", f"{name}_trunk.texture")
+            self.wire(f"{bark[1]}.texture", f"{name}_trunk.normal")
+            self.merge(f"{name}_tree", [f"{name}_trunk", f"{name}.foliage"])
+            self.add(f"{name}_places", "list/slice", start=start, count=count)
+            self.wire(points, f"{name}_places.list")
+            self.add(f"{name}_xyz", "list/split-vectors")
+            self.wire(f"{name}_places.list", f"{name}_xyz.vectorList")
+            self.add(f"{name}s", "structure/spawn", count=count, seed=3 + i, placement="pivot", alignToNormal=0, scaleMin=low, scaleMax=high, rotYVar=180)
+            self.wire(f"{name}_tree.geometry", f"{name}s.items")
+            for axis in "xyz":
+                self.wire(f"{name}_xyz.{axis}List", f"{name}s.{axis}Values")
+            start += count
+            made.append(f"{name}s")
+        return made
 
     def gather(self, id_, sources):
         self.add(id_, "list/group")
@@ -115,11 +146,14 @@ class Sheet:
             if x > 4200:
                 x, y, row = 0, row + 80, 0
 
-    def save(self, name):
+    def graph(self):
         self.lay()
-        graph = {"nodes": self.nodes, "connections": self.wires, "keyframes": {}, "markers": [], "exposedParams": []}
+        return {"nodes": self.nodes, "connections": self.wires, "keyframes": {}, "markers": [], "exposedParams": []}
+
+    def save(self, name):
+        graph = self.graph()
         empty = {"nodes": [], "connections": [], "keyframes": {}, "markers": [], "exposedParams": []}
-        like = json.loads((ROOT / "public/demos/demo_game_timelines.tsuji").read_text())
+        like = json.loads((ROOT / "public/demos/demo_game_garden_door.tsuji").read_text())
         project = {**{k: v for k, v in like.items() if k != "canvases"}, "canvases": [graph] + [empty] * (len(like["canvases"]) - 1), "activeCanvas": 0}
         out = ROOT / "public/demos" / name
         out.write_text(json.dumps(project, ensure_ascii=False, separators=(",", ":")) + "\n")

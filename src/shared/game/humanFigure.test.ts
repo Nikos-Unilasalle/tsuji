@@ -52,27 +52,39 @@ const { joint } = buildHumanSkeleton();
 const rigNow = () => rigs.get("figure") as RigData;
 const at = (index: number) => rigNow().pose[index].clone().applyMatrix4(rigNow().matrix);
 const forwards = "z";
-const HILLS = "base 2\nnoise 4 0.05 4\nmountain 0 -10 20 14 0.5";
 
-describe("the Human figure of a Player", () => {
-  it("is not there unless asked for", () => {
-    play(graphOf([node("hero", "game/player")]), 0.2);
-    expect(rigs.size).toBe(0);
-  });
+/** A Terrain 64 m wide, of the heights that are asked for. */
+const terrain = (height: (x: number, z: number) => number) => {
+  const sculptOffsets: Record<number, number> = {};
+  for (let j = 0; j <= 64; j++) for (let i = 0; i <= 64; i++) sculptOffsets[j * 65 + i] = height(i - 32, j - 32);
+  return node("land", "object/terrain", { resolution: "64x64", width: 64, depth: 64, sculptOffsets });
+};
+/** Keys, Player Look, Capsule Controller and Person: what the Player group is made of, with the Human figure. */
+function walker(params: Record<string, unknown> = {}, land: NodeInstance[] = []): Graph {
+  return graphOf(
+    [...land, node("keys", "io/move-input"), node("look", "game/player-look"), node("hero", "physics/capsule-controller", { height: 1.8, radius: 0.32, ...params }), node("body", "game/avatar", { figure: "human", looksAtPlayer: false })],
+    [
+      wire("keys", "look", "move", "move"), wire("look", "hero", "move", "move"), wire("keys", "hero", "jump", "jump"),
+      wire("hero", "body", "position", "position"), wire("hero", "body", "velocity", "velocity"), wire("hero", "body", "grounded", "grounded"),
+      ...land.map((l) => wire(l.id, "hero", "ground")),
+    ],
+  );
+}
 
+describe("the Human figure of whoever is played", () => {
   it("walks with its feet on uneven ground, and neither sinks nor skates", () => {
-    const land = node("land", "game/landscape", { features: HILLS, size: 160, resolution: 128 });
+    const land = terrain((x, z) => 2 + 6 * Math.exp(-(x * x + (z + 8) ** 2) / 120) + 0.4 * Math.sin(x * 0.5) * Math.cos(z * 0.6));
     let lowest = 0;
     let down = 0;
     let frames = 0;
     const slides: number[] = [];
     let slope = 0;
     const before: (THREE.Vector3 | null)[] = [null, null];
-    play(graphOf([land, node("hero", "game/player", { figure: "human", walkSpeed: 1.6, location: new THREE.Vector3(0, 0, 10) })]), 9, (r, frame) => {
+    play(walker({ walkSpeed: 1.6, startPosition: new THREE.Vector3(0, 4, 10) }, [land]), 9, (r, frame) => {
       if (frame === 60) pressed.add(forwards);
       if (frame < 120) return;
       const player = r.get("hero")!;
-      const field = landscapeInput(r.get("land")!.landscape)!;
+      const field = landscapeInput(r.get("land")!.geometry)!;
       const p = player.position as THREE.Vector3;
       slope = Math.max(slope, Math.abs(sampleHeight(field, p.x, p.z + 0.5) - sampleHeight(field, p.x, p.z - 0.5)));
       expect(Math.abs(p.y - 0.9 - sampleHeight(field, p.x, p.z))).toBeLessThan(0.35);
@@ -100,7 +112,7 @@ describe("the Human figure of a Player", () => {
     const states: { knee: number; height: number; speed: number }[] = [];
     let highest = 0;
     let steps = 0;
-    play(graphOf([node("hero", "game/player", { figure: "human" })]), 6, (r, frame) => {
+    play(walker({ walkSpeed: 5.6, startPosition: new THREE.Vector3(0, 1, 0) }, [terrain(() => 0)]), 6, (r, frame) => {
       if (frame === 30) pressed.add("z").add("shift");
       if (frame === 120) pressed.delete("z"), pressed.add("q");
       if (frame === 180) pressed.clear();
@@ -122,10 +134,10 @@ describe("the Human figure of a Player", () => {
   });
 
   it("stands still on a slope", () => {
-    const land = node("land", "game/landscape", { features: "base 2\nmountain 0 0 40 14 0.4", size: 160, resolution: 128 });
+    const land = terrain((x, z) => 2 + 9 * Math.exp(-(x * x + z * z) / 500));
     const at0: THREE.Vector3[] = [];
     let moved = 0;
-    play(graphOf([land, node("hero", "game/player", { figure: "human", location: new THREE.Vector3(12, 0, 12) })]), 6, (_, frame) => {
+    play(walker({ startPosition: new THREE.Vector3(12, 10, 12) }, [land]), 6, (_, frame) => {
       if (frame < 200) return;
       const feet = [0, 1].map((i) => rigNow().pose[joint.foot[i]].clone());
       if (at0.length === 0) at0.push(...feet);
@@ -150,7 +162,7 @@ describe("the Human figure of a Player", () => {
   });
 
   it("bows under a weight", () => {
-    const head = (slump: number) => (play(graphOf([node("hero", "game/player", { figure: "human", slump })]), 1.5), at(joint.head).y);
+    const head = (slump: number) => (play(graphOf([node("hero", "game/avatar", { figure: "human", slump })]), 1.5), at(joint.head).y);
     const upright = head(0);
     disposeNodeCaches(["hero"]);
     disposeEvalSession(SESSION);

@@ -2,7 +2,7 @@
 """Writes public/demos/demo_game_gone_fishing.tsuji, "Gone Fishing": what a Tile Board can do besides walls and crates.
 
 A key and a gate (a variable), ice that slides, two holes that lead to one another. Everything that stands on the board
-is made of Kitbash nodes inside a Timeline of its own: the board plays the markers it knows (idle, walk, slide, push…).
+is a model (tools/models) inside a Timeline of its own: the board plays the markers it knows (idle, walk, slide, push…).
 """
 import json
 import math
@@ -58,43 +58,29 @@ key("p_body", "location.z", (0, 0), (143, 0), (144, -0.36), (163, -0.36), (164, 
 key("p_body", "scale.y", (0, 1), (60, 1.035), (119, 1), (339, 1))
 
 # ------------------------------------------------------------------------------------------------ what it meets
-timeline("key", 320, 160, [(0, "idle", True), (120, "gone", False)], [node("k_key", "modeling/kitbash", 0, 0, name="gold", shapes="\n".join([
-    f"torus 0 0.62 0  0.32 0.32 0.5  {GOLD} tone=0 glow=0.35", f"box 0 0.33 0  0.075 0.38 0.075  {GOLD} tone=0 glow=0.35 round=0.02",
-    f"box 0.09 0.19 0  0.16 0.07 0.07  {GOLD} tone=0 glow=0.35 round=0.02", f"box 0.075 0.31 0  0.12 0.06 0.07  {GOLD} tone=0 glow=0.35 round=0.02"]))])
+timeline("key", 320, 160, [(0, "idle", True), (120, "gone", False)], [node("k_key", "object/gltf", 0, 0, name="gold", filePath="demos/ice_key.glb", location=V(0, 0, 0), rotation=V(0, 0, 0), scale=V(1, 1, 1))])
 key("k_key", "rotation.y", (0, 0), (120, 2 * math.pi), (159, 7 * math.pi), ease="linear")
 key("k_key", "location.y", (0, 0), (60, 0.12), (119, 0), (120, 0), (159, 1.1))
 for axis in "xyz":
     key("k_key", f"scale.{axis}", (0, 1), (130, 1), (159, 0.01))
 
-spikes = []
-for i in range(9):
-    x, z = (i % 3 - 1) * 0.28, (i // 3 - 1) * 0.28
-    h = 0.62 if i == 4 else 0.4 if i % 2 else 0.48
-    spikes += [f"cone {x:g} {h / 2:g} {z:g}  0.22 {h:g} 0.22  {'#ffe08a' if i == 4 else '#c8ecff'} tone=0.3 glow={0.5 if i == 4 else 0.1}"]
 # The two poses of a gate: which one shows is a line of What Happens.
-timeline("gate", 640, 61, [(0, "shut", False), (30, "open", False)], [node("g_spikes", "modeling/kitbash", 0, 0, name="spikes", shapes="\n".join(spikes)),
-    node("g_plate", "modeling/kitbash", 0, 300, name="plate", shadows=False, shapes=f"box 0 0.012 0  0.92 0.024 0.92  {GOLD} tone=0 round=0.01\nbox 0 0.016 0  0.8 0.026 0.8  {SNOW} tone=0 round=0.01")])
+timeline("gate", 640, 61, [(0, "shut", False), (30, "open", False)], [node("g_spikes", "object/gltf", 0, 0, name="spikes", filePath="demos/ice_spikes.glb", location=V(0, 0, 0), rotation=V(0, 0, 0), scale=V(1, 1, 1)),
+    node("g_plate", "object/gltf", 0, 300, name="plate", filePath="demos/ice_plate.glb", location=V(0, 0, 0), rotation=V(0, 0, 0), scale=V(1, 1, 1))])
 key("g_spikes", "scale.y", (0, 1), (30, 1), (38, 1.15), (60, 0.02))
 
-swirl = [f"cylinder 0 0.012 0  0.84 0.024 0.84  {VIOLET} tone=0 glow=0.5", "cylinder 0 0.018 0  0.62 0.026 0.62  #1d1440 tone=0"]
-for i in range(9):
-    a, r = i * 0.7, 0.06 + i * 0.026
-    swirl.append(f"sphere {r * math.cos(a):.3f} 0.035 {r * math.sin(a):.3f}  {0.035 + i * 0.008:.3f} 0.02 {0.035 + i * 0.008:.3f}  #c9b6ff tone=0 glow=1.2")
-timeline("hole", 960, 150, [(0, "idle", True), (120, "enter", False)], [node("h_swirl", "modeling/kitbash", 0, 0, name="swirl", shadows=False, shapes="\n".join(swirl))])
+timeline("hole", 960, 150, [(0, "idle", True), (120, "enter", False)], [node("h_swirl", "object/gltf", 0, 0, name="swirl", filePath="demos/ice_hole.glb", location=V(0, 0, 0), rotation=V(0, 0, 0), scale=V(1, 1, 1))])
 key("h_swirl", "rotation.y", (0, 0), (120, 2 * math.pi), (149, 5 * math.pi), ease="linear")
-key("h_swirl", "glow", (0, 1), (119, 1), (120, 3.5), (149, 1))
+key("h_swirl", "scale.y", (0, 1), (119, 1), (128, 2.2), (149, 1))
 
-timeline("cube", 1280, 60, [(0, "idle", True), (30, "push", False)], [node("c_cube", "modeling/kitbash", 0, 0, name="cube", shapes="\n".join([
-    "box 0 0.28 0  0.78 0.56 0.78  #4fb3e8 round=0.08 tone=0", f"box 0 0.57 0  0.7 0.1 0.7  {SNOW} round=0.05 tone=0", "box 0 0.3 0  0.8 0.09 0.8  #a6e2ff round=0.04 tone=0"]))])
+timeline("cube", 1280, 60, [(0, "idle", True), (30, "push", False)], [node("c_cube", "object/gltf", 0, 0, name="cube", filePath="demos/ice_cube.glb", location=V(0, 0, 0), rotation=V(0, 0, 0), scale=V(1, 1, 1))])
 key("c_cube", "scale.y", (0, 1), (30, 1), (36, 0.84), (46, 1.08), (59, 1))
 for axis in "xz":
     key("c_cube", f"scale.{axis}", (0, 1), (30, 1), (36, 1.09), (46, 0.96), (59, 1))
 
 FISH = "#ff6f61"
-timeline("fish", 1600, 150, [(0, "idle", True), (100, "gone", False)], [node("f_fish", "modeling/kitbash", 0, 0, name="fish", shapes="\n".join([
-    f"sphere 0 0.3 0  0.46 0.24 0.13  {FISH} tone=0 glow=0.25", f"cone -0.27 0.3 0  0.24 0.18 0.06  0 0 -90  {FISH} tone=0 glow=0.25", f"cone 0.02 0.43 0  0.16 0.12 0.04  {ORANGE} tone=0 glow=0.25",
-    f"sphere 0.13 0.33 0.05  0.045 0.045 0.04  {INK} tone=0", f"sphere 0.13 0.33 -0.05  0.045 0.045 0.04  {INK} tone=0"])),
-    node("f_plate", "modeling/kitbash", 0, 300, name="ring", shadows=False, shapes=f"torus 0 0.02 0  0.72 0.72 0.3  90 0 0  {FISH} tone=0 glow=0.4")])
+timeline("fish", 1600, 150, [(0, "idle", True), (100, "gone", False)], [node("f_fish", "object/gltf", 0, 0, name="fish", filePath="demos/fish.glb", location=V(0, 0, 0), rotation=V(0, 0, 0), scale=V(1, 1, 1)),
+    node("f_plate", "object/gltf", 0, 300, name="ring", filePath="demos/buoy.glb", location=V(0, 0, 0), rotation=V(0, 0, 0), scale=V(1, 1, 1))])
 key("f_fish", "location.y", (0, 0), (25, 0.16), (50, 0), (75, 0.16), (99, 0), (100, 0), (125, 0.9), (149, 0.55))
 key("f_fish", "rotation.y", (0, -0.5), (50, 0.5), (99, -0.5), (149, 9))
 key("f_fish", "rotation.z", (0, 0.2), (25, -0.2), (50, 0.2), (75, -0.2), (99, 0.2), (149, 1.4))
@@ -103,8 +89,7 @@ for axis in "xyz":
 key("f_plate", "scale.x", (0, 1), (110, 1), (149, 0.01))
 key("f_plate", "scale.z", (0, 1), (110, 1), (149, 0.01))
 
-add("rock", "modeling/kitbash", 0, 1920, name="rock", shapes="\n".join([
-    "hex 0 0.3 0  0.62 0.6 0.62  0 12 0  #6b7fa8", "hex -0.24 0.18 0.2  0.42 0.36 0.42  0 40 0  #5c6f98", "hex 0.25 0.22 0.16  0.4 0.44 0.4  0 5 0  #7488b0", "hex 0.1 0.15 -0.28  0.4 0.3 0.4  0 25 0  #5c6f98"]), snow=0.95)
+add("rock", "object/gltf", 0, 1920, name="rock", filePath="demos/snow_rock.glb", scale=V(1, 1, 1))
 
 # ------------------------------------------------------------------------------------------------ the board
 LEVELS = """\
@@ -142,13 +127,26 @@ for i, who in enumerate(["penguin", "key", "gate", "hole", "cube", "fish", "rock
 add("swell", "animation/oscillator", 0, 2240, name="swell", type="sine", frequency=0.16, amplitude=0.06, offset=-0.21)
 add("sea", "game/water", 460, 1300, name="sea", extent=420, waves=0.8, shallow=0x3FA3C4, deep=0x14507C)
 wires.append(wire("swell", "out", "sea", "level"))
-bergs = []
-for x, z, size, turn in [(-13, -15, 1.5, 20), (11, -20, 2.1, 65), (-30, -38, 3.6, 40), (27, -44, 3.2, 10), (2, -62, 5, 80), (19, -5, 1, 35), (-18, 6, 1.2, 50), (12, 17, 1.3, 15), (-9, 21, 1.6, 70), (-52, -70, 6, 25), (55, -84, 6.5, 45)]:
-    a = math.radians(turn)
-    for dx, dz, w, h in [(0, 0, 1.5, 1.5), (0.9, 0.35, 1.1, 0.85), (-0.8, 0.5, 1.2, 0.6), (0.1, -0.85, 1.2, 1.05)]:
-        px, pz = x + size * (dx * math.cos(a) - dz * math.sin(a)), z + size * (dx * math.sin(a) + dz * math.cos(a))
-        bergs.append(f"hex {px:.2f} {size * h / 2 - 0.5:.2f} {pz:.2f}  {size * w:.2f} {size * h + 0.6:.2f} {size * w:.2f}  0 {turn + dx * 40:.0f} {dz * 7:.0f}  {'#b9dcf2' if dx else '#d3ebfa'}")
-add("icebergs", "modeling/kitbash", 460, 1620, name="icebergs", shapes="\n".join(bergs), snow=0.8, shadows=False)
+# Two icebergs, each many times over: where, how big, turned how far.
+bergs = [(-13, -15, 1.5, 20), (11, -20, 2.1, 65), (-30, -38, 3.6, 40), (27, -44, 3.2, 10), (2, -62, 5, 80), (19, -5, 1, 35), (-18, 6, 1.2, 50), (12, 17, 1.3, 15), (-9, 21, 1.6, 70), (-52, -70, 6, 25), (55, -84, 6.5, 45)]
+for k in range(2):
+    add(f"iceberg{k + 1}", "object/gltf", 460, 1620 + k * 320, name=f"iceberg {k + 1}", filePath=f"demos/iceberg{k + 1}.glb", scale=V(1, 1, 1))
+    mine = bergs[k::2]
+    parts = []
+    for i, (x, z, size, turn) in enumerate(mine):
+        add(f"berg{k}{i}", "object/empty", 840, 1620 + k * 900 + i * 150, name=f"iceberg place {k * len(mine) + i + 1}", location=V(x, -0.55 * size, z))
+        parts.append(f"berg{k}{i}")
+    add(f"bergs_at{k}", "list/group", 1180, 1620 + k * 900, name="places")
+    wires += [wire(p, "location", f"bergs_at{k}", f"in{i}") for i, p in enumerate(parts)]
+    for what, values in (("sizes", [b[2] for b in mine]), ("turns", [b[3] for b in mine])):
+        steps = str(values[-1])
+        for i in range(len(values) - 2, -1, -1):
+            steps = f"x < {i + 0.5:g} ? {values[i]} : {steps}"
+        add(f"{what}_n{k}", "list/generate", 840, 3500 + k * 400, name=f"{what} count", count=len(mine), start=0, step=1)
+        add(f"{what}{k}", "math/expression", 1180, 3500 + k * 400, name=what, formula=steps)
+        wires.append(wire(f"{what}_n{k}", "list", f"{what}{k}", "x"))
+    add(f"bergs{k}", "structure/instance-on-points", 1520, 1620 + k * 900, name="icebergs", axis="Y")
+    wires += [wire(f"iceberg{k + 1}", "geometry", f"bergs{k}", "geometry"), wire(f"bergs_at{k}", "list", f"bergs{k}", "points"), wire(f"sizes{k}", "list", f"bergs{k}", "scales"), wire(f"turns{k}", "list", f"bergs{k}", "rotations")]
 add("sun", "light/directional", 880, 0, name="sun", location=V(-6, 9, 5), color=0xFFE9CF, intensity=2.3, shadowSoftness=1.5)
 add("cool", "light/ambient", 880, 760, name="cool", color=0xA9C8FF, intensity=0.8)
 add("sky", "game/sky", 880, 380, name="sky", hour=9, tint=0x9AD4F5, tintAmount=0.3, grain=0, sunStrength=0, shadows=False, clouds=0.35, skyStrength=0.8, bloom=0.12, vignette=0.2, clearDensity=0.002)
@@ -203,7 +201,7 @@ add("output", "render", 1720, 0, timelineEnabled=False, fps=60, msaa=4)
 root = pathlib.Path(__file__).parent.parent
 graph = {"nodes": nodes, "connections": wires, "keyframes": keys, "markers": [], "exposedParams": []}
 empty = {"nodes": [], "connections": [], "keyframes": {}, "markers": [], "exposedParams": []}
-like = json.loads((root / "public/demos/demo_game_timelines.tsuji").read_text())
+like = json.loads((root / "public/demos/demo_game_garden_door.tsuji").read_text())
 project = {**{k: v for k, v in like.items() if k != "canvases"}, "canvases": [graph] + [empty] * (len(like["canvases"]) - 1), "activeCanvas": 0}
 out = root / "public/demos/demo_game_gone_fishing.tsuji"
 out.write_text(json.dumps(project, ensure_ascii=False, indent=1) + "\n")

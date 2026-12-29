@@ -24,10 +24,15 @@
     },
     {
      "id": "stone3",
-     "type": "modeling/kitbash",
+     "type": "object/gltf",
      "params": {
       "name": "columns",
-      "shapes": "box 0 0.2 0  0.86 0.38 0.86  #c58f66 round=0.05 tone=0\nbox 0 0.6 0  0.86 0.38 0.86  #c58f66 round=0.05 tone=0\nbox 0 0.4 0  0.76 0.08 0.76  #c58f66 tone=0\nbox 0 1 0  0.86 0.38 0.86  #c58f66 round=0.05 tone=0\nbox 0 0.8 0  0.76 0.08 0.76  #c58f66 tone=0"
+      "filePath": "demos/stone3.glb",
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      }
      },
      "position": {
       "x": 0,
@@ -36,10 +41,15 @@
     },
     {
      "id": "block2",
-     "type": "modeling/kitbash",
+     "type": "object/gltf",
      "params": {
       "name": "blocks",
-      "shapes": "box 0 0.2 0  0.86 0.38 0.86  #1f7a80 round=0.05 tone=0\nbox 0 0.6 0  0.86 0.38 0.86  #1f7a80 round=0.05 tone=0\nbox 0 0.4 0  0.76 0.08 0.76  #e8b04a tone=0\nbox 0 0.78 0  0.5 0.06 0.5  #e8b04a round=0.02 tone=0"
+      "filePath": "demos/block2.glb",
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      }
      },
      "position": {
       "x": 0,
@@ -48,10 +58,15 @@
     },
     {
      "id": "block3",
-     "type": "modeling/kitbash",
+     "type": "object/gltf",
      "params": {
       "name": "blocks",
-      "shapes": "box 0 0.2 0  0.86 0.38 0.86  #1f7a80 round=0.05 tone=0\nbox 0 0.6 0  0.86 0.38 0.86  #1f7a80 round=0.05 tone=0\nbox 0 0.4 0  0.76 0.08 0.76  #e8b04a tone=0\nbox 0 1 0  0.86 0.38 0.86  #1f7a80 round=0.05 tone=0\nbox 0 0.8 0  0.76 0.08 0.76  #e8b04a tone=0\nbox 0 1.18 0  0.5 0.06 0.5  #e8b04a round=0.02 tone=0"
+      "filePath": "demos/block3.glb",
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      }
      },
      "position": {
       "x": 0,
@@ -60,10 +75,15 @@
     },
     {
      "id": "stone1",
-     "type": "modeling/kitbash",
+     "type": "object/gltf",
      "params": {
       "name": "columns",
-      "shapes": "box 0 0.2 0  0.86 0.38 0.86  #c58f66 round=0.05 tone=0"
+      "filePath": "demos/stone1.glb",
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      }
      },
      "position": {
       "x": -300,
@@ -72,10 +92,15 @@
     },
     {
      "id": "stone2",
-     "type": "modeling/kitbash",
+     "type": "object/gltf",
      "params": {
       "name": "columns",
-      "shapes": "box 0 0.2 0  0.86 0.38 0.86  #c58f66 round=0.05 tone=0\nbox 0 0.6 0  0.86 0.38 0.86  #c58f66 round=0.05 tone=0\nbox 0 0.4 0  0.76 0.08 0.76  #c58f66 tone=0"
+      "filePath": "demos/stone2.glb",
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      }
      },
      "position": {
       "x": -300,
@@ -84,10 +109,15 @@
     },
     {
      "id": "block1",
-     "type": "modeling/kitbash",
+     "type": "object/gltf",
      "params": {
       "name": "blocks",
-      "shapes": "box 0 0.2 0  0.86 0.38 0.86  #1f7a80 round=0.05 tone=0\nbox 0 0.38 0  0.5 0.06 0.5  #e8b04a round=0.02 tone=0"
+      "filePath": "demos/block1.glb",
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      }
      },
      "position": {
       "x": -300,
@@ -96,15 +126,19 @@
     },
     {
      "id": "well",
-     "type": "modeling/kitbash",
+     "type": "object/gltf",
      "params": {
       "name": "well",
-      "shadows": false,
-      "shapes": "cylinder 0 0.012 0  0.8 0.024 0.8  #f3f8ff tone=0\ncylinder 0 0.016 0  0.62 0.026 0.62  #46c3ee tone=0 glow=0.7\ncylinder 0 0.02 0  0.3 0.026 0.3  #b6f0ff tone=0 glow=0.8"
+      "filePath": "demos/well.glb",
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      }
      },
      "position": {
       "x": 0,
-      "y": 1040
+      "y": 1820
      }
     },
     {

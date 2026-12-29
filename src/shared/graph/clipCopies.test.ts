@@ -11,10 +11,10 @@ import { emptyGraph, type Graph, type Marker, type NodeInstance } from "./types"
 const node = (id: string, type: string, params: Record<string, unknown> = {}): NodeInstance => ({ id, type, params, position: { x: 0, y: 0 } });
 const linear = (...points: [number, number][]) => points.map(([frame, value]) => ({ frame, value, easeIn: "linear" as const }));
 
-/** A Kitbash in a Timeline of its own. */
-const timeline = (id: string, markers: Marker[], params: Record<string, unknown> = {}): NodeInstance => ({
+/** An object in a Timeline of its own. */
+const timeline = (id: string, markers: Marker[], params: Record<string, unknown> = {}, type = "object/box"): NodeInstance => ({
   ...node(id, GROUP_TYPE, { name: id, timeline: true, clipLength: 60, ...params }),
-  subgraph: { ...emptyGraph(), nodes: [node(`${id}_kit`, "modeling/kitbash", { shapes: "box 0 0.5 0  1 1 1  #ff0000 glow=1" })], markers },
+  subgraph: { ...emptyGraph(), nodes: [node(`${id}_kit`, type)], markers },
 });
 
 function player(graph: Graph) {
@@ -54,7 +54,7 @@ describe("copies of a Timeline's object, each on its own frame", () => {
     const g = board(
       { levels: "== A\n@x.\n..x", tiles: ". | floor | floor\n@ | me | player\nx | crate | block | 1 | #ffffff | 1", wonIf: "" },
       [timeline("crate", [{ frame: 0, label: "idle", loop: true }, { frame: 10, label: "push", ownEnd: true }], { clipAutoplay: false })],
-      { crate_kit: { "location.y": linear([0, 0], [10, 1], [30, 3]), glow: linear([0, 0], [10, 1], [30, 5]) } },
+      { crate_kit: { "location.y": linear([0, 0], [10, 1], [30, 3]), opacity: linear([0, 0.2], [10, 0.5], [30, 1]) } },
     );
     const p = player(g);
     p.run(3);
@@ -66,7 +66,7 @@ describe("copies of a Timeline's object, each on its own frame", () => {
     const [pushed, other] = p.kits("b", "crate");
     expect(height(pushed)).toBeGreaterThan(1.3);
     expect(height(other)).toBeLessThan(1);
-    // Their glow is each their own, too.
+    // Their opacity is each their own, too.
     expect(pushed.material).not.toBe(other.material);
     expect(height(p.kits("crate", "crate")[0])).toBe(0);
     p.run(70);
@@ -131,7 +131,7 @@ describe("copies of a Timeline's object, each on its own frame", () => {
       p.run(11);
       const group = p.out("s").geometry as THREE.Object3D;
       group.updateMatrixWorld(true);
-      return p.kits("s", "crate").map((k) => Math.round(new THREE.Vector3().setFromMatrixPosition(k.matrixWorld).y));
+      return p.kits("s", "crate").map((k) => Math.floor(new THREE.Vector3().setFromMatrixPosition(k.matrixWorld).y));
     };
     expect(heights(g(0))).toEqual([10, 10, 10]);
     disposeNodeCaches(["crate", "s"]);
@@ -141,18 +141,16 @@ describe("copies of a Timeline's object, each on its own frame", () => {
   });
 
   it("a shape that is rebuilt along the timeline is each copy's own", () => {
-    const shapes = (frame: number, h: number) => ({ frame, value: `box 0 0 0  1 ${h} 1  #ffffff`, easeIn: "hold" as const });
     const g = board(
       { levels: "== A\n@x.\n..x", tiles: ". | floor | floor\n@ | me | player\nx | crate | block | 1 | #ffffff | 1", wonIf: "" },
-      [timeline("crate", [{ frame: 0, label: "idle" }, { frame: 10, label: "push", ownEnd: true }], { clipAutoplay: false })],
-      { crate_kit: { shapes: [shapes(0, 1), shapes(12, 4)] } } as never,
+      [timeline("crate", [{ frame: 0, label: "idle" }, { frame: 10, label: "push", ownEnd: true }], { clipAutoplay: false }, "object/cylinder")],
+      { crate_kit: { heightSegments: linear([0, 1], [10, 1], [14, 4]) } },
     );
     const p = player(g);
     p.run(3);
     p.press("arrowright");
     p.run(9);
-    const tall = p.kits("b", "crate").map((m) => new THREE.Box3().setFromBufferAttribute(m.geometry.attributes.position as THREE.BufferAttribute).max.y);
-    expect(tall[0]).toBeCloseTo(2);
-    expect(tall[1]).toBeCloseTo(0.5);
+    const rings = p.kits("b", "crate").map((m) => m.geometry.attributes.position.count);
+    expect(rings[0]).toBeGreaterThan(rings[1]);
   });
 });

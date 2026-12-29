@@ -70,7 +70,7 @@ Le paysage (109 lignes), les zones (37), les objets à ramasser (12) et l'histoi
 | **Snap to Surface** | points ou matrice, surface → matrice, normale, hauteur | poser quoi que ce soit sur un relief |
 | **Counter** | *Add, Subtract, Reset, Step* → valeur, *Changed*, limites au choix | score, clés, étapes |
 
-**Fait** : Trigger Zone, Counter, et les prises `in` / `out` de la Story, avec la démo *The Garden Door*. Player est un groupe à ouvrir, relié par de vrais fils posés au dépôt. Attach est fait aussi, avec une sortie *Right Hand* au Player. Snap to Surface est fait ; Place on Ground reste jusqu'au ménage final. L'ancien Player (*One Block*) reste pour s'accroupir, porter et être lancé par un geyser. La sauvegarde du Counter n'est pas faite.
+**Fait** : Trigger Zone, Counter, et les prises `in` / `out` de la Story, avec la démo *The Garden Door*. Player est un groupe à ouvrir, relié par de vrais fils posés au dépôt. Attach est fait aussi, avec une sortie *Right Hand* au Player. Snap to Surface est fait. L'ancien Player (*One Block*) a été retiré au ménage final ; s'accroupir, porter à deux mains et être lancé par un geyser ont été abandonnés avec lui. La sauvegarde du Counter n'est pas faite.
 
 *Interact* n'est pas un node : c'est un groupe tout fait, Trigger Zone + touche + Gate + texte.
 
@@ -168,6 +168,8 @@ Suppression complète, mais **en dernier** : 96 nodes en dépendent dans cinq d�
 
 Remplaçants : modèles glTF ; Primitives et Merge pour les formes simples ; Hex Grid pour les orgues basaltiques.
 
+**Fait.** Les objets de *Gone Fishing* et *Snow at Noon* sont taillés par `tools/models/pieces.py` (Blender), avec de vraies matières ; *Character in Sequences* est joué par Simon ; *The Mill* et l'ancienne Islande ont été retirées. Cave Tunnel vit dans `src/shared/game/tunnel.ts`.
+
 ## 6. L'île : quatre lieux
 
 | Lieu | Ce qu'on y fait | Ce que ça montre |
@@ -202,6 +204,14 @@ Remplaçants : modèles glTF ; Primitives et Merge pour les formes simples ; Hex
 | **5. Ménage** | autres démos converties (*Snow at Noon* et *Gone Fishing* conservées) ; Kitbash, Landscape et anciens nodes supprimés ; guide réécrit | plus aucune référence, tests verts |
 
 **Étape 3 faite** (après l'île, finalement) : *Hill Race* et *The Night Gallery*, course et exposition. Aucun node n'a été ajouté pour elles, et aucune n'a de Story ; *Follow Camera* y a gagné sa case *First Person*. Une plateforme de côté, *Star Roofs*, a prouvé la même chose puis a été retirée : trop grossière pour la collection. **Règle retenue** : pas de démo en formes simples, même pour l'exemple ; de vrais modèles, des matières photographiées, des détails. *Snow at Noon* et *Gone Fishing* restent, avec des personnages modelés. `src/shared/graph/smallGames.test.ts` joue les deux jeux au clavier jusqu'à la fin.
+
+**Étape 5 faite.** Retirés : Kitbash, Landscape, Scatter on Landscape, Place on Ground, Player (One Block), Character Behavior, Interactive Object, Interaction Zones, Pickups, Moves When Unseen, Echo Pulse, Triggers to Events, Story Value ; les démos *What the Stones Keep* et *The Mill*. Tout reste dans Git. *The Painted Valley*, *The Garden Door* et *New game* ont été refaits avec des matières photographiées, des arbres et les entrées *Curves*. Un projet qui utilisait un de ces nodes ne le retrouvera pas.
+
+**Reste à faire**
+
+- **Commandes par nom** (`set sky.hour`, `link`, `when event board_won`) : décision 4 pas encore appliquée. *Snow at Noon* et *Gone Fishing* écoutent leur Tile Board par ce moyen ; il lui faut d'abord des sorties.
+- La sauvegarde du Counter.
+- Plume, Weather et Birds en réglages de Particles et Flock ; Living Sky dans Lighting.
 
 L'étape 3 vient avant l'île exprès : si les nodes ne tiennent pas sur trois genres, mieux vaut le savoir avant de tout convertir.
 

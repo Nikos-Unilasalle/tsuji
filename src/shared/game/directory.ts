@@ -4,8 +4,7 @@ import { clipSequences } from "../graph/clipSequences";
 import { openClipId } from "../graph/playheadStore";
 import { walkNodes } from "../graph/groups";
 import type { NodeInstance } from "../graph/types";
-import { BUILTIN_BIOMES, LANDSCAPE_CARDS, PICKUP_CARDS, ZONE_CARDS } from "./cards/worldCards";
-import { num, readCards } from "./cards/cards";
+import { readCards } from "./cards/cards";
 import { TILE_EVENT_CARDS } from "./cards/tileEventCards";
 import { readStoryDoc } from "./cards/storyCards";
 import { SOUND_EFFECT_NAMES } from "./soundNames";
@@ -35,14 +34,8 @@ export function eventSources(): EventSource[] {
       const v = param(n, id) as { x?: number; z?: number } | undefined;
       return { x: Number(v?.x) || 0, z: Number(v?.z) || 0 };
     };
-    if (n.type === "game/thing") out.push({ name: nodeRef(n), ...at("location") });
-    else if (n.type === "game/zones") for (const c of readCards(ZONE_CARDS, String(param(n, "zones")))) c.kind && out.push({ name: String(c.values.name), x: num(c.values.x), z: num(c.values.z) });
-    else if (n.type === "game/pickups") for (const c of readCards(PICKUP_CARDS, String(param(n, "items")))) c.kind && out.push({ name: String(c.values.name), x: num(c.values.x), z: num(c.values.z) });
-    else if (n.type === "game/unseen-mover") out.push({ name: String(param(n, "event")), ...at("start") });
-    else if (n.type === "game/plume" && param(n, "event")) out.push({ name: String(param(n, "event")), ...at("location") });
-    else if (n.type === "game/pulse") out.push({ name: String(param(n, "event")), x: NaN, z: NaN });
+    if (n.type === "game/plume" && param(n, "event")) out.push({ name: String(param(n, "event")), ...at("location") });
     else if (n.type === "game/tile-board") for (const what of ["start", "step", "push", "slide", "send", "refused", "blocked", "undo", "won", ...boardLines(n, "when").map((v) => `${v.moment}_${v.tile}`)]) out.push({ name: `${refSlug(nodeRef(n))}_${what}`, x: NaN, z: NaN });
-    else if (n.type === "game/events") for (const name of String(param(n, "names")).split("\n")) if (name.trim()) out.push({ name: name.trim(), x: NaN, z: NaN });
   }
   return out;
 }
@@ -73,7 +66,7 @@ export function knobs(): { address: string; label: string }[] {
   return [...out].map(([address, label]) => ({ address, label }));
 }
 
-export type NameSource = "beats" | "places" | "events" | "vars" | "sounds" | "knobs" | "biomes" | "notes" | "gestures" | "clips" | "markers" | "sequences";
+export type NameSource = "beats" | "places" | "events" | "vars" | "sounds" | "knobs" | "notes" | "gestures" | "clips" | "markers" | "sequences";
 
 /** Suggestions for a field that names something. */
 export function namesFor(source: NameSource): { value: string; label?: string }[] {
@@ -102,9 +95,7 @@ export function namesFor(source: NameSource): { value: string; label?: string }[
     case "clips":
       return unique(gameNodes().filter(isClip).map(nodeRef));
     case "gestures":
-      return unique(["none", "reach", "strike", "sit", "phone", "wave", "cold", ...gameNodes().filter((n) => n.type === "game/behavior").flatMap((n) => String(param(n, "actions") ?? "").split("\n").map((l) => l.split("|")[0].trim())), ...gameNodes().filter((n) => (n.type === "rig/biped-pose" || n.type === "rig/biped-dance") && n.params.name).map((n) => nodeRef(n))]);
-    case "biomes":
-      return unique([...BUILTIN_BIOMES, ...gameNodes().filter((n) => n.type === "game/landscape").flatMap((n) => readCards(LANDSCAPE_CARDS, String(param(n, "features"))).filter((c) => c.kind?.id === "biome").map((c) => String(c.values.name)))]);
+      return unique(["none", "reach", "strike", "sit", "phone", "wave", "cold", ...gameNodes().filter((n) => (n.type === "rig/biped-pose" || n.type === "rig/biped-dance") && n.params.name).map((n) => nodeRef(n))]);
     default:
       return [];
   }

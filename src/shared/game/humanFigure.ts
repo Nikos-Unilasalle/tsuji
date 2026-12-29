@@ -14,7 +14,6 @@ import { fitHumanParams, readImportedSkeleton } from "../graph/ik/importedSkin";
 import { solveHuman, turnHead, turnSpine, type HumanSkeleton } from "../graph/ik/skeletons";
 import { bindPoseOf, publishRig } from "../graph/ik/skinning";
 import { createAvatar, dressAvatar, type AvatarColors, type AvatarRig } from "./avatar";
-import { actionNamed, actionPose, airPose, behaviorOf, clipsFor, CROUCH_STYLE, holdArm, TAKING_HAND } from "./behavior";
 import { builtInGesture, gestureOf, type Gesture } from "./gestures";
 import { airBiped, BIPED_IDLE, BIPED_STATES, createAir, easeAir, idleLook, standBiped, type AirState } from "../graph/ik/motionStates";
 
@@ -45,14 +44,6 @@ export interface FigureFrame {
   time: number;
   dt: number;
   reset: boolean;
-  /** Bent low (Character Behavior). */
-  crouch?: boolean;
-  /** Seconds into `action`, when whoever asks for it keeps the time. */
-  actionTime?: number;
-  /** Drawn to a point of the world, by so much. */
-  reach?: { at: THREE.Vector3; weight: number };
-  /** Something is in the right hand. */
-  holding?: boolean;
 }
 
 /** The hiker's own proportions, so that its clothes fit. */
@@ -90,10 +81,6 @@ interface FigureState {
   stopped: Map<string, number>;
   held: number;
   action: string;
-  crouch: number;
-  hold: number;
-  /** How fast it left the ground. */
-  launch: number;
   clothes?: AvatarRig;
   hidden?: THREE.Object3D;
 }
@@ -128,7 +115,6 @@ function hasHumanBones(mesh: THREE.SkinnedMesh): boolean {
 /** Something wired in that already has a human inside it: it moves as one, whatever the figure chosen. */
 export function carriesHuman(wired: unknown): boolean {
   if (!(wired instanceof THREE.Object3D)) return false;
-  if (behaviorOf(wired)) return true;
   let found = false;
   wired.traverse((o) => (found ||= Boolean(humanData(o) ?? humanData(skinRecipe(o)?.rig)) || (o instanceof THREE.SkinnedMesh && hasHumanBones(o))));
   return found;
@@ -244,13 +230,12 @@ export function stepHumanFigure(nodeId: string, wired: THREE.Object3D | null, fr
   let s = figures.get(nodeId);
   if (!s) {
     const holder = new THREE.Group();
-    s = { id: nodeId, holder, rig: new THREE.Object3D(), stand: new THREE.Group(), bodyKey: "", walkKey: "", offGround: 0, air: createAir(), moving: 0, gestures: new Map(), stopped: new Map(), held: 0, action: "none", crouch: 0, hold: 0, launch: 0 };
+    s = { id: nodeId, holder, rig: new THREE.Object3D(), stand: new THREE.Group(), bodyKey: "", walkKey: "", offGround: 0, air: createAir(), moving: 0, gestures: new Map(), stopped: new Map(), held: 0, action: "none" };
     s.rig.matrixAutoUpdate = false;
     s.stand.matrixAutoUpdate = false;
     figures.set(nodeId, s);
   }
-  const behavior = behaviorOf(wired);
-  const body = readBody(s, behavior ? behavior.body : wired, ctx);
+  const body = readBody(s, wired, ctx);
   if (s.hidden !== body.rig) {
     if (s.hidden) s.hidden.visible = true;
     s.hidden = body.rig;
@@ -267,7 +252,7 @@ export function stepHumanFigure(nodeId: string, wired: THREE.Object3D | null, fr
     s.walking = undefined;
     s.yaw = frame.yaw;
     s.air = createAir();
-    s.offGround = s.moving = s.held = s.crouch = s.hold = s.launch = 0;
+    s.offGround = s.moving = s.held = 0;
     s.gestures.clear();
   }
 
@@ -276,17 +261,6 @@ export function stepHumanFigure(nodeId: string, wired: THREE.Object3D | null, fr
   const flying = !frame.grounded && (s.offGround > 0.1 || frame.velocity.y > 2.5);
   const speed = Math.hypot(frame.velocity.x, frame.velocity.z);
   const states = { ...(body.gait?.states ?? { ...BIPED_STATES, idle: BIPED_IDLE }) };
-  const slots = behavior?.slots ?? {};
-  s.crouch = damp(s.crouch, frame.crouch && frame.grounded ? 1 : 0, 9, dt);
-  s.hold = damp(s.hold, frame.holding ? 1 : 0, 8, dt);
-  // Up and down again in step with the body's own arc, however high it goes.
-  s.launch = flying ? Math.max(s.launch, frame.velocity.y, 0.5) : 0;
-  if (flying && (slots.jump || slots.fall)) {
-    const launch = s.launch > 1 ? s.launch : 5;
-    if (slots.jump) states.jumpPose = airPose(slots.jump, skeleton, frame.velocity.y, launch, false, s.offGround);
-    const down = slots.fall ?? slots.jump;
-    if (down) states.fallPose = airPose(down, skeleton, frame.velocity.y, launch, true, s.offGround);
-  }
   // Both feet under the body again; the pace is kept, so that landing at a run runs on.
   if (easeAir(s.air, flying, frame.velocity.y, skeleton.relaxedRest[skeleton.joint.hip[0]].y * frame.size, states.leap.landing, dt)) {
     s.walk.state.gait = createBipedWalk(data, matrix, time).state.gait;
@@ -307,11 +281,11 @@ export function stepHumanFigure(nodeId: string, wired: THREE.Object3D | null, fr
       velocity: creeping ? new THREE.Vector3() : frame.velocity,
       yawRate: dt > 0 ? Math.atan2(Math.sin(turned), Math.cos(turned)) / dt : 0,
       // Bowed under a weight is Biped Motion's Tired walk, by degrees.
-      style: toward(toward(gait?.style ?? forGame(presetStyle(chosen), speed / frame.size), presetStyle("tired"), frame.slump), CROUCH_STYLE, s.crouch),
+      style: toward(gait?.style ?? forGame(presetStyle(chosen), speed / frame.size), presetStyle("tired"), frame.slump),
       run: gait?.run,
       mode: gait?.mode,
       transitionFroude: gait?.transitionFroude,
-      clips: clipsFor(behavior, gait?.clips, s.crouch),
+      clips: gait?.clips,
       ground: frame.ground ?? undefined,
       time,
       dt,
@@ -332,17 +306,15 @@ export function stepHumanFigure(nodeId: string, wired: THREE.Object3D | null, fr
     const byLegs = new Set<number>([CONTROL.pelvis, ...CONTROL.foot, ...CONTROL.kneePole]);
     pose = blendPose(pose, { controls, pelvisRotation: g.pelvisRotation, turns: g.turns, feet: g.feet }, (i) => (byLegs.has(i) ? legs : i === CONTROL.head ? weight * (1 - 0.7 * s.moving) : weight) * g.mask.controls[i], legs * g.mask.pelvisTurn);
   };
-  const stance = (slots.idle && actionPose(slots.idle, skeleton, time)) ?? body.stance ?? states.idlePose;
-  if (!stance) pose = standBiped(skeleton, pose, states.idle, time, (1 - s.moving) * (1 - s.crouch));
+  const stance = body.stance ?? states.idlePose;
+  if (!stance) pose = standBiped(skeleton, pose, states.idle, time, 1 - s.moving);
   const layWhole = (p: Omit<HumanPose, "matrix">, weight: number) => lay({ ...gestureOf(skeleton, p.controls, p.pelvisRotation, p.whole), ...(p.whole ? { turns: p.turns, feet: p.feet } : {}) }, weight);
   // A recorded wait, or one given as such, is over once it walks; a hand-made pose may keep its arms (hands in pockets).
-  if (stance) layWhole(stance, (1 - s.crouch) * (stance.whole || slots.idle ? 1 - s.moving : 1));
-  const low = slots.crouch && s.crouch > 0.005 ? actionPose(slots.crouch, skeleton, time) : undefined;
-  if (low) layWhole(low, s.crouch * (1 - s.moving));
+  if (stance) layWhole(stance, stance.whole ? 1 - s.moving : 1);
 
   if (frame.action !== s.action) s.held = 0;
   s.action = frame.action;
-  s.held = frame.actionTime ?? s.held + dt;
+  s.held = s.held + dt;
   if (frame.action !== "none" && !s.gestures.has(frame.action)) s.gestures.set(frame.action, 0);
   for (const [action, weight] of s.gestures) {
     const w = damp(weight, action === frame.action ? 1 : 0, 7, dt);
@@ -352,51 +324,10 @@ export function stepHumanFigure(nodeId: string, wired: THREE.Object3D | null, fr
       continue;
     }
     s.gestures.set(action, w);
-    const own = behavior && actionNamed(behavior, action);
-    if (own?.source) {
-      // On its way out it stays where it had got to.
-      const since = action === frame.action ? s.held : (s.stopped.get(action) ?? own.seconds);
-      s.stopped.set(action, since);
-      const played = actionPose(own.source, skeleton, since, action === frame.action && frame.actionTime === undefined);
-      if (played) layWhole(played, w);
-      continue;
-    }
-    // Something on a table is taken standing: bent only as far down as it lies.
-    const deep = own?.gesture === "reach" && frame.reach ? THREE.MathUtils.clamp((0.95 * frame.size - (frame.reach.at.y - frame.feet.y)) / (0.75 * frame.size), 0, 1) : 1;
-    const looks = own ? own.gesture : action;
-    const gesture = builtInGesture(skeleton, looks, action === frame.action ? s.held : 9, time) ?? namedGesture(skeleton, looks);
-    if (gesture) lay(gesture, w * deep);
+    const gesture = builtInGesture(skeleton, action, action === frame.action ? s.held : 9, time) ?? namedGesture(skeleton, action);
+    if (gesture) lay(gesture, w);
   }
 
-  if (s.hold > 0.005 || (frame.reach && frame.reach.weight > 0.005)) {
-    const controls = pose.controls.map((c) => c.clone());
-    const { hand, pole } = holdArm(skeleton);
-    // At the waist wherever that has got to.
-    const waist = controls[CONTROL.pelvis].clone().sub(skeleton.relaxedControls[CONTROL.pelvis]);
-    controls[TAKING_HAND.hand].lerp(hand.add(waist), s.hold);
-    controls[TAKING_HAND.pole].lerp(pole.add(waist), s.hold);
-    pose = { ...pose, controls };
-    if (frame.reach && frame.reach.weight > 0.005) {
-      const { at, weight } = frame.reach;
-      const target = at.clone().applyMatrix4(matrix.clone().invert());
-      const [wrist, elbow, tip] = [skeleton.joint.hand[1], skeleton.joint.elbow[1], skeleton.joint.fingers[1]];
-      const upper = skeleton.rig.joints[elbow].parent;
-      const rest = skeleton.rig.rest;
-      const arm = 0.97 * (rest[upper].distanceTo(rest[elbow]) + rest[elbow].distanceTo(rest[wrist]));
-      const drawn = pose.controls;
-      // Bent further down for what the arm cannot get to from here; the palm closes on it, not the wrist.
-      for (let k = 0; k < 3; k++) {
-        const now = solveHuman(skeleton, drawn, { armPull: data.armPull, ...data.solver, pelvisRotation: pose.pelvisRotation, chestTurn: pose.turns?.chest });
-        const to = target.clone().sub(now[tip].clone().sub(now[wrist]).multiplyScalar(PALM));
-        const flat = Math.hypot(to.x - now[upper].x, to.z - now[upper].z);
-        const short = now[upper].y - to.y - Math.sqrt(Math.max(0, arm * arm - Math.min(flat, arm) ** 2));
-        const down = THREE.MathUtils.clamp(short, 0, 0.2 * skeleton.relaxedControls[CONTROL.head].y) * weight;
-        drawn[CONTROL.head].y -= down;
-        drawn[CONTROL.pelvis].y -= down * 0.6;
-        drawn[TAKING_HAND.hand].lerp(to, weight);
-      }
-    }
-  }
 
   pose = airBiped(skeleton, pose, states, s.air, time);
   const feet = [0, 1].map((i) => {

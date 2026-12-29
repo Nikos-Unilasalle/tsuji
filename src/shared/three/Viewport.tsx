@@ -54,7 +54,6 @@ import { EuclidHud, TuningHud } from "./MusicAlgoHuds";
 import { SectionsHud } from "./SectionsHud";
 import { ProgressionHud } from "./ProgressionHud";
 import { MusicViewerOverlay } from "./MusicViewerOverlay";
-import { asLandscapeField, sampleHeight, standHeight } from "../game/landscapeField";
 import type { SkyPicture } from "../graph/nodes/gameWorld";
 import { GameHudOverlay } from "./GameHudOverlay";
 import { MixingConsoleOverlay } from "./MixingConsoleOverlay";
@@ -6909,7 +6908,6 @@ export function Viewport({
 
     const backgroundBlur = createBackgroundBlur(renderer);
 
-    let framedLand = false;
     let clock: ClockState = createClock(epochMs ?? Date.now());
     // The playhead frame last seen while paused, so a scrub can be told from simply sitting still.
     let pausedFrame: number | null = null;
@@ -8554,21 +8552,6 @@ export function Viewport({
       for (const [, res] of deepResultEntries(results)) if (res.__picture) sky = res.__picture as SkyPicture;
       const activeEnv = sky ? null : resolveActiveEnvironment(results, renderNodeIdRef.current);
       const applyEnv = outputMode || showEnvInEditorRef.current || (sky !== null && isCameraViewRef.current);
-      // A first landscape, and the free view left standing under it: step back to where it can be seen whole. Once only —
-      // from then on the view belongs to whoever turns it.
-      if (sky && !shouldDriveCamera && !framedLand) {
-        for (const [, res] of deepResultEntries(results)) {
-          const field = asLandscapeField(res.landscape);
-          if (!field) continue;
-          framedLand = true;
-          if (camera.position.y < sampleHeight(field, camera.position.x, camera.position.z) + 1) {
-            controls.target.set(0, standHeight(field, 0, 0), 0);
-            camera.position.set(field.size * 0.1, field.size * 0.17, field.size * 0.3);
-            controls.update();
-          }
-          break;
-        }
-      } else if (!sky) framedLand = false;
       // The free view's own camera sees far enough for a landscape while there is one.
       const reach = sky ? 3000 : 100;
       if (!shouldDriveCamera && camera instanceof THREE.PerspectiveCamera && camera.far !== reach) {
@@ -12891,7 +12874,7 @@ export function Viewport({
         />
       )}
 
-      {(outputMode || isCameraView) && graph.nodes.some((n) => n.type === "game/story" || n.type === "game/player") && (
+      {(outputMode || isCameraView) && graph.nodes.some((n) => n.type === "game/story") && (
         <GameHudOverlay frame={renderFrame} />
       )}
 

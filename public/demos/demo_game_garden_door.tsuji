@@ -6,6 +6,62 @@
   {
    "nodes": [
     {
+     "id": "plaster",
+     "type": "texture/image",
+     "params": {
+      "name": "plaster",
+      "filePath": "demos/textures/plaster.jpg",
+      "uvScaleX": 1.0,
+      "uvScaleY": 1.0
+     },
+     "position": {
+      "x": 40,
+      "y": 1940
+     }
+    },
+    {
+     "id": "meadow",
+     "type": "texture/image",
+     "params": {
+      "name": "meadow",
+      "filePath": "demos/textures/meadow.jpg",
+      "uvScaleX": 1.0,
+      "uvScaleY": 1.0
+     },
+     "position": {
+      "x": 40,
+      "y": 2290
+     }
+    },
+    {
+     "id": "bark",
+     "type": "texture/image",
+     "params": {
+      "name": "bark",
+      "filePath": "demos/textures/bark.jpg",
+      "uvScaleX": 1.0,
+      "uvScaleY": 1.0
+     },
+     "position": {
+      "x": 40,
+      "y": 2640
+     }
+    },
+    {
+     "id": "bark_relief",
+     "type": "texture/image",
+     "params": {
+      "name": "bark_relief",
+      "filePath": "demos/textures/bark_relief.jpg",
+      "uvScaleX": 1.0,
+      "uvScaleY": 1.0
+     },
+     "position": {
+      "x": 40,
+      "y": 2990
+     }
+    },
+    {
      "id": "wall1",
      "type": "object/box",
      "params": {
@@ -25,13 +81,41 @@
        "y": 0,
        "z": 0
       },
-      "color": 12100750,
+      "color": 15255974,
       "roughness": 0.9,
       "metalness": 0
      },
      "position": {
-      "x": 40,
+      "x": 1940,
       "y": 1940
+     }
+    },
+    {
+     "id": "plaster_3-7x1-2",
+     "type": "texture/image",
+     "params": {
+      "name": "plaster_3-7x1-2",
+      "filePath": "demos/textures/plaster.jpg",
+      "uvScaleX": 3.68,
+      "uvScaleY": 1.18
+     },
+     "position": {
+      "x": 40,
+      "y": 3340
+     }
+    },
+    {
+     "id": "plaster_relief_3-7x1-2",
+     "type": "texture/image",
+     "params": {
+      "name": "plaster_relief_3-7x1-2",
+      "filePath": "demos/textures/plaster_relief.jpg",
+      "uvScaleX": 3.68,
+      "uvScaleY": 1.18
+     },
+     "position": {
+      "x": 40,
+      "y": 3690
      }
     },
     {
@@ -54,12 +138,12 @@
        "y": 0,
        "z": 0
       },
-      "color": 12100750,
+      "color": 15255974,
       "roughness": 0.9,
       "metalness": 0
      },
      "position": {
-      "x": 40,
+      "x": 1940,
       "y": 2290
      }
     },
@@ -83,13 +167,41 @@
        "y": 0,
        "z": 0
       },
-      "color": 12100750,
+      "color": 15255974,
       "roughness": 0.9,
       "metalness": 0
      },
      "position": {
-      "x": 40,
+      "x": 1940,
       "y": 2640
+     }
+    },
+    {
+     "id": "plaster_0-8x0-2",
+     "type": "texture/image",
+     "params": {
+      "name": "plaster_0-8x0-2",
+      "filePath": "demos/textures/plaster.jpg",
+      "uvScaleX": 0.82,
+      "uvScaleY": 0.18
+     },
+     "position": {
+      "x": 420,
+      "y": 1940
+     }
+    },
+    {
+     "id": "plaster_relief_0-8x0-2",
+     "type": "texture/image",
+     "params": {
+      "name": "plaster_relief_0-8x0-2",
+      "filePath": "demos/textures/plaster_relief.jpg",
+      "uvScaleX": 0.82,
+      "uvScaleY": 0.18
+     },
+     "position": {
+      "x": 420,
+      "y": 2290
      }
     },
     {
@@ -112,12 +224,40 @@
        "y": 0,
        "z": 0
       },
-      "color": 12100750,
+      "color": 15255974,
       "roughness": 0.9,
       "metalness": 0
      },
      "position": {
-      "x": 40,
+      "x": 1940,
+      "y": 2990
+     }
+    },
+    {
+     "id": "plaster_4-5x1-2",
+     "type": "texture/image",
+     "params": {
+      "name": "plaster_4-5x1-2",
+      "filePath": "demos/textures/plaster.jpg",
+      "uvScaleX": 4.55,
+      "uvScaleY": 1.18
+     },
+     "position": {
+      "x": 420,
+      "y": 2640
+     }
+    },
+    {
+     "id": "plaster_relief_4-5x1-2",
+     "type": "texture/image",
+     "params": {
+      "name": "plaster_relief_4-5x1-2",
+      "filePath": "demos/textures/plaster_relief.jpg",
+      "uvScaleX": 4.55,
+      "uvScaleY": 1.18
+     },
+     "position": {
+      "x": 420,
       "y": 2990
      }
     },
@@ -141,12 +281,12 @@
        "y": 0,
        "z": 0
       },
-      "color": 12100750,
+      "color": 15255974,
       "roughness": 0.9,
       "metalness": 0
      },
      "position": {
-      "x": 420,
+      "x": 2320,
       "y": 1940
      }
     },
@@ -170,13 +310,41 @@
        "y": 0,
        "z": 0
       },
-      "color": 12100750,
+      "color": 15255974,
       "roughness": 0.9,
       "metalness": 0
      },
      "position": {
-      "x": 420,
+      "x": 2320,
       "y": 2290
+     }
+    },
+    {
+     "id": "plaster_8-2x1-2",
+     "type": "texture/image",
+     "params": {
+      "name": "plaster_8-2x1-2",
+      "filePath": "demos/textures/plaster.jpg",
+      "uvScaleX": 8.18,
+      "uvScaleY": 1.18
+     },
+     "position": {
+      "x": 420,
+      "y": 3340
+     }
+    },
+    {
+     "id": "plaster_relief_8-2x1-2",
+     "type": "texture/image",
+     "params": {
+      "name": "plaster_relief_8-2x1-2",
+      "filePath": "demos/textures/plaster_relief.jpg",
+      "uvScaleX": 8.18,
+      "uvScaleY": 1.18
+     },
+     "position": {
+      "x": 420,
+      "y": 3690
      }
     },
     {
@@ -199,13 +367,41 @@
        "y": 0,
        "z": 0
       },
-      "color": 9334619,
+      "color": 13081202,
       "roughness": 0.9,
       "metalness": 0
      },
      "position": {
-      "x": 420,
+      "x": 2320,
       "y": 2640
+     }
+    },
+    {
+     "id": "oak_0-4x1-6",
+     "type": "texture/image",
+     "params": {
+      "name": "oak_0-4x1-6",
+      "filePath": "demos/textures/oak.jpg",
+      "uvScaleX": 0.4,
+      "uvScaleY": 1.6
+     },
+     "position": {
+      "x": 800,
+      "y": 1940
+     }
+    },
+    {
+     "id": "oak_relief_0-4x1-6",
+     "type": "texture/image",
+     "params": {
+      "name": "oak_relief_0-4x1-6",
+      "filePath": "demos/textures/oak_relief.jpg",
+      "uvScaleX": 0.4,
+      "uvScaleY": 1.6
+     },
+     "position": {
+      "x": 800,
+      "y": 2290
      }
     },
     {
@@ -228,13 +424,278 @@
        "y": 0,
        "z": 0
       },
-      "color": 9334619,
+      "color": 13081202,
       "roughness": 0.9,
       "metalness": 0
      },
      "position": {
-      "x": 420,
+      "x": 2320,
       "y": 2990
+     }
+    },
+    {
+     "id": "coping1",
+     "type": "object/cylinder",
+     "params": {
+      "name": "coping1",
+      "location": {
+       "x": -4.95,
+       "y": 2.62,
+       "z": 0
+      },
+      "scale": {
+       "x": 0.56,
+       "y": 8.3,
+       "z": 0.3
+      },
+      "pivot": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 11561544,
+      "roughness": 0.9,
+      "metalness": 0,
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 1.5707963267948966
+      }
+     },
+     "position": {
+      "x": 2700,
+      "y": 1940
+     }
+    },
+    {
+     "id": "plaster_1-0x5-9",
+     "type": "texture/image",
+     "params": {
+      "name": "plaster_1-0x5-9",
+      "filePath": "demos/textures/plaster.jpg",
+      "uvScaleX": 1,
+      "uvScaleY": 5.93
+     },
+     "position": {
+      "x": 800,
+      "y": 2640
+     }
+    },
+    {
+     "id": "plaster_relief_1-0x5-9",
+     "type": "texture/image",
+     "params": {
+      "name": "plaster_relief_1-0x5-9",
+      "filePath": "demos/textures/plaster_relief.jpg",
+      "uvScaleX": 1,
+      "uvScaleY": 5.93
+     },
+     "position": {
+      "x": 800,
+      "y": 2990
+     }
+    },
+    {
+     "id": "coping2",
+     "type": "object/cylinder",
+     "params": {
+      "name": "coping2",
+      "location": {
+       "x": 4.95,
+       "y": 2.62,
+       "z": 0
+      },
+      "scale": {
+       "x": 0.56,
+       "y": 8.3,
+       "z": 0.3
+      },
+      "pivot": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 11561544,
+      "roughness": 0.9,
+      "metalness": 0,
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 1.5707963267948966
+      }
+     },
+     "position": {
+      "x": 2700,
+      "y": 2290
+     }
+    },
+    {
+     "id": "coping3",
+     "type": "object/cylinder",
+     "params": {
+      "name": "coping3",
+      "location": {
+       "x": -8.8,
+       "y": 2.62,
+       "z": -5
+      },
+      "scale": {
+       "x": 0.56,
+       "y": 10.4,
+       "z": 0.3
+      },
+      "pivot": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 11561544,
+      "roughness": 0.9,
+      "metalness": 0,
+      "rotation": {
+       "x": 1.5707963267948966,
+       "y": 0,
+       "z": 0
+      }
+     },
+     "position": {
+      "x": 2700,
+      "y": 2640
+     }
+    },
+    {
+     "id": "plaster_1-0x7-4",
+     "type": "texture/image",
+     "params": {
+      "name": "plaster_1-0x7-4",
+      "filePath": "demos/textures/plaster.jpg",
+      "uvScaleX": 1,
+      "uvScaleY": 7.43
+     },
+     "position": {
+      "x": 800,
+      "y": 3340
+     }
+    },
+    {
+     "id": "plaster_relief_1-0x7-4",
+     "type": "texture/image",
+     "params": {
+      "name": "plaster_relief_1-0x7-4",
+      "filePath": "demos/textures/plaster_relief.jpg",
+      "uvScaleX": 1,
+      "uvScaleY": 7.43
+     },
+     "position": {
+      "x": 800,
+      "y": 3690
+     }
+    },
+    {
+     "id": "coping4",
+     "type": "object/cylinder",
+     "params": {
+      "name": "coping4",
+      "location": {
+       "x": 8.8,
+       "y": 2.62,
+       "z": -5
+      },
+      "scale": {
+       "x": 0.56,
+       "y": 10.4,
+       "z": 0.3
+      },
+      "pivot": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 11561544,
+      "roughness": 0.9,
+      "metalness": 0,
+      "rotation": {
+       "x": 1.5707963267948966,
+       "y": 0,
+       "z": 0
+      }
+     },
+     "position": {
+      "x": 2700,
+      "y": 2990
+     }
+    },
+    {
+     "id": "coping5",
+     "type": "object/cylinder",
+     "params": {
+      "name": "coping5",
+      "location": {
+       "x": 0,
+       "y": 2.62,
+       "z": -10
+      },
+      "scale": {
+       "x": 0.56,
+       "y": 18,
+       "z": 0.3
+      },
+      "pivot": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 11561544,
+      "roughness": 0.9,
+      "metalness": 0,
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 1.5707963267948966
+      }
+     },
+     "position": {
+      "x": 2700,
+      "y": 3340
+     }
+    },
+    {
+     "id": "plaster_1-0x12-9",
+     "type": "texture/image",
+     "params": {
+      "name": "plaster_1-0x12-9",
+      "filePath": "demos/textures/plaster.jpg",
+      "uvScaleX": 1,
+      "uvScaleY": 12.86
+     },
+     "position": {
+      "x": 1180,
+      "y": 1940
+     }
+    },
+    {
+     "id": "plaster_relief_1-0x12-9",
+     "type": "texture/image",
+     "params": {
+      "name": "plaster_relief_1-0x12-9",
+      "filePath": "demos/textures/plaster_relief.jpg",
+      "uvScaleX": 1,
+      "uvScaleY": 12.86
+     },
+     "position": {
+      "x": 1180,
+      "y": 2290
+     }
+    },
+    {
+     "id": "copings",
+     "type": "structure/merge",
+     "params": {
+      "name": "copings"
+     },
+     "position": {
+      "x": 4600,
+      "y": 2530
      }
     },
     {
@@ -257,244 +718,320 @@
        "y": 0,
        "z": 0
       },
-      "color": 7031347,
+      "color": 13220006,
       "roughness": 0.9,
       "metalness": 0
      },
      "position": {
-      "x": 1560,
+      "x": 4220,
+      "y": 1940
+     }
+    },
+    {
+     "id": "bark_2-0x0-6",
+     "type": "texture/image",
+     "params": {
+      "name": "bark_2-0x0-6",
+      "filePath": "demos/textures/bark.jpg",
+      "uvScaleX": 2,
+      "uvScaleY": 0.6
+     },
+     "position": {
+      "x": 1180,
+      "y": 2640
+     }
+    },
+    {
+     "id": "bark_relief_2-0x0-6",
+     "type": "texture/image",
+     "params": {
+      "name": "bark_relief_2-0x0-6",
+      "filePath": "demos/textures/bark_relief.jpg",
+      "uvScaleX": 2,
+      "uvScaleY": 0.6
+     },
+     "position": {
+      "x": 1180,
+      "y": 2990
+     }
+    },
+    {
+     "id": "tree1",
+     "type": "object/tree",
+     "params": {
+      "name": "tree1",
+      "seed": 13,
+      "species": "cherry",
+      "sizeScale": 1,
+      "levels": 3,
+      "childCount": 6,
+      "trunkHeight": 3.4,
+      "trunkRadius": 0.19,
+      "trunkFlare": 0.4,
+      "segments": 4,
+      "radialSegments": 6,
+      "leafLevels": 2,
+      "foliageMode": "clumps",
+      "clumpsPerBranch": 3,
+      "clumpRadius": 1.9,
+      "leavesPerBranch": 9,
+      "leafSize": 0.6,
+      "leafColorA": 3892002,
+      "leafColorB": 8822844,
+      "canopyShade": 0.5,
+      "lightDirection": {
+       "x": -0.5,
+       "y": 0.6,
+       "z": 0.6
+      }
+     },
+     "position": {
+      "x": 3080,
       "y": 1940
      }
     },
     {
      "id": "trunk1",
-     "type": "object/cylinder",
+     "type": "structure/merge",
      "params": {
       "name": "trunk1",
-      "location": {
-       "x": -5.5,
-       "y": 0.75,
-       "z": -6.5
-      },
-      "scale": {
-       "x": 0.42500000000000004,
-       "y": 1.5,
-       "z": 0.42500000000000004
-      },
-      "pivot": {
-       "x": 0,
-       "y": 0,
-       "z": 0
-      },
-      "color": 5979435,
-      "roughness": 0.9,
-      "metalness": 0
+      "roughness": 1,
+      "metalness": 0,
+      "color": 12101784
      },
      "position": {
-      "x": 800,
+      "x": 3460,
       "y": 1940
      }
     },
     {
      "id": "crown1",
-     "type": "object/cone",
+     "type": "structure/merge",
      "params": {
       "name": "crown1",
       "location": {
        "x": -5.5,
-       "y": 3.125,
+       "y": 0,
        "z": -6.5
       },
       "scale": {
-       "x": 2.875,
-       "y": 4.0,
-       "z": 2.875
-      },
-      "pivot": {
-       "x": 0,
-       "y": 0,
-       "z": 0
-      },
-      "color": 5208650,
-      "roughness": 0.9,
-      "metalness": 0
+       "x": 0.9299999999999999,
+       "y": 0.9299999999999999,
+       "z": 0.9299999999999999
+      }
      },
      "position": {
-      "x": 1180,
+      "x": 3840,
       "y": 1940
      }
     },
     {
-     "id": "trunk2",
-     "type": "object/cylinder",
+     "id": "tree2",
+     "type": "object/tree",
      "params": {
-      "name": "trunk2",
-      "location": {
-       "x": 5.6,
-       "y": 0.63,
-       "z": -7
-      },
-      "scale": {
-       "x": 0.35700000000000004,
-       "y": 1.26,
-       "z": 0.35700000000000004
-      },
-      "pivot": {
-       "x": 0,
-       "y": 0,
-       "z": 0
-      },
-      "color": 5979435,
-      "roughness": 0.9,
-      "metalness": 0
+      "name": "tree2",
+      "seed": 21,
+      "species": "cherry",
+      "sizeScale": 1,
+      "levels": 3,
+      "childCount": 6,
+      "trunkHeight": 3.4,
+      "trunkRadius": 0.19,
+      "trunkFlare": 0.4,
+      "segments": 4,
+      "radialSegments": 6,
+      "leafLevels": 2,
+      "foliageMode": "clumps",
+      "clumpsPerBranch": 3,
+      "clumpRadius": 1.9,
+      "leavesPerBranch": 9,
+      "leafSize": 0.6,
+      "leafColorA": 3892002,
+      "leafColorB": 8822844,
+      "canopyShade": 0.5,
+      "lightDirection": {
+       "x": -0.5,
+       "y": 0.6,
+       "z": 0.6
+      }
      },
      "position": {
-      "x": 800,
+      "x": 3080,
+      "y": 2290
+     }
+    },
+    {
+     "id": "trunk2",
+     "type": "structure/merge",
+     "params": {
+      "name": "trunk2",
+      "roughness": 1,
+      "metalness": 0,
+      "color": 12101784
+     },
+     "position": {
+      "x": 3460,
       "y": 2290
      }
     },
     {
      "id": "crown2",
-     "type": "object/cone",
+     "type": "structure/merge",
      "params": {
       "name": "crown2",
       "location": {
        "x": 5.6,
-       "y": 2.625,
+       "y": 0,
        "z": -7
       },
       "scale": {
-       "x": 2.415,
-       "y": 3.3600000000000003,
-       "z": 2.415
-      },
-      "pivot": {
-       "x": 0,
-       "y": 0,
-       "z": 0
-      },
-      "color": 4156239,
-      "roughness": 0.9,
-      "metalness": 0
+       "x": 0.78,
+       "y": 0.78,
+       "z": 0.78
+      }
      },
      "position": {
-      "x": 1180,
+      "x": 3840,
       "y": 2290
      }
     },
     {
-     "id": "trunk3",
-     "type": "object/cylinder",
+     "id": "tree3",
+     "type": "object/tree",
      "params": {
-      "name": "trunk3",
-      "location": {
-       "x": -10.5,
-       "y": 0.78,
-       "z": 5
-      },
-      "scale": {
-       "x": 0.44200000000000006,
-       "y": 1.56,
-       "z": 0.44200000000000006
-      },
-      "pivot": {
-       "x": 0,
-       "y": 0,
-       "z": 0
-      },
-      "color": 5979435,
-      "roughness": 0.9,
-      "metalness": 0
+      "name": "tree3",
+      "seed": 29,
+      "species": "cherry",
+      "sizeScale": 1,
+      "levels": 3,
+      "childCount": 6,
+      "trunkHeight": 3.4,
+      "trunkRadius": 0.19,
+      "trunkFlare": 0.4,
+      "segments": 4,
+      "radialSegments": 6,
+      "leafLevels": 2,
+      "foliageMode": "clumps",
+      "clumpsPerBranch": 3,
+      "clumpRadius": 1.9,
+      "leavesPerBranch": 9,
+      "leafSize": 0.6,
+      "leafColorA": 3892002,
+      "leafColorB": 8822844,
+      "canopyShade": 0.5,
+      "lightDirection": {
+       "x": -0.5,
+       "y": 0.6,
+       "z": 0.6
+      }
      },
      "position": {
-      "x": 800,
+      "x": 3080,
+      "y": 2640
+     }
+    },
+    {
+     "id": "trunk3",
+     "type": "structure/merge",
+     "params": {
+      "name": "trunk3",
+      "roughness": 1,
+      "metalness": 0,
+      "color": 12101784
+     },
+     "position": {
+      "x": 3460,
       "y": 2640
      }
     },
     {
      "id": "crown3",
-     "type": "object/cone",
+     "type": "structure/merge",
      "params": {
       "name": "crown3",
       "location": {
        "x": -10.5,
-       "y": 3.25,
+       "y": 0,
        "z": 5
       },
       "scale": {
-       "x": 2.9899999999999998,
-       "y": 4.16,
-       "z": 2.9899999999999998
-      },
-      "pivot": {
-       "x": 0,
-       "y": 0,
-       "z": 0
-      },
-      "color": 5208650,
-      "roughness": 0.9,
-      "metalness": 0
+       "x": 1.2000000000000002,
+       "y": 1.2000000000000002,
+       "z": 1.2000000000000002
+      }
      },
      "position": {
-      "x": 1180,
+      "x": 3840,
       "y": 2640
      }
     },
     {
-     "id": "trunk4",
-     "type": "object/cylinder",
+     "id": "tree4",
+     "type": "object/tree",
      "params": {
-      "name": "trunk4",
-      "location": {
-       "x": 11,
-       "y": 0.66,
-       "z": 3
-      },
-      "scale": {
-       "x": 0.37400000000000005,
-       "y": 1.32,
-       "z": 0.37400000000000005
-      },
-      "pivot": {
-       "x": 0,
-       "y": 0,
-       "z": 0
-      },
-      "color": 5979435,
-      "roughness": 0.9,
-      "metalness": 0
+      "name": "tree4",
+      "seed": 37,
+      "species": "cherry",
+      "sizeScale": 1,
+      "levels": 3,
+      "childCount": 6,
+      "trunkHeight": 3.4,
+      "trunkRadius": 0.19,
+      "trunkFlare": 0.4,
+      "segments": 4,
+      "radialSegments": 6,
+      "leafLevels": 2,
+      "foliageMode": "clumps",
+      "clumpsPerBranch": 3,
+      "clumpRadius": 1.9,
+      "leavesPerBranch": 9,
+      "leafSize": 0.6,
+      "leafColorA": 3892002,
+      "leafColorB": 8822844,
+      "canopyShade": 0.5,
+      "lightDirection": {
+       "x": -0.5,
+       "y": 0.6,
+       "z": 0.6
+      }
      },
      "position": {
-      "x": 800,
+      "x": 3080,
+      "y": 2990
+     }
+    },
+    {
+     "id": "trunk4",
+     "type": "structure/merge",
+     "params": {
+      "name": "trunk4",
+      "roughness": 1,
+      "metalness": 0,
+      "color": 12101784
+     },
+     "position": {
+      "x": 3460,
       "y": 2990
      }
     },
     {
      "id": "crown4",
-     "type": "object/cone",
+     "type": "structure/merge",
      "params": {
       "name": "crown4",
       "location": {
        "x": 11,
-       "y": 2.75,
+       "y": 0,
        "z": 3
       },
       "scale": {
-       "x": 2.53,
-       "y": 3.5200000000000005,
-       "z": 2.53
-      },
-      "pivot": {
-       "x": 0,
-       "y": 0,
-       "z": 0
-      },
-      "color": 4156239,
-      "roughness": 0.9,
-      "metalness": 0
+       "x": 1.0499999999999998,
+       "y": 1.0499999999999998,
+       "z": 1.0499999999999998
+      }
      },
      "position": {
-      "x": 1180,
+      "x": 3840,
       "y": 2990
      }
     },
@@ -505,65 +1042,72 @@
       "name": "solids"
      },
      "position": {
-      "x": 1940,
+      "x": 4600,
       "y": 1940
      }
     },
     {
-     "id": "ground",
-     "type": "object/cylinder",
+     "id": "path_line",
+     "type": "curve/from_points",
      "params": {
-      "name": "ground",
-      "location": {
-       "x": 0,
-       "y": -0.05,
-       "z": -1
-      },
-      "scale": {
-       "x": 60,
-       "y": 0.1,
-       "z": 60
-      },
-      "pivot": {
-       "x": 0,
-       "y": 0,
-       "z": 0
-      },
-      "color": 7311182,
-      "roughness": 0.9,
-      "metalness": 0
+      "name": "path_line",
+      "pointsList": [
+       {
+        "x": 0.15,
+        "y": 0,
+        "z": 22
+       },
+       {
+        "x": -0.2,
+        "y": 0,
+        "z": 12
+       },
+       {
+        "x": 0,
+        "y": 0,
+        "z": 5
+       },
+       {
+        "x": 0,
+        "y": 0,
+        "z": -1
+       },
+       {
+        "x": -0.6,
+        "y": 0,
+        "z": -5.4
+       }
+      ]
      },
      "position": {
-      "x": 1560,
+      "x": 4220,
       "y": 2290
      }
     },
     {
-     "id": "path",
-     "type": "object/box",
+     "id": "ground",
+     "type": "object/terrain",
      "params": {
-      "name": "path",
-      "location": {
-       "x": 0,
-       "y": 0.005,
-       "z": 3
-      },
-      "scale": {
-       "x": 1.7,
-       "y": 0.02,
-       "z": 17
-      },
-      "pivot": {
-       "x": 0,
-       "y": 0,
-       "z": 0
-      },
-      "color": 13218957,
-      "roughness": 0.9,
+      "name": "ground",
+      "width": 60,
+      "depth": 60,
+      "resolution": "64x64",
+      "layerCount": 3,
+      "layerRule1": "hand",
+      "layerRule2": "hand",
+      "layerColor0": 13818808,
+      "layerTiling0": 6,
+      "layerColor2": 13215875,
+      "layerTiling2": 4,
+      "grain": 0.1,
+      "curveWidth0": 1.9,
+      "curveBanks0": 1,
+      "curveLayer0": "2",
+      "roughness": 0.95,
       "metalness": 0
      },
      "position": {
-      "x": 1560,
+      "x": 4220,
       "y": 2640
      }
     },
@@ -587,13 +1131,56 @@
        "y": 0,
        "z": 0
       },
-      "color": 5219256,
+      "color": 3108736,
+      "roughness": 0.06,
+      "metalness": 0.1
+     },
+     "position": {
+      "x": 4220,
+      "y": 2990
+     }
+    },
+    {
+     "id": "kerb",
+     "type": "object/cylinder",
+     "params": {
+      "name": "kerb",
+      "location": {
+       "x": 2.9,
+       "y": 0.03,
+       "z": -5.2
+      },
+      "scale": {
+       "x": 4.1,
+       "y": 0.1,
+       "z": 4.1
+      },
+      "pivot": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "color": 13615794,
       "roughness": 0.9,
       "metalness": 0
      },
      "position": {
-      "x": 1560,
-      "y": 2990
+      "x": 4220,
+      "y": 3340
+     }
+    },
+    {
+     "id": "cliff_5-0x0-4",
+     "type": "texture/image",
+     "params": {
+      "name": "cliff_5-0x0-4",
+      "filePath": "demos/textures/cliff.jpg",
+      "uvScaleX": 5,
+      "uvScaleY": 0.4
+     },
+     "position": {
+      "x": 1180,
+      "y": 3340
      }
     },
     {
@@ -924,13 +1511,41 @@
        "y": 0,
        "z": 0
       },
-      "color": 8012582,
+      "color": 12089934,
       "roughness": 0.9,
       "metalness": 0
      },
      "position": {
       "x": 2600,
       "y": 80
+     }
+    },
+    {
+     "id": "oak_2-4x1-2",
+     "type": "texture/image",
+     "params": {
+      "name": "oak_2-4x1-2",
+      "filePath": "demos/textures/oak.jpg",
+      "uvScaleX": 2.4,
+      "uvScaleY": 1.2
+     },
+     "position": {
+      "x": 1180,
+      "y": 3690
+     }
+    },
+    {
+     "id": "oak_relief_2-4x1-2",
+     "type": "texture/image",
+     "params": {
+      "name": "oak_relief_2-4x1-2",
+      "filePath": "demos/textures/oak_relief.jpg",
+      "uvScaleX": 2.4,
+      "uvScaleY": 1.2
+     },
+     "position": {
+      "x": 1560,
+      "y": 1940
      }
     },
     {
@@ -1846,11 +2461,31 @@
      }
     },
     {
+     "id": "lawn",
+     "type": "game/ground-cover",
+     "params": {
+      "name": "lawn",
+      "perSide": 300,
+      "area": 40,
+      "height": 0.24,
+      "width": 0.035,
+      "flowers": 0,
+      "seed": 1,
+      "baseColor": 4874278,
+      "tipColor": 10269258,
+      "dryColor": 13220980
+     },
+     "position": {
+      "x": 4640,
+      "y": 780
+     }
+    },
+    {
      "id": "sky",
      "type": "game/sky",
      "params": {
       "name": "sky",
-      "hour": 18.7,
+      "hour": 17.6,
       "clouds": 0.35,
       "bloom": 0.3,
       "vignette": 0.25,
@@ -1964,8 +2599,8 @@
      "type": "utility/frame",
      "params": {
       "title": "The garden and its walls",
-      "width": 2320,
-      "height": 1480
+      "width": 4980,
+      "height": 2180
      },
      "position": {
       "x": 0,
@@ -1974,6 +2609,377 @@
     }
    ],
    "connections": [
+    {
+     "id": "plaster_3-7x1-2.texture->wall1.texture",
+     "fromNode": "plaster_3-7x1-2",
+     "fromSocket": "texture",
+     "toNode": "wall1",
+     "toSocket": "texture"
+    },
+    {
+     "id": "plaster_relief_3-7x1-2.texture->wall1.normal",
+     "fromNode": "plaster_relief_3-7x1-2",
+     "fromSocket": "texture",
+     "toNode": "wall1",
+     "toSocket": "normal"
+    },
+    {
+     "id": "plaster_3-7x1-2.texture->wall2.texture",
+     "fromNode": "plaster_3-7x1-2",
+     "fromSocket": "texture",
+     "toNode": "wall2",
+     "toSocket": "texture"
+    },
+    {
+     "id": "plaster_relief_3-7x1-2.texture->wall2.normal",
+     "fromNode": "plaster_relief_3-7x1-2",
+     "fromSocket": "texture",
+     "toNode": "wall2",
+     "toSocket": "normal"
+    },
+    {
+     "id": "plaster_0-8x0-2.texture->wall3.texture",
+     "fromNode": "plaster_0-8x0-2",
+     "fromSocket": "texture",
+     "toNode": "wall3",
+     "toSocket": "texture"
+    },
+    {
+     "id": "plaster_relief_0-8x0-2.texture->wall3.normal",
+     "fromNode": "plaster_relief_0-8x0-2",
+     "fromSocket": "texture",
+     "toNode": "wall3",
+     "toSocket": "normal"
+    },
+    {
+     "id": "plaster_4-5x1-2.texture->wall4.texture",
+     "fromNode": "plaster_4-5x1-2",
+     "fromSocket": "texture",
+     "toNode": "wall4",
+     "toSocket": "texture"
+    },
+    {
+     "id": "plaster_relief_4-5x1-2.texture->wall4.normal",
+     "fromNode": "plaster_relief_4-5x1-2",
+     "fromSocket": "texture",
+     "toNode": "wall4",
+     "toSocket": "normal"
+    },
+    {
+     "id": "plaster_4-5x1-2.texture->wall5.texture",
+     "fromNode": "plaster_4-5x1-2",
+     "fromSocket": "texture",
+     "toNode": "wall5",
+     "toSocket": "texture"
+    },
+    {
+     "id": "plaster_relief_4-5x1-2.texture->wall5.normal",
+     "fromNode": "plaster_relief_4-5x1-2",
+     "fromSocket": "texture",
+     "toNode": "wall5",
+     "toSocket": "normal"
+    },
+    {
+     "id": "plaster_8-2x1-2.texture->wall6.texture",
+     "fromNode": "plaster_8-2x1-2",
+     "fromSocket": "texture",
+     "toNode": "wall6",
+     "toSocket": "texture"
+    },
+    {
+     "id": "plaster_relief_8-2x1-2.texture->wall6.normal",
+     "fromNode": "plaster_relief_8-2x1-2",
+     "fromSocket": "texture",
+     "toNode": "wall6",
+     "toSocket": "normal"
+    },
+    {
+     "id": "oak_0-4x1-6.texture->post1.texture",
+     "fromNode": "oak_0-4x1-6",
+     "fromSocket": "texture",
+     "toNode": "post1",
+     "toSocket": "texture"
+    },
+    {
+     "id": "oak_relief_0-4x1-6.texture->post1.normal",
+     "fromNode": "oak_relief_0-4x1-6",
+     "fromSocket": "texture",
+     "toNode": "post1",
+     "toSocket": "normal"
+    },
+    {
+     "id": "oak_0-4x1-6.texture->post2.texture",
+     "fromNode": "oak_0-4x1-6",
+     "fromSocket": "texture",
+     "toNode": "post2",
+     "toSocket": "texture"
+    },
+    {
+     "id": "oak_relief_0-4x1-6.texture->post2.normal",
+     "fromNode": "oak_relief_0-4x1-6",
+     "fromSocket": "texture",
+     "toNode": "post2",
+     "toSocket": "normal"
+    },
+    {
+     "id": "plaster_1-0x5-9.texture->coping1.texture",
+     "fromNode": "plaster_1-0x5-9",
+     "fromSocket": "texture",
+     "toNode": "coping1",
+     "toSocket": "texture"
+    },
+    {
+     "id": "plaster_relief_1-0x5-9.texture->coping1.normal",
+     "fromNode": "plaster_relief_1-0x5-9",
+     "fromSocket": "texture",
+     "toNode": "coping1",
+     "toSocket": "normal"
+    },
+    {
+     "id": "plaster_1-0x5-9.texture->coping2.texture",
+     "fromNode": "plaster_1-0x5-9",
+     "fromSocket": "texture",
+     "toNode": "coping2",
+     "toSocket": "texture"
+    },
+    {
+     "id": "plaster_relief_1-0x5-9.texture->coping2.normal",
+     "fromNode": "plaster_relief_1-0x5-9",
+     "fromSocket": "texture",
+     "toNode": "coping2",
+     "toSocket": "normal"
+    },
+    {
+     "id": "plaster_1-0x7-4.texture->coping3.texture",
+     "fromNode": "plaster_1-0x7-4",
+     "fromSocket": "texture",
+     "toNode": "coping3",
+     "toSocket": "texture"
+    },
+    {
+     "id": "plaster_relief_1-0x7-4.texture->coping3.normal",
+     "fromNode": "plaster_relief_1-0x7-4",
+     "fromSocket": "texture",
+     "toNode": "coping3",
+     "toSocket": "normal"
+    },
+    {
+     "id": "plaster_1-0x7-4.texture->coping4.texture",
+     "fromNode": "plaster_1-0x7-4",
+     "fromSocket": "texture",
+     "toNode": "coping4",
+     "toSocket": "texture"
+    },
+    {
+     "id": "plaster_relief_1-0x7-4.texture->coping4.normal",
+     "fromNode": "plaster_relief_1-0x7-4",
+     "fromSocket": "texture",
+     "toNode": "coping4",
+     "toSocket": "normal"
+    },
+    {
+     "id": "plaster_1-0x12-9.texture->coping5.texture",
+     "fromNode": "plaster_1-0x12-9",
+     "fromSocket": "texture",
+     "toNode": "coping5",
+     "toSocket": "texture"
+    },
+    {
+     "id": "plaster_relief_1-0x12-9.texture->coping5.normal",
+     "fromNode": "plaster_relief_1-0x12-9",
+     "fromSocket": "texture",
+     "toNode": "coping5",
+     "toSocket": "normal"
+    },
+    {
+     "id": "coping1.geometry->copings.in0",
+     "fromNode": "coping1",
+     "fromSocket": "geometry",
+     "toNode": "copings",
+     "toSocket": "in0"
+    },
+    {
+     "id": "coping2.geometry->copings.in1",
+     "fromNode": "coping2",
+     "fromSocket": "geometry",
+     "toNode": "copings",
+     "toSocket": "in1"
+    },
+    {
+     "id": "coping3.geometry->copings.in2",
+     "fromNode": "coping3",
+     "fromSocket": "geometry",
+     "toNode": "copings",
+     "toSocket": "in2"
+    },
+    {
+     "id": "coping4.geometry->copings.in3",
+     "fromNode": "coping4",
+     "fromSocket": "geometry",
+     "toNode": "copings",
+     "toSocket": "in3"
+    },
+    {
+     "id": "coping5.geometry->copings.in4",
+     "fromNode": "coping5",
+     "fromSocket": "geometry",
+     "toNode": "copings",
+     "toSocket": "in4"
+    },
+    {
+     "id": "bark_2-0x0-6.texture->stump.texture",
+     "fromNode": "bark_2-0x0-6",
+     "fromSocket": "texture",
+     "toNode": "stump",
+     "toSocket": "texture"
+    },
+    {
+     "id": "bark_relief_2-0x0-6.texture->stump.normal",
+     "fromNode": "bark_relief_2-0x0-6",
+     "fromSocket": "texture",
+     "toNode": "stump",
+     "toSocket": "normal"
+    },
+    {
+     "id": "tree1.trunk->trunk1.in0",
+     "fromNode": "tree1",
+     "fromSocket": "trunk",
+     "toNode": "trunk1",
+     "toSocket": "in0"
+    },
+    {
+     "id": "bark.texture->trunk1.texture",
+     "fromNode": "bark",
+     "fromSocket": "texture",
+     "toNode": "trunk1",
+     "toSocket": "texture"
+    },
+    {
+     "id": "bark_relief.texture->trunk1.normal",
+     "fromNode": "bark_relief",
+     "fromSocket": "texture",
+     "toNode": "trunk1",
+     "toSocket": "normal"
+    },
+    {
+     "id": "trunk1.geometry->crown1.in0",
+     "fromNode": "trunk1",
+     "fromSocket": "geometry",
+     "toNode": "crown1",
+     "toSocket": "in0"
+    },
+    {
+     "id": "tree1.foliage->crown1.in1",
+     "fromNode": "tree1",
+     "fromSocket": "foliage",
+     "toNode": "crown1",
+     "toSocket": "in1"
+    },
+    {
+     "id": "tree2.trunk->trunk2.in0",
+     "fromNode": "tree2",
+     "fromSocket": "trunk",
+     "toNode": "trunk2",
+     "toSocket": "in0"
+    },
+    {
+     "id": "bark.texture->trunk2.texture",
+     "fromNode": "bark",
+     "fromSocket": "texture",
+     "toNode": "trunk2",
+     "toSocket": "texture"
+    },
+    {
+     "id": "bark_relief.texture->trunk2.normal",
+     "fromNode": "bark_relief",
+     "fromSocket": "texture",
+     "toNode": "trunk2",
+     "toSocket": "normal"
+    },
+    {
+     "id": "trunk2.geometry->crown2.in0",
+     "fromNode": "trunk2",
+     "fromSocket": "geometry",
+     "toNode": "crown2",
+     "toSocket": "in0"
+    },
+    {
+     "id": "tree2.foliage->crown2.in1",
+     "fromNode": "tree2",
+     "fromSocket": "foliage",
+     "toNode": "crown2",
+     "toSocket": "in1"
+    },
+    {
+     "id": "tree3.trunk->trunk3.in0",
+     "fromNode": "tree3",
+     "fromSocket": "trunk",
+     "toNode": "trunk3",
+     "toSocket": "in0"
+    },
+    {
+     "id": "bark.texture->trunk3.texture",
+     "fromNode": "bark",
+     "fromSocket": "texture",
+     "toNode": "trunk3",
+     "toSocket": "texture"
+    },
+    {
+     "id": "bark_relief.texture->trunk3.normal",
+     "fromNode": "bark_relief",
+     "fromSocket": "texture",
+     "toNode": "trunk3",
+     "toSocket": "normal"
+    },
+    {
+     "id": "trunk3.geometry->crown3.in0",
+     "fromNode": "trunk3",
+     "fromSocket": "geometry",
+     "toNode": "crown3",
+     "toSocket": "in0"
+    },
+    {
+     "id": "tree3.foliage->crown3.in1",
+     "fromNode": "tree3",
+     "fromSocket": "foliage",
+     "toNode": "crown3",
+     "toSocket": "in1"
+    },
+    {
+     "id": "tree4.trunk->trunk4.in0",
+     "fromNode": "tree4",
+     "fromSocket": "trunk",
+     "toNode": "trunk4",
+     "toSocket": "in0"
+    },
+    {
+     "id": "bark.texture->trunk4.texture",
+     "fromNode": "bark",
+     "fromSocket": "texture",
+     "toNode": "trunk4",
+     "toSocket": "texture"
+    },
+    {
+     "id": "bark_relief.texture->trunk4.normal",
+     "fromNode": "bark_relief",
+     "fromSocket": "texture",
+     "toNode": "trunk4",
+     "toSocket": "normal"
+    },
+    {
+     "id": "trunk4.geometry->crown4.in0",
+     "fromNode": "trunk4",
+     "fromSocket": "geometry",
+     "toNode": "crown4",
+     "toSocket": "in0"
+    },
+    {
+     "id": "tree4.foliage->crown4.in1",
+     "fromNode": "tree4",
+     "fromSocket": "foliage",
+     "toNode": "crown4",
+     "toSocket": "in1"
+    },
     {
      "id": "wall1.geometry->solids.in0",
      "fromNode": "wall1",
@@ -2038,32 +3044,60 @@
      "toSocket": "in8"
     },
     {
-     "id": "trunk1.geometry->solids.in9",
-     "fromNode": "trunk1",
+     "id": "crown1.geometry->solids.in9",
+     "fromNode": "crown1",
      "fromSocket": "geometry",
      "toNode": "solids",
      "toSocket": "in9"
     },
     {
-     "id": "trunk2.geometry->solids.in10",
-     "fromNode": "trunk2",
+     "id": "crown2.geometry->solids.in10",
+     "fromNode": "crown2",
      "fromSocket": "geometry",
      "toNode": "solids",
      "toSocket": "in10"
     },
     {
-     "id": "trunk3.geometry->solids.in11",
-     "fromNode": "trunk3",
+     "id": "crown3.geometry->solids.in11",
+     "fromNode": "crown3",
      "fromSocket": "geometry",
      "toNode": "solids",
      "toSocket": "in11"
     },
     {
-     "id": "trunk4.geometry->solids.in12",
-     "fromNode": "trunk4",
+     "id": "crown4.geometry->solids.in12",
+     "fromNode": "crown4",
      "fromSocket": "geometry",
      "toNode": "solids",
      "toSocket": "in12"
+    },
+    {
+     "id": "path_line.curve->ground.curve0",
+     "fromNode": "path_line",
+     "fromSocket": "curve",
+     "toNode": "ground",
+     "toSocket": "curve0"
+    },
+    {
+     "id": "meadow.texture->ground.layer0",
+     "fromNode": "meadow",
+     "fromSocket": "texture",
+     "toNode": "ground",
+     "toSocket": "layer0"
+    },
+    {
+     "id": "plaster.texture->ground.layer2",
+     "fromNode": "plaster",
+     "fromSocket": "texture",
+     "toNode": "ground",
+     "toSocket": "layer2"
+    },
+    {
+     "id": "cliff_5-0x0-4.texture->kerb.texture",
+     "fromNode": "cliff_5-0x0-4",
+     "fromSocket": "texture",
+     "toNode": "kerb",
+     "toSocket": "texture"
     },
     {
      "id": "ring.geometry->key.in0",
@@ -2220,6 +3254,20 @@
      "toSocket": "x"
     },
     {
+     "id": "oak_2-4x1-2.texture->door.texture",
+     "fromNode": "oak_2-4x1-2",
+     "fromSocket": "texture",
+     "toNode": "door",
+     "toSocket": "texture"
+    },
+    {
+     "id": "oak_relief_2-4x1-2.texture->door.normal",
+     "fromNode": "oak_relief_2-4x1-2",
+     "fromSocket": "texture",
+     "toNode": "door",
+     "toSocket": "normal"
+    },
+    {
      "id": "angle.vector->door.rotation",
      "fromNode": "angle",
      "fromSocket": "vector",
@@ -2323,6 +3371,34 @@
      "fromSocket": "geometry",
      "toNode": "player",
      "toSocket": "solids"
+    },
+    {
+     "id": "ground.geometry->lawn.landscape",
+     "fromNode": "ground",
+     "fromSocket": "geometry",
+     "toNode": "lawn",
+     "toSocket": "landscape"
+    },
+    {
+     "id": "ground.mask0->lawn.grassMap",
+     "fromNode": "ground",
+     "fromSocket": "mask0",
+     "toNode": "lawn",
+     "toSocket": "grassMap"
+    },
+    {
+     "id": "sky.atmosphere->lawn.atmosphere",
+     "fromNode": "sky",
+     "fromSocket": "atmosphere",
+     "toNode": "lawn",
+     "toSocket": "atmosphere"
+    },
+    {
+     "id": "player.position->lawn.center",
+     "fromNode": "player",
+     "fromSocket": "position",
+     "toNode": "lawn",
+     "toSocket": "center"
     }
    ],
    "keyframes": {},

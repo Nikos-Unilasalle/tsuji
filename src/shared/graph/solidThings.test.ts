@@ -72,7 +72,15 @@ describe("copies of one mesh, as solid things", () => {
 });
 
 describe("The Painted Valley, sown with solid trees and stones", () => {
-  const load = () => deserializeProject(readFileSync("public/demos/demo_game_painted_valley.tsuji", "utf8"), DEFAULT_REGISTRY).canvases[0];
+  /** The valley without its leaves and its grass, which stop nobody. */
+  const load = () => {
+    const graph = deserializeProject(readFileSync("public/demos/demo_game_painted_valley.tsuji", "utf8"), DEFAULT_REGISTRY).canvases[0];
+    const gone = new Set(graph.nodes.filter((n) => n.type === "game/ground-cover" || n.type === "game/flow" || n.id === "bushs").map((n) => n.id));
+    graph.nodes = graph.nodes.filter((n) => !gone.has(n.id));
+    graph.connections = graph.connections.filter((c) => !gone.has(c.fromNode) && !gone.has(c.toNode));
+    for (const n of graph.nodes) if (n.type === "object/tree") n.params = { ...n.params, leavesPerBranch: 0 };
+    return graph;
+  };
   afterEach(() => simulateKeyUp("arrowup"));
 
   /** Walks Simon north for `seconds` from `back` metres south of a place. */
@@ -114,7 +122,8 @@ describe("The Painted Valley, sown with solid trees and stones", () => {
       if (nearest(open.path, tree) > 0.3) continue;
       const { path } = walk(`valley_solid${i}`, from, 4);
       expect(Math.hypot(path[0].x - from.x, path[0].z - from.z)).toBeLessThan(0.1);
-      expect(nearest(path, tree)).toBeGreaterThan(0.6);
+      // The thinnest trunk is 14 cm across, and he is 32 cm from his middle to his sides.
+      expect(nearest(path, tree)).toBeGreaterThan(0.38);
       const ground = (p: THREE.Vector3[]) => Math.max(...p.map((q) => q.y));
       expect(ground(path)).toBeLessThan(ground(open.path) + 0.5);
       for (let f = 1; f < path.length; f++) expect(path[f].distanceTo(path[f - 1])).toBeLessThan(0.08);

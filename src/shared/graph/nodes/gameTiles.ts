@@ -109,8 +109,6 @@ const lengthOf = (d: Doing) => 1 + (reachOf(d) - 1) * GLIDE;
 const KEYS: Record<string, readonly string[]> = {
   0: ["arrowup", "w", "z"], 1: ["arrowright", "d"], 2: ["arrowdown", "s"], 3: ["arrowleft", "a", "q"], undo: ["backspace", "u"], restart: ["r"], next: ["enter", "n"],
 };
-/** What it listens for, so the editor leaves it those keys while the scene runs (playbackKeys.ts). */
-export const TILE_BOARD_KEYS = Object.values(KEYS).flat();
 
 const OBJECT = "object";
 const objectSocket = (i: number): SocketDef => ({ id: `${OBJECT}${i}`, label: `Object ${i + 1}`, type: "geometry", owns: true });
@@ -158,7 +156,7 @@ export const TILE_BOARD_NODE: NodeDefinition = {
   inputs: [...INPUTS, objectSocket(0)],
   dynamicInputs: (connections) => [...INPUTS, ...growingSockets(connections, OBJECT, objectSocket)],
   outputs: [
-    { id: "geometry", label: "Geometry", type: "geometry", provides: "solid", providesIf: "solid" },
+    { id: "geometry", label: "Geometry", type: "geometry" },
     { id: "position", label: "Player Position", type: "vector" },
     { id: "light", label: "Light Matrix", type: "matrix" },
     { id: "lightAngle", label: "Light Angle (rad)", type: "value" },
@@ -173,7 +171,7 @@ export const TILE_BOARD_NODE: NodeDefinition = {
   ],
   defaultParams: {
     levels: LEVELS, level: 1, tiles: LEGEND, happens: "", valueOf: "", stepIf: "", wonIf: "crate_on_target == crate", lightTurns: 0, shadowLength: 1, showNext: true, nextColor: new THREE.Color(0x3d3a78), wash: 0, washColor: new THREE.Color(0xeaf4ff),
-    pace: 0.32, hop: 0.18, afterWin: "next", nextAfter: 4, fit: 0, pointsOf: "floor", solid: false, location: new THREE.Vector3(0, 0, 0), story: "main",
+    pace: 0.32, hop: 0.18, afterWin: "next", nextAfter: 4, fit: 0, pointsOf: "floor", location: new THREE.Vector3(0, 0, 0), story: "main",
   },
   paramFields: [
     { id: "levels", label: "Levels", kind: "tile_levels" },
@@ -198,7 +196,6 @@ export const TILE_BOARD_NODE: NodeDefinition = {
     { id: "pointsOf", label: "Points of a Tile (its name)", kind: "text", group: "Output" },
     { id: "valueOf", label: "Value of a Rule (keys, crate_on_target == crate…)", kind: "text", group: "Output" },
     { id: "timelinesNote", label: "A Timeline wired into Object 1, 2… plays apart for each copy. Name its markers: idle, walk, push, slide, send, arrive, blocked, refused, won for what moves; enter, leave, covered, uncovered, gone for squares.", kind: "note", group: "Look" },
-    { id: "solid", label: "Solid (stops the Player node)", kind: "boolean", group: "Output" },
     { id: "keysNote", label: "Arrows, WASD, ZQSD or gamepad · Backspace or U: undo · R: restart · Enter: next level once won", kind: "note" },
     { id: "story", label: "Story", kind: "text", group: "Output" },
   ],

@@ -62,7 +62,7 @@ export const CAPSULE_CONTROLLER_NODE: NodeDefinition = {
     { id: "walkSpeed", label: "Walk Speed", type: "value" },
     { id: "time", label: "Time", type: "value" },
     { id: "reset", label: "Reset", type: "value" },
-    { id: "ground", label: "Ground (Landscape)", type: "any" },
+    { id: "ground", label: "Ground", type: "any" },
     { id: "launch", label: "Launch", type: "vector" },
     { id: "teleport", label: "Teleport To", type: "any" },
     { id: "teleportNow", label: "Teleport Now", type: "value" },
@@ -127,7 +127,7 @@ export const CAPSULE_CONTROLLER_NODE: NodeDefinition = {
     },
     { id: "iterations", label: "Collision Passes", kind: "number", step: 1, group: "Solver" },
     { id: "respawnBelow", label: "Respawn Below Y", kind: "number", step: 1, group: "Solver" },
-    { id: "minGround", label: "Will Not Walk Below Ground Y (with a Landscape)", kind: "number", step: 0.1, group: "Solver" },
+    { id: "minGround", label: "Will Not Walk Below Ground Y (with a Ground)", kind: "number", step: 0.1, group: "Solver" },
     { id: "rescueFall", label: "Taken Back After Falling More Than (0 = never)", kind: "number", step: 1, group: "Solver" },
     { id: "rescueBelow", label: "…and Landing Below Y", kind: "number", step: 0.5, group: "Solver" },
     { id: "flatFloor", label: "Flat Floor When No Ground Is Wired", kind: "boolean", group: "Solver" },
@@ -225,7 +225,9 @@ export const CAPSULE_CONTROLLER_NODE: NodeDefinition = {
       );
 
       if (field) {
-        const lowest = numberInput(undefined, params.minGround, -1000);
+        // The edge of the ground stops a walker. So does the depth they were given, unless they start out below it.
+        const depth = numberInput(undefined, params.minGround, -1000);
+        const lowest = Math.max(field.floor !== undefined ? field.floor - 0.3 : -Infinity, sampleHeight(field, start.x, start.z) < depth ? -Infinity : depth);
         const here = sampleHeight(field, state.position.x, state.position.z);
         if (here < lowest && here < sampleHeight(field, beforeX, beforeZ)) {
           state.position.x = beforeX;

@@ -4,12 +4,10 @@ import type { SocketDef } from "../sockets";
 import { createNodeCache } from "../nodeCaches";
 import { onEvalSessionDisposed } from "../evaluate";
 import { growingSockets } from "../dynamicInputs";
-import { numberInput } from "./object";
 import { isKeyPressed } from "./keyboard";
 import { buttonValue, getGamepadSnapshot } from "../gamepadRuntime";
 import { parseStory, storyPorts, type StoryPort, type StoryProgram } from "../../game/storyScript";
-import { StoryRuntime, findStory, shotPose, publishStory, takeStart, withdrawSessionStories, withdrawStory, type StorySave } from "../../game/storyRuntime";
-import { evalExpr } from "../../game/storyExpr";
+import { StoryRuntime, shotPose, publishStory, takeStart, withdrawSessionStories, withdrawStory, type StorySave } from "../../game/storyRuntime";
 import { publishHud, withdrawHud } from "../../game/hudStore";
 import { clickCount } from "../../game/playerInput";
 import { playSound } from "../../game/sfx";
@@ -190,7 +188,7 @@ export const STORY_NODE: NodeDefinition = {
     }
     s.field = field;
     s.sounding = ctx.isPlaying === true;
-    publishStory(name, s.runtime, ctx.sessionId ?? "", Boolean(params.fallback));
+    publishStory(name, s.runtime, ctx.sessionId ?? "");
     const rt = s.runtime;
     const { ins, outs } = s.program;
     const orphans = [
@@ -232,7 +230,6 @@ export const STORY_NODE: NodeDefinition = {
         down: isKeyPressed("arrowdown") || isKeyPressed("s") || buttonValue(pad, "dpadDown") > 0.5,
         journal: isKeyPressed("tab") || buttonValue(pad, "back") > 0.5,
         resume: isKeyPressed("c") || buttonValue(pad, "y") > 0.5,
-        use: isKeyPressed("e") || buttonValue(pad, "x") > 0.5,
       };
       const edge = (k: string) => down[k] && s!.keys[k] === false;
       const clicks = clickCount();
@@ -240,7 +237,7 @@ export const STORY_NODE: NodeDefinition = {
       rt.step(
         ctx.time ?? 0,
         dt,
-        { advance: edge("go") || (clicked && rt.hud.screen !== "title"), up: edge("up"), down: edge("down"), journal: edge("journal"), start: edge("go") || clicked, resume: edge("resume"), use: edge("use") },
+        { advance: edge("go") || (clicked && rt.hud.screen !== "title"), up: edge("up"), down: edge("down"), journal: edge("journal"), start: edge("go") || clicked, resume: edge("resume") },
         () => readSave(name),
       );
       s.keys = down;
@@ -289,100 +286,4 @@ export const STORY_NODE: NodeDefinition = {
   },
 };
 
-const valueCache = createNodeCache<{ clock: GameClock; value: number | undefined; teleport: number }>();
-
-export const STORY_VALUE_NODE: NodeDefinition = {
-  type: "game/story-value",
-  label: "Story Value",
-  category: "game",
-  description:
-    "Reads a Story by name: any variable or condition (\"lanterns >= 3\"), eased over time if you like. Built in: _locked, _started, _action, _teleport (its Vector, and Trigger the moment it happens), _objective.",
-  inputs: [],
-  outputs: [
-    { id: "value", label: "Value", type: "value" },
-    { id: "text", label: "Text", type: "text" },
-    { id: "vector", label: "Vector", type: "vector" },
-    { id: "trigger", label: "Trigger", type: "value" },
-  ],
-  defaultParams: { story: "main", read: "coins", smoothing: 0, multiply: 1, add: 0, fallback: 0 },
-  paramFields: [
-    { id: "story", label: "Story", kind: "text" },
-    { id: "read", label: "Variable or Condition", kind: "text" },
-    { id: "smoothing", label: "Smoothing (s)", kind: "number", step: 0.1 },
-    { id: "multiply", label: "Multiply", kind: "number", step: 0.1 },
-    { id: "add", label: "Add", kind: "number", step: 0.1 },
-    { id: "fallback", label: "Before the Story Runs", kind: "number", step: 0.1 },
-  ],
-  evaluate: (_inputs, params, ctx) => {
-    let s = valueCache.get(ctx.nodeId);
-    if (!s) valueCache.set(ctx.nodeId, (s = { clock: {}, value: undefined, teleport: -1 }));
-    const { dt, reset } = gameDelta(s.clock, ctx);
-    if (reset) {
-      s.value = undefined;
-      s.teleport = -1;
-    }
-    const story = findStory(String(params.story || "main"));
-    const read = String(params.read ?? "").trim();
-    let raw: number | string = numberInput(undefined, params.fallback, 0);
-    let vector = new THREE.Vector3();
-    let trigger = 0;
-    if (story) {
-      switch (read) {
-        case "_locked": raw = story.hud.locked ? 1 : 0; break;
-        case "_started": raw = story.hud.screen === "title" ? 0 : 1; break;
-        case "_action": raw = story.action; break;
-        case "_objective":
-          raw = story.objectivePlace ? 1 : 0;
-          if (story.objectivePlace) vector.set(story.objectivePlace.x, 0, story.objectivePlace.z);
-          break;
-        case "_teleport":
-          if (story.teleport) {
-            vector = story.teleport.to.clone();
-            if (story.teleport.at !== s.teleport && dt > 0) {
-              s.teleport = story.teleport.at;
-              trigger = 1;
-            }
-          }
-          raw = trigger;
-          break;
-        default:
-          raw = read ? evalExpr(read, story.scope) : 0;
-      }
-    }
-    const wanted = (typeof raw === "number" ? raw : Number(raw) || 0) * numberInput(undefined, params.multiply, 1) + numberInput(undefined, params.add, 0);
-    const smoothing = Math.max(0, numberInput(undefined, params.smoothing, 0));
-    if (s.value === undefined || smoothing <= 0) s.value = wanted;
-    else s.value += (wanted - s.value) * (1 - Math.exp(-dt / smoothing));
-    return { value: s.value, text: String(raw), vector, trigger };
-  },
-};
-
-const eventsCache = createNodeCache<{ was: Map<string, boolean> }>();
-
-export const TRIGGERS_TO_EVENTS_NODE: NodeDefinition = {
-  type: "game/events",
-  label: "Triggers to Events",
-  category: "game",
-  description: "Turns any triggers into named events for a Story: the first wire that rises sends the first name of the list, the second the second…",
-  inputs: [{ id: "in0", label: "Trigger 1", type: "value" }],
-  dynamicInputs: (connections) => growingSockets(connections, "in", (i) => ({ id: `in${i}`, label: `Trigger ${i + 1}`, type: "value" as const })),
-  outputs: [{ id: "events", label: "Events", type: "any" }],
-  defaultParams: { names: "knock\nopened" },
-  paramFields: [{ id: "names", label: "Names (one per line)", kind: "text", multiline: true }],
-  evaluate: (inputs, params, ctx) => {
-    let s = eventsCache.get(ctx.nodeId);
-    if (!s) eventsCache.set(ctx.nodeId, (s = { was: new Map() }));
-    const names = String(params.names ?? "").split("\n").map((n) => n.trim());
-    const events: string[] = [];
-    for (const [id, value] of Object.entries(inputs)) {
-      const m = id.match(/^in(\d+)$/);
-      if (!m) continue;
-      const on = Number(value) > 0.5;
-      if (on && !s.was.get(id) && names[Number(m[1])] && ctx.isPlaying !== false) events.push(names[Number(m[1])]);
-      s.was.set(id, on);
-    }
-    return { events };
-  },
-};
-
-export const GAME_STORY_NODES: NodeDefinition[] = [TRIGGERS_TO_EVENTS_NODE, STORY_NODE, STORY_VALUE_NODE];
+export const GAME_STORY_NODES: NodeDefinition[] = [STORY_NODE];

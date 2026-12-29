@@ -2,7 +2,7 @@
 """Writes public/demos/demo_game_island.tsuji, "The Island": the remake of What the Stones Keep, wired.
 
 One Terrain, six layers, and what grows by their masks; a sea that reads the relief; the whale of the first island, now
-Frozen Geometry (island/whale.json), laid on the beach by a Place on Ground. The Story hears the graph through "in" and
+Frozen Geometry (island/whale.json), laid on the beach by a Snap to Surface. The Story hears the graph through "in" and
 answers through "out". Sigrún lives in the turf house, the lens of the lighthouse waits in the wreck, and a
 troll follows whoever does not look at it.
 
@@ -235,8 +235,8 @@ wire("sow_angelica.points", "angelicas.points")
 
 # ------------------------------------------------------------------------------------------------------- the whale
 bones = json.loads((ROOT / "tools/island/whale.json").read_text())
-add("whale_place", "game/ground-point", 2300, 1100, position=V(WHALE[0], 0, WHALE[1]), rotation=70)
-wire("land.geometry", "whale_place.landscape")
+add("whale_place", "transform/snap-to-surface", 2300, 1100, at=V(WHALE[0], 0, WHALE[1]), lift=0, turn=70, lean=0)
+wire("land.geometry", "whale_place.surface")
 add("whale", "object/frozen", 2640, 1100, uvs=[], color=0xFFFFFF, roughness=1, metalness=0, **bones)
 wire("whale_place.matrix", "whale.matrix")
 add("at_whale", "logic/trigger-zone", 2640, 1450, shape="box", size=V(10, 5, 17))
@@ -256,8 +256,8 @@ wire("show_prompt.out", "prompt.visible")
 
 # --------------------------------------------------------------------------------------------------- the turf house
 # A model made with Tripo (prompt in island/README.md), made ready by island/prep_model.py. It has a door at each end.
-add("house_place", "game/ground-point", 2300, 2100, position=V(HOUSE[0], -0.12, HOUSE[1]), rotation=HOUSE_TURN)
-wire("land.geometry", "house_place.landscape")
+add("house_place", "transform/snap-to-surface", 2300, 2100, at=V(HOUSE[0], 0, HOUSE[1]), lift=-0.12, turn=HOUSE_TURN, lean=0)
+wire("land.geometry", "house_place.surface")
 add("house", "object/gltf", 2640, 2100, filePath="demos/turf_house.glb")
 wire("house_place.matrix", "house.matrix")
 wire("house.geometry", "solid.in2")
@@ -268,8 +268,8 @@ wire("sky.atmosphere", "smoke.atmosphere")
 # -------------------------------------------------------------------------------------- the wreck and the lighthouse
 # Tripo models too. The plane shows its door and its broken side to whoever comes along the track.
 for i, (id_, at, up, turn, file) in enumerate([("wreck", WRECK, 0, -78, "plane_wreck"), ("lighthouse", LIGHTHOUSE, -0.15, -84, "lighthouse")]):
-    add(f"{id_}_place", "game/ground-point", 2300, 2900 + i * 400, position=V(at[0], up, at[1]), rotation=turn)
-    wire("land.geometry", f"{id_}_place.landscape")
+    add(f"{id_}_place", "transform/snap-to-surface", 2300, 2900 + i * 400, at=V(at[0], 0, at[1]), lift=up, turn=turn, lean=0)
+    wire("land.geometry", f"{id_}_place.surface")
     add(id_, "object/gltf", 2640, 2900 + i * 400, filePath=f"demos/{file}.glb")
     wire(f"{id_}_place.matrix", f"{id_}.matrix")
     wire(f"{id_}.geometry", f"solid.in{3 + i}")
@@ -286,8 +286,8 @@ def prompt(id_, x, y, text, at, shown):
 
 
 LENS = (76.6, 69.6)
-add("lens_place", "game/ground-point", 4400, 0, position=V(LENS[0], 0.3, LENS[1]), rotation=30, tilt=0)
-wire("land.geometry", "lens_place.landscape")
+add("lens_place", "transform/snap-to-surface", 4400, 0, at=V(LENS[0], 0, LENS[1]), lift=0.3, turn=30, lean=0)
+wire("land.geometry", "lens_place.surface")
 add("lens_glass", "object/sphere", 4400, 300, segments=20, location=V(0, 0, 0), scale=V(0.46, 0.46, 0.2), pivot=V(0, 0, 0), color=0xDDF3EE, roughness=0.05, metalness=0)
 for i, (r, z) in enumerate([(0.29, 0), (0.2, 0.09), (0.2, -0.09)]):
     add(f"lens_ring{i + 1}", "object/disc", 4400, 600 + i * 300, radius=r, innerRadius=r - 0.045, depth=0.05, location=V(0, 0, z), rotation=V(0, 0, 0), **BRASS)
@@ -425,10 +425,10 @@ wire("lantern_level.value", "lantern_light.intensity")
 # whether it is seen, and two Integrates hold its place and its turn, which only change while it is not. It follows
 # once the story says so ("troll"), never closer than the camera, and further off when the lantern is lit.
 TROLL, TROLL_TURN = (75, 58.5), 150
-add("troll_place", "game/ground-point", 10200, 0, position=V(TROLL[0], -0.06, TROLL[1]), rotation=TROLL_TURN, tilt=0.35)
-wire("land.geometry", "troll_place.landscape")
-wire("troll_at.value", "troll_place.position")
-wire("troll_facing.value", "troll_place.rotation")
+add("troll_place", "transform/snap-to-surface", 10200, 0, at=V(TROLL[0], 0, TROLL[1]), lift=-0.06, turn=TROLL_TURN, lean=0.35)
+wire("land.geometry", "troll_place.surface")
+wire("troll_at.value", "troll_place.place")
+wire("troll_facing.value", "troll_place.turn")
 add("troll", "object/gltf", 10540, 0, filePath="demos/troll.glb")
 wire("troll_place.matrix", "troll.matrix")
 wire("troll.geometry", "solid.in5")
@@ -676,7 +676,7 @@ add("output", "render", 4000, 0, timelineEnabled=False, fps=60, msaa=4)
 
 graph = {"nodes": nodes, "connections": wires, "keyframes": {}, "markers": [], "exposedParams": []}
 empty = {"nodes": [], "connections": [], "keyframes": {}, "markers": [], "exposedParams": []}
-like = json.loads((ROOT / "public/demos/demo_game_timelines.tsuji").read_text())
+like = json.loads((ROOT / "public/demos/demo_game_garden_door.tsuji").read_text())
 project = {**{k: v for k, v in like.items() if k != "canvases"}, "canvases": [graph] + [empty] * (len(like["canvases"]) - 1), "activeCanvas": 0}
 out = ROOT / "public/demos/demo_game_island.tsuji"
 out.write_text(json.dumps(project, ensure_ascii=False, separators=(",", ":")) + "\n")

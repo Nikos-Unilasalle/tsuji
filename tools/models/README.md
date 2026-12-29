@@ -7,6 +7,17 @@
 | `public/demos/snowman.glb` (Snow at Noon) | the same | 20 credits |
 | `public/demos/textures/*.jpg` | [Poly Haven](https://polyhaven.com/textures), CC0: `asphalt_02`, `leafy_grass`, `rock_face_03`, `bark_brown_02`, `herringbone_parquet`, `white_plaster_02`, `oak_veneer_01`, `brown_leather`, 1K | free |
 
+The rest is carved by `tools/models/pieces.py`, in Blender, from nothing but noise and those textures. Free to run again:
+
+```
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/models/pieces.py -- [name …]
+```
+
+| File (`public/demos/`) | Where |
+|---|---|
+| `stone1-3.glb`, `block1-3.glb`, `well.glb` | Snow at Noon: tall stones and blocks to push, under snow, and the well |
+| `ice_key.glb`, `ice_spikes.glb`, `ice_plate.glb`, `ice_hole.glb`, `ice_cube.glb`, `fish.glb`, `buoy.glb`, `snow_rock.glb`, `iceberg1-2.glb` | Gone Fishing |
+
 `python3 tools/models/prep.py car|penguin|snowman ORIGINAL.glb` makes the files above out of Tripo's. Its four wheels came as pieces of their own: one is kept for all four, so that they roll and steer. The red car is the blue one painted again. So is the penguin's plumage, which came with yellow and purple stains.
 
 The textures were made smaller, their broad stains evened out so that a tile does not show when it repeats, the meadow greener and the plaster whiter, to be tinted by whoever uses it.

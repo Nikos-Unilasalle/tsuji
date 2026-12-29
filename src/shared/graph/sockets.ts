@@ -80,16 +80,10 @@ export interface SocketDef {
   type: SocketType;
   /**
    * Inputs: left unwired, this socket finds the node whose output `provides` the same thing (see autoWiring.ts).
-   * `autoLate` reads last frame's value — for two nodes that need each other. `autoMany` gets a list of all of them.
    */
   auto?: string;
-  autoLate?: boolean;
-  autoMany?: boolean;
-  /** Outputs: what this is, for the `auto` inputs that look for one. `providesIf` names a param that has to be on. */
+  /** Outputs: what this is, for the `auto` inputs that look for one. */
   provides?: string;
-  /** Only for want of a better one: a Terrain is the ground of a game that has no Landscape. */
-  providesLast?: boolean;
-  providesIf?: string;
   /** Outputs: what a group's port that `finds` it is wired to when dropped (dropWires.ts). Never a hidden link. */
   offers?: string;
   /**

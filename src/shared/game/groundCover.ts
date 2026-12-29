@@ -4,7 +4,7 @@ import { GAME_NOISE_GLSL, mulberry } from "./noise";
 import { MAP_UV_GLSL } from "../three/vegetation/interactionMap";
 
 /**
- * Grass and wild flowers standing on a Landscape. Blades are laid once in a square and folded around the viewer in
+ * Grass and wild flowers standing on the ground. Blades are laid once in a square and folded around the viewer in
  * the vertex shader (the trick the Grass Field node uses), but here the landscape itself says what grows where:
  * its grass and flower densities, and its height, come as one texture.
  */

@@ -2,7 +2,7 @@
 """Writes public/demos/demo_game_snow_at_noon.tsuji, "Snow at Noon": a puzzle made with a Tile Board.
 
 The board knows nothing of snow or of sun. Its rules are two conditions ("shade", "on_well") and a light that turns a
-quarter at each step; the snowman is a model, the stones are Kitbash, the sun is a Directional Light the board moves, the Story does the rest.
+quarter at each step; the figures are models (tools/models), the sun is a Directional Light the board moves, the Story does the rest.
 """
 import json
 import pathlib
@@ -25,29 +25,14 @@ def wire(a, sa, b, sb):
 SAND, STONE, TEAL, BRASS, SNOW, INK = "#e3c795", "#c58f66", "#1f7a80", "#e8b04a", "#f4f9ff", "#1b2030"
 
 
-def tall(height, colour, band=None, width=0.86):
-    """As many slabs as its shadow is long, 0.4 thick each: low enough to see who stands behind."""
-    out = []
-    for i in range(height):
-        out.append(f"box 0 {i * 0.4 + 0.2:g} 0  {width} 0.38 {width}  {colour} round=0.05 tone=0")
-        if i:
-            out.append(f"box 0 {i * 0.4:g} 0  {width - 0.1:g} 0.08 {width - 0.1:g}  {band or colour} tone=0")
-    if band:
-        out.append(f"box 0 {height * 0.4 - 0.02:g} 0  {width - 0.36:g} 0.06 {width - 0.36:g}  {band} round=0.02 tone=0")
-    return "\n".join(out)
-
-
 # A model (tools/models): it looks along +z, as whoever walks on a board does.
 add("snowman", "object/gltf", 0, 0, name="snowman", filePath="demos/snowman.glb", scale=V(0.88, 0.88, 0.88))
-add("stone3", "modeling/kitbash", 0, 260, name="columns", shapes=tall(3, STONE))
-add("block2", "modeling/kitbash", 0, 520, name="blocks", shapes=tall(2, TEAL, BRASS))
-add("block3", "modeling/kitbash", 0, 780, name="blocks", shapes=tall(3, TEAL, BRASS))
-for i, (id_, name, shapes) in enumerate([("stone1", "columns", tall(1, STONE)), ("stone2", "columns", tall(2, STONE)), ("block1", "blocks", tall(1, TEAL, BRASS))]):
-    # Not in the first level: for those to come.
-    add(id_, "modeling/kitbash", -300, 260 * i, name=name, shapes=shapes)
-add("well", "modeling/kitbash", 0, 1040, name="well", shadows=False, shapes="\n".join([
-    "cylinder 0 0.012 0  0.8 0.024 0.8  #f3f8ff tone=0", "cylinder 0 0.016 0  0.62 0.026 0.62  #46c3ee tone=0 glow=0.7", "cylinder 0 0.02 0  0.3 0.026 0.3  #b6f0ff tone=0 glow=0.8",
-]))
+add("stone3", "object/gltf", 0, 260, name="columns", filePath="demos/stone3.glb", scale=V(1, 1, 1))
+add("block2", "object/gltf", 0, 520, name="blocks", filePath="demos/block2.glb", scale=V(1, 1, 1))
+add("block3", "object/gltf", 0, 780, name="blocks", filePath="demos/block3.glb", scale=V(1, 1, 1))
+for i, (id_, name) in enumerate([("stone1", "columns"), ("stone2", "columns"), ("block1", "blocks")]):
+    add(id_, "object/gltf", -300, 260 * i, name=name, filePath=f"demos/{id_}.glb", scale=V(1, 1, 1))
+add("well", "object/gltf", 0, 1820, name="well", filePath="demos/well.glb", scale=V(1, 1, 1))
 
 LEVELS = """\
 == Snow at Noon
@@ -130,7 +115,7 @@ add("output", "render", 1680, 0, timelineEnabled=False, fps=60, msaa=4)
 root = pathlib.Path(__file__).parent.parent
 graph = {"nodes": nodes, "connections": wires, "keyframes": {}, "markers": [], "exposedParams": []}
 empty = {"nodes": [], "connections": [], "keyframes": {}, "markers": [], "exposedParams": []}
-like = json.loads((root / "public/demos/demo_game_timelines.tsuji").read_text())
+like = json.loads((root / "public/demos/demo_game_garden_door.tsuji").read_text())
 project = {**{k: v for k, v in like.items() if k != "canvases"}, "canvases": [graph] + [empty] * (len(like["canvases"]) - 1), "activeCanvas": 0}
 out = root / "public/demos/demo_game_snow_at_noon.tsuji"
 out.write_text(json.dumps(project, ensure_ascii=False, indent=1) + "\n")

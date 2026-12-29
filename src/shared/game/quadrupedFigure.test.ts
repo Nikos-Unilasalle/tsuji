@@ -55,7 +55,7 @@ describe("four legs in a game", () => {
     expect(last(y)).toBeCloseTo(0, 5);
   });
 
-  it("gives Animals and the Player the quadruped that is wired in", () => {
+  it("gives Animals and a Person the quadruped that is wired in", () => {
     const rig = [node("bones", "rig/quadruped", { species: "wolf" }), node("motion", "rig/quadruped-motion")];
     const link = wire("bones", "geometry", "motion", "skeleton");
     const herd = last(play([...rig, node("a", "game/creature", { count: 2, range: 8 })], [link, wire("motion", "geometry", "a", "geometry")], 0.5)).get("a")!;
@@ -64,8 +64,8 @@ describe("four legs in a game", () => {
     const middle = (o: THREE.Object3D) => boxOf(o).getCenter(new THREE.Vector3());
     expect(middle(animals[0]).distanceTo(middle(animals[1]))).toBeGreaterThan(0.1);
 
-    const player = last(play([...rig, node("p", "game/player")], [link, wire("motion", "geometry", "p", "character")], 0.5)).get("p")!;
-    const box = boxOf(player.geometry);
+    const person = last(play([...rig, node("p", "game/avatar")], [link, wire("motion", "geometry", "p", "character")], 0.5)).get("p")!;
+    const box = boxOf(person.geometry);
     expect(Math.abs(box.min.y)).toBeLessThan(0.1);
     expect(box.max.y).toBeLessThan(1.4);
   });

@@ -26,9 +26,6 @@ function buildHud(root: HTMLElement) {
   el(marker, "gh-marker-dot");
   const markerLabel = el(marker, "gh-marker-label");
   const objective = el(root, "gh-objective gh-hidden");
-  const prompt = el(root, "gh-prompt gh-hidden");
-  key(prompt, "E");
-  const promptText = el(prompt, "", "span");
   const fade = el(root, "gh-fade");
   const title = el(root, "gh-title gh-hidden");
   const titleText = el(title, "gh-title-text");
@@ -84,8 +81,6 @@ function buildHud(root: HTMLElement) {
     const o = hud.objective;
     show("objective", objective, o !== null && o.age < 11 && !hud.locked);
     if (o && changed("objective", o.text)) objective.textContent = o.text;
-    show("prompt", prompt, hud.prompt !== null);
-    if (hud.prompt && changed("prompt", hud.prompt)) promptText.textContent = hud.prompt;
 
     const h = hud.title;
     show("title", title, h !== null);

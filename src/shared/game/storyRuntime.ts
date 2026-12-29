@@ -15,7 +15,6 @@ export interface StoryHud {
   toasts: { id: number; kind: "toast" | "message"; title: string; text: string; age: number }[];
   objective: { text: string; age: number } | null;
   marker: { x: number; y: number; onScreen: boolean; distance: number; alpha: number } | null;
-  prompt: string | null;
   fade: { alpha: number; color: string };
   letterbox: boolean;
   journal: { open: boolean; notes: { title: string; text: string }[]; objective: string; counters: string[] };
@@ -56,14 +55,6 @@ export interface StoryInput {
   start: boolean;
   resume: boolean;
   /** The key that acts on what is near, apart from the ones that turn a page. */
-  use: boolean;
-}
-
-/** Something within reach that the key would act on. The nearest one gets the prompt. */
-export interface StoryOffer {
-  prompt: string;
-  distance: number;
-  use(): void;
 }
 
 export interface StoryHooks {
@@ -112,7 +103,6 @@ export class StoryRuntime {
   private clips = new Map<string, ClipRequest>();
   private fadeState = { from: 0, to: 0, start: 0, duration: 0, color: "#000000" };
   private queue: StoryBeat[] = [];
-  private marks = new Map<StoryBeat, string>();
   private main: Thread | null = null;
   private side: Thread[] = [];
   private pendingEvents = new Set<string>();
@@ -121,7 +111,6 @@ export class StoryRuntime {
   private pulses = new Map<string, StoryValue>();
   private explicitLock = false;
   private toastId = 0;
-  private offers: StoryOffer[] = [];
   private linked = new Map<string, StoryValue>();
   private now = 0;
   private started = false;
@@ -135,7 +124,7 @@ export class StoryRuntime {
 
   constructor(readonly program: StoryProgram, private hooks: StoryHooks, private counters: string[], canContinue: boolean, titleScreen: boolean, language: "en" | "fr" = "en") {
     this.hud = {
-      screen: titleScreen ? "title" : "play", language, canContinue, dialog: null, choice: null, letter: null, title: null, toasts: [], objective: null, marker: null, prompt: null,
+      screen: titleScreen ? "title" : "play", language, canContinue, dialog: null, choice: null, letter: null, title: null, toasts: [], objective: null, marker: null,
       fade: { alpha: 0, color: "#000" }, letterbox: false, journal: { open: false, notes: this.notes, objective: "", counters: [] }, credits: null, locked: titleScreen,
     };
     for (const { name, expr } of program.initial) this.vars.set(name, evalExpr(expr, this.scope));
@@ -156,24 +145,6 @@ export class StoryRuntime {
   receive(name: string, value: StoryValue): void {
     this.wired.set(name, value);
     if (value !== 0 && value !== "") this.pulses.set(name, value);
-  }
-
-  /** Offered again every frame by whatever is near; the story picks one and shows its prompt. */
-  offer(offer: StoryOffer): void {
-    this.offers.push(offer);
-  }
-
-  /**
-   * Tells something that is not in the script: what a node itself has to say. `mark` is a variable set to 1 as it
-   * begins, not before: a game saved while it still waits its turn must not remember it as done.
-   */
-  tell(beat: StoryBeat, mark?: string): void {
-    if (this.main?.beat === beat || this.queue.includes(beat)) {
-      if (mark) this.vars.set(mark, 1);
-      return;
-    }
-    if (mark) this.marks.set(beat, mark);
-    this.queue.push(beat);
   }
 
   /** Told at once and beside whatever is being told: what a timeline does as it goes by. */
@@ -337,11 +308,6 @@ export class StoryRuntime {
       this.hooks.sound("page", 1, 0.5);
     }
 
-    const nearest = hud.locked ? null : this.offers.reduce<StoryOffer | null>((a, b) => (a && a.distance <= b.distance ? a : b), null);
-    this.offers = [];
-    hud.prompt = nearest?.prompt || null;
-    if (nearest && input.use) nearest.use();
-
     for (const [name, value] of this.wired) this.vars.set(name, this.pulses.get(name) ?? value);
     // Nothing is told on the title screen: what happened there is still news once the game begins.
     if (hud.screen !== "title") this.pulses.clear();
@@ -381,9 +347,6 @@ export class StoryRuntime {
     if (!this.main && this.queue.length > 0) {
       const beat = this.queue.shift()!;
       this.main = { beat, ip: 0, wait: 0, blocked: null, until: "" };
-      const mark = this.marks.get(beat);
-      if (mark) this.vars.set(mark, 1);
-      this.marks.delete(beat);
     }
     if (this.main && !this.advance(this.main, dt, input)) this.main = null;
     this.side = this.side.filter((t) => this.advance(t, dt, { ...input, advance: false }));
@@ -405,7 +368,6 @@ export class StoryRuntime {
     if (hud.credits) hud.credits.age += dt;
     const blocked = this.main?.blocked;
     hud.locked = hud.screen !== "play" || hud.journal.open || this.explicitLock || this.shot !== null || blocked === "say" || blocked === "letter" || blocked === "choice";
-    if (hud.locked) hud.prompt = null;
     hud.journal.objective = this.objectiveText;
     hud.journal.counters = this.counters.map((c) => this.interpolate(c));
   }
@@ -658,16 +620,10 @@ export class StoryRuntime {
  * The stories being told, by name, so a door, a sky or a lantern can read "is the bridge down?" without a wire back
  * from the story — which would tie the graph in a knot, since the story itself listens to the door.
  */
-const stories = new Map<string, { story: StoryRuntime; session: string; fallback: boolean }>();
+const stories = new Map<string, { story: StoryRuntime; session: string }>();
 
-export function publishStory(name: string, story: StoryRuntime, session = "", fallback = false): void {
-  stories.set(name, { story, session, fallback });
-}
-
-/** True when the story of that name is a real Story node's, not the bare one a Player tells to have a voice at all. */
-export function hasStoryNode(name: string): boolean {
-  const s = stories.get(name);
-  return s !== undefined && !s.fallback;
+export function publishStory(name: string, story: StoryRuntime, session = ""): void {
+  stories.set(name, { story, session });
 }
 
 /** The param panel's "Play from here", followed by the scene's name. */

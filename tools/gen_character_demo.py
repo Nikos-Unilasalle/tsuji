@@ -12,12 +12,12 @@ import pathlib
 FPS = 60
 REST = [(0, 1.003, 0), (0, 1.705, 0), (0.415, 0.934, 0.058), (-0.415, 0.934, 0.058), (0.162, 0.072, 0), (-0.162, 0.072, 0),
         (0.313, 1.187, -0.54), (-0.313, 1.187, -0.54), (0.162, 0.511, 0.586), (-0.162, 0.511, 0.586)]
-# The skeleton's joints, in its own order: shoulders, elbows, hands and fingers.
-JOINTS, ARM_JOINTS = 24, {6, 7, 8, 9, 10, 11, 18, 19}
 PELVIS, HEAD, HANDS, FEET, ELBOWS, KNEES = 0, 1, (2, 3), (4, 5), (6, 7), (8, 9)
 
 # Where each sequence starts, and where the clip ends.
 WAIT, WALK, WAVE, END = 0, 150, 214, 340
+# Simon is shorter than the skeleton the poses are worked out on: his legs, his back, his arms.
+LEGS, BACK, ARMS = 0.814 / 1.003, (1.432 - 0.814) / (1.705 - 1.003), 0.46 / 0.584
 SPEED = 1.25  # m/s: what the feet push back, and what the graph moves the body by
 FADE = 0.3
 
@@ -97,8 +97,24 @@ def waving(t):
     return p
 
 
+def fitted(p):
+    """The same pose on Simon: feet and knees with his legs, the rest from his hips up, hands from his shoulders."""
+    out = []
+    for i, (x, y, z) in enumerate(p):
+        side = 1 if i % 2 == 0 else -1
+        if i == PELVIS:
+            out.append((x * LEGS, y * LEGS, z * LEGS))
+        elif i == HEAD:
+            out.append((x * BACK, 0.814 + (y - 1.003) * BACK, z * BACK))
+        elif i in HANDS or i in ELBOWS:
+            out.append((0.149 * side + (x - 0.198 * side) * ARMS, 1.188 + (y - 1.471) * ARMS, z * ARMS))
+        else:
+            out.append((0.075 * side + (x - 0.162 * side) * LEGS, 0.066 + (y - 0.072) * LEGS, z * LEGS))
+    return out
+
+
 def keyed(frame, p, ease="linear"):
-    return {"frame": frame, "value": [{"x": round(x, 4), "y": round(y, 4), "z": round(z, 4)} for x, y, z in p], "easeIn": ease}
+    return {"frame": frame, "value": [{"x": round(x, 4), "y": round(y, 4), "z": round(z, 4)} for x, y, z in fitted(p)], "easeIn": ease}
 
 
 def sequence(start, stop, make, step, loops):
@@ -110,45 +126,6 @@ def sequence(start, stop, make, step, loops):
 
 
 KEYS = sequence(WAIT, WALK, waiting, 6, True) + sequence(WALK, WAVE, walking, 2, True) + sequence(WAVE, END, waving, 3, False)
-
-# ------------------------------------------------------------------------------------------------ the body
-SHIRT, TROUSERS, SKIN, SHOES, HAIR = "#d9553f", "#33425c", "#e8b48e", "#2a2422", "#3b2a22"
-
-
-def limb(a, b, width, color, over=0.03):
-    """A cylinder from one joint to the next: a little longer, two meet inside the bend; shorter, it ends under the joint's ball."""
-    d = [q - p for p, q in zip(a, b)]
-    length = math.sqrt(sum(v * v for v in d))
-    d = [v / length for v in d]
-    lean, tilt = -math.asin(d[0]), math.atan2(d[2], d[1])
-    middle = [(p + q) / 2 for p, q in zip(a, b)]
-    return f"cylinder {' '.join(f'{v:.3f}' for v in middle)}  {width} {length + over:.3f} {width}  {math.degrees(tilt):.1f} 0 {math.degrees(lean):.1f}  {color}"
-
-
-def ball(at, size, color):
-    return f"sphere {' '.join(f'{v:.3f}' for v in at)}  {' '.join(str(v) for v in size)}  {color}"
-
-
-# Two meshes: weighed as one, the sides of the chest would go up with the arm next to them. The arms are weighed one
-# bone a vertex: a forearm raised turns on itself, and shared weights would wring it.
-arms = []
-trunk = [
-    ball((0, 1.02, 0), (0.34, 0.24, 0.25), TROUSERS), ball((0, 1.16, 0), (0.31, 0.32, 0.235), SHIRT), "cylinder 0 1.23 0  0.3 0.3 0.215  " + SHIRT, ball((0, 1.36, 0), (0.41, 0.34, 0.25), SHIRT),
-    limb((0, 1.47, 0), (0, 1.6, 0), 0.1, SKIN), ball((0, 1.74, 0.01), (0.2, 0.25, 0.22), SKIN), ball((0, 1.785, -0.018), (0.222, 0.2, 0.225), HAIR),
-    ball((0.04, 1.745, 0.112), (0.022, 0.03, 0.015), "#201a1a"), ball((-0.04, 1.745, 0.112), (0.022, 0.03, 0.015), "#201a1a"), ball((0, 1.715, 0.122), (0.028, 0.035, 0.035), SKIN),
-]
-for s in (1, -1):
-    shoulder, elbow, hand = (0.198 * s, 1.471, 0), (0.313 * s, 1.187, 0), (0.415 * s, 0.934, 0.058)
-    hip, knee, foot = (0.162 * s, 0.949, 0), (0.162 * s, 0.511, 0.046), (0.162 * s, 0.072, 0)
-    arms += [
-        ball(shoulder, (0.13, 0.13, 0.13), SHIRT), limb(shoulder, elbow, 0.105, SHIRT, -0.06), ball(elbow, (0.108, 0.108, 0.108), SHIRT), limb(elbow, hand, 0.075, SKIN, -0.045), ball(hand, (0.082, 0.082, 0.082), SKIN),
-        ball((0.447 * s, 0.855, 0.076), (0.075, 0.17, 0.095), SKIN),
-    ]
-    trunk += [
-        ball((0.13 * s, 0.94, 0), (0.18, 0.2, 0.2), TROUSERS), limb(hip, knee, 0.155, TROUSERS), ball(knee, (0.14, 0.14, 0.14), TROUSERS), limb(knee, foot, 0.115, TROUSERS),
-        ball((0.162 * s, 0.06, 0.055), (0.115, 0.115, 0.28), SHOES),
-    ]
-
 
 # ------------------------------------------------------------------------------------------------ the graph
 def V(x, y, z):
@@ -169,14 +146,13 @@ timeline = {
     "subgraph": {
         "nodes": [
             node("hero_in", "structure/group-input", -300, 0, ports=[]),
-            node("skeleton", "rig/human", 0, 0, name="skeleton", bindArmAngle=22, pointsList=KEYS[0]["value"]),
-            node("trunk", "modeling/kitbash", 0, 420, name="trunk", shapes="\n".join(trunk)),
-            node("arms", "modeling/kitbash", 0, 720, name="arms", shapes="\n".join(arms)),
-            node("trunk_skin", "rig/skin", 320, 200, name="trunk_skin", falloff=5, showRig=False, jointStrength=[0 if j in ARM_JOINTS else 1 for j in range(JOINTS)]),
-            node("arms_skin", "rig/skin", 320, 620, name="arms_skin", influences=1, smooth=0, showRig=False, jointStrength=[1 if j in ARM_JOINTS else 0 for j in range(JOINTS)]),
-            node("hero_out", "structure/group-output", 640, 0, ports=[]),
+            node("simon", "object/gltf", 0, 420, name="simon", filePath="demos/simon.glb", scale=V(1.74, 1.74, 1.74)),
+            node("skeleton", "rig/human", 320, 0, name="skeleton", autoFit=True, showControls=False, pointsList=KEYS[0]["value"]),
+            # His own weights: any body rigged with human bones can take his place.
+            node("skin", "rig/skin", 640, 200, name="skin", weightsFrom="file", bindTo="rest", showRig=False),
+            node("hero_out", "structure/group-output", 960, 0, ports=[]),
         ],
-        "connections": [wire("trunk.geometry", "trunk_skin.geometry"), wire("skeleton.geometry", "trunk_skin.rig"), wire("arms.geometry", "arms_skin.geometry"), wire("skeleton.geometry", "arms_skin.rig")],
+        "connections": [wire("simon.geometry", "skeleton.fitTo"), wire("simon.geometry", "skin.geometry"), wire("skeleton.geometry", "skin.rig")],
         "keyframes": {}, "exposedParams": [],
         "markers": [
             {"frame": WAIT, "id": "wait", "label": "wait", "loop": True},
@@ -196,8 +172,8 @@ nodes = [
     node("to_heading", "vector/compose", 560, 260),
     node("heading", "vector/integrate", 780, 260, name="heading", initial=V(0, 0.5, 0)),
     node("heading_y", "vector/decompose", 1000, 260),
-    node("vx", "math/expression", 560, 520, name="vx", formula=f"{SPEED} * x * sin(y)"),
-    node("vz", "math/expression", 560, 780, name="vz", formula=f"{SPEED} * x * cos(y)"),
+    node("vx", "math/expression", 560, 520, name="vx", formula=f"{SPEED * LEGS:.3f} * x * sin(y)"),
+    node("vz", "math/expression", 560, 780, name="vz", formula=f"{SPEED * LEGS:.3f} * x * cos(y)"),
     node("to_step", "vector/compose", 780, 620),
     # No further than the edge of the floor.
     node("position", "vector/integrate", 1000, 620, name="position", initial=V(0, 0, 0), maxLength=2.6),
@@ -208,7 +184,8 @@ nodes = [
     node("key_e", "io/keyboard", 780, -480, name="key_e", key="e"),
     node("wave_now", "logic/boolean", 1240, -420, name="wave_now", op="and"),
     timeline,
-    node("floor", "object/cylinder", 1500, 420, name="floor", location=V(0, -0.05, 0), scale=V(6.4, 0.1, 6.4), color=0xB9B2A3, roughness=0.95, metalness=0),
+    node("floor", "object/cylinder", 1500, 420, name="floor", location=V(0, -0.05, 0), scale=V(6.4, 0.1, 6.4), color=0xF0E2CE, roughness=0.75, metalness=0, triplanar=1, uvScaleX=2.6, uvScaleY=2.6),
+    node("parquet", "texture/image", 1240, 700, name="parquet", filePath="demos/textures/parquet.jpg"),
     node("sun", "light/directional", 1500, 640, color=0xFFF0DA, intensity=2.6, location=V(4, 7, 5), castShadow=1),
     node("sky", "light/ambient", 1500, 860, color=0xB9CBE4, intensity=1.1),
     node("help", "utility/frame", 0, -520, title="Play: ↑ or Z to walk, ← → to turn, E to wave", width=640, height=160),
@@ -220,11 +197,12 @@ wires = [
     wire("vx.value", "to_step.x"), wire("vz.value", "to_step.z"), wire("to_step.out", "position.rate"),
     wire("position.value", "world_pose.location"), wire("heading.value", "world_pose.rotation"), wire("world_pose.matrix", "hero.matrix"),
     wire("forward_only.value", "walking_now.a"), wire("walking_now.out", "still.a"), wire("key_e.pressed", "wave_now.a"), wire("still.out", "wave_now.b"),
+    wire("parquet.texture", "floor.texture"),
     wire("walking_now.out", "hero.clipPlay:walk"), wire("still.out", "hero.clipPlay:wait"), wire("wave_now.out", "hero.clipPlay:wave"),
 ]
 
 root = pathlib.Path(__file__).parent.parent / "public/demos"
-like = json.loads((root / "demo_game_timelines.tsuji").read_text())
+like = json.loads((root / "demo_game_garden_door.tsuji").read_text())
 graph = {"nodes": nodes, "connections": wires, "keyframes": {"skeleton": {"pointsList": KEYS}}, "markers": [], "exposedParams": []}
 empty = {"nodes": [], "connections": [], "keyframes": {}, "markers": [], "exposedParams": []}
 project = {**{k: v for k, v in like.items() if k != "canvases"}, "canvases": [graph] + [empty] * (len(like["canvases"]) - 1), "activeCanvas": 0}

@@ -60,10 +60,7 @@ import { VIRTUAL_INTERFACE_NODE } from "./virtualInterface";
 import { GAME_WORLD_NODES } from "./gameWorld";
 import { GAME_FX_NODES } from "./gameFx";
 import { GAME_ACTOR_NODES } from "./gameActors";
-import { BEHAVIOR_NODE } from "./gameBehavior";
 import { GAME_PLAY_NODES } from "./gamePlay";
-import { PLAYER_NODE } from "./gamePlayer";
-import { THING_NODE } from "./gameThing";
 import { GAME_STORY_NODES } from "./gameStory";
 import { COUNTER_NODE, TRIGGER_ZONE_NODE } from "./trigger";
 import { ATTACH_NODE } from "./attach";
@@ -700,12 +697,9 @@ export const STARTER_NODES = [
   RIGID_BODY_NODE,
   PHYSICS_CHARACTER_NODE,
   PLAYER_GROUP_NODE,
-  PLAYER_NODE,
-  THING_NODE,
   ...GAME_WORLD_NODES,
   ...GAME_FX_NODES,
   ...GAME_ACTOR_NODES,
-  BEHAVIOR_NODE,
   ...GAME_PLAY_NODES,
   ...GAME_STORY_NODES,
   ...GAME_SOUND_NODES,
@@ -864,7 +858,5 @@ export * from "./gameActors";
 export * from "./gamePlay";
 export * from "./gameStory";
 export * from "./trigger";
-export * from "./gamePlayer";
-export * from "./gameThing";
 export * from "./gameSound";
 export * from "./gameTiles";

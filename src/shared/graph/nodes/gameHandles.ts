@@ -1,24 +1,7 @@
 import * as THREE from "three";
 import type { NodeDefinition } from "../types";
 import { standHeight, type LandscapeField } from "../../game/landscapeField";
-import { dragHandle, readPath, round, scriptHandles, writePath, type CardSchema } from "../../game/cards/cards";
-
-/** Where the view draws the handles of a node whose lines have places: standing on the ground. */
-export function handlePoints(schema: CardSchema, text: string, active: unknown, field: LandscapeField | null): THREE.Vector3[] {
-  return scriptHandles(schema, text, Number(active ?? -1)).map((h) => new THREE.Vector3(h.x, standHeight(field, h.x, h.z) + 0.3, h.z));
-}
-
-/** Dragging one of them rewrites its line, and makes it the active card. */
-export function scriptHandleDefs(schema: CardSchema, param: string): Pick<NodeDefinition, "paramHandles" | "paramHandleAxes" | "paramHandleDots"> {
-  return {
-    paramHandleDots: true,
-    paramHandles: (index, position, params) => {
-      const moved = dragHandle(schema, String(params[param] ?? ""), Number(params.active ?? -1), index, position.x, position.z);
-      return moved ? { [param]: moved.text } : null;
-    },
-    paramHandleAxes: () => ["x", "z"],
-  };
-}
+import { readPath, round, writePath } from "../../game/cards/cards";
 
 /** A node that stands in one place: its handle moves that param over the ground, its height kept. */
 export function placeHandleDefs(param: string): Pick<NodeDefinition, "paramHandles" | "paramHandleAxes" | "paramHandleDots"> {

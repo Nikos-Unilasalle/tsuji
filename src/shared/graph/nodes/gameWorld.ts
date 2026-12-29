@@ -2,307 +2,17 @@ import * as THREE from "three";
 import { NodeDefinition } from "../types";
 import { createNodeCache } from "../nodeCaches";
 import { asColor, numberInput } from "./object";
-import { asVector3 } from "./transform";
 import { readMapPlacement } from "./vegetation";
 import { asAtmosphere, createAtmosphere, updateAtmosphere, type Atmosphere } from "../../game/atmosphere";
-import { buildLandscape, sampleCover, sampleHeight, sampleNormal, type LandscapeField } from "../../game/landscapeField";
-import { createLandscapeMesh, disposeLandscapeMesh, updateLandscapeMesh, type LandscapeMesh } from "../../game/landscapeMesh";
-import { GroundReader } from "../../game/groundField";
+import { sampleHeight, type LandscapeField } from "../../game/landscapeField";
 import { createSkyDome, updateSkyDome } from "../../game/skyDome";
-import { asPulse } from "../../game/pulse";
 import { createShoreGeometry, createShoreMaterial, createWaterGeometry, createWaterMaterial } from "../../game/waterSurface";
 import { buildFlowGeometry, createFlowMaterial, parseFlowPoints } from "../../game/flowSurface";
 import { buildCoverGeometry, createCoverMaterial } from "../../game/groundCover";
 import { setAirUniforms } from "../../game/litShader";
-import { mulberry } from "../../game/noise";
 import type { PostProcessConfig } from "./postprocessing";
-import { INSTANCE_ON_POINTS_NODE } from "./instanceOnPoints";
-import { disposeNodeCaches } from "../nodeCaches";
-import { setNodeIssues } from "../nodeIssues";
-import { LANDSCAPE_PRESETS } from "../../game/landscapePresets";
-import { LANDSCAPE_CARDS } from "../../game/cards/worldCards";
-import { handlePoints, pathHandleDefs, pathPoints, placeHandleDefs, scriptHandleDefs } from "./gameHandles";
-import { ATMOSPHERE_INPUT, CURVE_INPUT, LANDSCAPE_INPUT, PULSE_INPUT, curvePath, landscapeInput, pathKey, playerInput, vec } from "./gameShared";
-
-const landCache = createNodeCache<{ field: LandscapeField; land: LandscapeMesh; key: string; wanted: string; movedAt: number }>((s) => {
-  disposeLandscapeMesh(s.land);
-  s.field.texture.dispose();
-});
-interface WiredGround {
-  reader: GroundReader;
-  land: LandscapeMesh | null;
-  field: LandscapeField | null;
-}
-const disposeGround = (g: WiredGround) => {
-  if (g.land) disposeLandscapeMesh(g.land);
-  g.reader.dispose();
-};
-const groundCache = createNodeCache<WiredGround>(disposeGround);
-
-export const LANDSCAPE_NODE: NodeDefinition = {
-  type: "game/landscape",
-  label: "Landscape",
-  category: "game",
-  description:
-    "The ground of the game, made of features you add one by one: islands, mountains, cliffs, river beds, paths, painted ground. Start from a ready-made island, then drag the handles in the view — or wire in a Terrain, or any object, to play on that. Everything else stands on it by itself.",
-  inputs: [
-    { id: "ground", label: "Ground (any object)", type: "geometry", owns: true },
-    PULSE_INPUT,
-    { id: "snowfall", label: "Snow Cover", type: "value" },
-    { id: "snowLine", label: "Snow Line (Y)", type: "value" },
-  ],
-  outputs: [
-    { id: "geometry", label: "Geometry", type: "geometry" },
-    { id: "landscape", label: "Landscape", type: "any", provides: "landscape" },
-  ],
-  defaultParams: {
-    preset: "meadow",
-    active: -1,
-    features: LANDSCAPE_PRESETS.meadow.features,
-    size: 260,
-    resolution: 256,
-    seed: 1,
-    groundLook: "own",
-    rockA: new THREE.Color(0x6e655c),
-    rockB: new THREE.Color(0x3f3a38),
-    rockSlope: 0.72,
-    strata: 0.6,
-    snowLine: 999,
-    snowSoftness: 6,
-    snowfall: 0,
-    seaLevel: 0,
-    detail: 1,
-    lodDistance: 90,
-  },
-  paramFields: [
-    { id: "preset", label: "Start From", kind: "select", options: Object.keys(LANDSCAPE_PRESETS), optionLabels: ["Green Island", "Volcano", "Sea Cliffs", "Winter", "Flat Field"], presets: LANDSCAPE_PRESETS },
-    { id: "features", label: "Features", kind: "cards", schema: "landscape" },
-    { id: "size", label: "World Size", kind: "number", step: 10 },
-    { id: "resolution", label: "Cells per Side", kind: "number", step: 64 },
-    { id: "seed", label: "Seed", kind: "number", step: 1 },
-    { id: "groundLook", label: "A Wired Ground", kind: "select", options: ["own", "landscape"], optionLabels: ["Stays as It Is", "Takes the Features and the Look"] },
-    { id: "rockA", label: "Rock A", kind: "color", group: "Look" },
-    { id: "rockB", label: "Rock B", kind: "color", group: "Look" },
-    { id: "rockSlope", label: "Rock Below (1 flat, 0 vertical)", kind: "number", step: 0.02, group: "Look" },
-    { id: "strata", label: "Rock Layers", kind: "number", step: 0.05, group: "Look" },
-    { id: "snowLine", label: "Snow Line (Y)", kind: "number", step: 1, group: "Look" },
-    { id: "snowSoftness", label: "Snow Line Softness", kind: "number", step: 1, group: "Look" },
-    { id: "snowfall", label: "Snow Cover (0–1)", kind: "number", step: 0.05, group: "Look" },
-    { id: "seaLevel", label: "Sea Level (wet shore)", kind: "number", step: 0.5, group: "Look" },
-    { id: "detail", label: "Surface Relief", kind: "number", step: 0.1, group: "Look" },
-    { id: "lodDistance", label: "Full Detail Within", kind: "number", step: 10, group: "Performance" },
-  ],
-  ...scriptHandleDefs(LANDSCAPE_CARDS, "features"),
-  evaluate: (inputs, params, ctx) => {
-    const size = Math.max(10, numberInput(undefined, params.size, 200));
-    const resolution = Math.max(16, Math.min(1024, Math.round(numberInput(undefined, params.resolution, 256) / 16) * 16));
-    const seed = Math.floor(numberInput(undefined, params.seed, 1));
-    const script = String(params.features ?? "");
-    const look = {
-      rockA: asColor(params.rockA),
-      rockB: asColor(params.rockB),
-      rockSlope: numberInput(undefined, params.rockSlope, 0.72),
-      strata: numberInput(undefined, params.strata, 0.6),
-      snowLine: numberInput(inputs.snowLine, params.snowLine, 999),
-      snowSoftness: numberInput(undefined, params.snowSoftness, 6),
-      snowfall: Math.max(0, Math.min(1, numberInput(inputs.snowfall, params.snowfall, 0))),
-      seaLevel: numberInput(undefined, params.seaLevel, 0),
-      detail: numberInput(undefined, params.detail, 1),
-    };
-    const camera = ctx.activeCameraPose ? new THREE.Vector3().setFromMatrixPosition(ctx.activeCameraPose.matrix) : null;
-    const lodDistance = Math.max(1, numberInput(undefined, params.lodDistance, 90));
-
-    if (inputs.ground instanceof THREE.Object3D) {
-      const own = params.groundLook !== "landscape";
-      let g = groundCache.get(ctx.nodeId);
-      if (!g) groundCache.set(ctx.nodeId, (g = { reader: new GroundReader(), land: null, field: null }));
-      const field = g.reader.read(inputs.ground, resolution, own ? "" : script, seed);
-      setNodeIssues(ctx.nodeId, field ? field.errors : ["Ground: nothing to walk on in the wired object"]);
-      if (g.land && (own || g.field !== field)) {
-        disposeLandscapeMesh(g.land);
-        g.land = null;
-      }
-      g.field = field;
-      if (own || !field) return { geometry: inputs.ground, landscape: field, __controlPoints: [] };
-      g.land ??= createLandscapeMesh(field, ctx.nodeId);
-      updateLandscapeMesh(g.land, look, asPulse(inputs.pulse), camera, lodDistance);
-      return { geometry: g.land.group, landscape: field, __controlPoints: handlePoints(LANDSCAPE_CARDS, script, params.active, field) };
-    }
-    if (groundCache.has(ctx.nodeId)) {
-      disposeGround(groundCache.get(ctx.nodeId)!);
-      groundCache.delete(ctx.nodeId);
-      setNodeIssues(ctx.nodeId, landCache.get(ctx.nodeId)?.field.errors ?? []);
-    }
-
-    const wanted = `${size}|${resolution}|${seed}|${script}`;
-    let state = landCache.get(ctx.nodeId);
-    // While a handle is being dragged the ground follows in a coarse version; the fine one comes when the hand rests.
-    const now = typeof performance === "undefined" ? 0 : performance.now();
-    const moving = state !== undefined && state.wanted !== wanted;
-    if (state && moving) state.movedAt = now;
-    if (state) state.wanted = wanted;
-    const drafting = state !== undefined && resolution > 160 && now - state.movedAt < 260 && ctx.isPlaying !== true && !ctx.capturing;
-    const res = drafting ? 128 : resolution;
-    const key = `${wanted}|${res}`;
-    if (!state || (state.key !== key && !(drafting && !moving))) {
-      const field = buildLandscape(script, size, res, seed);
-      field.signature = key;
-      setNodeIssues(ctx.nodeId, field.errors);
-      if (state) {
-        disposeLandscapeMesh(state.land);
-        state.field.texture.dispose();
-      }
-      state = { field, land: createLandscapeMesh(field, ctx.nodeId), key, wanted, movedAt: state?.movedAt ?? -1e9 };
-      landCache.set(ctx.nodeId, state);
-    }
-    updateLandscapeMesh(state.land, look, asPulse(inputs.pulse), camera, lodDistance);
-    return { geometry: state.land.group, landscape: state.field, __controlPoints: handlePoints(LANDSCAPE_CARDS, script, params.active, state.field) };
-  },
-};
-
-/** "x z radius, x z radius" — nothing scattered there. */
-function parseCircles(text: string): number[][] {
-  return text.split(/[,\n]/).map((c) => c.trim().split(/\s+/).map(Number)).filter((c) => c.length >= 3 && c.every(Number.isFinite));
-}
-
-const scatterCache = createNodeCache<{ id: string; key: string; field: LandscapeField; result: { points: THREE.Vector3[]; ups: THREE.Vector3[]; scales: number[]; count: number } }>((s) => disposeNodeCaches([`${s.id}#copies`]));
-
-export const LANDSCAPE_SCATTER_NODE: NodeDefinition = {
-  type: "game/landscape-scatter",
-  label: "Scatter on Landscape",
-  category: "game",
-  description: "Copies of an object — rocks, trees, tufts — spread over the Landscape where its slope, height and grass allow. Wire the object in; or leave it out and use the points.",
-  inputs: [{ id: "geometry", label: "Object", type: "geometry", owns: true }, LANDSCAPE_INPUT, { id: "count", label: "Count", type: "value" }, { id: "seed", label: "Seed", type: "value" }],
-  outputs: [
-    { id: "geometry", label: "Geometry", type: "geometry", provides: "solid", providesIf: "solid" },
-    { id: "points", label: "Points", type: "list" },
-    { id: "ups", label: "Normals", type: "list" },
-    { id: "scales", label: "Scales", type: "list" },
-    { id: "count", label: "Count", type: "value" },
-  ],
-  defaultParams: {
-    count: 200, seed: 1, center: new THREE.Vector3(0, 0, 0), radius: 100, minHeight: 0.5, maxHeight: 999, minSlope: 0, maxSlope: 35, minGrass: 0, maxGrass: 1,
-    spacing: 1.5, scaleMin: 0.6, scaleMax: 1.6, sink: 0, avoid: "", solid: true, visible: 1,
-  },
-  paramFields: [
-    { id: "count", label: "Count", kind: "number", step: 10 },
-    { id: "seed", label: "Seed", kind: "number", step: 1 },
-    { id: "center", label: "Centre", kind: "vector", group: "Where" },
-    { id: "radius", label: "Radius", kind: "number", step: 5, group: "Where" },
-    { id: "minHeight", label: "Height From", kind: "number", step: 1, group: "Where" },
-    { id: "maxHeight", label: "Height To", kind: "number", step: 1, group: "Where" },
-    { id: "minSlope", label: "Slope From (°)", kind: "number", step: 1, group: "Where" },
-    { id: "maxSlope", label: "Slope To (°)", kind: "number", step: 1, group: "Where" },
-    { id: "minGrass", label: "Grass From (0–1)", kind: "number", step: 0.05, group: "Where" },
-    { id: "maxGrass", label: "Grass To (0–1)", kind: "number", step: 0.05, group: "Where" },
-    { id: "spacing", label: "Spacing", kind: "number", step: 0.5, group: "Where" },
-    { id: "avoid", label: "Keep Clear (x z radius, …)", kind: "text", multiline: true, group: "Where" },
-    { id: "scaleMin", label: "Scale From", kind: "number", step: 0.1, group: "Size" },
-    { id: "scaleMax", label: "Scale To", kind: "number", step: 0.1, group: "Size" },
-    { id: "sink", label: "Sink into the Ground", kind: "number", step: 0.05, group: "Size" },
-    { id: "solid", label: "Solid (stops the Player)", kind: "boolean", group: "Size" },
-  ],
-  ...placeHandleDefs("center"),
-  evaluate: (inputs, params, ctx) => {
-    const field = landscapeInput(inputs.landscape);
-    if (!field) return { geometry: inputs.geometry ?? null, points: [], ups: [], scales: [], count: 0 };
-    const draw = (r: { points: THREE.Vector3[]; ups: THREE.Vector3[]; scales: number[]; count: number }) => {
-      const at = asVector3(params.center, new THREE.Vector3());
-      const geometry = inputs.geometry instanceof THREE.Object3D
-        ? INSTANCE_ON_POINTS_NODE.evaluate({ geometry: inputs.geometry, points: r.points, scales: r.scales }, { ...INSTANCE_ON_POINTS_NODE.defaultParams, rotationJitter: 180, axis: "Y", seed: params.seed, visible: params.visible }, { ...ctx, nodeId: `${ctx.nodeId}#copies` }).geometry
-        : null;
-      if (geometry instanceof THREE.Object3D) geometry.traverse((o) => (o.userData.nodeId = ctx.nodeId));
-      return { ...r, geometry, __controlPoints: [new THREE.Vector3(at.x, sampleHeight(field, at.x, at.z), at.z)] };
-    };
-    const p = (id: string, fallback: number) => numberInput(undefined, params[id], fallback);
-    const wanted = Math.max(0, Math.min(20000, Math.floor(numberInput(inputs.count, params.count, 200))));
-    const seed = Math.floor(numberInput(inputs.seed, params.seed, 1));
-    const center = asVector3(params.center, new THREE.Vector3());
-    const key = JSON.stringify([wanted, seed, center, params.radius, params.minHeight, params.maxHeight, params.minSlope, params.maxSlope, params.minGrass, params.maxGrass, params.spacing, params.scaleMin, params.scaleMax, params.sink, params.avoid]);
-    const known = scatterCache.get(ctx.nodeId);
-    if (known && known.key === key && known.field === field) return draw(known.result);
-
-    const random = mulberry(seed * 7001 + 3);
-    const radius = p("radius", 100);
-    const spacing = Math.max(0, p("spacing", 1.5));
-    // The default keeps clear of the beach; a ground read off an object has none, only an edge.
-    const lowest = field.floor !== undefined && p("minHeight", 0.5) <= 0.5 ? field.floor - 0.01 : p("minHeight", 0.5);
-    const avoid = parseCircles(String(params.avoid ?? ""));
-    const cosLo = Math.cos(THREE.MathUtils.degToRad(p("maxSlope", 35)));
-    const cosHi = Math.cos(THREE.MathUtils.degToRad(p("minSlope", 0)));
-    const points: THREE.Vector3[] = [];
-    const ups: THREE.Vector3[] = [];
-    const scales: number[] = [];
-    const grid = new Map<string, THREE.Vector3[]>();
-    const cell = Math.max(spacing, 0.5);
-    for (let tries = 0; tries < wanted * 14 && points.length < wanted; tries++) {
-      const a = random() * Math.PI * 2;
-      const r = Math.sqrt(random()) * radius;
-      const x = center.x + Math.cos(a) * r;
-      const z = center.z + Math.sin(a) * r;
-      if (Math.abs(x) > field.size / 2 || Math.abs(z) > field.size / 2) continue;
-      const y = sampleHeight(field, x, z);
-      if (y < lowest || y > p("maxHeight", 999)) continue;
-      const n = sampleNormal(field, x, z);
-      if (n.y < cosLo || n.y > cosHi + 1e-6) continue;
-      const g = sampleCover(field, x, z, 0);
-      if (g < p("minGrass", 0) || g > p("maxGrass", 1)) continue;
-      if (avoid.some((c) => Math.hypot(x - c[0], z - c[1]) < c[2])) continue;
-      if (spacing > 0) {
-        const gx = Math.floor(x / cell);
-        const gz = Math.floor(z / cell);
-        let clash = false;
-        for (let i = -1; i <= 1 && !clash; i++) for (let j = -1; j <= 1 && !clash; j++) clash = (grid.get(`${gx + i},${gz + j}`) ?? []).some((q) => Math.hypot(q.x - x, q.z - z) < spacing);
-        if (clash) continue;
-        const list = grid.get(`${gx},${gz}`) ?? [];
-        list.push(new THREE.Vector3(x, 0, z));
-        grid.set(`${gx},${gz}`, list);
-      }
-      const s = p("scaleMin", 0.6) + (p("scaleMax", 1.6) - p("scaleMin", 0.6)) * Math.pow(random(), 1.8);
-      points.push(new THREE.Vector3(x, y - p("sink", 0) * s, z));
-      ups.push(n);
-      scales.push(s);
-    }
-    const result = { points, ups, scales, count: points.length };
-    scatterCache.set(ctx.nodeId, { id: ctx.nodeId, key, field, result });
-    return draw(result);
-  },
-};
-
-export const GROUND_POINT_NODE: NodeDefinition = {
-  type: "game/ground-point",
-  label: "Place on Ground",
-  category: "game",
-  description: "Stands something on a Landscape: give it an x and a z, get back the matrix and position at ground height.",
-  pure: true,
-  inputs: [LANDSCAPE_INPUT, { id: "position", label: "Position (X, Z)", type: "vector" }, { id: "rotation", label: "Turn (°)", type: "value" }],
-  outputs: [
-    { id: "matrix", label: "Matrix", type: "matrix" },
-    { id: "position", label: "Position", type: "vector" },
-    { id: "height", label: "Height", type: "value" },
-  ],
-  defaultParams: { position: new THREE.Vector3(0, 0, 0), rotation: 0, scale: 1, tilt: 0 },
-  paramFields: [
-    { id: "position", label: "Position (Y = above the ground)", kind: "vector" },
-    { id: "rotation", label: "Turn (°)", kind: "number", step: 5 },
-    { id: "scale", label: "Scale", kind: "number", step: 0.1 },
-    { id: "tilt", label: "Follow the Slope (0–1)", kind: "number", step: 0.1 },
-  ],
-  evaluate: (inputs, params) => {
-    const field = landscapeInput(inputs.landscape);
-    const at = asVector3(inputs.position, asVector3(params.position, new THREE.Vector3()));
-    const height = field ? sampleHeight(field, at.x, at.z) : 0;
-    const position = new THREE.Vector3(at.x, height + at.y, at.z);
-    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(numberInput(inputs.rotation, params.rotation, 0)));
-    const tilt = Math.max(0, Math.min(1, numberInput(undefined, params.tilt, 0)));
-    if (field && tilt > 0) {
-      const lean = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), sampleNormal(field, at.x, at.z));
-      q.premultiply(new THREE.Quaternion().slerp(lean, tilt));
-    }
-    const s = numberInput(undefined, params.scale, 1);
-    return { matrix: new THREE.Matrix4().compose(position, q, new THREE.Vector3(s, s, s)), position, height };
-  },
-};
+import { pathHandleDefs, pathPoints } from "./gameHandles";
+import { ATMOSPHERE_INPUT, CURVE_INPUT, LANDSCAPE_INPUT, curvePath, landscapeInput, pathKey, playerInput, vec } from "./gameShared";
 
 /** What the Sky asks of the renderer: its haze always, its look unless the Render node has effects of its own. */
 export interface SkyPicture {
@@ -493,7 +203,7 @@ export const WATER_NODE: NodeDefinition = {
   type: "game/water",
   label: "Water Surface",
   category: "game",
-  description: "A sea, a lake or a pool that knows how deep it is: clear at the edge, dark offshore, foam walking up the beach. Wire the Landscape and the sky's Atmosphere.",
+  description: "A sea, a lake or a pool that knows how deep it is: clear at the edge, dark offshore, foam walking up the beach. Wire the ground and the sky's Atmosphere.",
   // A sea from before it had a shore looks as it did.
   newNodeParams: { swash: 0.24 },
   inputs: [LANDSCAPE_INPUT, ATMOSPHERE_INPUT, playerInput("viewer", "Viewer"), { id: "center", label: "Centre", type: "vector" }, { id: "level", label: "Level (Y)", type: "value" }],
@@ -589,7 +299,7 @@ export const FLOW_NODE: NodeDefinition = {
   type: "game/flow",
   label: "River, Fall & Lava",
   category: "game",
-  description: "A ribbon of water or lava running along a list of points, or a curve you drew, laid on the Landscape. Calm where it lies flat, white where it falls.",
+  description: "A ribbon of water or lava running along a list of points, or a curve you drew, laid on the ground. Calm where it lies flat, white where it falls.",
   inputs: [CURVE_INPUT, LANDSCAPE_INPUT, ATMOSPHERE_INPUT, { id: "amount", label: "Amount (0–1)", type: "value" }, { id: "heat", label: "Heat", type: "value" }],
   outputs: [{ id: "geometry", label: "Geometry", type: "geometry" }],
   defaultParams: {
@@ -645,7 +355,7 @@ export const GROUND_COVER_NODE: NodeDefinition = {
   type: "game/ground-cover",
   label: "Wild Grass & Flowers",
   category: "game",
-  description: "Grass and drifts of flowers, folded endlessly around a centre, parting where it walks (wire the player's position). They grow where the Landscape's painted ground says so, or where a map is white: wire a Terrain into Landscape, and the masks of its layers into the maps.",
+  description: "Grass and drifts of flowers, folded endlessly around a centre, parting where it walks (wire the player's position). They grow where the painted ground says so, or where a map is white: wire a Terrain into Landscape, and the masks of its layers into the maps.",
   inputs: [LANDSCAPE_INPUT, ATMOSPHERE_INPUT, playerInput("center", "Centre"), { id: "grassMap", label: "Grass Map (where white)", type: "texture" }, { id: "flowerMap", label: "Flower Map (where white)", type: "texture" }, { id: "wind", label: "Wind", type: "value" }, { id: "flowers", label: "Flowers", type: "value" }],
   outputs: [{ id: "geometry", label: "Geometry", type: "geometry" }],
   defaultParams: {
@@ -712,4 +422,4 @@ export const GROUND_COVER_NODE: NodeDefinition = {
   },
 };
 
-export const GAME_WORLD_NODES: NodeDefinition[] = [LANDSCAPE_NODE, LANDSCAPE_SCATTER_NODE, GROUND_POINT_NODE, SKY_NODE, WATER_NODE, FLOW_NODE, GROUND_COVER_NODE];
+export const GAME_WORLD_NODES: NodeDefinition[] = [SKY_NODE, WATER_NODE, FLOW_NODE, GROUND_COVER_NODE];

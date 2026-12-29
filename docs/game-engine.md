@@ -1,54 +1,51 @@
 # Tsuji comme moteur de jeu
 
-La catégorie **Game** sert à faire un jeu d'aventure en 3D dans le graphe, presque sans fils. « What the Stones Keep » (`public/demos/demo_game_iceland.tsuji`) en est l'exemple complet : 245 nodes, 93 fils, dont la plupart sont la musique et les formes données aux objets.
+Un jeu se fait avec les mêmes nodes que le reste : un terrain, des modèles, des formules, des fils. La catégorie **Game** ne contient que ce qui n'existe pas ailleurs : le joueur, le ciel, l'eau, l'herbe, les personnages, l'histoire. L'exemple complet est **The Island** (`python3 tools/gen_island.py`).
 
-Trois gestes : **poser, raconter, jouer**.
+Trois gestes : **poser, relier, raconter**.
 
 ## Commencer
 
-Le bouton manette de la barre du haut, **New game**, ouvre un petit jeu qui marche déjà : une île, un ciel, une mer, de l'herbe, un joueur, quelqu'un à qui parler, une lanterne à allumer. Appuyer sur Play, puis tout changer.
+Le bouton manette de la barre du haut, **New game**, ouvre un petit jeu qui marche déjà : une île et son chemin, des arbres, un joueur, quelqu'un à qui parler, une lanterne à allumer, le soir qui tombe. Appuyer sur Play, puis tout changer. Il est écrit par `tools/gen_new_game.py`, dans `src/shared/graph/newGame.json`.
 
-À la main, il suffit d'un **Player** : sans paysage, il marche sur un sol plat. Ajouter un **Landscape**, puis un **Living Sky** : ils se trouvent tout seuls.
+À la main, il suffit d'un **Player** : sans terrain, il marche sur un sol plat. Ajouter un **Terrain**, puis un **Living Sky**.
 
-## Poser : un monde sans fils
-
-Le sol, le ciel, le joueur, l'écho et les choses solides se relient d'eux-mêmes. Une entrée reliée ainsi a une pastille en pointillés. Un fil tiré à la main gagne toujours : c'est la façon de dire « celui-là, pas l'autre ».
+## Ce qu'il faut pour un jeu
 
 | Pour | Node |
 |---|---|
-| Le terrain | **Landscape** : partir d'une île toute faite, puis ajouter des cartes (montagne, chemin, falaise, rivière, sol peint) |
+| Le terrain | **Terrain** : sculpté, peint par calques, creusé par des courbes |
 | Le ciel, la lumière, le brouillard et le rendu de l'image | **Living Sky** : choisir une ambiance, tourner l'heure |
 | Eau, lave, herbe | **Water Surface**, **River, Fall & Lava**, **Wild Grass & Flowers** |
-| Rochers par centaines | **Scatter on Landscape**, avec l'objet à répéter |
-| Le joueur | **Player** : un groupe à ouvrir (commandes, regard, corps, personnage, caméra), avec un Empty qui dit d'où il part. Voir *Ouvrir le Player* |
-| Tout objet qui compte | **Interactive Object** : où il est, quand il réagit, ce qui arrive alors |
-| Des lieux qui réagissent quand on y entre | **Interaction Zones** |
-| Des choses à ramasser | **Pickups** |
+| Arbres, rochers, fleurs par centaines | **Scatter on Surface**, puis **Instance on Points** ou **Instance Spawner** |
+| Poser une chose sur un relief | **Snap to Surface** |
+| Le joueur | **Player** : un groupe à ouvrir. Voir *Ouvrir le Player* |
+| Savoir qui est où, et ce qu'on regarde | **Trigger Zone** |
+| Une touche | **Keyboard**, avec un **Boolean** (« près du puits » et « E ») |
+| Une poche, un score | **Counter** |
+| Porter, accrocher | **Attach** |
 | Un jeu ou un décor sur des cases | **Tile Board** |
-| Des gens et des bêtes | **Person**, **Animals**, **Moves When Unseen** |
-| Effets | **Plume** (geyser, vapeur, fumée, lave, lucioles…), **Rain, Snow & Ash**, **Circling Birds**, **Echo Pulse** |
-| Un objet simple, forme par forme | **Kitbash**, **Cave Tunnel** (*Modeling*) |
+| Des gens et des bêtes | **Person**, **Animals** |
+| Effets | **Plume** (geyser, vapeur, fumée, lave, lucioles…), **Rain, Snow & Ash**, **Circling Birds** |
+| Une galerie sous la roche ou la glace | **Cave Tunnel** (*Modeling*) |
+| Ce qui se dit et ce qui arrive | **Story** |
 
-Quand un de ces nodes est sélectionné, des **points blancs** montrent dans la vue 3D où sont ses éléments : cliquer, puis tirer une flèche.
+Quelques entrées se relient d'elles-mêmes : le sol, le ciel et le joueur pour l'eau, l'herbe et les bêtes. Elles ont une pastille en pointillés. Un fil tiré à la main gagne toujours : « celui-là, pas l'autre ». Le Player, lui, reçoit de vrais fils au moment où on le pose.
 
-Les listes (paysage, zones, objets à ramasser, formes) sont des **cartes** à ouvrir, déplacer, ajouter. Le bouton *Text* montre la même chose en texte, pour copier ou chercher. Ajouter une carte ne remodèle pas les montagnes voisines ; pour une autre montagne avec les mêmes nombres, changer *Variation*.
+**Tout objet peut être le sol** : l'entrée *Ground* d'un node accepte un Terrain, un maillage sculpté, un modèle importé.
 
 Une faute s'affiche **sur le node**, avec un badge rouge et le numéro de la ligne.
 
-## Se servir de ce que Tsuji a déjà
+**Les objets** sont des modèles : glTF ou FBX importés, ou faits dans Tsuji. Ceux des démos viennent de trois endroits, décrits dans `tools/models/README.md` : générés (Tripo), taillés par un script Blender (`tools/models/pieces.py`), ou photographiés pour les matières (Poly Haven, CC0).
 
-Un fil gagne toujours sur ce que le node apporte lui-même.
+## Se servir de ce que Tsuji a déjà
 
 | Relié à | Ce qu'on peut brancher |
 |---|---|
-| **Kitbash** → *Object 1, 2, 3…* | n'importe quel objet : modèle importé, sculpture, SDF, autre Kitbash. Il garde ses matériaux. Une carte **Object** le place parmi les formes, autant de fois qu'on veut ; sans carte, il est là où il était |
-| **Landscape** → *Ground* | un **Terrain**, un maillage sculpté, un modèle : c'est lui, le sol du jeu. *A Wired Ground* choisit : il garde son aspect, ou il prend l'aspect du Landscape et ses cartes (chemins, rivières, sol peint) le transforment |
 | **River, Fall & Lava**, **Cave Tunnel** → *Path* | une courbe dessinée, au lieu de la liste de points |
 | **Animals** → *Body* | un **Quadruped Motion**, ou un **Skin** lié à lui : il vit à la place du renard ; tout autre objet tourné vers +Z avance par petits bonds |
-| **Pickups** → *Points* | une liste de points ; les choses s'appellent alors `item1`, `item2`… |
-| **Player** → *Solid Things* | un objet solide de plus, ajouté à ceux qui se trouvent tout seuls |
-
-**Un Terrain suffit** : dans un graphe sans Landscape, il est le sol de tout le monde, sans aucun fil. L'entrée *Landscape* d'un seul node accepte aussi un objet : lui seul s'y pose.
+| **Player** → *Character* | n'importe quel personnage à squelette humain |
+| **Player** → *Solid Things* | ce qui arrête le joueur et la caméra ; un **Merge** en réunit plusieurs |
 
 ## Peindre le terrain
 
@@ -99,11 +96,11 @@ Exemple complet : la démo **The Painted Valley** (`python3 tools/gen_painted_va
 - Sans objet, relier un point, une matrice ou une liste de points à *Place*. Pour une foule : *Points* et *Normals* vers les mêmes prises d'**Instance on Points** (*Points*, *Normals / Ups*).
 - Hors de la surface, la chose reste où elle était et *On the Surface* vaut 0.
 
-**Une mer autour d'un terrain** : **Water Surface**, avec le terrain dans *Landscape*, la sortie *Atmosphere* du ciel et la position du joueur dans *Viewer*. Elle connaît le fond : claire au bord, sombre au large, écume qui remonte la plage, reflets du ciel à l'heure qu'il est. *Waves Run up the Beach* règle le ressac, en mètres de hauteur : les vagues montent et se retirent, le sable mouillé fonce et brille, l'écume reste en dentelle. À 0, le bord ne bouge pas ; c'est le cas des projets faits avant ce réglage. Le Player s'arrête de lui-même quand il a 55 cm d'eau (*Will Not Walk Below Ground Y*, dans Capsule Controller).
+**Une mer autour d'un terrain** : **Water Surface**, avec le terrain dans *Ground*, la sortie *Atmosphere* du ciel et la position du joueur dans *Viewer*. Elle connaît le fond : claire au bord, sombre au large, écume qui remonte la plage, reflets du ciel à l'heure qu'il est. *Waves Run up the Beach* règle le ressac, en mètres de hauteur : les vagues montent et se retirent, le sable mouillé fonce et brille, l'écume reste en dentelle. À 0, le bord ne bouge pas ; c'est le cas des projets faits avant ce réglage. Le Player s'arrête de lui-même quand il a 55 cm d'eau (*Will Not Walk Below Ground Y*, dans Capsule Controller).
 
 **De l'herbe qui s'écarte au passage** : **Wild Grass & Flowers**, reliée de la même façon, avec la position du joueur dans *Centre*. *Grass Map* et *Flower Map* reçoivent chacune le masque d'un calque : l'herbe et les fleurs poussent où il est blanc.
 
-Exemple : la démo **The Island** (`python3 tools/gen_island.py`), où tout ce qui pousse suit les masques, et où **Place on Ground** pose la baleine sur le sable.
+Exemple : la démo **The Island** (`python3 tools/gen_island.py`), où tout ce qui pousse suit les masques, et où **Snap to Surface** pose la baleine, la maison et l'épave.
 
 **Une quête par des fils**, dans la même démo :
 
@@ -117,7 +114,7 @@ sortie « lit » de la Story ─► lampe, lumière, faisceaux        sortie « 
 
 ```
 Player (Camera Matrix) ─► Trigger Zone (cône, 135°) ◄─ position du troll
-Inside ─► Expression  1 - vu  ─► × direction du joueur × vitesse ─► Integrate Vector ─► Place on Ground ─► troll
+Inside ─► Expression  1 - vu  ─► × direction du joueur × vitesse ─► Integrate Vector ─► Snap to Surface ─► troll
 ```
 
 Vu, sa vitesse vaut 0 et *Integrate Vector* garde la place. Un second **Integrate** garde l'orientation de la même façon. Le cône est plus large que l'image, pour que rien ne bouge au bord. Garder la distance d'arrêt plus grande que celle de la caméra (ici 8 m pour 5 m), sinon la chose vient se coller à l'objectif.
@@ -126,7 +123,7 @@ La Story dit une chose à la fois : une touche pressée pendant qu'elle parle es
 
 ## Deux petits jeux, deux genres
 
-Dans *Demos → Games*, deux jeux faits des mêmes nodes que le reste. Chacun montre des montages à reprendre. Modèles et matières : `tools/models/README.md`.
+Dans *Demos → Games*, deux jeux sans Story. Chacun montre des montages à reprendre. Modèles et matières : `tools/models/README.md`.
 
 | Démo | Genre | À y prendre |
 |---|---|---|
@@ -190,11 +187,11 @@ Pour un corps déplacé par un joueur, Biped Motion se règle sur *Clock : Playe
 | Teleport To, Teleport Now | les mêmes | `teleport @lieu yaw 90` |
 | Shot, Shot FOV, In a Shot | Other View, Other View's FOV, Goes to It | la caméra passe au plan de l'histoire, puis revient |
 
-**Player (One Block)** est l'ancien, en un seul node. Il reste nécessaire pour trois choses que le groupe ne fait pas encore : **Character Behavior** (s'accroupir, porter), être lancé par un geyser, et parler sans Story : avec le groupe, un Interactive Object a besoin d'une Story dans la scène. La suite de ce guide parle de lui.
+**Ce que le groupe ne fait pas** : s'accroupir, et être lancé par un geyser. Pour le second, ouvrir le groupe et relier *Launch* du **Plume** à *Launch* du **Capsule Controller**. Pour porter un objet, voir **Attach**.
 
 ## Le personnage
 
-**Player** et **Person** ont le même choix, *Figure* :
+**Person** a deux figures, au choix (*Figure*) :
 
 - **Hiker** : la figure simple, par défaut.
 - **Human** : le Human Skeleton de Tsuji, animé par Biped Motion. Ses pieds se posent sur le terrain, pente comprise. *Way of Walking* donne sa démarche (naturelle, fatiguée, en catimini…). Il porte les mêmes vêtements que le randonneur.
@@ -212,16 +209,6 @@ L'entrée **Character** reçoit ce que Tsuji sait déjà faire. Un fil gagne tou
 | **Biped Pose**, **Biped Dance**, **Animation Clip** | sa façon de se tenir quand il ne marche pas |
 | Un objet ou un modèle seul | avec *Human* : il est habillé sur le squelette (un FBX de type Mixamo garde ses propres poids) ; avec *Hiker* : il est porté d'un bloc |
 
-### Character Behavior : tout ce que fait le personnage
-
-**Character Behavior** se branche dans *Character* d'un Player ou d'une Person. Il a une entrée par action : *Idle, Walk, Run, Jump, Fall, Crouch, Crouch Walk, Take, Put Down*, puis *My Action 1, 2…*. Sans rien, chaque action a déjà son animation ; une entrée la remplace. Toutes acceptent la sortie *Clip* d'un **Animation Clip** (Mixamo), et la *Pose* d'un Biped Pose ou d'un Biped Dance, sauf la marche et la course, qui demandent un clip.
-
-- *Body or Biped Motion* : le corps (Skin, Human Skeleton, modèle), ou un Biped Motion, qui garde sa démarche là où rien d'autre n'est branché. Vide : le randonneur.
-- *Show* joue une action sur place, tant que le node n'est branché à personne.
-- **Se baisser** : tenir **C** (réglable). Le personnage est plus bas (1,30 m), plus lent, passe sous les obstacles et ne se relève pas s'il n'a pas la place.
-- **Prendre** : un Interactive Object qui *Disappears After* est ramassé par la main : le joueur s'approche, se penche, et l'objet part au moment du contact (*Take: the hand touches at*). Avec *Can Be Carried*, il reste dans la main, puis E le repose devant soi. L'histoire lit `held_nom` et entend `put_nom` ; l'endroit est gardé dans la sauvegarde.
-- **My Actions** : une carte par action (nom, touche, geste, événement, durée). La première carte joue *My Action 1*, et ainsi de suite. Une histoire la demande par son nom : `action salut`.
-
 ### Définir les cinq états
 
 **Biped Motion** et **Quadruped Motion** ont le même réglage, *Show and Set* (aussi en boutons dans la vue 3D) : *Idle, Walk, Run, Jump, Fall*. L'état choisi se joue sur place, en boucle, et le panneau ne montre que ses réglages. Sur *As It Moves*, le corps passe seul de l'un à l'autre selon sa vitesse, ses sauts et ses chutes. Le jeu utilise les états tels qu'ils sont réglés, quel que soit celui qu'on regarde.
@@ -237,7 +224,7 @@ Une **Person** en *Human* marche dès que son emplacement bouge : `tween ada.loc
 
 `action wave` fait un geste (reach, strike, sit, phone, wave, cold). Un Biped Pose ou un Biped Dance qui a un nom devient un geste de plus : `action salut`. En jeu, ce node n'est alors plus affiché à part.
 
-L'*Human* se met à courir vers 2,2 m/s, comme tout le monde : à la vitesse de marche par défaut (3,4), il trottine. Pour le voir marcher, baisser *Walking Speed* vers 1,6.
+L'*Human* se met à courir vers 2,2 m/s, comme tout le monde.
 
 ## Animer : des timelines propres aux objets
 
@@ -283,7 +270,7 @@ Un fondu interrompu par un autre repart de ce qu'on voit, et une rotation prend 
 
 **Par des fils** : *Play* et *Stop* réagissent quand l'entrée s'allume, *Go to Frame* montre l'image donnée. En sortie : *Playing*, *Frame*, *Marker*, *Finished*.
 
-**Par l'histoire**, ou la case *Then* d'un objet, avec le nom du Timeline :
+**Par l'histoire**, avec le nom du Timeline :
 
 ```
 play porte             // tout, selon son réglage ; repart d'où il était en pause
@@ -300,9 +287,9 @@ La partie sauvegardée garde les portes ouvertes. Un repère qui n'existe pas s'
 
 - *Stop here* : le Timeline attend là. *Play* le fait repartir de cet endroit.
 - *Go to a marker* : il continue depuis un autre repère, pour une boucle dans une partie du clip.
-- Toutes les étapes de l'histoire : un son, un événement, un réglage, un autre Timeline à jouer. Elles passent par l'histoire `main`. Sans Story ni Player dans la scène, seuls les sons et *play* / *pause* fonctionnent ; le reste s'affiche en badge.
+- Toutes les étapes de l'histoire : un son, un événement, un réglage, un autre Timeline à jouer. Elles passent par l'histoire `main`. Sans Story dans la scène, seuls les sons et *play* / *pause* fonctionnent ; le reste s'affiche en badge.
 
-Une porte à une seule touche tient en deux repères : `fermee` au début et `ouverte` au milieu, chacun avec *Stop here*, et `play porte` sur la poignée. **The Mill** (Demos → *Games*, `tools/gen_timelines_game.py`) montre cette porte, une roue en boucle et un meunier dont un repère lance la roue.
+Une porte à une seule touche tient en deux repères : `fermee` au début et `ouverte` au milieu, chacun avec *Stop here*, et `play porte` sur la poignée.
 
 Déplacer la tête de lecture à la main ne déclenche rien. `play porte ouvrir` ignore un *Stop here* posé sur `ouvrir` lui-même. Les repères de la timeline du projet n'ont pas d'actions.
 
@@ -317,7 +304,7 @@ Déplacer la tête de lecture à la main ne déclenche rien. `play porte ouvrir`
 **Tile Board** est un plateau de cases à peindre, avec un jeu au pas à pas : murs, blocs à pousser, trous, joueur, retour en arrière. Il ne connaît aucun jeu en particulier ; posé seul, il montre un petit jeu de caisses. Sans joueur, il sert à disposer des objets sur une grille.
 
 - **Levels** : un pinceau par sorte de case, un bouton *New level*. Le panneau dit aussitôt si le niveau peut être gagné, en combien de pas, et peut montrer la solution. *Text* donne le même contenu en lettres.
-- **Tiles** : ce que veut dire chaque lettre. Un nom, un rôle (*floor, mark, gap, wall, block, player*), une hauteur, une couleur, et l'objet relié auquel elle ressemble (*Object 1, 2…* : Kitbash, modèle, sculpture). À 0, une forme simple.
+- **Tiles** : ce que veut dire chaque lettre. Un nom, un rôle (*floor, mark, gap, wall, block, player*), une hauteur, une couleur, et l'objet relié auquel elle ressemble (*Object 1, 2…* : un modèle, une sculpture). À 0, une forme simple.
 - **Rules** : deux conditions. *A Step Is Allowed If* est lue sur la case d'arrivée, une fois le pas fait ; *Won If* dit quand c'est gagné. Elles connaissent `steps`, `pushes`, `row`, `column`, `shade`, `on_target` (la case du joueur), `crate` (combien il y en a), `crate_on_target`.
 
 | Jeu | A Step Is Allowed If | Won If |
@@ -362,7 +349,7 @@ Dans **Tiles**, *Whoever Comes onto It* vaut pour le joueur et pour les blocs :
 
 ### Des objets animés
 
-Mettre l'objet (Kitbash, modèle, sculpture) dans un **Timeline**, et relier ce Timeline à *Object 1, 2…* : **chaque copie a sa propre tête de lecture**. Il suffit de nommer les repères du Timeline ; un nom absent est ignoré.
+Mettre l'objet (modèle, sculpture) dans un **Timeline**, et relier ce Timeline à *Object 1, 2…* : **chaque copie a sa propre tête de lecture**. Il suffit de nommer les repères du Timeline ; un nom absent est ignoré.
 
 | Repère | Joué par |
 |---|---|
@@ -403,9 +390,9 @@ Deux exemples, dans Demos → *Games* : **Snow at Noon** (`tools/gen_snow_at_noo
 
 **Story → Open the story editor** : les scènes à gauche, les étapes de la scène à droite, en cartes. Une scène a un nom et un moment où elle arrive.
 
-Un objet, une zone, un geyser se font entendre **par leur nom** : l'objet nommé `puits` déclenche `event puits`. Pour une réaction simple, pas besoin de scène : la case *Then* de l'objet suffit.
+Ce qui se passe dans la scène lui arrive par des fils : une prise `in` par chose à entendre (voir *La Story par des fils*). Un Tile Board et un Plume se font aussi entendre **par leur nom** : `when event board_won`.
 
-L'histoire peut **tourner n'importe quel réglage de n'importe quel node**, par son nom :
+Elle agit par ses prises `out`. Elle peut aussi **tourner n'importe quel réglage de n'importe quel node**, par son nom :
 
 ```
 tween sky.hour 21 8                    // le soir tombe en 8 secondes
@@ -413,11 +400,12 @@ set porte.visible 0
 link lampe.glow allumee * 2 over 0.5   // suit une variable, avant la première scène
 ```
 
-Le nom est celui du champ *Name* du node, sinon le dernier mot de son type (`sky`, `player`). Plusieurs nodes du même nom bougent ensemble : dans le jeu islandais, toutes les fenêtres s'appellent `windows`.
+Le nom est celui du champ *Name* du node, sinon le dernier mot de son type (`sky`, `player`). Plusieurs nodes du même nom bougent ensemble. Un fil se voit sur le graphe, un nom non : préférer `out`, garder les noms pour ce qui n'a pas d'entrée.
 
 Le même script en texte :
 
 ```
+in au_puits
 place puits 0 -8
 var pieces 0
 
@@ -426,8 +414,8 @@ when start
 think Encore un matin gris.
 objective Rejoindre le puits @puits
 
-== au_puits
-when event puits & pieces < 3
+== le_puits
+when au_puits & pieces < 3
 say Le puits: Encore toi ?
 choice Que répondre ? | Bonjour -> gentil | Rien -> silence
 ```
@@ -462,37 +450,29 @@ Deux nodes de la catégorie *Logic* vont avec :
 
 Pour mettre quelque chose **dans la main du joueur**, relier *Right Hand*, sortie du Player, à *Holder*. Un Player posé avant cette sortie ne l'a pas : en poser un neuf.
 
-Exemple complet : la démo **The Garden Door** (`python3 tools/gen_garden_door.py`). Pour un dialogue, un personnage et un objet porté : **The Island**.
+Exemple complet : la démo **The Garden Door** (`python3 tools/gen_garden_door.py`). Le plus court avec un dialogue : **New game**. Avec un personnage qui sort de chez lui et un objet porté : **The Island**.
 
 ## Jouer
 
-- **Play** dans l'éditeur, ou **▶ Play full window** dans Demos → *Games*, ou l'adresse `/#/play/demo_game_iceland.tsuji`.
+- **Play** dans l'éditeur, ou **▶ Play full window** dans Demos → *Games*, ou l'adresse `/#/play/demo_game_island.tsuji`.
 - **Play from here**, dans l'éditeur d'histoire, commence à n'importe quelle scène comme si les précédentes avaient eu lieu : variables, notes et objectif compris. Le joueur, lui, reste où il était.
-
-## Modifier le jeu islandais
-
-`tools/iceland/landscape.txt` (l'île), `story.txt` (le script), `props.py` (les objets), puis `python3 tools/gen_iceland_game.py`. Les tests de `src/shared/game/` vérifient que chaque événement attendu est émis, que chaque réglage tourné existe et que rien n'est posé dans la mer.
-
-### La musique du jeu islandais
-
-La partition est dans `tools/iceland/music.py` : un thème de seize mesures en cinq phrases, une par pierre. `link theme2.level (stones >= 2) * lead * …` : tant que la pierre manque, sa phrase est un silence. À l'aube, `set chords.numerals "…"` pose les mêmes notes sur d'autres accords. L'histoire règle la musique comme n'importe quel node.
 
 ## Pour écrire un node de jeu
 
-- `auto` sur une entrée et `provides` sur une sortie (`sockets.ts`) les relient sans fil ; voir `autoWiring.ts`. `providesLast` marque un remplaçant (le Terrain, faute de Landscape). `autoLate` lit la valeur de l'image précédente, quand deux nodes ont besoin l'un de l'autre ; `autoMany` rassemble une liste.
+- `auto` sur une entrée et `provides` sur une sortie (`sockets.ts`) les relient sans fil ; voir `autoWiring.ts`. Entre un groupe et un node, `dropWires.ts` pose de vrais fils au dépôt.
 - `paramHandles` avec `paramHandleDots` donne les points à tirer dans la vue ; `gameHandles.ts` a les cas courants.
 - `kind: "cards"` dans un champ montre un texte en cartes ; un schéma décrit chaque ligne (`game/cards/`).
 - `setNodeIssues` signale une faute sur le node.
 
 ## Limites
 
-- Un objet qui sert de sol est lu d'en haut : on marche sur sa surface la plus haute, jamais sous un pont ni dans une maison. Relier le terrain seul, et passer les bâtiments par un **Interactive Object** solide.
-- Le sol lu couvre un carré centré sur l'origine : un petit terrain placé très loin perd en précision. *Cells per Side* règle la finesse.
+- Un objet qui sert de sol est lu d'en haut : on marche sur sa surface la plus haute, jamais sous un pont ni dans une maison. Relier le terrain seul, et passer les bâtiments par *Solid Things*.
+- Le sol lu couvre un carré centré sur l'origine : un petit terrain placé très loin perd en précision.
 - Pendant qu'on sculpte ou qu'on anime un sol relié, il est lu grossièrement ; il redevient précis un quart de seconde après.
-- Sur un sol relié, le joueur s'arrête au bord. L'eau ne l'arrête pas : *Wades as Deep As* ne vaut que pour un Landscape.
+- Le joueur s'arrête au bord du sol, et là où l'eau d'une mer à 0 lui viendrait à la taille (*Will Not Walk Below Ground Y*, dans Capsule Controller). Parti d'un sol plus bas que cette limite, il l'ignore.
 - Un modèle sans os habillé par *Human* doit se tenir debout, bras écartés ou le long du corps, tourné vers +Z.
 - Un Human coûte environ 0,2 à 0,3 ms par image, plus son Skin (environ 1 ms pour 20 000 sommets).
 - Les gestes des jambes (s'asseoir, se baisser) attendent que le personnage s'arrête.
 - Les textes à l'écran et les sons d'ambiance ne sont pas dans un export vidéo.
 - La sauvegarde est dans le navigateur (`localStorage`), une par histoire.
-- Deux Player dans un même graphe : tout le monde suit le premier, sauf fil contraire.
+- Deux Player dans un même graphe : ce qui se relie tout seul suit le premier.

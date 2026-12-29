@@ -122,18 +122,18 @@ describe("the Player group", () => {
     const again = deserializeProject(serializeProject({ canvases: [graph, ...Array.from({ length: 5 }, emptyGraph)], activeCanvas: 0 } as never), DEFAULT_REGISTRY).canvases[0];
     const inside = again.nodes.find((n) => n.id === player.id)!.subgraph!;
     expect(inside.connections).toHaveLength(player.subgraph!.connections.length);
-    expect(wiresOnDrop({ ...again, nodes: [...again.nodes, node("zones", "game/zones")] }, new Set(["zones"]), DEFAULT_REGISTRY)).toHaveLength(1);
+    expect(wiresOnDrop({ ...again, nodes: [...again.nodes, node("sheep", "game/creature")] }, new Set(["sheep"]), DEFAULT_REGISTRY)).toHaveLength(1);
   });
 });
 
 describe("the wires it comes with", () => {
-  const land = () => node("land", "game/landscape", { features: "base 2", size: 60, resolution: 32 });
+  const land = () => node("land", "object/terrain", { width: 60, depth: 60, resolution: "32x32", location: new THREE.Vector3(0, 2, 0) });
 
   it("joins it to the ground and the story, for real", () => {
     const { graph, wires, player } = drop(graphOf([land(), node("story", "game/story", { script: "", titleScreen: false, save: false })]));
     expect(ends(graph, wires).sort()).toEqual([
-      "game/landscape > structure/group landscape>ground", "game/story > structure/group locked>held", "game/story > structure/group shot>shot", "game/story > structure/group shotFov>shotFov", "game/story > structure/group shotWeight>shotWeight",
-      "game/story > structure/group teleport>teleport", "game/story > structure/group teleported>teleported", "structure/group > game/story position>player",
+      "game/story > structure/group locked>held", "game/story > structure/group shot>shot", "game/story > structure/group shotFov>shotFov", "game/story > structure/group shotWeight>shotWeight",
+      "game/story > structure/group teleport>teleport", "game/story > structure/group teleported>teleported", "object/terrain > structure/group geometry>ground", "structure/group > game/story position>player",
     ]);
     const sockets = resolveDefinition(player, DEFAULT_REGISTRY)!.inputs.map((s) => s.id);
     expect(wires.filter((w) => w.toNode === player.id).every((w) => sockets.includes(w.toSocket))).toBe(true);
@@ -144,16 +144,16 @@ describe("the wires it comes with", () => {
 
   it("gives them to what is dropped afterwards, never twice, and leaves a cut wire cut", () => {
     const { graph } = drop(graphOf([land()]));
-    const later = { ...graph, nodes: [...graph.nodes, node("zones", "game/zones")] };
-    const wires = wiresOnDrop(later, new Set(["zones"]), DEFAULT_REGISTRY);
-    expect(ends(later, wires)).toEqual(["structure/group > game/zones position>player"]);
-    expect(wiresOnDrop({ ...later, connections: [...later.connections, ...wires] }, new Set(["zones"]), DEFAULT_REGISTRY)).toEqual([]);
+    const later = { ...graph, nodes: [...graph.nodes, node("sheep", "game/creature")] };
+    const wires = wiresOnDrop(later, new Set(["sheep"]), DEFAULT_REGISTRY);
+    expect(ends(later, wires)).toEqual(["structure/group > game/creature position>friend"]);
+    expect(wiresOnDrop({ ...later, connections: [...later.connections, ...wires] }, new Set(["sheep"]), DEFAULT_REGISTRY)).toEqual([]);
     const cut = { ...graph, connections: [], nodes: [...graph.nodes, node("cube", "object/box")] };
     expect(wiresOnDrop(cut, new Set(["cube"]), DEFAULT_REGISTRY)).toEqual([]);
   });
 
   it("adds nothing between ordinary nodes", () => {
-    expect(wiresOnDrop(graphOf([land(), node("sea", "game/water"), node("old", "game/player"), node("zones", "game/zones")]), new Set(["zones", "sea"]), DEFAULT_REGISTRY)).toEqual([]);
+    expect(wiresOnDrop(graphOf([land(), node("sea", "game/water"), node("sheep", "game/creature")]), new Set(["sheep", "sea"]), DEFAULT_REGISTRY)).toEqual([]);
   });
 });
 

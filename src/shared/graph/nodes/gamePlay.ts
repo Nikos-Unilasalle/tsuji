@@ -6,15 +6,9 @@ import { applyStickDeadzone, axisValue, getGamepadSnapshot } from "../gamepadRun
 import { sampleHeight } from "../../game/landscapeField";
 import { takeLook } from "../../game/playerInput";
 import { findStory, shotPose, type StoryRuntime } from "../../game/storyRuntime";
-import { isTrue } from "../../game/storyExpr";
 import { initBvhRaycast, getBoundsTree } from "../../three/bvh";
 import { copiesNear, isSoft } from "../../three/solidCopies";
-import { ZONE_CARDS } from "../../game/cards/worldCards";
-import { setNodeIssues } from "../nodeIssues";
-import { disposeObject3D } from "../nodeCaches";
-import { reachRing } from "./gameThing";
-import { handlePoints, scriptHandleDefs } from "./gameHandles";
-import { LANDSCAPE_INPUT, gameDelta, isRunning, landscapeInput, placeOf, playerInput, vec, type GameClock } from "./gameShared";
+import { LANDSCAPE_INPUT, gameDelta, isRunning, landscapeInput, placeOf, vec, type GameClock } from "./gameShared";
 
 interface LookState {
   clock: GameClock;
@@ -273,118 +267,4 @@ export const FOLLOW_CAMERA_NODE: NodeDefinition = {
   },
 };
 
-export interface Zone {
-  name: string;
-  x: number;
-  z: number;
-  radius: number;
-  /** Only within this height above the ground — the lava under a stone, not the stone. */
-  top: number;
-  mode: "enter" | "use";
-  prompt: string;
-  condition: string;
-}
-
-/** "name | x z radius [height] | enter or use | prompt | condition" */
-export function parseZones(text: string): { zones: Zone[]; errors: string[] } {
-  const errors: string[] = [];
-  const zones: Zone[] = [];
-  text.split("\n").forEach((raw, i) => {
-    const line = raw.trim();
-    if (!line || line.startsWith("//")) return;
-    const [name, where, mode, prompt, ...condition] = line.split("|").map((c) => c.trim());
-    const [x, z, radius, top] = (where ?? "").split(/\s+/).map(Number);
-    if (!name || !Number.isFinite(x) || !Number.isFinite(z)) {
-      errors.push(`line ${i + 1}: a zone needs "name | x z radius"`);
-      return;
-    }
-    zones.push({ name, x, z, radius: Number.isFinite(radius) ? radius : 2, top: Number.isFinite(top) ? top : Infinity, mode: mode === "use" ? "use" : "enter", prompt: prompt ?? "", condition: condition.join("|") });
-  });
-  return { zones, errors };
-}
-
-const zoneCache = createNodeCache<{ clock: GameClock; text: string; zones: Zone[]; inside: Set<number>; rings: THREE.Group; used: string[] }>((s) => disposeObject3D(s.rings));
-
-export const ZONES_NODE: NodeDefinition = {
-  type: "game/zones",
-  label: "Interaction Zones",
-  category: "game",
-  description:
-    "Places where something can happen, one per line. Walking into an \"enter\" zone sends its name as an event; a \"use\" zone shows its prompt and waits for the key. The Story hears each by its name.",
-  inputs: [playerInput("player", "Player"), { id: "enabled", label: "Enabled", type: "value" }, LANDSCAPE_INPUT],
-  outputs: [
-    { id: "geometry", label: "Rings (editor)", type: "geometry" },
-    { id: "events", label: "Events", type: "any" },
-    { id: "prompt", label: "Prompt", type: "text" },
-    { id: "nearest", label: "Nearest Usable", type: "vector" },
-    { id: "used", label: "Used", type: "value" },
-  ],
-  defaultParams: { zones: "door | 0 -5 2 | use | Open\nclearing | 10 10 6 | enter", story: "main", enabled: 1, active: -1 },
-  paramFields: [
-    { id: "zones", label: "Zones", kind: "cards", schema: "zones" },
-    { id: "story", label: "Story (for the conditions)", kind: "text" },
-    { id: "enabled", label: "Enabled", kind: "boolean" },
-  ],
-  ...scriptHandleDefs(ZONE_CARDS, "zones"),
-  evaluate: (inputs, params, ctx) => {
-    const text = String(params.zones ?? "");
-    let s = zoneCache.get(ctx.nodeId);
-    if (!s || s.text !== text) {
-      const { zones, errors } = parseZones(text);
-      s = { clock: s?.clock ?? {}, text, zones, inside: new Set(), rings: s?.rings ?? new THREE.Group(), used: [] };
-      disposeObject3D(s.rings);
-      s.rings.clear();
-      s.rings.userData.nodeId = ctx.nodeId;
-      for (const z of zones) {
-        const ring = reachRing();
-        (ring.material as THREE.LineBasicMaterial).color.set(z.mode === "use" ? 0xffcf7d : 0xa78bfa);
-        ring.scale.set(z.radius, 1, z.radius);
-        ring.userData.nodeId = ctx.nodeId;
-        s.rings.add(ring);
-      }
-      setNodeIssues(ctx.nodeId, errors);
-      zoneCache.set(ctx.nodeId, s);
-    }
-    const { dt, reset } = gameDelta(s.clock, ctx);
-    if (reset) s.inside.clear();
-    const field = landscapeInput(inputs.landscape);
-    s.zones.forEach((z, i) => s!.rings.children[i]?.position.set(z.x, (field ? sampleHeight(field, z.x, z.z) : 0) + 0.1, z.z));
-    s.rings.visible = ctx.simulationRun === false;
-    const events: string[] = dt > 0 ? s.used.splice(0) : [];
-    const player = inputs.player instanceof THREE.Vector3 ? inputs.player : null;
-    const story = findStory(String(params.story ?? ""));
-    const locked = story ? story.hud.locked : false;
-    const enabled = numberInput(inputs.enabled, params.enabled, 1) > 0.5 && !locked;
-    let best: Zone | null = null;
-    let bestD = Infinity;
-    if (player && enabled && dt > 0) {
-      const above = field ? player.y - sampleHeight(field, player.x, player.z) : 0;
-      for (const [i, z] of s.zones.entries()) {
-        const d = Math.hypot(player.x - z.x, player.z - z.z);
-        const within = d < z.radius && above < z.top && (!z.condition || !story || isTrue(z.condition, story.scope));
-        if (z.mode === "use") {
-          if (within && d < bestD) {
-            best = z;
-            bestD = d;
-          }
-        } else if (within && !s.inside.has(i)) {
-          s.inside.add(i);
-          events.push(z.name);
-        } else if (!within) s.inside.delete(i);
-      }
-      const pick = best as Zone | null;
-      if (pick && story) {
-        const used = s.used;
-        story.offer({ prompt: pick.prompt || "…", distance: bestD, use: () => { used.push(pick.name); } });
-      }
-    }
-    // Told directly: no wire to draw from every zone back to the story. Once each, or one press of the key counts twice.
-    for (const e of events) story?.emit(e);
-    return {
-      geometry: s.rings, events, prompt: best?.prompt ?? "", nearest: best ? new THREE.Vector3(best.x, player!.y, best.z) : null, used: events.length > 0 ? 1 : 0,
-      __controlPoints: handlePoints(ZONE_CARDS, text, params.active, field),
-    };
-  },
-};
-
-export const GAME_PLAY_NODES: NodeDefinition[] = [PLAYER_LOOK_NODE, FOLLOW_CAMERA_NODE, ZONES_NODE];
+export const GAME_PLAY_NODES: NodeDefinition[] = [PLAYER_LOOK_NODE, FOLLOW_CAMERA_NODE];

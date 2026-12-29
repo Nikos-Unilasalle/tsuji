@@ -113,10 +113,25 @@
       "nodes": [
        {
         "id": "k_key",
-        "type": "modeling/kitbash",
+        "type": "object/gltf",
         "params": {
          "name": "gold",
-         "shapes": "torus 0 0.62 0  0.32 0.32 0.5  #ffc93c tone=0 glow=0.35\nbox 0 0.33 0  0.075 0.38 0.075  #ffc93c tone=0 glow=0.35 round=0.02\nbox 0.09 0.19 0  0.16 0.07 0.07  #ffc93c tone=0 glow=0.35 round=0.02\nbox 0.075 0.31 0  0.12 0.06 0.07  #ffc93c tone=0 glow=0.35 round=0.02"
+         "filePath": "demos/ice_key.glb",
+         "location": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+         },
+         "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+         },
+         "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+         }
         },
         "position": {
          "x": 0,
@@ -158,10 +173,25 @@
       "nodes": [
        {
         "id": "g_spikes",
-        "type": "modeling/kitbash",
+        "type": "object/gltf",
         "params": {
          "name": "spikes",
-         "shapes": "cone -0.28 0.24 -0.28  0.22 0.48 0.22  #c8ecff tone=0.3 glow=0.1\ncone 0 0.2 -0.28  0.22 0.4 0.22  #c8ecff tone=0.3 glow=0.1\ncone 0.28 0.24 -0.28  0.22 0.48 0.22  #c8ecff tone=0.3 glow=0.1\ncone -0.28 0.2 0  0.22 0.4 0.22  #c8ecff tone=0.3 glow=0.1\ncone 0 0.31 0  0.22 0.62 0.22  #ffe08a tone=0.3 glow=0.5\ncone 0.28 0.2 0  0.22 0.4 0.22  #c8ecff tone=0.3 glow=0.1\ncone -0.28 0.24 0.28  0.22 0.48 0.22  #c8ecff tone=0.3 glow=0.1\ncone 0 0.2 0.28  0.22 0.4 0.22  #c8ecff tone=0.3 glow=0.1\ncone 0.28 0.24 0.28  0.22 0.48 0.22  #c8ecff tone=0.3 glow=0.1"
+         "filePath": "demos/ice_spikes.glb",
+         "location": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+         },
+         "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+         },
+         "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+         }
         },
         "position": {
          "x": 0,
@@ -170,11 +200,25 @@
        },
        {
         "id": "g_plate",
-        "type": "modeling/kitbash",
+        "type": "object/gltf",
         "params": {
          "name": "plate",
-         "shadows": false,
-         "shapes": "box 0 0.012 0  0.92 0.024 0.92  #ffc93c tone=0 round=0.01\nbox 0 0.016 0  0.8 0.026 0.8  #f2f8ff tone=0 round=0.01"
+         "filePath": "demos/ice_plate.glb",
+         "location": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+         },
+         "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+         },
+         "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+         }
         },
         "position": {
          "x": 0,
@@ -216,11 +260,25 @@
       "nodes": [
        {
         "id": "h_swirl",
-        "type": "modeling/kitbash",
+        "type": "object/gltf",
         "params": {
          "name": "swirl",
-         "shadows": false,
-         "shapes": "cylinder 0 0.012 0  0.84 0.024 0.84  #8d6bff tone=0 glow=0.5\ncylinder 0 0.018 0  0.62 0.026 0.62  #1d1440 tone=0\nsphere 0.060 0.035 0.000  0.035 0.02 0.035  #c9b6ff tone=0 glow=1.2\nsphere 0.066 0.035 0.055  0.043 0.02 0.043  #c9b6ff tone=0 glow=1.2\nsphere 0.019 0.035 0.110  0.051 0.02 0.051  #c9b6ff tone=0 glow=1.2\nsphere -0.070 0.035 0.119  0.059 0.02 0.059  #c9b6ff tone=0 glow=1.2\nsphere -0.155 0.035 0.055  0.067 0.02 0.067  #c9b6ff tone=0 glow=1.2\nsphere -0.178 0.035 -0.067  0.075 0.02 0.075  #c9b6ff tone=0 glow=1.2\nsphere -0.106 0.035 -0.188  0.083 0.02 0.083  #c9b6ff tone=0 glow=1.2\nsphere 0.045 0.035 -0.238  0.091 0.02 0.091  #c9b6ff tone=0 glow=1.2\nsphere 0.208 0.035 -0.169  0.099 0.02 0.099  #c9b6ff tone=0 glow=1.2"
+         "filePath": "demos/ice_hole.glb",
+         "location": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+         },
+         "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+         },
+         "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+         }
         },
         "position": {
          "x": 0,
@@ -262,10 +320,25 @@
       "nodes": [
        {
         "id": "c_cube",
-        "type": "modeling/kitbash",
+        "type": "object/gltf",
         "params": {
          "name": "cube",
-         "shapes": "box 0 0.28 0  0.78 0.56 0.78  #4fb3e8 round=0.08 tone=0\nbox 0 0.57 0  0.7 0.1 0.7  #f2f8ff round=0.05 tone=0\nbox 0 0.3 0  0.8 0.09 0.8  #a6e2ff round=0.04 tone=0"
+         "filePath": "demos/ice_cube.glb",
+         "location": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+         },
+         "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+         },
+         "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+         }
         },
         "position": {
          "x": 0,
@@ -307,10 +380,25 @@
       "nodes": [
        {
         "id": "f_fish",
-        "type": "modeling/kitbash",
+        "type": "object/gltf",
         "params": {
          "name": "fish",
-         "shapes": "sphere 0 0.3 0  0.46 0.24 0.13  #ff6f61 tone=0 glow=0.25\ncone -0.27 0.3 0  0.24 0.18 0.06  0 0 -90  #ff6f61 tone=0 glow=0.25\ncone 0.02 0.43 0  0.16 0.12 0.04  #ff9a3c tone=0 glow=0.25\nsphere 0.13 0.33 0.05  0.045 0.045 0.04  #24324f tone=0\nsphere 0.13 0.33 -0.05  0.045 0.045 0.04  #24324f tone=0"
+         "filePath": "demos/fish.glb",
+         "location": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+         },
+         "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+         },
+         "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+         }
         },
         "position": {
          "x": 0,
@@ -319,11 +407,25 @@
        },
        {
         "id": "f_plate",
-        "type": "modeling/kitbash",
+        "type": "object/gltf",
         "params": {
          "name": "ring",
-         "shadows": false,
-         "shapes": "torus 0 0.02 0  0.72 0.72 0.3  90 0 0  #ff6f61 tone=0 glow=0.4"
+         "filePath": "demos/buoy.glb",
+         "location": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+         },
+         "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+         },
+         "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+         }
         },
         "position": {
          "x": 0,
@@ -350,11 +452,15 @@
     },
     {
      "id": "rock",
-     "type": "modeling/kitbash",
+     "type": "object/gltf",
      "params": {
       "name": "rock",
-      "shapes": "hex 0 0.3 0  0.62 0.6 0.62  0 12 0  #6b7fa8\nhex -0.24 0.18 0.2  0.42 0.36 0.42  0 40 0  #5c6f98\nhex 0.25 0.22 0.16  0.4 0.44 0.4  0 5 0  #7488b0\nhex 0.1 0.15 -0.28  0.4 0.3 0.4  0 25 0  #5c6f98",
-      "snow": 0.95
+      "filePath": "demos/snow_rock.glb",
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      }
      },
      "position": {
       "x": 0,
@@ -412,17 +518,363 @@
      }
     },
     {
-     "id": "icebergs",
-     "type": "modeling/kitbash",
+     "id": "iceberg1",
+     "type": "object/gltf",
      "params": {
-      "name": "icebergs",
-      "shapes": "hex -13.00 0.62 -15.00  2.25 2.85 2.25  0 20 0  #d3ebfa\nhex -11.91 0.14 -14.04  1.65 1.88 1.65  0 56 2  #b9dcf2\nhex -14.38 -0.05 -14.71  1.80 1.50 1.80  0 -12 4  #b9dcf2\nhex -12.42 0.29 -16.15  1.80 2.18 1.80  0 24 -6  #b9dcf2\nhex 11.00 1.08 -20.00  3.15 3.75 3.15  0 65 0  #d3ebfa\nhex 11.13 0.39 -17.98  2.31 2.38 2.31  0 101 2  #b9dcf2\nhex 9.34 0.13 -21.08  2.52 1.86 2.52  0 33 4  #b9dcf2\nhex 12.71 0.60 -20.56  2.52 2.81 2.52  0 69 -6  #b9dcf2\nhex -30.00 2.20 -38.00  5.40 6.00 5.40  0 40 0  #d3ebfa\nhex -28.33 1.03 -34.95  3.96 3.66 3.96  0 76 2  #b9dcf2\nhex -33.36 0.58 -38.47  4.32 2.76 4.32  0 8 4  #b9dcf2\nhex -27.76 1.39 -40.11  4.32 4.38 4.32  0 44 -6  #b9dcf2\nhex 27.00 1.90 -44.00  4.80 5.40 4.80  0 10 0  #d3ebfa\nhex 29.64 0.86 -42.40  3.52 3.32 3.52  0 46 2  #b9dcf2\nhex 24.20 0.46 -42.87  3.84 2.52 3.84  0 -22 4  #b9dcf2\nhex 27.79 1.18 -46.62  3.84 3.96 3.84  0 14 -6  #b9dcf2\nhex 2.00 3.25 -62.00  7.50 8.10 7.50  0 80 0  #d3ebfa\nhex 1.06 1.62 -57.26  5.50 4.85 5.50  0 116 2  #b9dcf2\nhex -1.16 1.00 -65.51  6.00 3.60 6.00  0 48 4  #b9dcf2\nhex 6.27 2.12 -62.25  6.00 5.85 6.00  0 84 -6  #b9dcf2\nhex 19.00 0.25 -5.00  1.50 2.10 1.50  0 35 0  #d3ebfa\nhex 19.54 -0.08 -4.20  1.10 1.45 1.10  0 71 2  #b9dcf2\nhex 18.06 -0.20 -5.05  1.20 1.20 1.20  0 3 4  #b9dcf2\nhex 19.57 0.03 -5.64  1.20 1.65 1.20  0 39 -6  #b9dcf2\nhex -18.00 0.40 6.00  1.80 2.40 1.80  0 50 0  #d3ebfa\nhex -17.63 0.01 7.10  1.32 1.62 1.32  0 86 2  #b9dcf2\nhex -19.08 -0.14 5.65  1.44 1.32 1.44  0 18 4  #b9dcf2\nhex -17.14 0.13 5.44  1.44 1.86 1.44  0 54 -6  #b9dcf2\nhex 12.00 0.48 17.00  1.95 2.55 1.95  0 15 0  #d3ebfa\nhex 13.01 0.05 17.74  1.43 1.71 1.43  0 51 2  #b9dcf2\nhex 10.83 -0.11 17.36  1.56 1.38 1.56  0 -17 4  #b9dcf2\nhex 12.41 0.18 15.97  1.56 1.97 1.56  0 19 -6  #b9dcf2\nhex -9.00 0.70 21.00  2.40 3.00 2.40  0 70 0  #d3ebfa\nhex -9.03 0.18 22.54  1.76 1.96 1.76  0 106 2  #b9dcf2\nhex -10.19 -0.02 20.07  1.92 1.56 1.92  0 38 4  #b9dcf2\nhex -7.67 0.34 20.69  1.92 2.28 1.92  0 74 -6  #b9dcf2\nhex -52.00 4.00 -70.00  9.00 9.60 9.00  0 25 0  #d3ebfa\nhex -47.99 2.05 -65.81  6.60 5.70 6.60  0 61 2  #b9dcf2\nhex -57.62 1.30 -69.31  7.20 4.20 7.20  0 -7 4  #b9dcf2\nhex -49.30 2.65 -74.37  7.20 6.90 7.20  0 29 -6  #b9dcf2\nhex 55.00 4.38 -84.00  9.75 10.35 9.75  0 45 0  #d3ebfa\nhex 57.53 2.26 -78.25  7.15 6.12 7.15  0 81 2  #b9dcf2\nhex 49.02 1.45 -85.38  7.80 4.50 7.80  0 13 4  #b9dcf2\nhex 59.37 2.91 -87.45  7.80 7.42 7.80  0 49 -6  #b9dcf2",
-      "snow": 0.8,
-      "shadows": false
+      "name": "iceberg 1",
+      "filePath": "demos/iceberg1.glb",
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      }
      },
      "position": {
       "x": 460,
       "y": 1620
+     }
+    },
+    {
+     "id": "berg00",
+     "type": "object/empty",
+     "params": {
+      "name": "iceberg place 1",
+      "location": {
+       "x": -13,
+       "y": -0.8250000000000001,
+       "z": -15
+      }
+     },
+     "position": {
+      "x": 840,
+      "y": 1620
+     }
+    },
+    {
+     "id": "berg01",
+     "type": "object/empty",
+     "params": {
+      "name": "iceberg place 2",
+      "location": {
+       "x": -30,
+       "y": -1.9800000000000002,
+       "z": -38
+      }
+     },
+     "position": {
+      "x": 840,
+      "y": 1770
+     }
+    },
+    {
+     "id": "berg02",
+     "type": "object/empty",
+     "params": {
+      "name": "iceberg place 3",
+      "location": {
+       "x": 2,
+       "y": -2.75,
+       "z": -62
+      }
+     },
+     "position": {
+      "x": 840,
+      "y": 1920
+     }
+    },
+    {
+     "id": "berg03",
+     "type": "object/empty",
+     "params": {
+      "name": "iceberg place 4",
+      "location": {
+       "x": -18,
+       "y": -0.66,
+       "z": 6
+      }
+     },
+     "position": {
+      "x": 840,
+      "y": 2070
+     }
+    },
+    {
+     "id": "berg04",
+     "type": "object/empty",
+     "params": {
+      "name": "iceberg place 5",
+      "location": {
+       "x": -9,
+       "y": -0.8800000000000001,
+       "z": 21
+      }
+     },
+     "position": {
+      "x": 840,
+      "y": 2220
+     }
+    },
+    {
+     "id": "berg05",
+     "type": "object/empty",
+     "params": {
+      "name": "iceberg place 6",
+      "location": {
+       "x": 55,
+       "y": -3.575,
+       "z": -84
+      }
+     },
+     "position": {
+      "x": 840,
+      "y": 2370
+     }
+    },
+    {
+     "id": "bergs_at0",
+     "type": "list/group",
+     "params": {
+      "name": "places"
+     },
+     "position": {
+      "x": 1180,
+      "y": 1620
+     }
+    },
+    {
+     "id": "sizes_n0",
+     "type": "list/generate",
+     "params": {
+      "name": "sizes count",
+      "count": 6,
+      "start": 0,
+      "step": 1
+     },
+     "position": {
+      "x": 840,
+      "y": 3500
+     }
+    },
+    {
+     "id": "sizes0",
+     "type": "math/expression",
+     "params": {
+      "name": "sizes",
+      "formula": "x < 0.5 ? 1.5 : x < 1.5 ? 3.6 : x < 2.5 ? 5 : x < 3.5 ? 1.2 : x < 4.5 ? 1.6 : 6.5"
+     },
+     "position": {
+      "x": 1180,
+      "y": 3500
+     }
+    },
+    {
+     "id": "turns_n0",
+     "type": "list/generate",
+     "params": {
+      "name": "turns count",
+      "count": 6,
+      "start": 0,
+      "step": 1
+     },
+     "position": {
+      "x": 840,
+      "y": 3500
+     }
+    },
+    {
+     "id": "turns0",
+     "type": "math/expression",
+     "params": {
+      "name": "turns",
+      "formula": "x < 0.5 ? 20 : x < 1.5 ? 40 : x < 2.5 ? 80 : x < 3.5 ? 50 : x < 4.5 ? 70 : 45"
+     },
+     "position": {
+      "x": 1180,
+      "y": 3500
+     }
+    },
+    {
+     "id": "bergs0",
+     "type": "structure/instance-on-points",
+     "params": {
+      "name": "icebergs",
+      "axis": "Y"
+     },
+     "position": {
+      "x": 1520,
+      "y": 1620
+     }
+    },
+    {
+     "id": "iceberg2",
+     "type": "object/gltf",
+     "params": {
+      "name": "iceberg 2",
+      "filePath": "demos/iceberg2.glb",
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      }
+     },
+     "position": {
+      "x": 460,
+      "y": 1940
+     }
+    },
+    {
+     "id": "berg10",
+     "type": "object/empty",
+     "params": {
+      "name": "iceberg place 6",
+      "location": {
+       "x": 11,
+       "y": -1.1550000000000002,
+       "z": -20
+      }
+     },
+     "position": {
+      "x": 840,
+      "y": 2520
+     }
+    },
+    {
+     "id": "berg11",
+     "type": "object/empty",
+     "params": {
+      "name": "iceberg place 7",
+      "location": {
+       "x": 27,
+       "y": -1.7600000000000002,
+       "z": -44
+      }
+     },
+     "position": {
+      "x": 840,
+      "y": 2670
+     }
+    },
+    {
+     "id": "berg12",
+     "type": "object/empty",
+     "params": {
+      "name": "iceberg place 8",
+      "location": {
+       "x": 19,
+       "y": -0.55,
+       "z": -5
+      }
+     },
+     "position": {
+      "x": 840,
+      "y": 2820
+     }
+    },
+    {
+     "id": "berg13",
+     "type": "object/empty",
+     "params": {
+      "name": "iceberg place 9",
+      "location": {
+       "x": 12,
+       "y": -0.7150000000000001,
+       "z": 17
+      }
+     },
+     "position": {
+      "x": 840,
+      "y": 2970
+     }
+    },
+    {
+     "id": "berg14",
+     "type": "object/empty",
+     "params": {
+      "name": "iceberg place 10",
+      "location": {
+       "x": -52,
+       "y": -3.3000000000000003,
+       "z": -70
+      }
+     },
+     "position": {
+      "x": 840,
+      "y": 3120
+     }
+    },
+    {
+     "id": "bergs_at1",
+     "type": "list/group",
+     "params": {
+      "name": "places"
+     },
+     "position": {
+      "x": 1180,
+      "y": 2520
+     }
+    },
+    {
+     "id": "sizes_n1",
+     "type": "list/generate",
+     "params": {
+      "name": "sizes count",
+      "count": 5,
+      "start": 0,
+      "step": 1
+     },
+     "position": {
+      "x": 840,
+      "y": 3900
+     }
+    },
+    {
+     "id": "sizes1",
+     "type": "math/expression",
+     "params": {
+      "name": "sizes",
+      "formula": "x < 0.5 ? 2.1 : x < 1.5 ? 3.2 : x < 2.5 ? 1 : x < 3.5 ? 1.3 : 6"
+     },
+     "position": {
+      "x": 1180,
+      "y": 3900
+     }
+    },
+    {
+     "id": "turns_n1",
+     "type": "list/generate",
+     "params": {
+      "name": "turns count",
+      "count": 5,
+      "start": 0,
+      "step": 1
+     },
+     "position": {
+      "x": 840,
+      "y": 3900
+     }
+    },
+    {
+     "id": "turns1",
+     "type": "math/expression",
+     "params": {
+      "name": "turns",
+      "formula": "x < 0.5 ? 65 : x < 1.5 ? 10 : x < 2.5 ? 35 : x < 3.5 ? 15 : 25"
+     },
+     "position": {
+      "x": 1180,
+      "y": 3900
+     }
+    },
+    {
+     "id": "bergs1",
+     "type": "structure/instance-on-points",
+     "params": {
+      "name": "icebergs",
+      "axis": "Y"
+     },
+     "position": {
+      "x": 1520,
+      "y": 2520
      }
     },
     {
@@ -604,6 +1056,167 @@
      "fromSocket": "out",
      "toNode": "sea",
      "toSocket": "level"
+    },
+    {
+     "id": "berg00.location->bergs_at0.in0",
+     "fromNode": "berg00",
+     "fromSocket": "location",
+     "toNode": "bergs_at0",
+     "toSocket": "in0"
+    },
+    {
+     "id": "berg01.location->bergs_at0.in1",
+     "fromNode": "berg01",
+     "fromSocket": "location",
+     "toNode": "bergs_at0",
+     "toSocket": "in1"
+    },
+    {
+     "id": "berg02.location->bergs_at0.in2",
+     "fromNode": "berg02",
+     "fromSocket": "location",
+     "toNode": "bergs_at0",
+     "toSocket": "in2"
+    },
+    {
+     "id": "berg03.location->bergs_at0.in3",
+     "fromNode": "berg03",
+     "fromSocket": "location",
+     "toNode": "bergs_at0",
+     "toSocket": "in3"
+    },
+    {
+     "id": "berg04.location->bergs_at0.in4",
+     "fromNode": "berg04",
+     "fromSocket": "location",
+     "toNode": "bergs_at0",
+     "toSocket": "in4"
+    },
+    {
+     "id": "berg05.location->bergs_at0.in5",
+     "fromNode": "berg05",
+     "fromSocket": "location",
+     "toNode": "bergs_at0",
+     "toSocket": "in5"
+    },
+    {
+     "id": "sizes_n0.list->sizes0.x",
+     "fromNode": "sizes_n0",
+     "fromSocket": "list",
+     "toNode": "sizes0",
+     "toSocket": "x"
+    },
+    {
+     "id": "turns_n0.list->turns0.x",
+     "fromNode": "turns_n0",
+     "fromSocket": "list",
+     "toNode": "turns0",
+     "toSocket": "x"
+    },
+    {
+     "id": "iceberg1.geometry->bergs0.geometry",
+     "fromNode": "iceberg1",
+     "fromSocket": "geometry",
+     "toNode": "bergs0",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "bergs_at0.list->bergs0.points",
+     "fromNode": "bergs_at0",
+     "fromSocket": "list",
+     "toNode": "bergs0",
+     "toSocket": "points"
+    },
+    {
+     "id": "sizes0.list->bergs0.scales",
+     "fromNode": "sizes0",
+     "fromSocket": "list",
+     "toNode": "bergs0",
+     "toSocket": "scales"
+    },
+    {
+     "id": "turns0.list->bergs0.rotations",
+     "fromNode": "turns0",
+     "fromSocket": "list",
+     "toNode": "bergs0",
+     "toSocket": "rotations"
+    },
+    {
+     "id": "berg10.location->bergs_at1.in0",
+     "fromNode": "berg10",
+     "fromSocket": "location",
+     "toNode": "bergs_at1",
+     "toSocket": "in0"
+    },
+    {
+     "id": "berg11.location->bergs_at1.in1",
+     "fromNode": "berg11",
+     "fromSocket": "location",
+     "toNode": "bergs_at1",
+     "toSocket": "in1"
+    },
+    {
+     "id": "berg12.location->bergs_at1.in2",
+     "fromNode": "berg12",
+     "fromSocket": "location",
+     "toNode": "bergs_at1",
+     "toSocket": "in2"
+    },
+    {
+     "id": "berg13.location->bergs_at1.in3",
+     "fromNode": "berg13",
+     "fromSocket": "location",
+     "toNode": "bergs_at1",
+     "toSocket": "in3"
+    },
+    {
+     "id": "berg14.location->bergs_at1.in4",
+     "fromNode": "berg14",
+     "fromSocket": "location",
+     "toNode": "bergs_at1",
+     "toSocket": "in4"
+    },
+    {
+     "id": "sizes_n1.list->sizes1.x",
+     "fromNode": "sizes_n1",
+     "fromSocket": "list",
+     "toNode": "sizes1",
+     "toSocket": "x"
+    },
+    {
+     "id": "turns_n1.list->turns1.x",
+     "fromNode": "turns_n1",
+     "fromSocket": "list",
+     "toNode": "turns1",
+     "toSocket": "x"
+    },
+    {
+     "id": "iceberg2.geometry->bergs1.geometry",
+     "fromNode": "iceberg2",
+     "fromSocket": "geometry",
+     "toNode": "bergs1",
+     "toSocket": "geometry"
+    },
+    {
+     "id": "bergs_at1.list->bergs1.points",
+     "fromNode": "bergs_at1",
+     "fromSocket": "list",
+     "toNode": "bergs1",
+     "toSocket": "points"
+    },
+    {
+     "id": "sizes1.list->bergs1.scales",
+     "fromNode": "sizes1",
+     "fromSocket": "list",
+     "toNode": "bergs1",
+     "toSocket": "scales"
+    },
+    {
+     "id": "turns1.list->bergs1.rotations",
+     "fromNode": "turns1",
+     "fromSocket": "list",
+     "toNode": "bergs1",
+     "toSocket": "rotations"
     },
     {
      "id": "view.matrix->camera.matrix",
@@ -1056,7 +1669,7 @@
        "easeIn": "linear"
       }
      ],
-     "glow": [
+     "scale.y": [
       {
        "frame": 0,
        "value": 1,
@@ -1068,8 +1681,8 @@
        "easeIn": "smooth"
       },
       {
-       "frame": 120,
-       "value": 3.5,
+       "frame": 128,
+       "value": 2.2,
        "easeIn": "smooth"
       },
       {

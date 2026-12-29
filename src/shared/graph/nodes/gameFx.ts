@@ -7,15 +7,11 @@ import { asAtmosphere } from "../../game/atmosphere";
 import { setAirUniforms, AIR_PARS_GLSL, FRAGMENT_END, airUniforms } from "../../game/litShader";
 import { PLUME_PRESETS, WEATHER_KINDS, burstPower, createPlumeGeometry, createPlumeMaterial, createWeatherMesh, type PlumePreset, type WeatherKind } from "../../game/plume";
 import { birdVertexShader, createBirdGeometry } from "../../game/creature";
-import type { PulseValue } from "../../game/pulse";
 import { findStory } from "../../game/storyRuntime";
 import { sampleHeight } from "../../game/landscapeField";
-import { playSound } from "../../game/sfx";
-import { SOUND_EFFECT_NAMES } from "../../game/soundNames";
-import { isKeyPressed } from "./keyboard";
 import { round } from "../../game/cards/cards";
 import { placeHandleDefs } from "./gameHandles";
-import { ATMOSPHERE_INPUT, LANDSCAPE_INPUT, gameDelta, isRunning, landscapeInput, playerInput, pushPlayer, vec, type GameClock } from "./gameShared";
+import { ATMOSPHERE_INPUT, LANDSCAPE_INPUT, gameDelta, landscapeInput, playerInput, vec, type GameClock } from "./gameShared";
 
 const plumeCache = createNodeCache<{ mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>; count: number; clock: GameClock; launchedAt: number }>((s) => {
   s.mesh.geometry.dispose();
@@ -154,7 +150,6 @@ export const PLUME_NODE: NodeDefinition = {
         s.launchedAt = time;
         launched = 1;
         launch.copy(vec(params.launchDirection)).setY(speed);
-        pushPlayer(launch);
         if (params.event) findStory(String(params.story || "main"))?.emit(String(params.event));
       }
     }
@@ -219,66 +214,6 @@ export const WEATHER_NODE: NodeDefinition = {
     // The shader also thins by seed; with the count already cut, every instance left is drawn.
     u.uAmount.value = 1;
     return { geometry: s.mesh };
-  },
-};
-
-const pulseCache = createNodeCache<{ clock: GameClock; age: number; origin: THREE.Vector3; was: boolean; value: PulseValue }>();
-
-export const ECHO_PULSE_NODE: NodeDefinition = {
-  type: "game/pulse",
-  label: "Echo Pulse",
-  category: "game",
-  description: "On a trigger, a ring of light spreads over the ground from a position, drawing the contour lines it passes. It shows where the objective is, and brings out what is hidden.",
-  inputs: [{ id: "trigger", label: "Trigger", type: "value" }, playerInput("position", "Position (Player)")],
-  outputs: [
-    { id: "pulse", label: "Pulse", type: "any", provides: "pulse" },
-    { id: "fired", label: "Fired", type: "value" },
-    { id: "radius", label: "Radius", type: "value" },
-    { id: "strength", label: "Strength", type: "value" },
-  ],
-  defaultParams: { key: "f", sound: "listen", volume: 0.8, event: "echo", story: "main", speed: 32, range: 130, cooldown: 1.5, strength: 1, color: new THREE.Color(0x7fe0ff) },
-  paramFields: [
-    { id: "key", label: "Key", kind: "text" },
-    { id: "sound", label: "Sound", kind: "select", options: [...SOUND_EFFECT_NAMES] },
-    { id: "volume", label: "Volume", kind: "number", step: 0.05 },
-    { id: "event", label: "Tells the Story (event)", kind: "text" },
-    { id: "speed", label: "Speed (units/s)", kind: "number", step: 1 },
-    { id: "range", label: "Range", kind: "number", step: 5 },
-    { id: "cooldown", label: "Rest Between Two (s)", kind: "number", step: 0.5 },
-    { id: "strength", label: "Strength", kind: "number", step: 0.1 },
-    { id: "color", label: "Color", kind: "color" },
-  ],
-  evaluate: (inputs, params, ctx) => {
-    let s = pulseCache.get(ctx.nodeId);
-    if (!s) {
-      s = { clock: {}, age: 1e9, origin: new THREE.Vector3(), was: false, value: { isPulse: true, origin: new THREE.Vector3(), radius: 0, strength: 0, color: new THREE.Color() } };
-      pulseCache.set(ctx.nodeId, s);
-    }
-    const { dt, reset } = gameDelta(s.clock, ctx);
-    if (reset) s.age = 1e9;
-    s.age += dt;
-    const story = findStory(String(params.story || "main"));
-    const down = Number(inputs.trigger) > 0.5 || (isRunning(ctx) && !story?.hud.locked && isKeyPressed(String(params.key ?? "")));
-    let fired = 0;
-    if (dt > 0) {
-      if (down && !s.was && s.age > numberInput(undefined, params.cooldown, 1.5)) {
-        s.age = 0;
-        s.origin.copy(vec(inputs.position));
-        fired = 1;
-        story?.reveal(10);
-        if (params.event) story?.emit(String(params.event));
-        if (ctx.isPlaying === true) playSound(String(params.sound), 1, numberInput(undefined, params.volume, 0.8));
-      }
-      s.was = down;
-    }
-    const radius = Math.min(1e6, s.age * Math.max(0.1, numberInput(undefined, params.speed, 32)));
-    const range = Math.max(1, numberInput(undefined, params.range, 130));
-    const strength = radius < range ? Math.pow(1 - radius / range, 0.8) * numberInput(undefined, params.strength, 1) : 0;
-    s.value.origin.copy(s.origin);
-    s.value.radius = radius;
-    s.value.strength = strength;
-    s.value.color.copy(asColor(params.color));
-    return { pulse: s.value, fired, radius: strength > 0 ? radius : 0, strength };
   },
 };
 
@@ -391,4 +326,4 @@ export const FILM_GRADE_NODE: NodeDefinition = {
   },
 };
 
-export const GAME_FX_NODES: NodeDefinition[] = [PLUME_NODE, WEATHER_NODE, ECHO_PULSE_NODE, BIRDS_NODE, FILM_GRADE_NODE];
+export const GAME_FX_NODES: NodeDefinition[] = [PLUME_NODE, WEATHER_NODE, BIRDS_NODE, FILM_GRADE_NODE];

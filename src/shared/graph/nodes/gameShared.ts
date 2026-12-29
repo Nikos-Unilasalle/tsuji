@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { EvalContext } from "../types";
-import { asLandscapeField, buildLandscape, sampleHeight, sampleNormal, type LandscapeField } from "../../game/landscapeField";
+import { asLandscapeField, buildField, sampleHeight, sampleNormal, type LandscapeField } from "../../game/landscapeField";
 import { groundOf } from "../../game/groundField";
 import { asVector3 } from "./transform";
 
@@ -31,15 +31,9 @@ export function gameDelta(clock: GameClock, ctx: EvalContext): { dt: number; res
   return { dt: ctx.isPlaying === false ? 0 : dt, reset };
 }
 
-/** A Landscape, or any object standing in for one: a Terrain, a sculpted mesh, an imported model. */
+/** The ground, read off any object: a Terrain, a sculpted mesh, an imported model. */
 export function landscapeInput(value: unknown): LandscapeField | null {
-  const direct = asLandscapeField(value);
-  if (direct || !(value instanceof THREE.Object3D)) return direct;
-  let found: LandscapeField | null = null;
-  value.traverse((o) => {
-    if (!found) found = asLandscapeField(o);
-  });
-  return found ?? groundOf(value);
+  return asLandscapeField(value) ?? (value instanceof THREE.Object3D ? groundOf(value) : null);
 }
 
 export function groundHeight(field: LandscapeField | null, x: number, z: number, fallback = 0): number {
@@ -57,7 +51,7 @@ export function placeOf(value: unknown): { at: THREE.Vector3; yaw: number | null
 let flat: { y: number; field: LandscapeField } | null = null;
 /** A floor without end, for whoever has nothing to stand on yet. */
 export function flatGround(y: number): LandscapeField {
-  if (flat?.y !== y) flat = { y, field: buildLandscape(`base ${y}`, 100, 8, 1) };
+  if (flat?.y !== y) flat = { y, field: buildField(100, 8, { level: y }) };
   return flat.field;
 }
 
@@ -95,22 +89,9 @@ export function curvePath(value: unknown): THREE.Vector3[] | null {
 export const pathKey = (points: readonly THREE.Vector3[]) => points.map((p) => `${p.x.toFixed(2)} ${p.y.toFixed(2)} ${p.z.toFixed(2)}`).join();
 
 /* What a game node needs it finds by itself (autoWiring.ts); a wire is for when it should use another one. */
-export const LANDSCAPE_INPUT = { id: "landscape", label: "Landscape", type: "any" as const, auto: "landscape" };
+export const LANDSCAPE_INPUT = { id: "landscape", label: "Ground", type: "any" as const, auto: "landscape" };
 export const ATMOSPHERE_INPUT = { id: "atmosphere", label: "Sky", type: "any" as const, auto: "atmosphere" };
-export const PULSE_INPUT = { id: "pulse", label: "Echo", type: "any" as const, auto: "pulse", autoLate: true };
 export const playerInput = (id: string, label: string) => ({ id, label, type: "vector" as const, auto: "player" });
-
-/** Shoves waiting for the player: a geyser, a spring. Whoever walks takes them on its next step. */
-const pushes: THREE.Vector3[] = [];
-export function pushPlayer(v: THREE.Vector3): void {
-  if (pushes.length < 8) pushes.push(v.clone());
-}
-export function takePushes(): THREE.Vector3 | undefined {
-  if (pushes.length === 0) return undefined;
-  const sum = new THREE.Vector3();
-  for (const p of pushes.splice(0)) sum.add(p);
-  return sum;
-}
 
 /** The game is being played, not laid out: false in an editor where Play was never pressed. */
 export const isRunning = (ctx: Pick<EvalContext, "simulationRun">): boolean => ctx.simulationRun !== false;

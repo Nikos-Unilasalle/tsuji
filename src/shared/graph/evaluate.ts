@@ -940,8 +940,6 @@ export function evaluateGraph(graph: Graph, registry: NodeRegistry, ctx: EvalCon
             fresh !== undefined ? fresh : previousFrameOutputs?.get(conn.fromNode)?.[conn.fromSocket],
             socket.type,
           );
-          // What is wired joins the ones found by themselves: a wire says "this one too".
-          if (socket.autoMany && (autoValue = readAuto(autoSession, socket)) !== undefined) inputs[socket.id] = [inputs[socket.id], ...(autoValue as unknown[])].flat();
         } else if (socket.auto && (autoValue = readAuto(autoSession, socket)) !== undefined) {
           connectedInputs.add(socket.id);
           inputs[socket.id] = autoValue;
@@ -999,7 +997,7 @@ export function evaluateGraph(graph: Graph, registry: NodeRegistry, ctx: EvalCon
         profiler.recordNode(nodeId, def.type, ms, profiler.counter ? profiler.counter() - allocStart : 0);
       }
     }
-    if (evalDepth === 1) settleAuto(autoSession, graph, registry, results);
+    if (evalDepth === 1) settleAuto(autoSession, results);
   } finally {
     evalDepth--;
   }

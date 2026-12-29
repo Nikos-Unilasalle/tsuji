@@ -2,8 +2,6 @@ import { useId, useState } from "react";
 import {
   insertLine, moveCard, readCards, readPath, removeLine, replaceLine, writePath, type CardField, type CardKind, type CardSchema, type CardValue, type CardValues,
 } from "../shared/game/cards/cards";
-import { KITBASH_CARDS, LANDSCAPE_CARDS, PICKUP_CARDS, ZONE_CARDS } from "../shared/game/cards/worldCards";
-import { ACTION_CARDS } from "../shared/game/cards/actionCards";
 import { TILE_CARDS } from "../shared/game/cards/tileCards";
 import { TILE_EVENT_CARDS } from "../shared/game/cards/tileEventCards";
 import { STORY_CARDS } from "../shared/game/cards/storyCards";
@@ -13,7 +11,7 @@ import { DragNumberInput } from "./DragNumberInput";
 import "./script-cards.css";
 
 export const CARD_SCHEMAS: Record<string, CardSchema> = {
-  landscape: LANDSCAPE_CARDS, zones: ZONE_CARDS, pickups: PICKUP_CARDS, kitbash: KITBASH_CARDS, commands: STORY_CARDS, actions: ACTION_CARDS, tiles: TILE_CARDS, tile_events: TILE_EVENT_CARDS,
+  commands: STORY_CARDS, tiles: TILE_CARDS, tile_events: TILE_EVENT_CARDS,
 };
 
 /** Asking for names walks the whole graph: once when a field opens, not at every render. */

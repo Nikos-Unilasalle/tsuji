@@ -1,121 +1,17 @@
 import * as THREE from "three";
 import { NodeDefinition, ParamFieldDef } from "../types";
-import type { SocketDef } from "../sockets";
 import { createNodeCache, disposeNodeCaches } from "../nodeCaches";
 import { asColor, numberInput } from "./object";
-import { composeNativeMatrix } from "./transform";
 import { animateAvatar, createAvatar, dressAvatar, type AvatarAction, type AvatarRig } from "../../game/avatar";
-import { buildKitbash, buildTunnel, createKitbashMaterial, type KitbashResult } from "../../game/kitbash";
+import { buildTunnel } from "../../game/tunnel";
 import { readQuadrupedBody, stepQuadrupedFigure } from "../../game/quadrupedFigure";
 import { SPECIES, createCreature, poseCreature, steerCreature, type CreatureMode, type CreatureRig, type Species } from "../../game/creature";
 import { sampleHeight } from "../../game/landscapeField";
-import { asPulse } from "../../game/pulse";
-import { PICKUP_CARDS } from "../../game/cards/worldCards";
-import { findStory } from "../../game/storyRuntime";
-import { isTrue } from "../../game/storyExpr";
-import { setNodeIssues } from "../nodeIssues";
-import { goneVar } from "./gameThing";
-import { growingSockets } from "../dynamicInputs";
-import { syncedClone, trimSlots } from "./syncedClone";
-import { handlePoints, pathHandleDefs, pathPoints, placeHandleDefs, scriptHandleDefs } from "./gameHandles";
-import { carriesHuman, hideNamedPoses, stepHumanFigure, type FigureFrame } from "../../game/humanFigure";
+import { syncedClone } from "./syncedClone";
+import { pathHandleDefs, pathPoints, placeHandleDefs } from "./gameHandles";
+import { carriesHuman, hideNamedPoses, stepHumanFigure } from "../../game/humanFigure";
 import { GAIT_PRESETS, GAIT_PRESET_KEYS } from "../ik/gaitPresets";
-import { isRunning, placeOf, walkGround, CURVE_INPUT, LANDSCAPE_INPUT, PULSE_INPUT, curvePath, pathKey, gameDelta, landscapeInput, playerInput, vec, type GameClock } from "./gameShared";
-
-const POSE_INPUTS = [{ id: "matrix", label: "Matrix", type: "matrix" as const }];
-const POSE_PARAMS = { location: new THREE.Vector3(0, 0, 0), rotation: new THREE.Vector3(0, 0, 0), scale: new THREE.Vector3(1, 1, 1) };
-const POSE_FIELDS = [
-  { id: "location", label: "Location", kind: "vector" as const, group: "Transform" },
-  { id: "rotation", label: "Rotation (°)", kind: "vector" as const, step: 1, degrees: true, group: "Transform" },
-  { id: "scale", label: "Scale", kind: "vector" as const, group: "Transform" },
-];
-
-const kitCache = createNodeCache<{ mesh: THREE.Mesh; look: ReturnType<typeof createKitbashMaterial>; script: string; built: KitbashResult; copies: THREE.Object3D[]; wired: string }>((s) => {
-  s.mesh.geometry.dispose();
-  s.look.material.dispose();
-});
-
-const KITBASH_INPUTS: SocketDef[] = [...POSE_INPUTS, { id: "visible", label: "Visible", type: "value" }, { id: "glow", label: "Glow", type: "value" }, { id: "snow", label: "Snow Cover", type: "value" }];
-const kitObject = (i: number): SocketDef => ({ id: `object${i}`, label: `Object ${i + 1}`, type: "geometry", owns: true });
-
-/** The wired objects as pieces of the kit: one copy per card that names them, or as they are while no card does. */
-function placeObjects(mesh: THREE.Mesh, copies: THREE.Object3D[], placed: KitbashResult["placed"], inputs: Record<string, unknown>, wired: number[]): void {
-  const named = new Set(placed.map((p) => p.from));
-  const pieces = [...placed.filter((p) => wired.includes(p.from)), ...wired.filter((i) => !named.has(i)).map((from) => ({ from, matrix: null }))];
-  const shown = pieces.map(({ from, matrix }, i) => {
-    const source = inputs[`object${from}`] as THREE.Object3D;
-    const copy = syncedClone(copies, i, source);
-    if (source.matrixAutoUpdate) source.updateMatrix();
-    copy.matrixAutoUpdate = false;
-    copy.matrix.copy(source.matrix);
-    if (matrix) copy.matrix.premultiply(matrix);
-    return copy;
-  });
-  trimSlots(copies, pieces.length);
-  if (shown.length !== mesh.children.length || shown.some((o, i) => mesh.children[i] !== o)) {
-    mesh.clear();
-    if (shown.length > 0) mesh.add(...shown);
-  }
-}
-
-export const KITBASH_NODE: NodeDefinition = {
-  type: "modeling/kitbash",
-  label: "Kitbash",
-  category: "modeling",
-  pure: true,
-  description: "Builds something out of pieces: simple coloured shapes, and any object of yours. Wire one in, then add an Object card to place it, as many times as you like.",
-  inputs: [...KITBASH_INPUTS, kitObject(0)],
-  dynamicInputs: (connections) => [...KITBASH_INPUTS, ...growingSockets(connections, "object", kitObject)],
-  outputs: [{ id: "geometry", label: "Geometry", type: "geometry", provides: "solid", providesIf: "solid" }, { id: "matrix", label: "Matrix", type: "matrix" }],
-  defaultParams: {
-    shapes: "box 0 0.5 0  2 1 1.4  #b5483a\nroof 0 1.4 0  2.3 0.8 1.7  0 90 0  #4a5a34\nbox 0.35 0.45 0.72  0.4 0.8 0.05  #e9e2d2\nbox -0.45 0.55 0.72  0.4 0.35 0.05  #ffd890 glow=2",
-    visible: 1, glow: 1, snow: 0, shadows: true, solid: false, active: -1, ...POSE_PARAMS,
-  },
-  paramFields: [
-    { id: "shapes", label: "Shapes", kind: "cards", schema: "kitbash" },
-    { id: "visible", label: "Visible", kind: "boolean" },
-    { id: "glow", label: "Glow", kind: "number", step: 0.1 },
-    { id: "snow", label: "Snow Cover (0–1)", kind: "number", step: 0.05 },
-    { id: "shadows", label: "Cast Shadows", kind: "boolean" },
-    { id: "solid", label: "Solid (stops the Player)", kind: "boolean" },
-    ...POSE_FIELDS,
-  ],
-  evaluate: (inputs, params, ctx) => {
-    const script = String(params.shapes ?? "");
-    let s = kitCache.get(ctx.nodeId);
-    if (!s || s.script !== script) {
-      const built = buildKitbash(script);
-      if (s) {
-        s.mesh.geometry.dispose();
-        s.mesh.geometry = built.geometry;
-        Object.assign(s, { script, built, wired: "" });
-      } else {
-        const look = createKitbashMaterial();
-        const mesh = new THREE.Mesh(built.geometry, look.material);
-        mesh.receiveShadow = true;
-        mesh.userData.nodeId = ctx.nodeId;
-        s = { mesh, look, script, built, copies: [], wired: "" };
-        kitCache.set(ctx.nodeId, s);
-      }
-    }
-    const wired = Object.keys(inputs).filter((id) => /^object\d+$/.test(id) && inputs[id] instanceof THREE.Object3D).map((id) => Number(id.slice(6))).sort((a, b) => a - b);
-    const wiring = `:${wired.join()}`;
-    if (s.wired !== wiring) {
-      s.wired = wiring;
-      setNodeIssues(ctx.nodeId, [...s.built.errors, ...s.built.placed.filter((p) => !wired.includes(p.from)).map((p) => `line ${p.line}: nothing is wired into Object ${p.from + 1}`)]);
-    }
-    placeObjects(s.mesh, s.copies, s.built.placed, inputs, wired);
-    s.look.glow.value = Math.max(0, numberInput(inputs.glow, params.glow, 1));
-    s.look.snow.value = Math.max(0, Math.min(1, numberInput(inputs.snow, params.snow, 0)));
-    s.mesh.castShadow = Boolean(params.shadows ?? true);
-    s.mesh.visible = numberInput(inputs.visible, params.visible, 1) > 0.5;
-    if (ctx.nodeId !== ctx.liveEditNodeId) {
-      s.mesh.matrixAutoUpdate = false;
-      s.mesh.matrix.copy(composeNativeMatrix(inputs.matrix, params.location, params.rotation, params.scale, params));
-    }
-    return { geometry: s.mesh, matrix: s.mesh.matrix.clone() };
-  },
-};
+import { isRunning, placeOf, walkGround, CURVE_INPUT, LANDSCAPE_INPUT, curvePath, pathKey, gameDelta, landscapeInput, playerInput, vec, type GameClock } from "./gameShared";
 
 const tunnelCache = createNodeCache<{ mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhongMaterial>; key: string; uniforms: { uInner: { value: THREE.Color }; uGlow: { value: number } } }>((s) => {
   s.mesh.geometry.dispose();
@@ -127,11 +23,11 @@ export const CAVE_TUNNEL_NODE: NodeDefinition = {
   label: "Cave Tunnel",
   category: "modeling",
   pure: true,
-  description: "The vault of a cave, following a list of points or a curve you drew, and open underneath. Set it over a trench of a Landscape to walk inside a hill or a glacier.",
+  description: "The vault of a cave, following a list of points or a curve you drew, and open underneath. Set it over a river bed dug by a curve of a Terrain to walk inside a hill or a glacier.",
   inputs: [CURVE_INPUT, LANDSCAPE_INPUT, { id: "visible", label: "Visible", type: "value" }, { id: "glow", label: "Inner Glow", type: "value" }],
-  outputs: [{ id: "geometry", label: "Geometry", type: "geometry", provides: "solid", providesIf: "solid" }],
+  outputs: [{ id: "geometry", label: "Geometry", type: "geometry" }],
   defaultParams: {
-    points: "0 0 4, 6 -10 5, 0 -22 4", radius: 4, roughness: 0.25, seed: 1, arc: 220, thickness: 1.2, lift: 0.4, outer: new THREE.Color(0xdcebf5), inner: new THREE.Color(0x3aa0d8), glow: 0.35, shininess: 60, visible: 1, solid: true,
+    points: "0 0 4, 6 -10 5, 0 -22 4", radius: 4, roughness: 0.25, seed: 1, arc: 220, thickness: 1.2, lift: 0.4, outer: new THREE.Color(0xdcebf5), inner: new THREE.Color(0x3aa0d8), glow: 0.35, shininess: 60, visible: 1,
   },
   paramFields: [
     { id: "points", label: "Points (x z radius, …)", kind: "text", multiline: true },
@@ -146,7 +42,6 @@ export const CAVE_TUNNEL_NODE: NodeDefinition = {
     { id: "glow", label: "Light through the Walls", kind: "number", step: 0.05, group: "Look" },
     { id: "shininess", label: "Shine", kind: "number", step: 5, group: "Look" },
     { id: "visible", label: "Visible", kind: "boolean" },
-    { id: "solid", label: "Solid (stops the Player)", kind: "boolean" },
   ],
   ...pathHandleDefs("points"),
   evaluate: (inputs, params, ctx) => {
@@ -350,7 +245,7 @@ export const AVATAR_NODE: NodeDefinition = {
       const figure = stepHumanFigure(
         `${ctx.nodeId}#figure`,
         wired,
-        { feet, yaw: s.yaw, size, velocity, grounded, resting: Number(inputs.resting) > 0.5, ground: grounded ? walkGround(field, feet) : null, slump, action, gait: String(params.gait), colors, backpack, time: ctx.time ?? 0, dt, reset, crouch: action === "crouch", ...(inputs.doing as Partial<FigureFrame> | undefined) },
+        { feet, yaw: s.yaw, size, velocity, grounded, resting: Number(inputs.resting) > 0.5, ground: grounded ? walkGround(field, feet) : null, slump, action, gait: String(params.gait), colors, backpack, time: ctx.time ?? 0, dt, reset },
         ctx,
       );
       figure.object.traverse((o) => void (o.userData.nodeId = ctx.nodeId));
@@ -435,7 +330,7 @@ export const CREATURE_NODE: NodeDefinition = {
   label: "Animals",
   category: "game",
   description:
-    "Foxes, sheep or horses that live on a Landscape: grazing around a home, trotting behind a friend, or running ahead to show the way to a goal and waiting there to be caught up. They walk, trot, gallop, jump and fall as Quadruped Motion does it. Wire a Quadruped Motion (or a Skin on one) into Body for an animal of your own; any other object hops along, facing +Z.",
+    "Foxes, sheep or horses that live on a Terrain, or any ground: grazing around a home, trotting behind a friend, or running ahead to show the way to a goal and waiting there to be caught up. They walk, trot, gallop, jump and fall as Quadruped Motion does it. Wire a Quadruped Motion (or a Skin on one) into Body for an animal of your own; any other object hops along, facing +Z.",
   inputs: [
     { id: "geometry", label: "Body", type: "geometry", owns: true },
     LANDSCAPE_INPUT,
@@ -562,210 +457,4 @@ export const CREATURE_NODE: NodeDefinition = {
   },
 };
 
-const unseenCache = createNodeCache<{ clock: GameClock; position: THREE.Vector3; yaw: number; key: string }>();
-const _frustum = new THREE.Frustum();
-
-export const UNSEEN_MOVER_NODE: NodeDefinition = {
-  type: "game/unseen-mover",
-  label: "Moves When Unseen",
-  category: "game",
-  description: "A statue that steps toward its target only while the camera looks away. Wire Matrix into the object that should creep.",
-  inputs: [
-    LANDSCAPE_INPUT,
-    playerInput("target", "Target (Player)"),
-    { id: "enabled", label: "Enabled", type: "value" },
-    { id: "geometry", label: "Object", type: "geometry", owns: true },
-  ],
-  outputs: [
-    { id: "geometry", label: "Geometry", type: "geometry" },
-    { id: "matrix", label: "Matrix", type: "matrix" },
-    { id: "position", label: "Position", type: "vector" },
-    { id: "distance", label: "Distance to Target", type: "value" },
-    { id: "seen", label: "Seen", type: "value" },
-    { id: "events", label: "Events", type: "any" },
-  ],
-  defaultParams: { event: "caught", story: "main", onlyIf: "", start: new THREE.Vector3(0, 0, -10), turn: 0, speed: 2.5, stopAt: 3, radius: 1.6, leash: 25, enabled: 1 },
-  paramFields: [
-    { id: "start", label: "Start (X, Z)", kind: "vector" },
-    { id: "turn", label: "Facing at Start (°)", kind: "number", step: 5 },
-    { id: "speed", label: "Speed", kind: "number", step: 0.1 },
-    { id: "stopAt", label: "Stops at", kind: "number", step: 0.5 },
-    { id: "radius", label: "Size (for being seen)", kind: "number", step: 0.1 },
-    { id: "event", label: "Event When It Is Reached", kind: "text" },
-    { id: "leash", label: "Never Strays Beyond", kind: "number", step: 1 },
-    { id: "enabled", label: "Enabled", kind: "boolean" },
-    { id: "onlyIf", label: "Only If", kind: "text" },
-    { id: "story", label: "Story", kind: "text" },
-  ],
-  ...placeHandleDefs("start"),
-  evaluate: (inputs, params, ctx) => {
-    const start = vec(params.start);
-    const key = `${start.x}|${start.z}|${params.turn}`;
-    const rest = THREE.MathUtils.degToRad(numberInput(undefined, params.turn, 0));
-    let s = unseenCache.get(ctx.nodeId);
-    if (!s || s.key !== key) {
-      s = { clock: s?.clock ?? {}, position: start.clone(), yaw: rest, key };
-      unseenCache.set(ctx.nodeId, s);
-    }
-    const { dt, reset } = gameDelta(s.clock, ctx);
-    if (reset) {
-      s.position.copy(start);
-      s.yaw = rest;
-    }
-    const field = landscapeInput(inputs.landscape);
-    const radius = Math.max(0.1, numberInput(undefined, params.radius, 1.6));
-    s.position.y = field ? sampleHeight(field, s.position.x, s.position.z) : start.y;
-    let seen = false;
-    if (ctx.activeCameraPose) {
-      const aspect = ctx.renderSize ? ctx.renderSize.width / ctx.renderSize.height : 16 / 9;
-      const projection = new THREE.Matrix4().makePerspective(-0.1 * aspect * Math.tan((ctx.activeCameraPose.fov * Math.PI) / 360), 0.1 * aspect * Math.tan((ctx.activeCameraPose.fov * Math.PI) / 360), 0.1 * Math.tan((ctx.activeCameraPose.fov * Math.PI) / 360), -0.1 * Math.tan((ctx.activeCameraPose.fov * Math.PI) / 360), 0.1, 400);
-      _frustum.setFromProjectionMatrix(projection.multiply(ctx.activeCameraPose.matrix.clone().invert()));
-      seen = _frustum.intersectsSphere(new THREE.Sphere(s.position.clone().setY(s.position.y + radius), radius * 1.15));
-    }
-    const story = findStory(String(params.story || "main"));
-    const only = String(params.onlyIf ?? "").trim();
-    const allowed = !only || (story ? isTrue(only, story.scope) : false);
-    const target = inputs.target instanceof THREE.Vector3 ? inputs.target : null;
-    const distance = target ? Math.hypot(target.x - s.position.x, target.z - s.position.z) : 0;
-    if (target && !seen && dt > 0 && numberInput(inputs.enabled, params.enabled, 1) > 0.5 && allowed) {
-      const reach = Math.hypot(target.x - start.x, target.z - start.z);
-      if (reach < numberInput(undefined, params.leash, 25)) {
-        s.yaw = Math.atan2(target.x - s.position.x, target.z - s.position.z);
-        if (distance > numberInput(undefined, params.stopAt, 3)) {
-          const move = Math.min(distance, numberInput(undefined, params.speed, 2.5) * dt);
-          s.position.x += Math.sin(s.yaw) * move;
-          s.position.z += Math.cos(s.yaw) * move;
-          if (field) s.position.y = sampleHeight(field, s.position.x, s.position.z);
-        }
-      }
-    }
-    const reached = target !== null && dt > 0 && distance < numberInput(undefined, params.stopAt, 3) + 0.6;
-    if (reached) story?.emit(String(params.event));
-    const matrix = new THREE.Matrix4().makeRotationY(s.yaw).setPosition(s.position);
-    const object = inputs.geometry instanceof THREE.Object3D ? inputs.geometry : null;
-    if (object) {
-      object.matrixAutoUpdate = false;
-      object.matrix.copy(matrix);
-    }
-    return { geometry: object, matrix, position: s.position.clone(), distance, seen: seen ? 1 : 0, events: reached ? [String(params.event)] : [], __controlPoints: [new THREE.Vector3(start.x, field ? sampleHeight(field, start.x, start.z) : 0, start.z)] };
-  },
-};
-
-interface PickupState {
-  group: THREE.Group;
-  clock: GameClock;
-  taken: Map<string, number>;
-  shown: Map<string, number>;
-  key: string;
-  items: { name: string; x: number; y: number; z: number; hidden: boolean }[];
-  holders: THREE.Object3D[];
-  source: THREE.Object3D | null;
-}
-const pickupCache = createNodeCache<PickupState>();
-
-export const PICKUPS_NODE: NodeDefinition = {
-  type: "game/pickups",
-  label: "Pickups",
-  category: "game",
-  description:
-    "Things lying about to be collected: a copy of the wired object at every line of the list, floating and turning, gone when the player touches it. The Story hears each one by its name. Drag them in the view, or wire a list of points: item1, item2…",
-  inputs: [
-    { id: "geometry", label: "Object", type: "geometry", owns: true },
-    { id: "points", label: "Points", type: "list" },
-    LANDSCAPE_INPUT,
-    playerInput("player", "Player"),
-    PULSE_INPUT,
-    { id: "already", label: "Already Taken (names)", type: "text" },
-  ],
-  outputs: [
-    { id: "geometry", label: "Geometry", type: "geometry" },
-    { id: "events", label: "Events", type: "any" },
-    { id: "taken", label: "Taken", type: "value" },
-    { id: "total", label: "Total", type: "value" },
-  ],
-  defaultParams: { items: "gem1 3 0\ngem2 -3 2\ngem3 0 -4 ?", radius: 1.3, height: 0.7, bob: 0.12, spin: 0.8, visible: 1, story: "main", active: -1 },
-  paramFields: [
-    { id: "items", label: "Items", kind: "cards", schema: "pickups" },
-    { id: "radius", label: "Picked Up Within", kind: "number", step: 0.1 },
-    { id: "height", label: "Height above the Ground", kind: "number", step: 0.1 },
-    { id: "bob", label: "Bob", kind: "number", step: 0.02 },
-    { id: "spin", label: "Spin", kind: "number", step: 0.1 },
-    { id: "visible", label: "Visible", kind: "boolean" },
-    { id: "story", label: "Story", kind: "text" },
-  ],
-  ...scriptHandleDefs(PICKUP_CARDS, "items"),
-  evaluate: (inputs, params, ctx) => {
-    let s = pickupCache.get(ctx.nodeId);
-    if (!s) {
-      s = { group: new THREE.Group(), clock: {}, taken: new Map(), shown: new Map(), key: "", items: [], holders: [], source: null };
-      s.group.userData.nodeId = ctx.nodeId;
-      pickupCache.set(ctx.nodeId, s);
-    }
-    const field = landscapeInput(inputs.landscape);
-    const source = inputs.geometry instanceof THREE.Object3D ? inputs.geometry : null;
-    const list = String(params.items ?? "");
-    const lift = numberInput(undefined, params.height, 0.7);
-    const spots = Array.isArray(inputs.points) ? inputs.points.filter((p): p is THREE.Vector3 => p instanceof THREE.Vector3) : null;
-    const key = `${spots ? pathKey(spots) : list}|${lift}|${field?.signature ?? ""}`;
-    if (s.key !== key || s.source !== source) {
-      s.key = key;
-      s.source = source;
-      s.items = spots ? spots.map((p, i) => ({ name: `item${i + 1}`, x: p.x, y: p.y + lift, z: p.z, hidden: false })) : list.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("//")).map((l) => {
-        const hidden = l.endsWith("?");
-        const [name, x, z, h] = l.replace(/\?$/, "").trim().split(/\s+/);
-        const px = Number(x) || 0;
-        const pz = Number(z) || 0;
-        return { name, x: px, z: pz, y: (field ? sampleHeight(field, px, pz) : 0) + (Number.isFinite(Number(h)) && h !== undefined ? Number(h) : lift), hidden };
-      });
-      s.group.clear();
-      s.holders = s.items.map(() => {
-        const holder = new THREE.Group();
-        if (source) {
-          const copy = source.clone(true);
-          holder.add(copy);
-        }
-        s!.group.add(holder);
-        return holder;
-      });
-    }
-    const { dt, reset } = gameDelta(s.clock, ctx);
-    if (reset) {
-      s.taken.clear();
-      s.shown.clear();
-    }
-    const time = ctx.time ?? 0;
-    const player = inputs.player instanceof THREE.Vector3 ? inputs.player : null;
-    const pulse = asPulse(inputs.pulse);
-    const story = findStory(String(params.story || "main"));
-    const editing = ctx.simulationRun === false;
-    const already = new Set(String(inputs.already ?? "").split(/[\s,|]+/).filter(Boolean));
-    const radius = numberInput(undefined, params.radius, 1.3);
-    const events: string[] = [];
-    let taken = 0;
-    s.items.forEach((item, i) => {
-      if ((already.has(item.name) || story?.number(goneVar(item.name))) && !s!.taken.has(item.name)) s!.taken.set(item.name, -99);
-      if (item.hidden && pulse.strength > 0.02 && Math.hypot(item.x - pulse.origin.x, item.z - pulse.origin.z) < pulse.radius) s!.shown.set(item.name, time);
-      const visibleNow = editing || !item.hidden || s!.shown.has(item.name);
-      const holder = s!.holders[i];
-      if (!s!.taken.has(item.name) && visibleNow && player && dt > 0 && Math.hypot(player.x - item.x, player.y - item.y, player.z - item.z) < radius) {
-        s!.taken.set(item.name, time);
-        events.push(item.name);
-        story?.vars.set(goneVar(item.name), 1);
-        story?.emit(item.name);
-      }
-      const at = s!.taken.get(item.name);
-      const gone = at === undefined ? 0 : Math.min(1, (time - at) / 0.45);
-      if (at !== undefined) taken++;
-
-      holder.visible = visibleNow && gone < 1;
-      holder.position.set(item.x, item.y + Math.sin(time * 1.7 + i * 1.3) * numberInput(undefined, params.bob, 0.12) + gone * 1.4, item.z);
-      holder.rotation.y = time * numberInput(undefined, params.spin, 0.8) + i + gone * 9;
-      holder.scale.setScalar(Math.max(0.001, 1 - gone));
-    });
-    s.group.visible = numberInput(undefined, params.visible, 1) > 0.5;
-    return { geometry: s.group, events, taken, total: s.items.length, __controlPoints: spots ? [] : handlePoints(PICKUP_CARDS, list, params.active, field) };
-  },
-};
-
-
-export const GAME_ACTOR_NODES: NodeDefinition[] = [KITBASH_NODE, CAVE_TUNNEL_NODE, AVATAR_NODE, CREATURE_NODE, UNSEEN_MOVER_NODE, PICKUPS_NODE];
+export const GAME_ACTOR_NODES: NodeDefinition[] = [CAVE_TUNNEL_NODE, AVATAR_NODE, CREATURE_NODE];

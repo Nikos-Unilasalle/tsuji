@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { worldMatrixOf } from "../graph/objectPosition";
 import { getBoundsTree, initBvhRaycast } from "../three/bvh";
 import { meshesOf } from "../three/surfaceQuery";
-import { GROUND_DROP, buildLandscape, type LandscapeField, type LandscapeStart } from "./landscapeField";
+import { GROUND_DROP, buildField, type LandscapeField, type LandscapeStart } from "./landscapeField";
 import { smoothstep } from "./noise";
 
 /**
@@ -107,10 +107,10 @@ export class GroundReader {
   private changedAt = -1e9;
   private field: LandscapeField | null = null;
 
-  read(object: THREE.Object3D, res = 256, script = "", seed = 1): LandscapeField | null {
+  read(object: THREE.Object3D, res = 256): LandscapeField | null {
     const meshes = meshesOf(object);
     const now = performance.now();
-    const wanted = `${res}|${seed}|${script}|${groundKey(meshes)}`;
+    const wanted = `${res}|${groundKey(meshes)}`;
     const first = this.wanted === "";
     if (this.wanted !== wanted) {
       if (!first) this.changedAt = now;
@@ -122,7 +122,7 @@ export class GroundReader {
     this.key = key;
     const ground = readGround(meshes, cells);
     this.dispose();
-    this.field = ground && buildLandscape(script, ground.size, cells, seed, ground.start);
+    this.field = ground && buildField(ground.size, cells, ground.start);
     if (this.field) this.field.signature = `ground|${key}`;
     return this.field;
   }
@@ -135,7 +135,7 @@ export class GroundReader {
 
 const readers = new WeakMap<THREE.Object3D, GroundReader>();
 
-/** An object wired straight into a Landscape input: everyone who asks about it shares one field. */
+/** An object wired in as the ground: everyone who asks about it shares one field. */
 export function groundOf(object: THREE.Object3D): LandscapeField | null {
   let reader = readers.get(object);
   if (!reader) readers.set(object, (reader = new GroundReader()));

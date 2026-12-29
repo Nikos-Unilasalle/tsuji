@@ -57,7 +57,6 @@ export const GIZMO_SELECTABLE_TYPES = [
   "particles/strange-attractor",
   "particles/emitter",
   "object/raccoon",
-  "modeling/kitbash",
   "object/metaballs",
   "volume/sdf-shape",
   "volume/sdf-stack",

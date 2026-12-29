@@ -1,22 +1,21 @@
 import * as THREE from "three";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { buildLandscape, sampleHeight } from "./landscapeField";
-import { buildKitbash, buildTunnel } from "./kitbash";
+import { buildField, sampleHeight } from "./landscapeField";
+import { buildTunnel } from "./tunnel";
 import { evalExpr, type ExprScope } from "./storyExpr";
 import { parseStory } from "./storyScript";
 import { StoryRuntime, type StoryInput, type StorySave } from "./storyRuntime";
 import { createAtmosphere, updateAtmosphere } from "./atmosphere";
 import { burstPower } from "./plume";
 import { CAPSULE_CONTROLLER_NODE } from "../graph/nodes/character";
-import { parseZones } from "../graph/nodes/gamePlay";
 import { DEFAULT_REGISTRY } from "../graph/nodes";
 import { deserializeProject } from "../graph/storage";
 import { setLiveGraph } from "../graph/drivenParams";
-import { eventSources, knobs } from "./directory";
+import { knobs } from "./directory";
 import { createCapsuleState, DEFAULT_CAPSULE_PARAMS, stepCapsule } from "../three/controls/capsuleController";
 
-const IDLE: StoryInput = { advance: false, up: false, down: false, journal: false, start: false, resume: false, use: false };
+const IDLE: StoryInput = { advance: false, up: false, down: false, journal: false, start: false, resume: false };
 
 function tell(script: string, titleScreen = false) {
   const program = parseStory(script);
@@ -58,26 +57,21 @@ describe("a story and Timelines", () => {
   });
 });
 
-describe("landscape", () => {
-  it("builds the same ground from the same text, and says what it did not understand", () => {
-    const text = "base 2\nmountain 0 0 40 20 0.3\nfly 1 2\npaint nowhere 0 0 5";
-    const a = buildLandscape(text, 100, 64, 1);
-    const b = buildLandscape(text, 100, 64, 1);
-    expect(a.heights).toEqual(b.heights);
-    expect(sampleHeight(a, 0, 0)).toBeGreaterThan(8);
-    expect(sampleHeight(a, 49, 49)).toBeCloseTo(2, 1);
-    expect(a.errors).toHaveLength(2);
+describe("the ground, as a field of heights", () => {
+  const ramp = (hit = 1) => {
+    const n = 33;
+    const heights = Float32Array.from({ length: n * n }, (_, i) => (i % n) * 0.5);
+    return buildField(64, 32, { heights, hit: new Uint8Array(n * n).fill(hit), grass: new Float32Array(n * n) });
+  };
+
+  it("is read between its samples, on the surface that is drawn", () => {
+    expect(sampleHeight(ramp(), -32, 5)).toBeCloseTo(0);
+    expect(sampleHeight(ramp(), 1, -7)).toBeCloseTo(8.25);
   });
 
-  it("levels a trail to the heights it was given", () => {
-    const f = buildLandscape("base 0\ntrail 4 2 1 | -40 0 5, 40 0 15", 100, 100, 1);
-    expect(sampleHeight(f, -40, 0)).toBeCloseTo(5, 1);
-    expect(sampleHeight(f, 0, 0)).toBeCloseTo(10, 1);
-  });
-
-  it("stays finite outside its edges", () => {
-    const f = buildLandscape("base 3", 50, 32, 1);
-    expect(sampleHeight(f, 1e6, -1e6)).toBeCloseTo(3);
+  it("goes on level without an object, and drops at the edge of one", () => {
+    expect(sampleHeight(buildField(50, 32, { level: 3 }), 1e6, -1e6)).toBeCloseTo(3);
+    expect(sampleHeight(ramp(), 40, 0)).toBeLessThan(0);
   });
 });
 
@@ -110,7 +104,9 @@ describe("a capsule on a height field", () => {
 
 describe("a fall from a sea cliff", () => {
   it("takes the player back to the cliff top, and leaves a small drop alone", () => {
-    const cliff = buildLandscape("base 0\nterrace 30 1 0 | -40 -40, 0 -40, 0 40, -40 40", 100, 100, 1);
+    const n = 101;
+    const heights = Float32Array.from({ length: n * n }, (_, i) => (i % n < 50 ? 30 : 0));
+    const cliff = buildField(100, 100, { heights, hit: new Uint8Array(n * n).fill(1), grass: new Float32Array(n * n) });
     const walk = (rescueFall: number, id: string) => {
       let rescued = 0;
       let last = new THREE.Vector3();
@@ -215,69 +211,18 @@ describe("story", () => {
   });
 });
 
-describe("the Iceland game's own files", () => {
-  const read = (f: string) => readFileSync(`tools/iceland/${f}`, "utf8");
-  const project = JSON.parse(readFileSync("public/demos/demo_game_iceland.tsuji", "utf8"));
-  const nodes: { id: string; type: string; params: Record<string, string> }[] = project.canvases[0].nodes;
-  const field = buildLandscape(read("landscape.txt"), 640, 256, 3);
-  const program = parseStory(read("story.txt"));
+describe("The Island's own story", () => {
+  const project = readFileSync("public/demos/demo_game_island.tsuji", "utf8");
+  const canvas = deserializeProject(project, DEFAULT_REGISTRY).canvases[0];
+  const program = parseStory(String(canvas.nodes.find((n) => n.id === "story")!.params.script));
 
-  const open = () => setLiveGraph(deserializeProject(JSON.stringify(project), DEFAULT_REGISTRY).canvases[0], DEFAULT_REGISTRY);
-
-  it("has a script and a landscape without a mistake", () => {
-    expect(program.errors).toEqual([]);
-    expect(field.errors).toEqual([]);
-  });
-
-  it("only waits for events that something sends", () => {
-    expect(parseZones(nodes.find((n) => n.type === "game/zones")!.params.zones).errors).toEqual([]);
-    open();
-    // "rescued" is the Player's own.
-    const sent = new Set(["start", "rescued", ...eventSources().map((e) => e.name)]);
-    const awaited = program.order.flatMap((b) => [...(b.when ?? "").matchAll(/event\s+([\p{L}\p{N}_-]+)/gu)].map((m) => m[1]));
-    expect(awaited.filter((e) => !sent.has(e))).toEqual([]);
-  });
+  it("has no mistake", () => expect(program.errors).toEqual([]));
 
   it("only turns settings that exist", () => {
-    open();
+    setLiveGraph(canvas, DEFAULT_REGISTRY);
     const known = new Set(knobs().map((k) => k.address));
     const turned = [...program.links.map((l) => l.target), ...program.initial.map((v) => v.name), ...program.order.flatMap((b) => b.commands.filter((c) => /^(set|add|tween|rate)$/.test(c.name)).map((c) => c.text.split(/\s+/)[0]))];
     expect([...new Set(turned.filter((t) => t.includes(".") && !known.has(t)))]).toEqual([]);
-  });
-
-  it("puts every place, zone, object and shard on dry land", () => {
-    open();
-    const { zones } = parseZones(nodes.find((n) => n.type === "game/zones")!.params.zones);
-    const wet = [
-      ...zones.map((z) => [z.name, z.x, z.z] as const),
-      ...eventSources().filter((e) => Number.isFinite(e.x)).map((e) => [e.name, e.x, e.z] as const),
-      ...[...program.places].map(([n, p]) => [n, p.x, p.z] as const),
-      ...nodes.find((n) => n.id === "shards")!.params.items.split("\n").map((l) => l.split(" ")).map((l) => [l[0], Number(l[1]), Number(l[2])] as const),
-    ].filter(([, x, z]) => sampleHeight(field, x, z) < -0.5);
-    expect(wet.map((w) => w[0])).toEqual([]);
-  });
-
-  it("never makes the player climb a slope they cannot, on the way to the crater, nor go down one", () => {
-    const fine = buildLandscape(read("landscape.txt"), 640, 512, 3);
-const steepest = (way: number[][]) => {
-      let worst = 0;
-      for (let i = 1; i < way.length; i++) {
-        const [ax, az] = way[i - 1];
-        const [bx, bz] = way[i];
-        const length = Math.hypot(bx - ax, bz - az);
-        const n = Math.ceil(length);
-        const at = (k: number) => sampleHeight(fine, ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n);
-        for (let k = 1; k <= n; k++) worst = Math.max(worst, Math.abs(at(k) - at(k - 1)) / (length / n));
-      }
-      return THREE.MathUtils.radToDeg(Math.atan(worst));
-    };
-    // The walker manages 49°. Climbing should never feel like it.
-    expect(steepest([[126, -124], [146, -142], [178, -146], [212, -132], [232, -104], [236, -84], [232, -64], [225, -51], [216, -53], [209, -62]])).toBeLessThan(35);
-    expect(steepest([[209, -62], [216, -53], [225, -51], [217, -34], [206, -14], [204, 10], [216, 32], [228, 50], [238, 66], [234, 92], [214, 112]])).toBeLessThan(43);
-  });
-
-  it("builds every object it describes", () => {
-    for (const n of nodes) if (n.type === "modeling/kitbash") expect(buildKitbash(n.params.shapes).errors, n.id).toEqual([]);
   });
 });
 

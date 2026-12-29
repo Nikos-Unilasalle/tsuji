@@ -38,14 +38,14 @@ export const DEMO_CATALOG: DemoCategory[] = [
         label: "The Painted Valley",
         play: true,
         description:
-          "One Terrain, painted. Rock and snow lay themselves by slope and height; the path and the wood are brushed on. Each layer hands out its mask: the grass grows by one, the trees are sown by another, the stones by a third. Select the terrain, pick a layer under the 3D view and paint: everything follows. Then walk it.",
+          "One Terrain, painted. Rock and snow lay themselves by slope and height; the wood is brushed on. Two curves wired into it dig a stream and level the path that fords it. Each layer hands out its mask: the grass grows by one, the trees are sown by another, the stones by a third. Select the terrain, pick a layer under the 3D view and paint: everything follows. Then walk it.",
       },
       {
         file: "demo_game_island.tsuji",
-        label: "The Island (in progress)",
+        label: "The Island",
         play: true,
         description:
-          "What the Stones Keep, remade with wires: one painted Terrain, a sea that reads its relief, grass that parts where you walk, lupins, angelica and stones, all grown by its masks, and the whale of the first island on its beach. Walk the track: it leads to a turf house, the wreck of a plane and a lighthouse on its cape, whose light is out. Somebody lives in the house, and lends a lantern to whoever knocks. A rock by the plane comes closer whenever nobody looks at it. Finding out why the light went out, and mending it, is wired like the rest: Trigger Zones, a Counter for a pocket, and a Story that answers through three numbers. One of them lights the lamp, its beams and the cape; another brings the dusk.",
+          "An adventure in Iceland, by wires alone: one painted Terrain, a sea that reads its relief, grass that parts where you walk, lupins, angelica and stones, all grown by its masks, and the ribs of a whale on its beach. Walk the track: it leads to a turf house, the wreck of a plane and a lighthouse on its cape, whose light is out. Somebody lives in the house, and lends a lantern to whoever knocks. A rock by the plane comes closer whenever nobody looks at it. Finding out why the light went out, and mending it, is wired like the rest: Trigger Zones, a Counter for a pocket, and a Story that answers through three numbers. One of them lights the lamp, its beams and the cape; another brings the dusk.",
       },
       {
         file: "demo_game_hill_race.tsuji",
@@ -74,20 +74,6 @@ export const DEMO_CATALOG: DemoCategory[] = [
         play: true,
         description:
           "A puzzle in one level: a penguin, a fish, and a gate in between. There is a key to fetch, ice that slides whoever steps on it, two holes that lead to one another and a cube to push. The same Tile Board as Snow at Noon, with a variable and a few lines in What Happens. The penguin and all it meets have a Timeline of their own: open one to see its markers (idle, walk, slide, push), which the board plays for each copy apart. Drag to look around: an Orbit Camera, wired into the board so that up is always away from you.",
-      },
-      {
-        file: "demo_game_iceland.tsuji",
-        label: "What the Stones Keep",
-        play: true,
-        description:
-          "An adventure in Iceland: a geologist who has lost the taste for things follows five stones, an old friend's notebook and an arctic fox across a whole island — black beach, waterfall, geysers, glacier, a volcano waking up under the aurora. Landscape, sky, animals, story, sound and score are all nodes.",
-      },
-      {
-        file: "demo_game_timelines.tsuji",
-        label: "The Mill",
-        play: true,
-        description:
-          "Three objects with timelines of their own. The door stops at its markers, so one key opens it and closes it; the water wheel turns in a loop, as fast as the story lets it; the miller walks to the sluice and back, and a marker on his way is what sets the wheel going. Double-click a pink folder to see its keys.",
       },
     ],
   },

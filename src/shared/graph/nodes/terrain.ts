@@ -350,7 +350,7 @@ export const TERRAIN_NODE: NodeDefinition = {
     { id: "visible", label: "Visible", type: "value" },
   ],
   outputs: [
-    { ...COMMON_PRIMITIVE_OUTPUTS[0], provides: "landscape", providesLast: true },
+    { ...COMMON_PRIMITIVE_OUTPUTS[0], provides: "landscape" },
     COMMON_PRIMITIVE_OUTPUTS[1],
     { id: "heightmap", label: "Heightmap", type: "texture" },
   ],

@@ -22,7 +22,6 @@
 .gh-option { padding: 0.62em 1.2em; margin: 0.4em 0; background: rgba(12, 15, 20, 0.74); border-radius: 0.3em; border: 1px solid rgba(255, 255, 255, 0.1); font-size: 1.05em; transition: transform 0.16s, background 0.16s, border-color 0.16s; }
 .gh-option-on { background: rgba(255, 201, 112, 0.93); color: #191410; transform: scale(1.03); border-color: transparent; }
 
-.gh-prompt { position: absolute; left: 50%; bottom: 23%; transform: translateX(-50%); display: flex; align-items: center; gap: 0.6em; padding: 0.42em 0.95em 0.42em 0.5em; background: rgba(12, 15, 20, 0.72); border-radius: 2em; transition: opacity 0.18s; font-size: 1.02em; white-space: nowrap; }
 .gh-key { display: inline-block; min-width: 1.7em; padding: 0.12em 0.45em; text-align: center; border-radius: 0.32em; background: #f7f1e3; color: #1b1815; font-family: ui-sans-serif, "Segoe UI", "Noto Sans", sans-serif; font-weight: 700; font-size: 0.86em; box-shadow: 0 0.14em 0 #b3a98f; }
 
 .gh-objective { position: absolute; left: 3.4%; top: 5.4%; max-width: 23em; padding-left: 0.9em; border-left: 2px solid #ffcf7d; transition: opacity 0.8s; text-shadow: 0 0 0.4em rgba(0, 0, 0, 0.9), 0 0 0.12em rgba(0, 0, 0, 0.8); font-size: 1.03em; line-height: 1.36; }

@@ -3,8 +3,8 @@
  *
  * The Game nodes keep what they are told as text, one thing per line: short, easy to copy, to read back, to generate.
  * Nobody should have to learn how to write it. A schema says what each kind of line is made of, so a panel can show it
- * as a card with named fields and the view can hang handles on it — and the line is rewritten from there. The text
- * stays the only thing saved, and the other way to edit it.
+ * as a card with named fields, and the line is rewritten from there. The text stays the only thing saved, and the
+ * other way to edit it.
  */
 
 export type CardValue = string | number | boolean;
@@ -20,13 +20,7 @@ export interface CardField {
   optionLabels?: readonly string[];
   placeholder?: string;
   /** Names worth offering while typing: beats, places, events, variables, sounds, settings… */
-  from?: "beats" | "places" | "events" | "vars" | "sounds" | "knobs" | "biomes" | "notes" | "gestures" | "clips" | "markers" | "sequences";
-}
-
-export interface CardHandle {
-  x: number;
-  z: number;
-  move(x: number, z: number): CardValues;
+  from?: "beats" | "places" | "events" | "vars" | "sounds" | "knobs" | "notes" | "gestures" | "clips" | "markers" | "sequences";
 }
 
 export interface CardKind {
@@ -43,7 +37,6 @@ export interface CardKind {
   read(line: string): CardValues | null;
   write(values: CardValues): string;
   title(values: CardValues): string;
-  handles?(values: CardValues): CardHandle[];
 }
 
 export interface CardSchema {
@@ -115,37 +108,6 @@ export function moveCard(schema: CardSchema, text: string, line: number, by: -1 
   return { text: l.join("\n"), line: other.line };
 }
 
-/* Handles in the view --------------------------------------------------------- */
-
-export interface HandleRef {
-  line: number;
-  index: number;
-  x: number;
-  z: number;
-}
-
-/**
- * The handles a script shows: one on every card that has a place, all of them on the active one — a river's every
- * bend only matters while it is that river being drawn.
- */
-export function scriptHandles(schema: CardSchema, text: string, active: number): HandleRef[] {
-  const out: HandleRef[] = [];
-  for (const c of readCards(schema, text)) {
-    const hs = c.kind?.handles?.(c.values) ?? [];
-    (c.line === active ? hs : hs.slice(0, 1)).forEach((h, index) => out.push({ line: c.line, index, x: h.x, z: h.z }));
-  }
-  return out;
-}
-
-export function dragHandle(schema: CardSchema, text: string, active: number, index: number, x: number, z: number): { text: string; line: number } | null {
-  const ref = scriptHandles(schema, text, active)[index];
-  if (!ref) return null;
-  const card = readCards(schema, text).find((c) => c.line === ref.line);
-  const h = card?.kind?.handles?.(card.values)[ref.index];
-  if (!card?.kind || !h) return null;
-  return { text: replaceLine(text, ref.line, card.kind.write(h.move(round(x), round(z)))), line: ref.line };
-}
-
 export const round = (v: number, digits = 1): number => {
   const k = 10 ** digits;
   return Math.round(v * k) / k;
@@ -168,10 +130,3 @@ export function readPath(text: CardValue): PathPoint[] {
 }
 export const writePath = (points: PathPoint[]): string => points.map((p) => [str(p.x), str(p.z), p.rest].filter(Boolean).join(" ")).join(", ");
 
-export function pathHandles(id: string) {
-  return (v: CardValues): CardHandle[] => {
-    const points = readPath(v[id]);
-    return points.map((p, i) => ({ x: p.x, z: p.z, move: (x, z) => ({ ...v, [id]: writePath(points.map((q, k) => (k === i ? { ...q, x, z } : q))) }) }));
-  };
-}
-export const spotHandle = (v: CardValues): CardHandle[] => [{ x: num(v.x), z: num(v.z), move: (x, z) => ({ ...v, x, z }) }];

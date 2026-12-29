@@ -38,42 +38,6 @@ export function noise2(x: number, y: number, seed = 0): number {
   return Math.max(-1, Math.min(1, (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v) * 1.5));
 }
 
-/** Fractal noise, roughly −1…1; each octave is turned so the lattice never lines up into a grid. */
-export function fbm2(x: number, y: number, octaves = 4, seed = 0): number {
-  let sum = 0;
-  let amp = 0.5;
-  let px = x;
-  let py = y;
-  for (let i = 0; i < octaves; i++) {
-    sum += amp * noise2(px, py, seed + i * 17);
-    const nx = px * 1.62 - py * 1.18;
-    py = px * 1.18 + py * 1.62;
-    px = nx;
-    amp *= 0.5;
-  }
-  return sum;
-}
-
-/** Ridged fractal noise, 0…1: crests and gullies rather than bumps. */
-export function ridged2(x: number, y: number, octaves = 5, seed = 0): number {
-  let sum = 0;
-  let amp = 0.5;
-  let prev = 1;
-  let px = x;
-  let py = y;
-  for (let i = 0; i < octaves; i++) {
-    const r = 1 - Math.abs(noise2(px, py, seed + i * 31));
-    const n = r * r * prev;
-    sum += n * amp;
-    prev = n;
-    const nx = px * 1.7 - py * 1.05;
-    py = px * 1.05 + py * 1.7;
-    px = nx;
-    amp *= 0.5;
-  }
-  return Math.min(1, sum * 1.2);
-}
-
 export function smoothstep(a: number, b: number, x: number): number {
   if (a === b) return x < a ? 0 : 1;
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));

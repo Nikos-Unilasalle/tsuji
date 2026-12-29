@@ -10,7 +10,7 @@ import pathlib
 import sys
 import zlib
 
-from game_lib import Sheet, V
+from game_lib import BIRCH, BUSH, LIME, OAK, Sheet, V
 
 SIZE, CELLS, RES, LAPS, GATES = 240.0, 128, 512, 3, 6
 RADIUS = "(62 + 13 sin(2x + 0.6) + 7 sin(3x + 2))"
@@ -86,43 +86,17 @@ for source, i in [("meadow", 0), ("cliff", 1), ("asphalt", 2), ("meadow", 4)]:
     g.wire(f"{source}.texture", f"land.layer{i}")
 
 g.section("Three kinds of trees, by the mask of the Wood layer; the car knows where they stand")
-g.picture("bark", "bark", (2, 5))
-g.picture("bark_relief", "bark_relief", (2, 5))
-KINDS = [
-    ("oak", dict(species="cherry", seed=13, sizeScale=1.3, childCount=6, trunkHeight=3.4, trunkRadius=0.19, leavesPerBranch=7, leafSize=0.72, clumpRadius=1.9, leafColorA=0x3B6322, leafColorB=0x7A9A38)),
-    ("lime", dict(species="cherry", seed=29, sizeScale=1.15, childCount=6, trunkHeight=3.8, trunkRadius=0.17, leavesPerBranch=7, leafSize=0.66, clumpRadius=2, leafColorA=0x527C2C, leafColorB=0x97AC45)),
-    ("birch", dict(species="birch", seed=41, sizeScale=1.3, childCount=7, curvature=0.08, trunkHeight=4, trunkRadius=0.12, leavesPerBranch=8, leafSize=0.52, clumpRadius=2.1, leafColorA=0x5D8430, leafColorB=0xB1BE4C)),
-]
 g.add("sow_trees", "physics/sample", count=105, seed=4, spacing=6.5, maxSlope=34)
 g.wire("land.geometry", "sow_trees.geometry")
 g.wire("land.mask4", "sow_trees.mask")
-for i, (name, look) in enumerate(KINDS):
-    g.add(name, "object/tree", levels=3, trunkFlare=0.4, segments=3, radialSegments=5, leafLevels=2, foliageMode="clumps", clumpsPerBranch=3, canopyShade=0.5, lightDirection=V(0.5, 0.8, 0.4), **look)
-    g.merge(f"{name}_trunk", [f"{name}.trunk"], roughness=1, metalness=0, color=0xE9E6E0 if name == "birch" else 0xB8A898)
-    g.wire("bark.texture", f"{name}_trunk.texture")
-    g.wire("bark_relief.texture", f"{name}_trunk.normal")
-    g.merge(f"{name}_tree", [f"{name}_trunk", f"{name}.foliage"])
-    # One tree in three is of this kind.
-    g.add(f"{name}_places", "list/slice", start=i * 35, count=35)
-    g.wire("sow_trees.points", f"{name}_places.list")
-    g.add(f"{name}_xyz", "list/split-vectors")
-    g.wire(f"{name}_places.list", f"{name}_xyz.vectorList")
-    g.add(f"{name}s", "structure/spawn", count=35, seed=3 + i, placement="pivot", alignToNormal=0, scaleMin=0.7, scaleMax=1.35, rotYVar=180)
-    g.wire(f"{name}_tree.geometry", f"{name}s.items")
-    for axis in "xyz":
-        g.wire(f"{name}_xyz.{axis}List", f"{name}s.{axis}Values")
+# One tree in three is of each kind.
+g.forest("sow_trees.points", [("oak", 35, 0.7, 1.35, OAK), ("lime", 35, 0.7, 1.35, LIME), ("birch", 35, 0.7, 1.35, BIRCH)])
 
 g.section("Bushes, stones, and a meadow that follows the car")
-g.add("bush", "object/tree", species="bush", seed=83, sizeScale=0.5, levels=3, childCount=5, leafLevels=2, foliageMode="clumps", clumpsPerBranch=2, clumpRadius=1.9, leavesPerBranch=4, leafSize=0.55, segments=3, radialSegments=4, leafColorA=0x456B2A, leafColorB=0x8DA645, canopyShade=0.5, lightDirection=V(0.5, 0.8, 0.4))
 g.add("sow_bushes", "physics/sample", count=55, seed=11, spacing=4, maxSlope=30)
 g.wire("land.geometry", "sow_bushes.geometry")
 g.wire("land.mask4", "sow_bushes.mask")
-g.add("bush_xyz", "list/split-vectors")
-g.wire("sow_bushes.points", "bush_xyz.vectorList")
-g.add("bushes", "structure/spawn", count=55, seed=5, placement="pivot", alignToNormal=0, scaleMin=0.6, scaleMax=1.5, rotYVar=180)
-g.wire("bush.geometry", "bushes.items")
-for axis in "xyz":
-    g.wire(f"bush_xyz.{axis}List", f"bushes.{axis}Values")
+g.forest("sow_bushes.points", [("bush", 55, 0.6, 1.5, BUSH)], ("twig", "twig_relief"))
 sys.path.insert(0, str(pathlib.Path(__file__).parent / "island"))
 import shapes
 g.add("boulder", "object/frozen", uvs=[], color=0xC9C2BA, roughness=1, metalness=0, **shapes.stones(3, [((1.15, 1.05, 0.95), (0, 0.08, 0), 10), ((0.6, 0.56, 0.7), (0.7, -0.02, 0.3), 50), ((0.42, 0.44, 0.4), (-0.5, -0.03, 0.52), -20)]))
