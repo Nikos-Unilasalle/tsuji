@@ -166,17 +166,25 @@ function editTarget(graph: Graph): NodeInstance | undefined {
   });
 }
 
+let clock = 1e6;
+
 function run(source: Graph, prefix: string, memo: boolean): Record<string, unknown>[] {
   setEvalMemoEnabled(memo);
   setSyncedCloneEnabled(memo);
   setGlyphCacheEnabled(memo);
   const realRandom = Math.random;
   Math.random = seededRandom(1234);
+  // Nor the real clock: a ground is read coarsely, then finely once it has rested, and a slow machine would see one of
+  // the two runs do it a frame before the other. Here it keeps to the frames, and never goes back.
+  const realNow = performance.now;
+  clock += 10_000;
+  performance.now = () => clock;
   let graph = prefixed(source, prefix);
   const sessionId = `memo-test-${prefix}`;
   const frames: Record<string, unknown>[] = [];
   try {
     for (let frame = 0; frame < FRAMES; frame++) {
+      clock += 1000 / 30;
       if (frame === EDIT_FRAME) {
         const target = editTarget(graph);
         if (target) {
@@ -208,6 +216,7 @@ function run(source: Graph, prefix: string, memo: boolean): Record<string, unkno
     }
   } finally {
     Math.random = realRandom;
+    performance.now = realNow;
     disposeEvalSession(sessionId);
     setEvalMemoEnabled(true);
     setSyncedCloneEnabled(true);

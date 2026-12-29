@@ -8968,10 +8968,8 @@ export function Viewport({
       const postChainActive = postChain.isActive(effectivePostConfigs, motionBlur, volumetric);
       const samples = Number(renderResult?.msaa) || (sky ? 4 : 0);
       if (composer.renderTarget1.samples !== samples) {
-        for (const target of [composer.renderTarget1, composer.renderTarget2]) {
-          target.dispose();
-          target.samples = samples;
-        }
+        composer.renderTarget1.dispose();
+        composer.renderTarget1.samples = samples;
       }
       try {
         if (postChainActive) {

@@ -456,18 +456,8 @@ export function createPostProcessChain(deps: PostProcessChainDeps) {
         }
 
         configurePass(cached.pass, cfg, width, height, renderer.getPixelRatio(), outlineTarget, frame.time ?? 0);
-        // A cached pass owns render targets sized on its first instantiation;
-        // EffectComposer.setSize only reaches the passes currently in
-        // composer.passes, and this one only rejoins the chain here, after the
-        // last resize — so re-apply the size or a pass baked before a window
-        // resize would keep rendering at the stale resolution.
-        if (typeof cached.pass.setSize === "function") {
-          try {
-            cached.pass.setSize(width, height);
-          } catch {
-            // Some materials reject (0,0) framebuffers; resize next frame.
-          }
-        }
+        // addPass gives it the size of the drawing buffer, a pass baked before the last resize included. Giving it any
+        // other size here as well would make it throw its targets away and build them again on every frame.
         composer.addPass(cached.pass);
       }
 
@@ -488,6 +478,9 @@ export function createPostProcessChain(deps: PostProcessChainDeps) {
         }
       }
 
+      // The scene is always drawn into the first target, the only one with samples: a full-screen pass has no edge to smooth.
+      composer.readBuffer = composer.renderTarget1;
+      composer.writeBuffer = composer.renderTarget2;
       composer.render();
     },
 
