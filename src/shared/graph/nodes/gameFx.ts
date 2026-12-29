@@ -23,13 +23,13 @@ const PRESET_LABELS: Record<string, string> = { steam: "Steam", geyser: "Geyser"
 export const PLUME_NODE: NodeDefinition = {
   type: "game/plume",
   label: "Plume",
-  category: "game",
+  category: "particles",
   description:
-    "Steam, a geyser, smoke, spray, embers — puffs drawn entirely on the graphics card. Give it a Period and it erupts by itself; with a throwing speed, an eruption lifts whoever stands on it. Drag it in the view.",
+    "Steam, a geyser, smoke, spray, embers — one node, no simulation: any frame can be shown at once, so it exports and scrubs. Give it a Period and it erupts by itself; with a throwing speed, it says when it lifts the body wired in. For particles to push, collide and shape, see Particle Emitter.",
   inputs: [
     ATMOSPHERE_INPUT,
     LANDSCAPE_INPUT,
-    playerInput("body", "Body (Player)"),
+    playerInput("body", "Body to Throw"),
     { id: "position", label: "Position", type: "vector" },
     { id: "power", label: "Power (0–1)", type: "value" },
     { id: "wind", label: "Wind", type: "vector" },
@@ -163,8 +163,8 @@ const WEATHER_NAMES = Object.keys(WEATHER_KINDS);
 export const WEATHER_NODE: NodeDefinition = {
   type: "game/weather",
   label: "Rain, Snow & Ash",
-  category: "game",
-  description: "Weather falling all around the camera, wherever it goes. Amount takes it from nothing to a storm.",
+  category: "particles",
+  description: "Rain, snow or ash falling all around the camera, wherever it goes. Amount takes it from nothing to a storm.",
   inputs: [ATMOSPHERE_INPUT, { id: "amount", label: "Amount (0–1)", type: "value" }, { id: "wind", label: "Wind", type: "vector" }],
   outputs: [{ id: "geometry", label: "Geometry", type: "geometry" }],
   defaultParams: { kind: "snow", amount: 0.5, count: 5000, wind: new THREE.Vector3(1, 0, 0.4), speed: 1, size: 1, seed: 1 },
@@ -230,8 +230,8 @@ void main(){
 export const BIRDS_NODE: NodeDefinition = {
   type: "game/birds",
   label: "Circling Birds",
-  category: "game",
-  description: "A colony of birds turning around a point, flapping and gliding. Cheap enough to put one on every cliff.",
+  category: "particles",
+  description: "A colony of birds turning around a point, flapping and gliding, all on the graphics card. For birds that see each other and what is around them, see Flock.",
   inputs: [ATMOSPHERE_INPUT, { id: "position", label: "Position", type: "vector" }, { id: "visible", label: "Visible", type: "value" }],
   outputs: [{ id: "geometry", label: "Geometry", type: "geometry" }],
   defaultParams: { position: new THREE.Vector3(0, 10, 0), visible: 1, count: 30, radius: 25, height: 8, speed: 7, size: 1, flap: 9, color: new THREE.Color(0xe9eef2), seed: 1 },

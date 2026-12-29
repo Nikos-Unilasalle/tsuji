@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { evaluateGraph, disposeEvalSession, type EvalResult } from "../graph/evaluate";
 import { nodeIssues } from "../graph/nodeIssues";
+import { disposeNodeCaches } from "../graph/nodeCaches";
 import { DEFAULT_REGISTRY } from "../graph/nodes";
 import { simulateKeyDown, simulateKeyUp } from "../graph/nodes/keyboard";
 import { pruneDanglingConnections } from "../graph/pruneConnections";
@@ -123,6 +124,45 @@ describe("Counter", () => {
     expect(loop({ add: 1 }).value).toBe(1);
     loop();
     expect(loop({ subtract: 1 }).value).toBe(3);
+  });
+});
+
+describe("a saved game", () => {
+  it("gives a Counter back what it had, unless it is told not to", () => {
+    const box = new Map<string, string>();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => void box.set(k, v) });
+    try {
+      const at = (id: string, formula: string) => node(id, "math/expression", { formula });
+      // Three coins in the first second, and no more; the game is saved at two seconds.
+      const graph = graphOf(
+        [at("coin", "t < 1 && sin(20t) > 0 ? 1 : 0"), at("late", "t > 2 ? 1 : 0"), node("purse", "logic/counter"), node("visit", "logic/counter", { saved: false }), node("story", "game/story", { script: "in late\n\n== kept\nwhen late\nsave", titleScreen: true })],
+        [link("coin.value", "purse.add"), link("coin.value", "visit.add"), link("late.value", "story.in:late")],
+      );
+      const game = player(graph);
+      game.run(0.2);
+      simulateKeyDown("enter");
+      game.run(0.1);
+      simulateKeyUp("enter");
+      game.run(3);
+      const had = game.out("purse").value as number;
+      expect(had).toBeGreaterThan(1);
+      expect(JSON.parse([...box.values()][0]).values).toEqual([["purse|", had]]);
+
+      // Another day: nothing is picked up any more, and the title screen offers to go on.
+      disposeEvalSession(SESSION);
+      disposeNodeCaches(graph.nodes.map((n) => n.id));
+      const quiet = { ...graph, nodes: graph.nodes.map((n) => (n.id === "coin" ? at("coin", "0") : n)) };
+      const again = player(quiet);
+      again.run(0.3);
+      expect(again.out("purse").value).toBe(0);
+      simulateKeyDown("c");
+      again.run(0.2);
+      simulateKeyUp("c");
+      expect(again.out("purse").value).toBe(had);
+      expect(again.out("visit").value).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

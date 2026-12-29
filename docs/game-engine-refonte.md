@@ -209,10 +209,9 @@ Remplaçants : modèles glTF ; Primitives et Merge pour les formes simples ; Hex
 
 **Décision 4 appliquée.** La Story n'agit plus que par ses prises : `set sky.hour`, `link` et les événements nommés d'un autre node ont disparu, avec le mécanisme qui les portait. Tile Board dit tout par des sorties, dont une par ligne de *What Happens*. *Snow at Noon* n'a plus qu'un `out night`, dont cinq formules tirent la lumière, le ciel et la neige. Gardés par nom : jouer un Timeline (`play porte`), et les repères d'un Timeline qui parlent à la Story.
 
-**Reste à faire**
+**Counter et rangement : faits.** Un Counter est gardé avec la partie qu'une Story enregistre (`src/shared/graph/savedValues.ts`), sauf si l'on décoche la case. Living Sky est dans *Lighting* ; Plume, Rain/Snow/Ash et Circling Birds dans *Particles*. **Changement au plan** : ces trois-là restent des nodes, au lieu de devenir des réglages de Particles et de Flock. Ils n'ont pas de simulation : la place de chaque bouffée, flocon ou oiseau est une formule du temps, calculée par la carte graphique (seule la dérive de la neige au vent s'additionne). On peut donc déplacer la tête de lecture sans rejouer depuis le début, ce que Particle Emitter et Flock ne savent pas faire. Leur description renvoie aux deux autres. Le type enregistré dans les projets ne change pas.
 
-- La sauvegarde du Counter.
-- Plume, Weather et Birds en réglages de Particles et Flock ; Living Sky dans Lighting.
+**Plus rien ne reste au plan.** À envisager : enregistrer aussi les autres mémoires (Integrate, Tile Board).
 
 L'étape 3 vient avant l'île exprès : si les nodes ne tiennent pas sur trois genres, mieux vaut le savoir avant de tout convertir.
 

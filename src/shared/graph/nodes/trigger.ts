@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { EvalContext, NodeDefinition } from "../types";
 import { createNodeCache, disposeObject3D } from "../nodeCaches";
 import { objectWorldPosition, worldMatrixOf } from "../objectPosition";
+import { givenStamp, givenValue, keepValue, savedKey } from "../savedValues";
 import { perSession, sessionKey } from "../sessionState";
 import { fromBoolean, toBoolean } from "../sockets";
 import { numberInput } from "./object";
@@ -204,6 +205,8 @@ interface CounterHistory {
   clock: Clock | null;
   value: number;
   held: { add: boolean; subtract: boolean; reset: boolean };
+  /** The last saved game it took its value from. */
+  given: number;
 }
 const counterCache = createNodeCache<Map<string, CounterHistory>>();
 
@@ -211,7 +214,7 @@ export const COUNTER_NODE: NodeDefinition = {
   type: "logic/counter",
   label: "Counter",
   category: "logic",
-  description: "Counts each time a trigger rises, up or down, between two limits: a score, keys in a pocket, visitors in a room, the step of a sequence.",
+  description: "Counts each time a trigger rises, up or down, between two limits: a score, keys in a pocket, visitors in a room, the step of a sequence. A Story that saves the game saves it too.",
   inputs: [
     { id: "add", label: "Add", type: "value" },
     { id: "subtract", label: "Subtract", type: "value" },
@@ -222,25 +225,33 @@ export const COUNTER_NODE: NodeDefinition = {
     { id: "value", label: "Value", type: "value" },
     { id: "changed", label: "Changed", type: "value" },
   ],
-  defaultParams: { start: 0, step: 1, limits: "none", min: 0, max: 10 },
+  defaultParams: { start: 0, step: 1, limits: "none", min: 0, max: 10, saved: true },
   paramFields: [
     { id: "start", label: "Starts At", kind: "number", step: 1 },
     { id: "step", label: "Step", kind: "number", step: 1 },
     { id: "limits", label: "Limits", kind: "select", options: ["none", "stop", "loop"], optionLabels: ["None", "Stop There", "Go Round"] },
     { id: "min", label: "Lowest", kind: "number", step: 1, showIf: { limits: ["stop", "loop"] } },
     { id: "max", label: "Highest", kind: "number", step: 1, showIf: { limits: ["stop", "loop"] } },
+    { id: "saved", label: "Kept in the Saved Game", kind: "boolean" },
   ],
   evaluate: (inputs, params, ctx) => {
     let sessions = counterCache.get(ctx.nodeId);
     if (!sessions) counterCache.set(ctx.nodeId, (sessions = new Map()));
     const start = numberInput(undefined, params.start, 0);
-    const s = perSession(sessions, sessionKey(ctx), (): CounterHistory => ({ clock: null, value: start, held: { add: false, subtract: false, reset: false } }));
+    const s = perSession(sessions, sessionKey(ctx), (): CounterHistory => ({ clock: null, value: start, held: { add: false, subtract: false, reset: false }, given: givenStamp() }));
     if (ctx.simulationRun === false || startedOver(s.clock, ctx)) {
       s.value = start;
       s.held = { add: false, subtract: false, reset: false };
+      s.given = givenStamp();
     }
+    const key = savedKey(ctx.nodeId, ctx.evalScope);
+    const saved = toBoolean(params.saved ?? true);
     if (ctx.simulationRun === false || ctx.isPlaying === false) return { value: s.value, changed: 0 };
     s.clock = readClock(ctx);
+    if (s.given !== givenStamp()) {
+      s.given = givenStamp();
+      if (saved) s.value = givenValue(key) ?? s.value;
+    }
 
     const rises = (id: keyof CounterHistory["held"]) => {
       const now = toBoolean(inputs[id]);
@@ -260,6 +271,7 @@ export const COUNTER_NODE: NodeDefinition = {
     }
     const changed = value !== s.value;
     s.value = value;
+    keepValue(ctx.sessionId ?? "", key, saved ? value : null);
     return { value, changed: fromBoolean(changed) };
   },
 };

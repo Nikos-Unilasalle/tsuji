@@ -35,6 +35,8 @@ export interface StorySave {
   position: { x: number; y: number; z: number } | null;
   /** What each clip was last told, by name: the door opened stays open. */
   clips?: [string, ClipRequest][];
+  /** What other nodes remember: Counters (savedValues.ts). */
+  values?: [string, number][];
   rates?: [string, { perSecond: number; min: number | null; max: number | null }][];
 }
 

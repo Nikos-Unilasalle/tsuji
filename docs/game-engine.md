@@ -1,6 +1,6 @@
 # Tsuji comme moteur de jeu
 
-Un jeu se fait avec les mêmes nodes que le reste : un terrain, des modèles, des formules, des fils. La catégorie **Game** ne contient que ce qui n'existe pas ailleurs : le joueur, le ciel, l'eau, l'herbe, les personnages, l'histoire. L'exemple complet est **The Island** (`python3 tools/gen_island.py`).
+Un jeu se fait avec les mêmes nodes que le reste : un terrain, des modèles, des formules, des fils. La catégorie **Game** ne contient que ce qui n'existe pas ailleurs : le joueur, l'eau, l'herbe, les personnages, l'histoire. L'exemple complet est **The Island** (`python3 tools/gen_island.py`).
 
 Trois gestes : **poser, relier, raconter**.
 
@@ -15,7 +15,7 @@ Le bouton manette de la barre du haut, **New game**, ouvre un petit jeu qui marc
 | Pour | Node |
 |---|---|
 | Le terrain | **Terrain** : sculpté, peint par calques, creusé par des courbes |
-| Le ciel, la lumière, le brouillard et le rendu de l'image | **Living Sky** : choisir une ambiance, tourner l'heure |
+| Le ciel, la lumière, le brouillard et le rendu de l'image | **Living Sky** (*Lighting*) : choisir une ambiance, tourner l'heure |
 | Eau, lave, herbe | **Water Surface**, **River, Fall & Lava**, **Wild Grass & Flowers** |
 | Arbres, rochers, fleurs par centaines | **Scatter on Surface**, puis **Instance on Points** ou **Instance Spawner** |
 | Poser une chose sur un relief | **Snap to Surface** |
@@ -26,7 +26,7 @@ Le bouton manette de la barre du haut, **New game**, ouvre un petit jeu qui marc
 | Porter, accrocher | **Attach** |
 | Un jeu ou un décor sur des cases | **Tile Board** |
 | Des gens et des bêtes | **Person**, **Animals** |
-| Effets | **Plume** (geyser, vapeur, fumée, lave, lucioles…), **Rain, Snow & Ash**, **Circling Birds** |
+| Effets | **Plume** (geyser, vapeur, fumée, lave, lucioles…), **Rain, Snow & Ash**, **Circling Birds** (*Particles*) |
 | Une galerie sous la roche ou la glace | **Cave Tunnel** (*Modeling*) |
 | Ce qui se dit et ce qui arrive | **Story** |
 
@@ -459,7 +459,7 @@ tween open 1 1.8
 Deux nodes de la catégorie *Logic* vont avec :
 
 - **Trigger Zone** : dit quand quelque chose entre dans une sphère, une boîte ou un cône (le champ d'une caméra). *Inside, Enter, Leave, Distance, Which Zone*. Une liste de points fait autant de zones. Le cône ne tient pas compte des obstacles.
-- **Counter** : compte les impulsions, avec ou sans limites. Il n'est pas gardé dans la partie enregistrée.
+- **Counter** : compte les impulsions, avec ou sans limites. Quand une Story enregistre la partie (`save`), sa valeur l'est aussi, et *Continue* la rend : l'objet pris reste pris. Décocher *Kept in the Saved Game* pour un compteur qui doit repartir de zéro.
 
 - **Attach** (catégorie *Transform*) : fait suivre un objet par un autre, tant qu'on le demande. Relier l'objet, puis son porteur dans *Holder* : une matrice, un objet, une position. *Held While On* suit une valeur ; *Attach* et *Release* sont des impulsions. *Stays Upright* le garde droit, pour une lanterne ou une tasse. Lâché, il reste là, ou se pose sur le terrain relié à *Ground*.
 
@@ -479,6 +479,8 @@ Exemple complet : la démo **The Garden Door** (`python3 tools/gen_garden_door.p
 - `kind: "cards"` dans un champ montre un texte en cartes ; un schéma décrit chaque ligne (`game/cards/`).
 - `setNodeIssues` signale une faute sur le node.
 
+**Un node qui a quelque chose à enregistrer** le dit par `keepValue` et le reprend par `givenValue` (`savedValues.ts`) : voir Counter.
+
 ## Limites
 
 - Un objet qui sert de sol est lu d'en haut : on marche sur sa surface la plus haute, jamais sous un pont ni dans une maison. Relier le terrain seul, et passer les bâtiments par *Solid Things*.
@@ -489,5 +491,5 @@ Exemple complet : la démo **The Garden Door** (`python3 tools/gen_garden_door.p
 - Un Human coûte environ 0,2 à 0,3 ms par image, plus son Skin (environ 1 ms pour 20 000 sommets).
 - Les gestes des jambes (s'asseoir, se baisser) attendent que le personnage s'arrête.
 - Les textes à l'écran et les sons d'ambiance ne sont pas dans un export vidéo.
-- La sauvegarde est dans le navigateur (`localStorage`), une par histoire.
+- La sauvegarde est dans le navigateur (`localStorage`), une par histoire. Elle garde la Story, la place du joueur, les Timelines qu'elle a joués et les Counters ; pas les autres mémoires (Integrate, Trigger Zone, plateau d'un Tile Board).
 - Deux Player dans un même graphe : ce qui se relie tout seul suit le premier.

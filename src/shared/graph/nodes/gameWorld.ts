@@ -48,9 +48,9 @@ const skyCache = createNodeCache<SkyState>((s) => {
 export const SKY_NODE: NodeDefinition = {
   type: "game/sky",
   label: "Living Sky",
-  category: "game",
+  category: "lighting",
   description:
-    "Sky, sun or moon, clouds and aurora for any hour, with the light, the haze and the look of the picture that go with them. Pick a mood, then turn the hour. A Story can change any of it as it goes.",
+    "Sky, sun or moon, clouds and aurora for any hour, with the light, the haze and the look of the picture that go with them. Pick a mood, then turn the hour, by a key or by a wire. No other light is needed.",
   inputs: [
     { id: "hour", label: "Hour (0–24)", type: "value" },
     { id: "overcast", label: "Overcast", type: "value" },

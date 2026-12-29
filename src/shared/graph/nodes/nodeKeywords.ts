@@ -7,6 +7,11 @@ import type { NodeDefinition } from "../types";
  * shown as labels.
  */
 export const NODE_KEYWORDS: Record<string, readonly string[]> = {
+  // Air
+  "game/plume": ["steam", "smoke", "geyser", "fire", "embers", "fireflies", "lava", "spray", "particles", "chimney"],
+  "game/weather": ["weather", "rain", "snow", "ash", "storm", "precipitation"],
+  "game/birds": ["seagulls", "colony", "flock"],
+  "game/sky": ["sun", "nishita", "sky texture", "day and night", "time of day", "clouds", "fog", "aurora", "atmosphere"],
   // Geometry
   "rig/animation-clip": ["mixamo", "fbx", "mocap", "motion capture", "recorded animation", "idle", "retarget"],
   "rig/motionbricks": ["nvidia", "motion generation", "locomotion", "walk cycle", "neural animation", "onnx", "humanoid", "robot", "soma", "unitree"],

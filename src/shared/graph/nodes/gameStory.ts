@@ -12,6 +12,8 @@ import { clickCount } from "../../game/playerInput";
 import { playSound } from "../../game/sfx";
 import { sampleHeight, standHeight, type LandscapeField } from "../../game/landscapeField";
 import { liveGraph } from "../nodeNames";
+import { walkNodes } from "../groups";
+import { forgetSavedSession, giveValuesBack, valuesToSave } from "../savedValues";
 import { askClips } from "../clipPlayback";
 import { setNodeIssues } from "../nodeIssues";
 import { sentEvents } from "../../game/directory";
@@ -66,13 +68,18 @@ interface StoryState {
   keys: Record<string, boolean>;
   clicks: number;
   sounding: boolean;
+  /** The render loop it was last told in. */
+  session: string;
   /** The graph last searched for who sends the events the script waits for, and those nobody does. */
   heardIn?: Graph;
   unheard: string[];
   /** The last view a shot showed, to come back from. */
   view: { matrix: THREE.Matrix4; fov: number };
 }
-onEvalSessionDisposed(withdrawSessionStories);
+onEvalSessionDisposed((session) => {
+  withdrawSessionStories(session);
+  forgetSavedSession(session);
+});
 
 const storyCache = createNodeCache<StoryState>((s) => {
   withdrawStory(s.name, s.runtime);
@@ -155,7 +162,12 @@ export const STORY_NODE: NodeDefinition = {
           sound: (kind, pitch, volume) => {
             if (holder.state?.sounding) playSound(kind, pitch, volume);
           },
-          save: (data) => keep && writeSave(name, data),
+          save: (data) => {
+            if (!keep) return;
+            const graph = liveGraph()?.graph;
+            const there = new Set(graph ? walkNodes(graph).map((n) => n.id) : []);
+            writeSave(name, { ...data, values: valuesToSave(holder.state?.session ?? "", (id) => there.has(id)) });
+          },
           ground: (x, z) => (holder.state?.field ? sampleHeight(holder.state.field, x, z) : 0),
           clip: askClips,
         },
@@ -164,7 +176,7 @@ export const STORY_NODE: NodeDefinition = {
         Boolean(params.titleScreen ?? true),
         params.language === "fr" ? "fr" : "en",
       );
-      holder.state = { id: ctx.nodeId, clock, text, program, runtime, name, field, keys: {}, clicks: clickCount(), sounding: false, unheard: [], view: { matrix: new THREE.Matrix4(), fov: 50 } };
+      holder.state = { id: ctx.nodeId, clock, text, program, runtime, name, field, keys: {}, clicks: clickCount(), sounding: false, session: ctx.sessionId ?? "", unheard: [], view: { matrix: new THREE.Matrix4(), fov: 50 } };
       return holder.state;
     };
     if (!s || s.text !== text || s.name !== name) {
@@ -181,6 +193,7 @@ export const STORY_NODE: NodeDefinition = {
     }
     s.field = field;
     s.sounding = ctx.isPlaying === true;
+    s.session = ctx.sessionId ?? "";
     publishStory(name, s.runtime, ctx.sessionId ?? "");
     const rt = s.runtime;
     const { ins, outs } = s.program;
@@ -229,7 +242,11 @@ export const STORY_NODE: NodeDefinition = {
         ctx.time ?? 0,
         dt,
         { advance: edge("go") || (clicked && rt.hud.screen !== "title"), up: edge("up"), down: edge("down"), journal: edge("journal"), start: edge("go") || clicked, resume: edge("resume") },
-        () => readSave(name),
+        () => {
+          const save = readSave(name);
+          if (save) giveValuesBack(Array.isArray(save.values) ? save.values : []);
+          return save;
+        },
       );
       s.keys = down;
       s.clicks = clicks;
