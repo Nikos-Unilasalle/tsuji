@@ -2,7 +2,7 @@
 """Writes public/demos/demo_game_snow_at_noon.tsuji, "Snow at Noon": a puzzle made with a Tile Board.
 
 The board knows nothing of snow or of sun. Its rules are two conditions ("shade", "on_well") and a light that turns a
-quarter at each step; the figures are Kitbash nodes, the sun is a Directional Light the board moves, the Story does the rest.
+quarter at each step; the snowman is a model, the stones are Kitbash, the sun is a Directional Light the board moves, the Story does the rest.
 """
 import json
 import pathlib
@@ -37,14 +37,8 @@ def tall(height, colour, band=None, width=0.86):
     return "\n".join(out)
 
 
-add("snowman", "modeling/kitbash", 0, 0, name="snowman", shadows=False, shapes="\n".join([
-    f"sphere 0 0.24 0  0.54 0.5 0.54  {SNOW} tone=0 glow=0.12", f"sphere 0 0.58 0  0.38 0.37 0.38  {SNOW} tone=0 glow=0.12",
-    f"sphere -0.075 0.63 0.165  0.05 0.06 0.04  {INK} tone=0", f"sphere 0.075 0.63 0.165  0.05 0.06 0.04  {INK} tone=0",
-    "cone 0 0.565 0.26  0.075 0.2 0.075  90 0 0  #ff7a2f tone=0",
-    f"sphere 0 0.33 0.25  0.045 0.045 0.03  {INK} tone=0", f"sphere 0 0.2 0.262  0.045 0.045 0.03  {INK} tone=0",
-    "cylinder -0.3 0.38 0  0.03 0.26 0.03  0 0 55  #6b4630 tone=0", "cylinder 0.3 0.38 0  0.03 0.26 0.03  0 0 -55  #6b4630 tone=0",
-    "torus 0 0.44 0  0.3 0.3 0.42  90 0 0  #e2445c tone=0", "box 0.09 0.36 0.17  0.08 0.18 0.04  12 0 8  #e2445c tone=0 round=0.02",
-]))
+# A model (tools/models): it looks along +z, as whoever walks on a board does.
+add("snowman", "object/gltf", 0, 0, name="snowman", filePath="demos/snowman.glb", scale=V(0.88, 0.88, 0.88))
 add("stone3", "modeling/kitbash", 0, 260, name="columns", shapes=tall(3, STONE))
 add("block2", "modeling/kitbash", 0, 520, name="blocks", shapes=tall(2, TEAL, BRASS))
 add("block3", "modeling/kitbash", 0, 780, name="blocks", shapes=tall(3, TEAL, BRASS))

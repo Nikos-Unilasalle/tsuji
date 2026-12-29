@@ -7,11 +7,15 @@
    "nodes": [
     {
      "id": "snowman",
-     "type": "modeling/kitbash",
+     "type": "object/gltf",
      "params": {
       "name": "snowman",
-      "shadows": false,
-      "shapes": "sphere 0 0.24 0  0.54 0.5 0.54  #f4f9ff tone=0 glow=0.12\nsphere 0 0.58 0  0.38 0.37 0.38  #f4f9ff tone=0 glow=0.12\nsphere -0.075 0.63 0.165  0.05 0.06 0.04  #1b2030 tone=0\nsphere 0.075 0.63 0.165  0.05 0.06 0.04  #1b2030 tone=0\ncone 0 0.565 0.26  0.075 0.2 0.075  90 0 0  #ff7a2f tone=0\nsphere 0 0.33 0.25  0.045 0.045 0.03  #1b2030 tone=0\nsphere 0 0.2 0.262  0.045 0.045 0.03  #1b2030 tone=0\ncylinder -0.3 0.38 0  0.03 0.26 0.03  0 0 55  #6b4630 tone=0\ncylinder 0.3 0.38 0  0.03 0.26 0.03  0 0 -55  #6b4630 tone=0\ntorus 0 0.44 0  0.3 0.3 0.42  90 0 0  #e2445c tone=0\nbox 0.09 0.36 0.17  0.08 0.18 0.04  12 0 8  #e2445c tone=0 round=0.02"
+      "filePath": "demos/snowman.glb",
+      "scale": {
+       "x": 0.88,
+       "y": 0.88,
+       "z": 0.88
+      }
      },
      "position": {
       "x": 0,

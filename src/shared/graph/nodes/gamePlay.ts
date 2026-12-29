@@ -188,8 +188,9 @@ export const FOLLOW_CAMERA_NODE: NodeDefinition = {
     { id: "position", label: "Position", type: "vector" },
     { id: "clear", label: "Room to Show the Player", type: "value" },
   ],
-  defaultParams: { distance: 5.2, height: 0.75, shoulder: 0.35, fov: 55, lag: 0.09, shake: 0, story: "" },
+  defaultParams: { distance: 5.2, height: 0.75, shoulder: 0.35, fov: 55, lag: 0.09, shake: 0, story: "", firstPerson: false },
   paramFields: [
+    { id: "firstPerson", label: "First Person (through the target's eyes)", kind: "boolean" },
     { id: "distance", label: "Distance", kind: "number", step: 0.2 },
     { id: "height", label: "Aims Above Target", kind: "number", step: 0.05 },
     { id: "shoulder", label: "Over the Shoulder", kind: "number", step: 0.05 },

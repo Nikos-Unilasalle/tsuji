@@ -109,6 +109,43 @@ Vu, sa vitesse vaut 0 et *Integrate Vector* garde la place. Un second **Integrat
 
 La Story dit une chose à la fois : une touche pressée pendant qu'elle parle est entendue, et sa scène vient après.
 
+## Deux petits jeux, deux genres
+
+Dans *Demos → Games*, deux jeux faits des mêmes nodes que le reste. Chacun montre des montages à reprendre. Modèles et matières : `tools/models/README.md`.
+
+| Démo | Genre | À y prendre |
+|---|---|---|
+| **Hill Race** (`python3 tools/gen_hill_race.py`) | course de voitures | un véhicule, des portes à passer dans l'ordre, des textes devant la caméra |
+| **The Night Gallery** (`python3 tools/gen_night_gallery.py`) | visite d'exposition | savoir ce qu'on regarde et combien de temps, un groupe servi six fois |
+
+**Des objets à ramasser, autant qu'on veut**, sans un node par objet :
+
+```
+points (List Group) ─► Distances ◄─ position du joueur
+Distances ─► Expression « just now »  x < 0.5 && a < 1.15 ? 1 : 0   (x : la liste « taken »)
+just now ─► Expression « taken »      t < 0.1 ? 0 : max(x, a)       (x : sa propre liste)
+taken ─► Scales d'Instance on Points (0.0001 : disparu)       taken ─► List Statistics, Sum : le score
+```
+
+*taken* se relit elle-même : c'est sa mémoire. Le `t < 0.1 ? 0` l'efface quand le jeu repart. Le même montage, avec un seul nombre, garde le vainqueur de *Hill Race*.
+
+**Un véhicule** : trois intégrations. La touche pousse *Integrate* (la vitesse ; son *Damping* est le frottement, plus fort dans l'herbe), les flèches tournent un second *Integrate* (le cap), et la vitesse dans la direction du cap va dans *Integrate Vector* (la place). **Snap to Surface** le pose sur le terrain et le penche. Un *Spring* entre le cap et la direction suivie donne le dérapage.
+
+**Des portes dans l'ordre** : un *Counter* donne le numéro de la prochaine, une formule sa place, une *Trigger Zone* posée là fait avancer le *Counter*.
+
+**Un texte fixe à l'écran** : des *Text 3D* dans un *Merge*, à un mètre devant, dont *Matrix* reçoit celle de la caméra. Décocher *Cast Shadows* sur ce *Merge*, sinon le texte fait de l'ombre au sol.
+
+**Ce qu'on regarde** : une *Trigger Zone* en cône sur la caméra, multipliée par une autre qui dit qu'on est assez près, dans un *Integrate*. Il compte les secondes de regard, et sert d'horloge à l'œuvre.
+
+À savoir :
+
+- Dans une formule, `180 / pi x` se lit `180 / (pi x)` : écrire `(180 / pi) x`.
+- **Vue subjective** : dans *Follow Camera*, cocher *First Person*. Son corps, s'il doit se voir dans un miroir, marche juste derrière ses yeux (*The Night Gallery*).
+- **Une forêt** : *Tree* en feuillage *clumps*, trois niveaux et peu de feuilles, mais grandes ; les points de *Scatter on Surface*, passés par *Split Vector List*, vont dans les listes X, Y, Z d'**Instance Spawner**. *Instance on Points* ne convient pas aux feuilles de *Tree* : il n'en copierait qu'une.
+- **Les ombres** du *Living Sky* ne couvrent que *Shadow Range* mètres (34) autour de *Focus* : y relier la position du joueur ou du véhicule, sinon il n'en fait plus loin du centre.
+- **Fluidité** : le halo du *Living Sky* (*Light Bleeding*) et l'anticrénelage du *Render* sont ce qui coûte le plus. De jour, 0 et 2 suffisent.
+- *Terrain* prend 32, 64, 128 ou 256 cellules ; toute autre valeur écrite dans un fichier devient 128 sans prévenir.
+
 ## Ouvrir le Player
 
 **Player** dans la palette pose trois choses : un groupe, un **Empty** relié à *Starts At*, et un modèle, Simon, relié à *Character*. Déplacer l'Empty déplace le départ ; le tourner (axe Y) change le regard de départ.

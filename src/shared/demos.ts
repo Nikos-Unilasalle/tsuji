@@ -48,6 +48,20 @@ export const DEMO_CATALOG: DemoCategory[] = [
           "What the Stones Keep, remade with wires: one painted Terrain, a sea that reads its relief, grass that parts where you walk, lupins, angelica and stones, all grown by its masks, and the whale of the first island on its beach. Walk the track: it leads to a turf house, the wreck of a plane and a lighthouse on its cape, whose light is out. Somebody lives in the house, and lends a lantern to whoever knocks. A rock by the plane comes closer whenever nobody looks at it. Finding out why the light went out, and mending it, is wired like the rest: Trigger Zones, a Counter for a pocket, and a Story that answers through three numbers. One of them lights the lamp, its beams and the cape; another brings the dusk.",
       },
       {
+        file: "demo_game_hill_race.tsuji",
+        label: "Hill Race",
+        play: true,
+        description:
+          "Three laps against a red coupe. A car is three Integrates (speed, heading, place) and a Snap to Surface that lays it on the hills; its wheels roll and steer. The road is one formula, which places the gates, the posts, the guard rails and the rival; off it, the grass brakes, and a tree stops. Terrain layers with photographed asphalt, meadow and rock, trees from the Tree node sown by a mask, grass that follows the car. Both cars come out of the same group.",
+      },
+      {
+        file: "demo_game_night_gallery.tsuji",
+        label: "The Night Gallery",
+        play: true,
+        description:
+          "An exhibition at night, through your own eyes, whose works only live while you look at them. One group says it for all six: a Trigger Zone shaped as the camera's view, and an Integrate that is the work's own clock. Every work is a formula of that clock: a sea, a sunflower, pendulums, a city, a knot, slow rain. See the six of them, and the last room opens. Replace a work by one of yours: the gallery does the rest.",
+      },
+      {
         file: "demo_game_snow_at_noon.tsuji",
         label: "Snow at Noon",
         play: true,
@@ -59,7 +73,7 @@ export const DEMO_CATALOG: DemoCategory[] = [
         label: "Gone Fishing",
         play: true,
         description:
-          "A puzzle in one level: a penguin, a fish, and a gate in between. There is a key to fetch, ice that slides whoever steps on it, two holes that lead to one another and a cube to push. The same Tile Board as Snow at Noon, with a variable and a few lines in What Happens. Everything on the board is Kitbash inside a Timeline of its own: open one to see its markers (idle, walk, slide, push), which the board plays for each copy apart. Drag to look around: an Orbit Camera, wired into the board so that up is always away from you.",
+          "A puzzle in one level: a penguin, a fish, and a gate in between. There is a key to fetch, ice that slides whoever steps on it, two holes that lead to one another and a cube to push. The same Tile Board as Snow at Noon, with a variable and a few lines in What Happens. The penguin and all it meets have a Timeline of their own: open one to see its markers (idle, walk, slide, push), which the board plays for each copy apart. Drag to look around: an Orbit Camera, wired into the board so that up is always away from you.",
       },
       {
         file: "demo_game_iceland.tsuji",

@@ -119,6 +119,7 @@ export const MERGE_NODE: NodeDefinition = {
     location: new THREE.Vector3(0, 0, 0),
     rotation: new THREE.Vector3(0, 0, 0),
     scale: new THREE.Vector3(1, 1, 1),
+    castShadow: true,
     overrideMaterials: 0,
     color: new THREE.Color(0xffffff),
     emissive: new THREE.Color(0x000000),
@@ -133,7 +134,7 @@ export const MERGE_NODE: NodeDefinition = {
     uvOffsetX: 0,
     uvOffsetY: 0,
   },
-  dynamicParamFields: () => [...TRANSFORM_PARAM_FIELDS, ...MATERIAL_PARAM_FIELDS],
+  dynamicParamFields: () => [...TRANSFORM_PARAM_FIELDS, { id: "castShadow", label: "Cast Shadows", kind: "boolean" }, ...MATERIAL_PARAM_FIELDS],
   evaluate: (inputs, params, ctx) => {
     const group = getGroup(ctx.nodeId);
     group.clear();
@@ -176,6 +177,19 @@ export const MERGE_NODE: NodeDefinition = {
         if (mesh.isMesh) inheritSourceMaterial(mesh, holder.material);
       });
     }
+
+    // The meshes belong to their own nodes, which may not run again: what was taken from them is noted, by whom, and
+    // given back when the box is ticked again.
+    const shadowless = params.castShadow === false || params.castShadow === 0;
+    group.traverse((obj) => {
+      if (shadowless && obj.castShadow) {
+        obj.castShadow = false;
+        obj.userData.shadowTakenBy = ctx.nodeId;
+      } else if (!shadowless && obj.userData.shadowTakenBy === ctx.nodeId) {
+        obj.castShadow = true;
+        delete obj.userData.shadowTakenBy;
+      }
+    });
 
     return primitiveOutputs(group);
   },

@@ -199,7 +199,9 @@ Remplaçants : modèles glTF ; Primitives et Merge pour les formes simples ; Hex
 | **2. Fils** | vrais câbles posés au dépôt ; les quatre nodes ; Player en groupe ; entrées et sorties de la Story | la porte à clé marche, et tout se voit sur le graphe |
 | **3. Preuve** | trois petits jeux très différents : plateforme de côté, voiture, visite d'exposition | aucun n'a demandé de node spécial |
 | **4. Île** | quatre lieux : modèles, terrain repeint, jeu recâblé | plus aucun Kitbash ni ordre par nom |
-| **5. Ménage** | autres démos converties ; Kitbash, Landscape et anciens nodes supprimés ; guide réécrit | plus aucune référence, tests verts |
+| **5. Ménage** | autres démos converties (*Snow at Noon* et *Gone Fishing* conservées) ; Kitbash, Landscape et anciens nodes supprimés ; guide réécrit | plus aucune référence, tests verts |
+
+**Étape 3 faite** (après l'île, finalement) : *Hill Race* et *The Night Gallery*, course et exposition. Aucun node n'a été ajouté pour elles, et aucune n'a de Story ; *Follow Camera* y a gagné sa case *First Person*. Une plateforme de côté, *Star Roofs*, a prouvé la même chose puis a été retirée : trop grossière pour la collection. **Règle retenue** : pas de démo en formes simples, même pour l'exemple ; de vrais modèles, des matières photographiées, des détails. *Snow at Noon* et *Gone Fishing* restent, avec des personnages modelés. `src/shared/graph/smallGames.test.ts` joue les deux jeux au clavier jusqu'à la fin.
 
 L'étape 3 vient avant l'île exprès : si les nodes ne tiennent pas sur trois genres, mieux vaut le savoir avant de tout convertir.
 

@@ -45,30 +45,17 @@ def timeline(id_, y, length, markers, inside, links=(), **params):
 SNOW, ICE, INK, ORANGE, GOLD, VIOLET = "#f2f8ff", "#86d3f2", "#24324f", "#ff9a3c", "#ffc93c", "#8d6bff"
 
 # ------------------------------------------------------------------------------------------------ the penguin
-body = [
-    f"sphere 0 0.36 0  0.5 0.66 0.46  {INK} tone=0", f"sphere 0 0.33 0.06  0.41 0.55 0.39  {SNOW} tone=0",
-    f"sphere 0 0.73 0  0.38 0.35 0.36  {INK} tone=0", f"sphere 0 0.71 0.055  0.3 0.25 0.29  {SNOW} tone=0",
-    f"cone 0 0.69 0.24  0.1 0.16 0.08  90 0 0  {ORANGE} tone=0",
-    f"sphere -0.075 0.755 0.18  0.045 0.055 0.04  {INK} tone=0", f"sphere 0.075 0.755 0.18  0.045 0.055 0.04  {INK} tone=0",
-    f"sphere -0.12 0.03 0.1  0.16 0.06 0.24  {ORANGE} tone=0", f"sphere 0.12 0.03 0.1  0.16 0.06 0.24  {ORANGE} tone=0",
-    "torus 0 0.57 0  0.36 0.36 0.5  90 0 0  #e2445c tone=0", "box 0.11 0.47 0.2  0.09 0.2 0.04  -14 0 10  #e2445c tone=0 round=0.02",
-]
-wing = f"sphere 0 -0.15 0  0.08 0.36 0.2  {INK} tone=0"
 timeline("penguin", 0, 340, [(0, "idle", True), (120, "walk", False), (144, "slide", True), (164, "arrive", False), (196, "push", False), (220, "refused", False), (248, "blocked", False), (270, "won", True)], [
-    node("p_left", "modeling/kitbash", -300, 0, name="left wing", shapes=wing, location=V(-0.24, 0.52, 0)),
-    node("p_right", "modeling/kitbash", -300, 300, name="right wing", shapes=wing, location=V(0.24, 0.52, 0)),
-    node("p_body", "modeling/kitbash", 100, 0, name="body", shapes="\n".join(body)),
-], [wire("p_left", "geometry", "p_body", "object0"), wire("p_right", "geometry", "p_body", "object1")], clipFade=0.1)
+    # A model (tools/models), all of a piece: it is the whole bird that moves.
+    node("p_body", "object/gltf", 100, 0, name="body", filePath="demos/penguin.glb", location=V(0, 0, 0), rotation=V(0, 0, 0), scale=V(1, 1, 1)),
+], clipFade=0.1)
 # From side to side as it walks, flat on its belly as it slides, round and round out of a hole, up in the air at the end.
 key("p_body", "rotation.z", (0, 0), (120, 0), (126, 0.2), (138, -0.2), (143, 0), (339, 0))
 key("p_body", "rotation.x", (0, 0), (143, 0), (144, 1.4), (163, 1.4), (164, 0), (196, 0), (204, 0.3), (219, 0), (248, 0), (254, 0.22), (269, 0))
 key("p_body", "rotation.y", (0, 0), (30, 0.35), (70, -0.35), (110, 0), (163, 0), (164, 0), (195, 2 * math.pi), (196, 0), (220, 0), (226, 0.5), (234, -0.5), (247, 0), (269, 0), (270, 0), (339, 2 * math.pi))
-key("p_body", "location.y", (0, 0), (143, 0), (144, 0.21), (163, 0.21), (164, 0), (178, 0.3), (195, 0), (269, 0), (270, 0), (287, 0.4), (304, 0), (322, 0.4), (339, 0))
+key("p_body", "location.y", (0, 0), (143, 0), (144, 0.3), (163, 0.3), (164, 0), (178, 0.3), (195, 0), (269, 0), (270, 0), (287, 0.4), (304, 0), (322, 0.4), (339, 0))
 key("p_body", "location.z", (0, 0), (143, 0), (144, -0.36), (163, -0.36), (164, 0), (339, 0))
 key("p_body", "scale.y", (0, 1), (60, 1.035), (119, 1), (339, 1))
-for who, side in (("p_left", -1), ("p_right", 1)):
-    key(who, "rotation.z", *[(f, side * v) for f, v in [(0, 0.22), (60, 0.32), (119, 0.22), (120, 0.3), (132, 0.7), (143, 0.3), (144, 1.1), (154, 1.3), (163, 1.1), (164, 1.5), (195, 0.22), (220, 0.22), (234, 1), (247, 0.22), (270, 0.4), (279, 2.3), (287, 0.6), (296, 2.3), (304, 0.4), (313, 2.3), (322, 0.6), (331, 2.3), (339, 0.4)]])
-    key(who, "rotation.x", (0, 0), (195, 0), (196, -1.1), (212, -1.1), (219, 0), (339, 0))
 
 # ------------------------------------------------------------------------------------------------ what it meets
 timeline("key", 320, 160, [(0, "idle", True), (120, "gone", False)], [node("k_key", "modeling/kitbash", 0, 0, name="gold", shapes="\n".join([
