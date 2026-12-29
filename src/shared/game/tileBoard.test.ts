@@ -37,7 +37,6 @@ describe("one board, several games", () => {
       "~c.3.\n..b@~\n*.cb3\n....~\n.....", { stepIf: "shade", wonIf: "on_well", lightTurns: 1 },
     );
     const s = solveBoard(shade.level, shade.rules);
-    console.log(s, arrows(s));
     expect(s).toMatchObject({ ways: 1 });
     expect(stepBoard(shade.level, shade.rules, firstState(shade.level), 0).result).toBe("blocked");
   });

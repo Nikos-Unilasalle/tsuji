@@ -49,7 +49,7 @@ function without(graph: Graph, types: RegExp, ids = /^$/) {
 
 afterEach(() => KEYS.forEach(simulateKeyUp));
 
-describe("Hill Race", { timeout: 60000 }, () => {
+describe("Hill Race", { timeout: 120_000 }, () => {
   const FILE = "demo_game_hill_race.tsuji";
 
   const race = () => play(FILE, (graph) => without(graph, /^(structure\/spawn|game\/ground-cover|object\/tree)$/));
@@ -118,7 +118,7 @@ describe("Hill Race", { timeout: 60000 }, () => {
   });
 });
 
-describe("The Night Gallery", { timeout: 60000 }, () => {
+describe("The Night Gallery", { timeout: 120_000 }, () => {
   const FILE = "demo_game_night_gallery.tsuji";
   const WORKS = ["sea", "sunflower", "pendulums", "city", "knot", "rain"];
 

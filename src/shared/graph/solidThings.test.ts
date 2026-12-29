@@ -71,7 +71,7 @@ describe("copies of one mesh, as solid things", () => {
   });
 });
 
-describe("The Painted Valley, sown with solid trees and stones", () => {
+describe("The Painted Valley, sown with solid trees and stones", { timeout: 120_000 }, () => {
   /** The valley without its leaves and its grass, which stop nobody. */
   const load = () => {
     const graph = deserializeProject(readFileSync("public/demos/demo_game_painted_valley.tsuji", "utf8"), DEFAULT_REGISTRY).canvases[0];

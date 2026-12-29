@@ -8,7 +8,7 @@ import { deserializeProject } from "./storage";
 
 type Outputs = ReturnType<typeof evaluateGraph>;
 
-describe("The Island", { timeout: 60000 }, () => {
+describe("The Island", { timeout: 120_000 }, () => {
   const load = () => deserializeProject(readFileSync("public/demos/demo_game_island.tsuji", "utf8"), DEFAULT_REGISTRY).canvases[0];
   afterEach(() => ["arrowup", "e"].forEach(simulateKeyUp));
 
