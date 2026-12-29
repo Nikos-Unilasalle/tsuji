@@ -70,7 +70,7 @@ Le paysage (109 lignes), les zones (37), les objets à ramasser (12) et l'histoi
 | **Snap to Surface** | points ou matrice, surface → matrice, normale, hauteur | poser quoi que ce soit sur un relief |
 | **Counter** | *Add, Subtract, Reset, Step* → valeur, *Changed*, limites au choix | score, clés, étapes |
 
-**Fait** : Trigger Zone, Counter, et les prises `in` / `out` de la Story, avec la démo *The Garden Door*. Player est un groupe à ouvrir, relié par de vrais fils posés au dépôt. Attach est fait aussi, avec une sortie *Right Hand* au Player. Reste Snap to Surface ; l'ancien Player (*One Block*) reste pour s'accroupir, porter et être lancé par un geyser. La sauvegarde du Counter n'est pas faite.
+**Fait** : Trigger Zone, Counter, et les prises `in` / `out` de la Story, avec la démo *The Garden Door*. Player est un groupe à ouvrir, relié par de vrais fils posés au dépôt. Attach est fait aussi, avec une sortie *Right Hand* au Player. Snap to Surface est fait ; Place on Ground reste jusqu'au ménage final. L'ancien Player (*One Block*) reste pour s'accroupir, porter et être lancé par un geyser. La sauvegarde du Counter n'est pas faite.
 
 *Interact* n'est pas un node : c'est un groupe tout fait, Trigger Zone + touche + Gate + texte.
 

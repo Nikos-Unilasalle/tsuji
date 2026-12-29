@@ -71,6 +71,19 @@ Exemple complet : la démo **The Painted Valley** (`python3 tools/gen_painted_va
 
 **Rendre solide ce qui est semé** : relier la sortie d'**Instance on Points** à *Solid Things* du Player ; pour plusieurs semis, passer par un **Merge**. Le joueur contourne les copies, la caméra se rapproche plutôt que de passer au travers. Les copies *GPU Instancing* (Array, Spawner) marchent aussi, chacune à sa place. Le feuillage du node **Tree** reste mou : seul son tronc arrête. Pour coucher les copies sur la pente (galets, bois flotté), relier aussi *Normals* du semis à *Normals / Ups*. Pour des arbres dont seul le tronc compte, semer le tronc à part, avec les mêmes points et les mêmes réglages, et ne relier que lui.
 
+**Poser une chose sur un relief** : **Snap to Surface** (*Transform*), avec la chose dans *Object* et n'importe quel objet dans *Surface* : un terrain, une table, une boule, des copies. Déplacer la chose la fait glisser sur la surface. Elle y repose par son point le plus bas, ou par son origine.
+
+| *Goes* | Pour |
+|---|---|
+| Down, onto the Highest Surface | un relief : la hauteur de départ ne compte pas |
+| Down from Where It Is | l'intérieur d'une maison, le dessous d'un pont |
+| To the Nearest Point | un mur, une boule |
+| Along a Direction | un plafond, une projection de côté |
+
+- *Leans with the Surface* : 1, couchée sur la pente ; 0, droite (une maison, un arbre).
+- Sans objet, relier un point, une matrice ou une liste de points à *Place*. Pour une foule : *Points* et *Normals* vers les mêmes prises d'**Instance on Points** (*Points*, *Normals / Ups*).
+- Hors de la surface, la chose reste où elle était et *On the Surface* vaut 0.
+
 **Une mer autour d'un terrain** : **Water Surface**, avec le terrain dans *Landscape*, la sortie *Atmosphere* du ciel et la position du joueur dans *Viewer*. Elle connaît le fond : claire au bord, sombre au large, écume qui remonte la plage, reflets du ciel à l'heure qu'il est. *Waves Run up the Beach* règle le ressac, en mètres de hauteur : les vagues montent et se retirent, le sable mouillé fonce et brille, l'écume reste en dentelle. À 0, le bord ne bouge pas ; c'est le cas des projets faits avant ce réglage. Le Player s'arrête de lui-même quand il a 55 cm d'eau (*Will Not Walk Below Ground Y*, dans Capsule Controller).
 
 **De l'herbe qui s'écarte au passage** : **Wild Grass & Flowers**, reliée de la même façon, avec la position du joueur dans *Centre*. *Grass Map* et *Flower Map* reçoivent chacune le masque d'un calque : l'herbe et les fleurs poussent où il est blanc.

@@ -18,6 +18,7 @@ export const NODE_KEYWORDS: Record<string, readonly string[]> = {
   "attribute/visualize": ["heatmap", "color by attribute", "debug"],
   "modeling/geodesic-distance": ["shortest path", "distance along surface", "heat method"],
   "select/basic": ["group create", "select", "bounding", "random selection"],
+  "transform/snap-to-surface": ["place on ground", "drop to floor", "project", "shrinkwrap", "raycast", "terrain", "conform", "align to normal"],
   "structure/lock": ["disable selection", "unselectable", "freeze", "block", "hide from selection"],
   "select/manual": ["pick", "click selection", "paint selection"],
   "group/combine": ["group combine", "boolean group", "union", "intersect"],

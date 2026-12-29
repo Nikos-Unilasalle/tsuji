@@ -67,6 +67,7 @@ import { THING_NODE } from "./gameThing";
 import { GAME_STORY_NODES } from "./gameStory";
 import { COUNTER_NODE, TRIGGER_ZONE_NODE } from "./trigger";
 import { ATTACH_NODE } from "./attach";
+import { SNAP_TO_SURFACE_NODE } from "./snapToSurface";
 import { GAME_SOUND_NODES } from "./gameSound";
 import { GAME_TILE_NODES } from "./gameTiles";
 import { MOUSE_NODE } from "./mouse";
@@ -349,6 +350,7 @@ export const STARTER_NODES = [
   PARENT_NODE,
   LOOK_AT_NODE,
   ATTACH_NODE,
+  SNAP_TO_SURFACE_NODE,
   MATRIX_TRANSFORM_NODE,
   MATRIX_DELAY_NODE,
   TRANSFORM_VECTOR_NODE,

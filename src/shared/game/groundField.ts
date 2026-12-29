@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { worldMatrixOf } from "../graph/objectPosition";
 import { getBoundsTree, initBvhRaycast } from "../three/bvh";
-import { isRealMesh } from "../three/objectKinds";
+import { meshesOf } from "../three/surfaceQuery";
 import { GROUND_DROP, buildLandscape, type LandscapeField, type LandscapeStart } from "./landscapeField";
 import { smoothstep } from "./noise";
 
@@ -12,13 +12,6 @@ import { smoothstep } from "./noise";
 
 const DRAFT = 64;
 const SETTLE = 260;
-
-function meshesOf(object: THREE.Object3D, out: THREE.Mesh[] = []): THREE.Mesh[] {
-  if (!object.visible || object.userData.isHelper) return out;
-  if (isRealMesh(object) && (object.geometry.getAttribute("position")?.count ?? 0) > 0) out.push(object);
-  for (const child of object.children) meshesOf(child, out);
-  return out;
-}
 
 const _m = new THREE.Matrix4();
 

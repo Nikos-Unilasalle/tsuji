@@ -209,7 +209,7 @@ describe("The Island", { timeout: 60000 }, () => {
     expect(out.get("lantern_level")!.value).toBe(0);
   });
 
-  it("has a troll that follows whoever does not look at it, and is a rock for whoever does", () => {
+  it("has a troll that follows whoever does not look at it, and is a rock for whoever does", async () => {
     const graph = load();
     // Somebody who stands somewhere and looks somewhere, without a body.
     const at = new THREE.Vector3(76, 2.8, 100);
@@ -235,6 +235,9 @@ describe("The Island", { timeout: 60000 }, () => {
     };
     const gap = () => Math.hypot(position(out, "troll_place").x - at.x, position(out, "troll_place").z - at.z);
 
+    // The ground is read coarsely at first, then finely once it has rested for a while of real time.
+    look(Math.PI, 0);
+    await new Promise((done) => setTimeout(done, 400));
     // Before the lens is taken it is a rock, looked at or not.
     expect(look(Math.PI, 2).same).toBe(true);
     // The story lets it go: the lens is in the pocket.
