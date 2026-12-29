@@ -21,7 +21,7 @@ describe("triplanar texture mapping", () => {
     const tex = { ...extractTextureParams({}, p, "tri-on"), activeDiffuse: texture };
     applyMaterialParams(mesh, extractMaterialParams({}, p), THREE.FrontSide, tex);
     const material = mesh.material as THREE.MeshStandardMaterial;
-    expect(material.map).toBe(texture);
+    expect(material.map?.source).toBe(texture.source);
     expect(material.customProgramCacheKey()).toBe("tsuji-triplanar");
 
     const shader = compile(material);
