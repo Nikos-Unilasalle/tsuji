@@ -137,7 +137,7 @@ tween soir 1 8
 
 ## 4. Le terrain
 
-**Fait** : calques à peindre, règles automatiques, une texture et un masque par calque, mélange dans le matériau ; Scatter on Surface lit masque, pente, hauteur et écart ; démo *The Painted Valley*. **Reste** : creuser le long d'une courbe, 512 cellules. Les objets semés sont solides (*Solid Things* du Player).
+**Fait** : calques à peindre, règles automatiques, une texture et un masque par calque, mélange dans le matériau ; Scatter on Surface lit masque, pente, hauteur et écart ; démo *The Painted Valley*. Jusqu'à six entrées *Curve* creusent une rivière, aplanissent un chemin ou lèvent une digue, et posent leur calque. **Reste** : 512 cellules, dont rien n'a encore eu besoin. Les objets semés sont solides (*Solid Things* du Player).
 
 Un seul node **Terrain**, celui qui existe, agrandi. Il sait déjà sculpter (neuf outils) et recevoir une *Height Map*.
 

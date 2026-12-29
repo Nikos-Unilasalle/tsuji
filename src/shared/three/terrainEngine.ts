@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { layCurve, type LaidCurve, type TerrainCurve } from "./terrainCurves";
 
 export type TerrainResolution = "32x32" | "64x64" | "128x128" | "256x256";
 
@@ -11,6 +12,10 @@ export interface TerrainGridConfig {
   heightOffset: number;
   slopeShading: boolean;
   flatShading: boolean;
+  /** What is dug or levelled along curves, in this order, after the height map and the sculpting. */
+  curves?: TerrainCurve[];
+  /** Where those lie now; written each time the heights are worked out. */
+  laid?: LaidCurve[][];
 }
 
 export function parseResolution(res: unknown): { segmentsX: number; segmentsZ: number } {
@@ -119,7 +124,7 @@ export function createTerrainGeometry(
 
 /**
  * Recomputes all terrain vertex elevations and analytical normals.
- * Total height = Base Heightmap (Texture) + Sculpt Offsets.
+ * Total height = Base Heightmap (Texture) + Sculpt Offsets, then what the curves dig and level.
  */
 /** Warm red tint blended over masked (protected) areas — same convention as the Sculpt node's mask visualization. */
 const MASK_TINT_COLOR = [0.15, 0.5, 1.0];
@@ -199,14 +204,15 @@ export function updateTerrainHeightsAndNormals(
       const totalH = baseH + sculptH;
       heights[idx] = totalH;
 
-      // Update position Y
-      posArray[idx * 3 + 1] = totalH;
     }
   }
 
-  // Step 2: Analytical Normal computation via finite differences O(N)
   const dx = width / segmentsX;
   const dz = depth / segmentsZ;
+  config.laid = (config.curves ?? []).map((curve) => layCurve(heights, curve, { cols, rows, x0: -width / 2, z0: -depth / 2, dx, dz }));
+  for (let i = 0; i < vertexCount; i++) posArray[i * 3 + 1] = heights[i];
+
+  // Step 2: Analytical Normal computation via finite differences O(N)
   const invTwoDx = 1.0 / (2.0 * dx);
   const invTwoDz = 1.0 / (2.0 * dz);
 

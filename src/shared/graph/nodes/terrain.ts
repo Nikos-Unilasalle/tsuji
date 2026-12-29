@@ -20,6 +20,10 @@ import {
   parseResolution,
   updateTerrainHeightsAndNormals,
 } from "../../three/terrainEngine";
+import { CURVE_WORKS, layCurveLayers, MAX_TERRAIN_CURVES, type CurveWork, type TerrainCurve } from "../../three/terrainCurves";
+import { growingSockets } from "../dynamicInputs";
+import { flattenCurves } from "../curveLists";
+import { curveToPolyline, makePolylineCurve } from "../curveKernel";
 import { TerrainBrushFalloff, TerrainBrushTool } from "../../three/terrainSculpt";
 import {
   blankPaint, createLayeredGround, decodePaint, disposeLayeredGround, encodePaint, LAYER_DEFAULTS, LAYER_RULES, layByRules, maskTexture, MAX_TERRAIN_LAYERS, mixWeights, PAINT_TOOLS, paintStroke, refitPaint,
@@ -39,6 +43,8 @@ interface TerrainNodeState {
   outputTexture: THREE.DataTexture | null;
   /** Moves on each time the heights do. */
   relief: number;
+  /** The curves as given out, kept for as long as neither the ground nor the terrain moves. */
+  laid: Map<number, { key: string; value: unknown }>;
   layers?: LayerState;
 }
 
@@ -63,6 +69,8 @@ function disposeLayers(layers: LayerState | undefined): void {
 }
 
 const LAYER = "layer";
+const CURVE = "curve";
+const LAID = "laid";
 const MASK = "mask";
 /** How many layers a terrain has. With `sockets`, how many it shows: one taken away keeps its socket while a wire holds it. */
 export function terrainLayerCount(params: Record<string, unknown> | undefined, sockets: Iterable<string> = []): number {
@@ -179,8 +187,64 @@ const TERRAIN_PARAM_FIELDS: ParamFieldDef[] = [
 
 const RULE_LABELS: Record<LayerRule, string> = { everywhere: "Everywhere", steep: "On Steep Ground", high: "Above a Height", low: "Below a Height", hand: "Only Where Painted" };
 
+const CURVE_DEFAULTS = { work: "path", width: 3, depth: 1.2, worn: 0, banks: 3, even: 10, downhill: true, layer: "none", spill: 0 };
+const curveParam = (key: keyof typeof CURVE_DEFAULTS, i: number) => `${CURVE}${key[0].toUpperCase()}${key.slice(1)}${i}`;
+const curveIndex = (id: string, prefix: string) => {
+  const m = new RegExp(`^${prefix}(\\d+)$`).exec(id);
+  return m && Number(m[1]) < MAX_TERRAIN_CURVES ? Number(m[1]) : -1;
+};
+
+/** What each curve wired in does, for as many as are wired. */
+function curveFields(params: Record<string, unknown>, connections: Connection[], layers: string[]): ParamFieldDef[] {
+  const wired = [...new Set(connections.map((c) => curveIndex(c.toSocket, CURVE)).filter((i) => i >= 0))].sort((a, b) => a - b);
+  return wired.flatMap((i): ParamFieldDef[] => {
+    const work = params[curveParam("work", i)] ?? CURVE_DEFAULTS.work;
+    const group = `Curve ${i + 1}`;
+    const f = (key: keyof typeof CURVE_DEFAULTS, label: string, step: number): ParamFieldDef => ({ id: curveParam(key, i), label, kind: "number", step, group });
+    return [
+      { id: curveParam("work", i), label: "What It Does", kind: "select", options: [...CURVE_WORKS], optionLabels: ["Levels a Path", "Digs a River Bed", "Brings the Ground to Its Height (dyke, ramp)"], group },
+      f("width", "Width (m)", 0.5),
+      work === "river" ? f("depth", "Depth (m)", 0.1) : f("worn", "Worn in by (m)", 0.05),
+      f("banks", "Banks: Back to the Relief over (m)", 0.5),
+      ...(work === "height" ? [] : [f("even", "Evens out Bumps over (m)", 1)]),
+      ...(work === "river" ? [{ id: curveParam("downhill", i), label: "Always Downhill, from Its First Point", kind: "boolean" as const, group }] : []),
+      ...(layers.length === 0 ? [] : [
+        { id: curveParam("layer", i), label: "Lays a Layer", kind: "select" as const, options: ["none", ...layers.map((_, l) => String(l))], optionLabels: ["None", ...layers], group },
+        f("spill", "Layer Spills over by (m)", 0.25),
+      ]),
+    ];
+  });
+}
+
+/** The curves wired in, in the terrain's own space. */
+function readCurves(inputs: Record<string, unknown>, params: Record<string, unknown>, matrix: THREE.Matrix4): TerrainCurve[] {
+  const back = matrix.clone().invert();
+  if (!back.elements.every(Number.isFinite) || matrix.determinant() === 0) return [];
+  return Array.from({ length: MAX_TERRAIN_CURVES }, (_, i) => i).flatMap((i): TerrainCurve[] => {
+    const curves = flattenCurves(inputs[`${CURVE}${i}`]);
+    if (curves.length === 0) return [];
+    const n = (key: "width" | "depth" | "worn" | "banks" | "even" | "spill") => {
+      const v = Number(params[curveParam(key, i)] ?? CURVE_DEFAULTS[key]);
+      return Number.isFinite(v) ? v : CURVE_DEFAULTS[key];
+    };
+    const work = params[curveParam("work", i)] as CurveWork;
+    return [{
+      lines: curves.map((curve) => {
+        const { points, closed } = curveToPolyline(curve);
+        return { points: points.map((p) => p.clone().applyMatrix4(back)), closed };
+      }),
+      work: CURVE_WORKS.includes(work) ? work : (CURVE_DEFAULTS.work as CurveWork),
+      width: Math.max(0, n("width")), depth: n(work === "river" ? "depth" : "worn"), banks: Math.max(0, n("banks")), even: Math.max(0, n("even")),
+      downhill: Boolean(params[curveParam("downhill", i)] ?? CURVE_DEFAULTS.downhill),
+      layer: Number.isInteger(Number(params[curveParam("layer", i)] ?? NaN)) ? Number(params[curveParam("layer", i)]) : -1,
+      spill: Math.max(0, n("spill")),
+    }];
+  });
+}
+const curvesKey = (curves: TerrainCurve[]) => curves.map(({ lines, ...rest }) => `${Object.values(rest).join()}:${lines.map((l) => `${l.closed}${l.points.map((p) => `${p.x.toFixed(3)} ${p.y.toFixed(3)} ${p.z.toFixed(3)}`).join()}`).join("/")}`).join(";");
+
 /** The panel of a terrain with layers: they come first, each with what lays it. */
-function terrainFields(instance: NodeInstance): ParamFieldDef[] {
+function terrainFields(instance: NodeInstance, connections: Connection[] = []): ParamFieldDef[] {
   const params = instance.params ?? {};
   const count = terrainLayerCount(params);
   const names = Array.from({ length: count }, (_, i) => layerName(params, i));
@@ -209,7 +273,7 @@ function terrainFields(instance: NodeInstance): ParamFieldDef[] {
       { id: "paintResolution", label: "Painting Sharpness (px)", kind: "select" as const, options: ["256", "512", "1024"], group: "Layers" },
     ]),
   ];
-  return [...general, ...layers, ...TERRAIN_PARAM_FIELDS.filter((f) => count === 0 || f.id !== "slopeShading")];
+  return [...general, ...layers, ...curveFields(params, connections.filter((c) => c.toNode === instance.id), names), ...TERRAIN_PARAM_FIELDS.filter((f) => count === 0 || f.id !== "slopeShading")];
 }
 
 /** Lays, paints and shows the layers. Null without any. */
@@ -248,6 +312,7 @@ function dressTerrain(state: TerrainNodeState, inputs: Record<string, unknown>, 
   if (s.rulesKey !== rulesKey) {
     s.rulesKey = rulesKey;
     s.rules = layByRules(state.geometry, config, layers, res, breakUp);
+    layCurveLayers(s.rules, count, res, config, config.curves ?? [], config.laid ?? [], breakUp);
   }
   const mixKey = `${rulesKey}|${s.strokes}`;
   if (s.mixKey !== mixKey) {
@@ -262,6 +327,14 @@ const layerInputs = (params: Record<string, unknown> | undefined, connections: C
   Array.from({ length: terrainLayerCount(params, connections.map((c) => c.toSocket)) }, (_, i) => ({ id: `${LAYER}${i}`, label: `${layerName(params, i)} (Texture)`, type: "texture" as const }));
 const layerOutputs = (params: Record<string, unknown> | undefined, connections: Connection[]): SocketDef[] =>
   Array.from({ length: terrainLayerCount(params, connections.map((c) => c.fromSocket)) }, (_, i) => ({ id: `${MASK}${i}`, label: `${layerName(params, i)} Mask`, type: "texture" as const }));
+
+const curveInputs = (connections: Connection[]): SocketDef[] =>
+  growingSockets(connections, CURVE, (i) => ({ id: `${CURVE}${i}`, label: i === 0 ? "Curve 1 (path, river)" : `Curve ${i + 1}`, type: "any" as const })).slice(0, MAX_TERRAIN_CURVES);
+/** One for each curve wired in. An output still in use keeps its socket. */
+const curveOutputs = (connections: Connection[]): SocketDef[] => {
+  const count = Math.max(0, ...connections.map((c) => Math.max(curveIndex(c.toSocket, CURVE), curveIndex(c.fromSocket, LAID)) + 1));
+  return Array.from({ length: count }, (_, i) => ({ id: `${LAID}${i}`, label: `Curve ${i + 1}, on the Ground`, type: "any" as const }));
+};
 
 export const TERRAIN_NODE: NodeDefinition = {
   type: "object/terrain",
@@ -281,8 +354,8 @@ export const TERRAIN_NODE: NodeDefinition = {
     COMMON_PRIMITIVE_OUTPUTS[1],
     { id: "heightmap", label: "Heightmap", type: "texture" },
   ],
-  dynamicInputs: (connections, _types, params) => [TERRAIN_NODE.inputs[0], ...layerInputs(params, connections), ...TERRAIN_NODE.inputs.slice(1)],
-  dynamicOutputs: (connections, _types, params) => [...TERRAIN_NODE.outputs, ...layerOutputs(params, connections)],
+  dynamicInputs: (connections, _types, params) => [TERRAIN_NODE.inputs[0], ...curveInputs(connections), ...layerInputs(params, connections), ...TERRAIN_NODE.inputs.slice(1)],
+  dynamicOutputs: (connections, _types, params) => [...TERRAIN_NODE.outputs, ...curveOutputs(connections), ...layerOutputs(params, connections)],
   reset: { params: ["layerPaint"] },
   // A file from before the layers has none, and looks as it did.
   newNodeParams: { layerCount: 3 },
@@ -295,6 +368,7 @@ export const TERRAIN_NODE: NodeDefinition = {
     grain: 0.12,
     paintResolution: "512",
     ...Object.fromEntries(LAYER_DEFAULTS.flatMap((l, i) => [[`layerName${i}`, l.name], [`layerColor${i}`, new THREE.Color(l.color)], [`layerTiling${i}`, l.tiling], [`layerRule${i}`, l.rule], [`layerFrom${i}`, l.from], [`layerBlend${i}`, l.blend]])),
+    ...Object.fromEntries(Array.from({ length: MAX_TERRAIN_CURVES }, (_, i) => Object.entries(CURVE_DEFAULTS).map(([key, value]) => [curveParam(key as keyof typeof CURVE_DEFAULTS, i), value])).flat()),
     width: 40,
     depth: 40,
     resolution: "128x128",
@@ -338,7 +412,11 @@ export const TERRAIN_NODE: NodeDefinition = {
     const flatShading = Boolean(params.flatShading ?? false);
     const wireframe = Boolean(params.wireframe ?? false);
 
+    // Where it stands decides where the curves, drawn in the world, cross it.
+    const curves = readCurves(inputs, params, composeNativeMatrix(inputs.matrix, params.location, params.rotation, params.scale, params));
+
     const config: TerrainGridConfig = {
+      curves,
       width,
       depth,
       segmentsX,
@@ -361,7 +439,7 @@ export const TERRAIN_NODE: NodeDefinition = {
       maskWeights = params.maskWeights as Record<number, number>;
     }
 
-    const configSignature = `${width}|${depth}|${segmentsX}x${segmentsZ}|${heightScale}|${heightOffset}|${slopeShading}|${flatShading}|${wireframe}|${inputHeightmap?.uuid ?? "none"}`;
+    const configSignature = `${width}|${depth}|${segmentsX}x${segmentsZ}|${heightScale}|${heightOffset}|${slopeShading}|${flatShading}|${wireframe}|${inputHeightmap?.uuid ?? "none"}|${curvesKey(curves)}`;
 
     let state = terrainCache.get(ctx.nodeId);
 
@@ -396,6 +474,7 @@ export const TERRAIN_NODE: NodeDefinition = {
         maskWeights,
         outputTexture: null,
         relief: 0,
+        laid: new Map(),
       };
       syncOutputHeightmap(state, segmentsX + 1, segmentsZ + 1, initialHeights);
       terrainCache.set(ctx.nodeId, state);
@@ -440,6 +519,9 @@ export const TERRAIN_NODE: NodeDefinition = {
         const updatedHeights = updateTerrainHeightsAndNormals(state.geometry, config, state.heightmapPixels, sculptOffsets, maskWeights);
         syncOutputHeightmap(state, segmentsX + 1, segmentsZ + 1, updatedHeights);
         state.relief++;
+      } else {
+        // Nothing moved: the curves lie where they did.
+        config.laid = (state.mesh.userData.terrainConfig as TerrainGridConfig | undefined)?.laid;
       }
     }
 
@@ -502,8 +584,25 @@ export const TERRAIN_NODE: NodeDefinition = {
         masks[`${MASK}${i}`] = mask.texture;
       }
     }
+    const laid: Record<string, unknown> = {};
+    if (config.laid?.length) {
+      let next = 0;
+      for (let i = 0; i < MAX_TERRAIN_CURVES; i++) {
+        const wired = flattenCurves(inputs[`${CURVE}${i}`]);
+        if (wired.length === 0) continue;
+        const lines = config.laid[next++] ?? [];
+        const key = `${state.relief}|${state.mesh.matrix.elements.join()}|${i}`;
+        let made = state.laid.get(i);
+        if (made?.key !== key) {
+          const onGround = lines.map((line) => makePolylineCurve(line.map((p) => p.clone().applyMatrix4(state!.mesh.matrix)), false));
+          state.laid.set(i, (made = { key, value: onGround.length === 1 ? onGround[0] : onGround }));
+        }
+        laid[`${LAID}${i}`] = made.value;
+      }
+    }
     return {
       ...outputs,
+      ...laid,
       heightmap: state.outputTexture ?? state.heightmapTexture ?? null,
       ...masks,
     };

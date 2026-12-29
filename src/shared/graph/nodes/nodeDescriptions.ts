@@ -34,7 +34,7 @@ export const NODE_DESCRIPTIONS: Record<string, string> = {
   "object/leaves": "Leaves scattered on a mesh, oriented and sized at random, that can blow away.",
   "object/metaball-attributes": "Per-blob colour and weight for Metaballs, so blobs blend their looks as they merge.",
   "object/metaballs": "Soft blobs that melt into each other where they meet, meshed every frame.",
-  "object/terrain": "A terrain to sculpt and to paint in layers: grass, rock, a path… Each layer lays itself by slope or height, takes a texture, and hands out its mask for what grows on it.",
+  "object/terrain": "A terrain to sculpt and to paint in layers: grass, rock, a path… Each layer lays itself by slope or height, takes a texture, and hands out its mask for what grows on it. Wire a curve in to level a path, dig a river or raise a dyke along it.",
   "object/tree": "A whole parametric tree: trunk, branches and leaves, from a handful of sliders.",
   "structure/grass-field": "Grass blades scattered over an area, swaying in the wind.",
   "structure/hex-grid": "A hexagonal grid of positions, with options to offset and randomise them.",

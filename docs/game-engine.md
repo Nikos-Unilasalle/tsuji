@@ -69,6 +69,21 @@ Exemple complet : la démo **The Painted Valley** (`python3 tools/gen_painted_va
 
 À savoir : les masques suivent la position et la taille du terrain, pas sa rotation.
 
+**Chemins et rivières** : relier une courbe (**Curve from Points**) à *Curve 1* du **Terrain**. Une prise de plus apparaît à chaque branchement, jusqu'à six ; une prise accepte aussi une liste de courbes. Chacune a son groupe de réglages :
+
+| *What It Does* | Effet |
+|---|---|
+| Levels a Path | aplanit d'un bord à l'autre et adoucit les bosses ; le chemin monte et descend avec le relief |
+| Digs a River Bed | creuse un lit arrondi. *Always Downhill* : jamais de remontée depuis le premier point, le lit traverse une crête s'il le faut |
+| Brings the Ground to Its Height | le sol monte ou descend jusqu'à la courbe : digue, rampe |
+
+- *Lays a Layer* pose un calque le long de la courbe. Son masque suit : l'herbe s'arrête au chemin sans rien peindre. La peinture passe par-dessus.
+- Le relief n'est pas remplacé : sculpter une colline sous un chemin, et le chemin la gravit. Déplacer un point de la courbe recreuse aussitôt.
+- L'ordre des prises compte : la rivière avant le chemin, et le chemin la passe à gué.
+- La sortie *Curve 1, on the Ground* rend la courbe posée au sol, à la hauteur des berges, pour y mettre de l'eau, des bornes ou une voiture.
+- **L'eau** : **River, Fall & Lava**, avec cette sortie dans *Path*. *Height above the Bed* part du fond : pour un lit de 1,6 m, 1,1 laisse 50 cm de berge.
+- Une courbe plus étroite que deux cellules du terrain se devine à peine : pour un sentier de 2 m, il faut des cellules de 1 m (256 cellules pour 256 m).
+
 **Rendre solide ce qui est semé** : relier la sortie d'**Instance on Points** à *Solid Things* du Player ; pour plusieurs semis, passer par un **Merge**. Le joueur contourne les copies, la caméra se rapproche plutôt que de passer au travers. Les copies *GPU Instancing* (Array, Spawner) marchent aussi, chacune à sa place. Le feuillage du node **Tree** reste mou : seul son tronc arrête. Pour coucher les copies sur la pente (galets, bois flotté), relier aussi *Normals* du semis à *Normals / Ups*. Pour des arbres dont seul le tronc compte, semer le tronc à part, avec les mêmes points et les mêmes réglages, et ne relier que lui.
 
 **Poser une chose sur un relief** : **Snap to Surface** (*Transform*), avec la chose dans *Object* et n'importe quel objet dans *Surface* : un terrain, une table, une boule, des copies. Déplacer la chose la fait glisser sur la surface. Elle y repose par son point le plus bas, ou par son origine.
