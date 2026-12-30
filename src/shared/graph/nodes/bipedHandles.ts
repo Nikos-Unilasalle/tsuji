@@ -50,11 +50,14 @@ export interface GaitHandleContext {
 
 const ratio = (value: number, multiplier: number, fallback: number) => (Math.abs(multiplier) > 0.02 ? value / multiplier : fallback);
 
-/** A two-bone arm from `shoulder`, `alpha` forward of hanging, the elbow flexed by `flex`, held out by `abduct`. */
-function armChain(metrics: BodyMetrics, shoulder: THREE.Vector3, side: number, alpha: number, flex: number, abduct: number) {
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** A two-bone arm from `shoulder`, `alpha` forward of hanging, the elbow flexed by `flex`, held out by `abduct`, the forearm turned out by `turn`. */
+function armChain(metrics: BodyMetrics, shoulder: THREE.Vector3, side: number, alpha: number, flex: number, abduct: number, turn: number) {
   const dir = (a: number, out: number) => new THREE.Vector3(side * Math.sin(out) * Math.cos(a), -Math.cos(out) * Math.cos(a), Math.sin(a));
   const elbow = shoulder.clone().addScaledVector(dir(alpha, abduct), metrics.upperArm);
-  const hand = elbow.clone().addScaledVector(dir(alpha + flex, abduct * 0.8), metrics.armLength - metrics.upperArm);
+  const forearm = dir(alpha + flex, abduct * 0.8).applyAxisAngle(UP, side * turn);
+  const hand = elbow.clone().addScaledVector(forearm, metrics.armLength - metrics.upperArm);
   return { hand, elbow };
 }
 
@@ -65,14 +68,14 @@ const flexOf = (sol: GaitSolution, swing: number, motion: number) => restFlex + 
 export function armPose(metrics: BodyMetrics, style: GaitStyle, sol: GaitSolution, shoulder: THREE.Vector3, side: number, swing: number, motion: number, extraSpread = 0) {
   const alpha = style.armForward * DEG + swing;
   const flex = flexOf(sol, swing, motion);
-  return { ...armChain(metrics, shoulder, side, alpha, flex, (10 + style.armSpread) * DEG + extraSpread), alpha, flex };
+  return { ...armChain(metrics, shoulder, side, alpha, flex, (10 + style.armSpread) * DEG + extraSpread, style.forearmOut * DEG), alpha, flex };
 }
 
 /** The arm angle and elbow flex that put the left hand at `p` (Gauss–Newton on armChain). */
-function invertArm(metrics: BodyMetrics, shoulder: THREE.Vector3, abduct: number, p: THREE.Vector3, alpha0: number, flex0: number) {
+function invertArm(metrics: BodyMetrics, shoulder: THREE.Vector3, abduct: number, turn: number, p: THREE.Vector3, alpha0: number, flex0: number) {
   let alpha = alpha0;
   let flex = flex0;
-  const at = (a: number, f: number) => armChain(metrics, shoulder, 1, a, f, abduct).hand;
+  const at = (a: number, f: number) => armChain(metrics, shoulder, 1, a, f, abduct, turn).hand;
   for (let k = 0; k < 20; k++) {
     const e = p.clone().sub(at(alpha, flex));
     if (e.lengthSq() < 1e-12) break;
@@ -196,7 +199,7 @@ export function gaitHandlePatch(c: GaitHandleContext, index: number, p: THREE.Ve
     case 5: {
       const shoulder = c.shoulderRest.clone().add(new THREE.Vector3(0, -sol.crouch, 0));
       const current = armPose(metrics, style, sol, shoulder, 1, sol.armAngle, 1);
-      const { alpha, flex } = invertArm(metrics, shoulder, (10 + style.armSpread) * DEG, p, current.alpha, current.flex);
+      const { alpha, flex } = invertArm(metrics, shoulder, (10 + style.armSpread) * DEG, style.forearmOut * DEG, p, current.alpha, current.flex);
       const swing = alpha - style.armForward * DEG;
       const baseFlex = flexOf(sol, swing, 1) - 90 * DEG * clamp(style.armBend, 0, 1);
       return {

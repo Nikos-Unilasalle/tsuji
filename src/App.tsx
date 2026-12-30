@@ -3389,7 +3389,9 @@ function MainEditor() {
             onTransformChange={onTransformChange}
             onTransformStart={onTransformStart}
             onCameraChange={onPreviewCameraChange}
-            currentFrame={currentFrame}
+            // No timeline, no frame: what follows a clock then follows the scene's own, instead of a count that comes
+            // round every 120 frames (a song would start over every two seconds).
+            currentFrame={projectTimeline ? currentFrame : -1}
             totalFrames={totalFrames}
             onFrameChange={onViewportFrame}
             onEvaluatedResults={onEvaluatedResults}

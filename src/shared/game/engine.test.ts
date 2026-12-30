@@ -14,6 +14,8 @@ import { emptyGraph, type Graph, type NodeInstance } from "../graph/types";
 import { insertLine, moveCard, readCards, readPath, replaceLine, writePath, type CardSchema } from "./cards/cards";
 import { STORY_CARDS, readStoryDoc, writeStoryDoc } from "./cards/storyCards";
 import { landscapeInput } from "../graph/nodes/gameShared";
+import { musicDescriptionOf } from "../graph/nodes/music";
+import { EngineCore } from "../music/engine/core";
 import { sampleHeight } from "./landscapeField";
 import { StoryRuntime, findStory } from "./storyRuntime";
 import { parseStory } from "./storyScript";
@@ -141,31 +143,84 @@ describe("the game that New Game starts", () => {
     const story = () => findStory("main")!;
     const tap = (frame: number) => (frame % 20 === 10 ? simulateKeyDown("e") : simulateKeyUp("e"));
     // The lantern alone: nobody has said what it is for.
-    let out = play(from(23, -23), 6, (_r, frame) => frame > 90 && tap(frame));
+    let out = play(from(0, -18.6), 6, (_r, frame) => frame > 90 && tap(frame));
     release();
     expect(out.get("near_lantern")!.inside).toBe(1);
     expect(out.get("story")!["out:lit"]).toBe(0);
     disposeEvalSession(SESSION);
 
-    out = play(from(7.5, 13.5), 14, (_r, frame) => {
+    out = play(from(3, 10), 14, (_r, frame) => {
       if (frame > 90) tap(frame);
       const line = story()?.hud.dialog;
       if (line) said.push(line.speaker);
     });
     release();
-    expect(out.get("near_sigrun")!.inside).toBe(1);
-    expect(said).toContain("Sigrún");
+    expect(out.get("near_penguin")!.inside).toBe(1);
+    expect(said).toContain("Penguin");
     expect(story().number("met")).toBe(1);
     const save = JSON.parse(JSON.stringify(story().snapshot()));
     disposeEvalSession(SESSION);
 
-    out = play(from(23, -23), 10, (_r, frame) => {
+    out = play(from(0, -18.6), 10, (_r, frame) => {
       if (frame === 0) story().restore({ ...save, position: null });
       if (frame > 60) tap(frame);
     });
     release();
     expect(out.get("story")!["out:lit"]).toBe(1);
     expect(Number(out.get("lantern_light")!.intensity ?? out.get("lantern_level")!.value)).toBeGreaterThan(0);
+  }, 60000);
+
+  it("has a jetty to walk to its end, over water nobody wades into", () => {
+    const north = () => simulateKeyDown("arrowup");
+    // No model is read here: the segment is a plank of its size, the house and the palms are left out.
+    const planked = (x: number, z: number): Graph => {
+      const scene = from(x, z);
+      const plank = node("plank", "object/box", { location: new THREE.Vector3(0, -0.05, 0), scale: new THREE.Vector3(2.5, 0.1, 2.4), pivot: new THREE.Vector3() });
+      return { ...scene, nodes: scene.nodes.filter((n) => n.id !== "palm" && n.id !== "bungalow").map((n) => (n.id === "plank" ? plank : n)), connections: scene.connections.filter((c) => c.fromNode !== "palm" && c.fromNode !== "bungalow") };
+    };
+    let deepest = 0;
+    let out = play(planked(0, 6), 24, (results) => {
+      const at = position(results);
+      if (at.z > -18.5) north();
+      else release();
+      const deck = at.y - 0.9;
+      if (at.z < 3) expect(deck).toBeGreaterThan(0.6);
+      deepest = Math.min(deepest, sampleHeight(landscapeInput(results.get("island")!.geometry)!, at.x, at.z));
+    });
+    release();
+    expect(position(out).z).toBeLessThan(-18);
+    expect(deepest).toBeLessThan(-1);
+    disposeEvalSession(SESSION);
+
+    // Off its side into the lagoon: the way back to the beach is open.
+    out = play({ ...planked(4, -12), nodes: planked(4, -12).nodes.map((n) => (n.id === "start" ? { ...n, params: { ...n.params, rotation: new THREE.Vector3(0, 180, 0) } } : n)) }, 20, north);
+    release();
+    expect(position(out).y - 0.9).toBeGreaterThan(0);
+    disposeEvalSession(SESSION);
+
+    out = play(planked(9, 6), 8, north);
+    release();
+    const at = position(out);
+    expect(sampleHeight(landscapeInput(out.get("island")!.geometry)!, at.x, at.z)).toBeGreaterThan(-0.7);
+  }, 60000);
+
+  it("has a tune that sounds, and does not clip", () => {
+    const out = play(graph, 0.2, undefined, false);
+    const params = graph.nodes.find((n) => n.id === "music")!.params;
+    const inputs = Object.fromEntries(graph.connections.filter((c) => c.toNode === "music").map((c) => [c.toSocket, out.get(c.fromNode)![c.fromSocket]]));
+    const song = musicDescriptionOf(inputs, params, "music");
+    expect(song.tracks).toHaveLength(8);
+    const engine = new EngineCore(24_000);
+    engine.describe(song);
+    engine.play(0);
+    const [left, right] = [new Float32Array(24_000 * 8), new Float32Array(24_000 * 8)];
+    for (let s = 0; s < left.length; s += 128) engine.render(left, right, s, Math.min(128, left.length - s));
+    const peak = left.reduce((most, v, i) => Math.max(most, Math.abs(v), Math.abs(right[i])), 0);
+    expect(peak).toBeGreaterThan(0.1);
+    expect(peak).toBeLessThan(0.95);
+    // With no timeline the song goes by the scene's own time, and does not come round with a count of frames.
+    const later = evaluateGraph(graph, DEFAULT_REGISTRY, { time: 100, step: 6000, nodeId: "", currentFrame: -1, fps: 60, sessionId: SESSION, isPlaying: true } as never);
+    expect(later.get("music")!.time).toBeCloseTo(100);
   }, 60000);
 
   it("leaves the settings as authored until it is played", () => {

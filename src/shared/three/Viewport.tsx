@@ -158,6 +158,7 @@ import { swapInUVChecker } from "./uvChecker";
 import { UV_PANEL_WIDTH, UVPreviewPanel, type UVPanelData } from "./UVPreviewPanel";
 import { HudBar, HudColumnSeparator, HudSeparator, HudToolColumn, useHudToolMaxRows } from "./HudToolbars";
 import { MaskEditor } from "./maskEditor/MaskEditor";
+import { copyWithoutLights, placeLightCopy } from "./lightCopies";
 import { createPostProcessChain } from "./postProcessChain";
 import {
   createStudioLightRig,
@@ -7510,6 +7511,8 @@ export function Viewport({
       }
 
       const desiredContents = new Map<string, THREE.Object3D>();
+      // The lights inside what this view draws, when it draws copies.
+      const shining = new Set<string>();
       for (const { nodeId, object } of rootObjects) {
         const insideAnotherRoot = rootObjects.some(
           (other) => other.object !== object && isSelfOrDescendantOf(object, other.object),
@@ -7534,7 +7537,13 @@ export function Viewport({
         // deep-copies the hierarchy but shares geometry/material by
         // reference — cheap, and nothing GPU-owned needs disposing when the
         // old clone is dropped.
-        desiredContents.set(nodeId, outputMode && !exclusive ? object.clone(true) : object);
+        desiredContents.set(nodeId, outputMode && !exclusive ? copyWithoutLights(object, shining) : object);
+      }
+      if (outputMode && !exclusive) {
+        for (const [uuid, { light }] of detectedLights) {
+          const copy = activeLights.get(uuid);
+          if (copy && copy !== light) placeLightCopy(light, copy, shining);
+        }
       }
       sceneContents.sync(desiredContents);
       displayedContentsRef.current = desiredContents;

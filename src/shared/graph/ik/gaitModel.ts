@@ -130,6 +130,8 @@ export interface GaitStyle {
   armForward: number;
   /** Arms held out from the body, degrees. */
   armSpread: number;
+  /** Forearms turned outward from straight ahead, degrees: round a broad belly. */
+  forearmOut: number;
   /** Limp, 0..1: the right foot's stance shortened, the body dipping onto the left. */
   limp: number;
 }
@@ -157,6 +159,7 @@ export const NATURAL_STYLE: GaitStyle = {
   armBend: 0,
   armForward: 0,
   armSpread: 0,
+  forearmOut: 0,
   limp: 0,
 };
 

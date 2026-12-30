@@ -495,3 +495,31 @@ describe("physics/capsule-controller node", () => {
     expect(out[2].position.x).toBeCloseTo(0, 6);
   });
 });
+
+describe("walking on a slope", () => {
+  const walked = (degrees: number, against = false) => {
+    const tan = Math.tan(THREE.MathUtils.degToRad(degrees));
+    const normal = new THREE.Vector3(-tan, 1, 0).normalize();
+    const state = createCapsuleState(new THREE.Vector3(0, 0.95, 0));
+    const params = { ...DEFAULT_CAPSULE_PARAMS, height: 1.8, radius: 0.32, walkSpeed: 1.45, acceleration: 4.5, friction: 6, gravity: 16, maxSlope: THREE.MathUtils.degToRad(49) };
+    const barrier = new THREE.Mesh(new THREE.BoxGeometry(60, 60, 1));
+    barrier.position.z = 0.9;
+    const colliders = against ? collectColliders(barrier) : [];
+    const move = against ? new THREE.Vector3(1, 0, 2).normalize() : new THREE.Vector3(1, 0, 0);
+    for (let i = 0; i < 300; i++) stepCapsule(state, { move, jump: false }, colliders, params, 1 / 60, { height: (x) => x * tan, normal: () => normal.clone() });
+    return state.position.x;
+  };
+
+  test("climbs whatever it may walk on, about as fast as it walks on the flat, and comes down as well", () => {
+    const flat = walked(0);
+    for (const slope of [-30, -15, 12, 20, 30, 45]) expect(walked(slope)).toBeGreaterThan(flat * 0.9);
+  });
+
+  test("slides uphill along a wall it is pushed against", () => {
+    expect(walked(15, true)).toBeGreaterThan(1);
+  });
+
+  test("does not climb what is too steep", () => {
+    expect(walked(55)).toBeLessThan(0);
+  });
+});
