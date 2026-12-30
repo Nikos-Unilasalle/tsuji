@@ -200,4 +200,5 @@ def snowman(source):
     save("snowman.glb", quarter(stand(position, 1.02), -1), quarter(normal, -1), uv, index, image.resize((1024, 1024), Image.LANCZOS), roughness=0.85, glow=0.3)
 
 
-{"car": car, "penguin": penguin, "snowman": snowman}[sys.argv[1]](sys.argv[2])
+if __name__ == "__main__":
+    {"car": car, "penguin": penguin, "snowman": snowman}[sys.argv[1]](sys.argv[2])

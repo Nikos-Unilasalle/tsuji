@@ -6,7 +6,7 @@ Trois gestes : **poser, relier, raconter**.
 
 ## Commencer
 
-Le bouton manette de la barre du haut, **New game**, ouvre un petit jeu qui marche déjà : une île et son chemin, des arbres, un joueur, quelqu'un à qui parler, une lanterne à allumer, le soir qui tombe. Appuyer sur Play, puis tout changer. Il est écrit par `tools/gen_new_game.py`, dans `src/shared/graph/newGame.json`.
+Le bouton manette de la barre du haut, **New game**, ouvre un petit jeu qui marche déjà : une île du Pacifique, sable blanc et cocotiers, une maison sur pilotis, un ponton qui avance dans le lagon, un vacancier pour joueur, un pingouin à qui parler, une lanterne à allumer au bout du ponton, le soir qui tombe. Une musique des îles de 64 mesures y tourne, faite avec les nodes *Music* : un *Pattern* et une voix par instrument, et le pingouin danse sur la sortie *Beat* de *Music Out*. Le ponton et les rangées de cocotiers suivent des courbes : en tirer les points les allonge ou les déplace. Appuyer sur Play, puis tout changer. Il est écrit par `tools/gen_new_game.py`, dans `src/shared/graph/newGame.json` ; ses modèles sont décrits dans `tools/pacific/README.md`.
 
 À la main, il suffit d'un **Player** : sans terrain, il marche sur un sol plat. Ajouter un **Terrain**, puis un **Living Sky**.
 
