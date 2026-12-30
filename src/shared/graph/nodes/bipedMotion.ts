@@ -256,6 +256,7 @@ const STYLE_FIELDS: ParamFieldDef[] = [
   { id: "armBend", label: "Elbow Bend (0..1)", kind: "number", step: 0.05, group: "Torso & Arms" },
   { id: "armForward", label: "Arms Forward (°)", kind: "number", step: 5, group: "Torso & Arms" },
   { id: "armSpread", label: "Arms Out (°)", kind: "number", step: 2, group: "Torso & Arms" },
+  { id: "forearmOut", label: "Forearms Out (°)", kind: "number", step: 5, group: "Torso & Arms" },
 ];
 
 /** Params of the gait before it was modelled: the reactive circle walk's keys, with their old defaults. */
