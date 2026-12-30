@@ -18,6 +18,8 @@ interface ControllerState extends CapsuleMotionState {
   lastTime?: number;
   /** The simulation epoch this walk was accumulated in. */
   epoch?: number;
+  /** Stood last on something above the ground, a jetty or a bridge. */
+  raised?: boolean;
   /** Gentle ground stood on lately, the older first: where a bad fall is taken back to. */
   safe?: THREE.Vector3[];
   safeAt?: number;
@@ -172,6 +174,7 @@ export const CAPSULE_CONTROLLER_NODE: NodeDefinition = {
       state.grounded = false;
       state.groundNormal.set(0, 1, 0);
       state.safe = undefined;
+      state.raised = false;
     } else {
       const colliders = collectColliders(
         inputs.collider instanceof THREE.Object3D || Array.isArray(inputs.collider) ? inputs.collider : null,
@@ -228,14 +231,27 @@ export const CAPSULE_CONTROLLER_NODE: NodeDefinition = {
         // The edge of the ground stops a walker. So does the depth they were given, unless they start out below it.
         const depth = numberInput(undefined, params.minGround, -1000);
         const lowest = Math.max(field.floor !== undefined ? field.floor - 0.3 : -Infinity, sampleHeight(field, start.x, start.z) < depth ? -Infinity : depth);
-        const here = sampleHeight(field, state.position.x, state.position.z);
-        if (here < lowest && here < sampleHeight(field, beforeX, beforeZ)) {
-          state.position.x = beforeX;
-          state.position.z = beforeZ;
+        const depthAt = (x: number, z: number) => sampleHeight(field, x, z);
+        const was = depthAt(beforeX, beforeZ);
+        // Up on something, a jetty or a bridge, how deep it is underneath does not matter.
+        // Kept through a jump: hopping does not take a wader further out.
+        if (state.grounded) state.raised = state.position.y - height / 2 - was > 0.35;
+        const tooFar = (x: number, z: number) => depthAt(x, z) < lowest && depthAt(x, z) < was;
+        const { x, z } = state.position;
+        if (!state.raised && tooFar(x, z)) {
+          // Along the edge, if one of the two ways is open: whoever walks at an angle is turned, not nailed there.
+          const [alongX, alongZ] = [!tooFar(x, beforeZ), !tooFar(beforeX, z)];
+          const keepX = alongX && (!alongZ || Math.abs(x - beforeX) >= Math.abs(z - beforeZ));
+          if (!keepX) {
+            state.position.x = beforeX;
+            state.velocity.x = 0;
+          }
+          if (keepX || !alongZ) {
+            state.position.z = beforeZ;
+            state.velocity.z = 0;
+          }
           // The step already followed the drop: back on the surface, not under it.
-          state.position.y = Math.max(state.position.y, sampleHeight(field, beforeX, beforeZ) + height / 2);
-          state.velocity.x = 0;
-          state.velocity.z = 0;
+          state.position.y = Math.max(state.position.y, depthAt(state.position.x, state.position.z) + height / 2);
         }
       }
 

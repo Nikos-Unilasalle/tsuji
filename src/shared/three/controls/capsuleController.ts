@@ -402,9 +402,11 @@ function advanceCapsule(
     airborne = true;
   }
 
-  // At rest, weight presses straight into the ground: pulled straight down instead, a body left alone creeps downhill.
-  const resting = state.grounded && !airborne && _target.lengthSq() <= 1e-8;
-  if (resting) state.velocity.addScaledVector(state.groundNormal, -params.gravity * dt);
+  // On ground it can walk on, weight presses straight into that ground: pulled straight down instead, a body left alone
+  // creeps downhill, and one that walks is held back by a slope of 17° and nailed against a wall by a lesser one.
+  // Going down, the plain pull is what keeps the feet on the ground.
+  const descending = _target.x * state.groundNormal.x + _target.z * state.groundNormal.z > 1e-6;
+  if (state.grounded && !airborne && !descending) state.velocity.addScaledVector(state.groundNormal, -params.gravity * dt);
   else state.velocity.y -= params.gravity * dt;
   state.position.addScaledVector(state.velocity, dt);
 
