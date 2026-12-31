@@ -10,7 +10,7 @@ import type { Graph } from "../graph/types";
 import { musicDescriptionOf } from "../graph/nodes/music";
 import { EngineCore } from "../music/engine/core";
 import { findStory } from "./storyRuntime";
-import { buildLevel, readHappenings, readLegend, readLevels, solveBoard } from "./tileBoard";
+import { buildLevel, firstState, isShaded, readHappenings, readLegend, readLevels, solveBoard } from "./tileBoard";
 
 function player(given: Graph | (() => Graph)) {
   let time = 0;
@@ -35,15 +35,40 @@ const ARROWS = ["arrowup", "arrowright", "arrowdown", "arrowleft"];
 describe("Snow at Noon", () => {
   const graph = deserializeProject(readFileSync("public/demos/demo_game_snow_at_noon.tsuji", "utf8"), DEFAULT_REGISTRY).canvases[0];
   const params = graph.nodes.find((n) => n.id === "board")!.params;
-  const { level } = buildLevel(readLevels(String(params.levels)).drafts[0], readLegend(String(params.tiles)).kinds);
-  const solution = solveBoard(level!, { stepIf: String(params.stepIf), wonIf: String(params.wonIf), lightTurns: 1, shadowLength: Number(params.shadowLength) });
+  const { kinds } = readLegend(String(params.tiles));
+  const rules = { stepIf: String(params.stepIf), wonIf: String(params.wonIf), lightTurns: 1, shadowLength: Number(params.shadowLength), happens: readHappenings(String(params.happens), kinds).happens };
+  const { drafts } = readLevels(String(params.levels));
+  const solve = (rows: string[], light = 0) => solveBoard(buildLevel({ name: "", hint: "", light, rows }, kinds).level!, rules);
+  const solutions = drafts.map((d) => solve(d.rows, d.light) as { steps: number[]; ways: number });
 
-  it("is won one way only, in sixteen steps", () => {
-    expect(solution).toMatchObject({ ways: 1 });
-    expect((solution as { steps: number[] }).steps).toHaveLength(16);
+  it("has ten levels, each with one shortest way", () => {
+    expect(solutions.map((s) => s.ways)).toEqual(Array(10).fill(1));
+    expect(solutions.map((s) => s.steps.length)).toEqual([7, 11, 13, 11, 16, 19, 14, 21, 28, 33]);
   });
 
-  it("is played to the end: refused in the sun, undone, won, and night falls", () => {
+  it("puts nothing on a board for show: without any one stone, block or heap, that way is lost", () => {
+    drafts.forEach((d, i) => {
+      d.rows.forEach((row, z) => [...row].forEach((c, x) => {
+        if (!/[1-3a-cs]/.test(c)) return;
+        const rows = d.rows.map((r, k) => (k === z ? `${r.slice(0, x)}.${r.slice(x + 1)}` : r));
+        const board = buildLevel({ ...d, rows }, kinds).level!;
+        // Some only keep the sun off him before he sets out.
+        if (!isShaded(board, rules, firstState(board, rules))) return;
+        const without = solve(rows, d.light);
+        const same = typeof without === "object" && without.ways === 1 && without.steps.join() === solutions[i].steps.join();
+        expect(same, `${d.name}: ${c} at ${x + 1}, ${z + 1}`).toBe(false);
+      }));
+    });
+  });
+
+  it("needs its snow and its marble", () => {
+    for (const [name, tile] of [["A Handful of Snow", "s"], ["Two Handfuls", "s"], ["The Last of the Sun", "s"], ["Marble", "="], ["The Last of the Sun", "="]]) {
+      const i = drafts.findIndex((d) => d.name === name);
+      expect(solve(drafts[i].rows.map((r) => r.split(tile).join(".")), drafts[i].light), `${name} without ${tile}`).toBe("none");
+    }
+  });
+
+  it("is played from the first level to the last: refused in the sun, undone, won, and night falls", () => {
     const { run, press, out } = player(graph);
     run(0.5);
     expect(graph.nodes.flatMap((n) => nodeIssues(n.id))).toEqual([]);
@@ -53,27 +78,41 @@ describe("Snow at Noon", () => {
     expect(light.z).toBeGreaterThan(5);
     expect(light.y * 2.5).toBeCloseTo(light.z);
 
-    const [first] = (solution as { steps: number[] }).steps;
-    press(ARROWS[first]);
+    press(ARROWS[solutions[0].steps[0]]);
     expect(out("board").steps).toBe(1);
     press("backspace");
     expect(out("board").steps).toBe(0);
     expect(out("board").position.distanceTo(start)).toBeLessThan(1e-6);
 
-    for (const way of (solution as { steps: number[] }).steps) {
-      expect(out("board").won).toBe(0);
-      press(ARROWS[way]);
-      expect(out("board").shade).toBe(1);
-    }
-    expect(out("board")).toMatchObject({ steps: 16, won: 1 });
-    run(6);
-    expect(out("flakes").value).toBeCloseTo(0.5);
-    expect(out("hour").value).toBeCloseTo(22.5);
+    solutions.forEach(({ steps }, i) => {
+      expect(out("board")).toMatchObject({ level: i + 1, steps: 0, won: 0 });
+      expect(out("flakes").value).toBeLessThan(0.05);
+      expect(findStory("main")!.hud.title?.text).toContain(drafts[i].name);
+      let snow = 0;
+      for (const way of steps) {
+        const before = out("board")["var:snow"];
+        press(ARROWS[way]);
+        snow = Math.max(snow, out("board")["var:snow"]);
+        // In the shade, or for a handful of snow.
+        if (!out("board").shade) expect(before).toBeGreaterThan(0);
+      }
+      // The last step may be a long slide.
+      run(0.8);
+      expect(out("board")).toMatchObject({ steps: steps.length, won: 1 });
+      expect(snow > 0).toBe(drafts[i].rows.join("").includes("s"));
+      run(5.5);
+      expect(out("flakes").value).toBeCloseTo(0.5);
+      expect(out("hour").value).toBeCloseTo(22.5);
+      if (i < 9) run(2.4);
+    });
+    // After the last one, it is night for as long as one likes.
+    run(4);
+    expect(out("board")).toMatchObject({ level: 10, won: 1 });
     press("r");
     run(2);
     expect(out("board")).toMatchObject({ steps: 0, won: 0 });
     expect(out("flakes").value).toBe(0);
-  }, 30000);
+  }, 60000);
 });
 
 describe("Gone Fishing", () => {

@@ -153,7 +153,7 @@ class Sheet:
     def save(self, name):
         graph = self.graph()
         empty = {"nodes": [], "connections": [], "keyframes": {}, "markers": [], "exposedParams": []}
-        like = json.loads((ROOT / "public/demos/demo_game_garden_door.tsuji").read_text())
+        like = json.loads((ROOT / "tools/empty_project.json").read_text())
         project = {**{k: v for k, v in like.items() if k != "canvases"}, "canvases": [graph] + [empty] * (len(like["canvases"]) - 1), "activeCanvas": 0}
         out = ROOT / "public/demos" / name
         out.write_text(json.dumps(project, ensure_ascii=False, separators=(",", ":")) + "\n")

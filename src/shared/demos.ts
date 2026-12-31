@@ -27,20 +27,6 @@ export const DEMO_CATALOG: DemoCategory[] = [
     title: "Games",
     demos: [
       {
-        file: "demo_game_garden_door.tsuji",
-        label: "The Garden Door",
-        play: true,
-        description:
-          "A key, a locked door, and every rule on a wire. Trigger Zones say where the player is, a Counter is the pocket, a Boolean is \"at the door and E pressed\". The Story hears them through sockets of its own (\"in knock\" in the script) and answers through one output (\"out open\"), which turns the door and lights the lamps. The smallest example of a game wired like anything else in Tsuji.",
-      },
-      {
-        file: "demo_game_painted_valley.tsuji",
-        label: "The Painted Valley",
-        play: true,
-        description:
-          "One Terrain, painted. Rock and snow lay themselves by slope and height; the wood is brushed on. Two curves wired into it dig a stream and level the path that fords it. Each layer hands out its mask: the grass grows by one, the trees are sown by another, the stones by a third. Select the terrain, pick a layer under the 3D view and paint: everything follows. Then walk it.",
-      },
-      {
         file: "demo_game_island.tsuji",
         label: "The Island",
         play: true,
@@ -66,7 +52,7 @@ export const DEMO_CATALOG: DemoCategory[] = [
         label: "Snow at Noon",
         play: true,
         description:
-          "A puzzle in one level: a snowman crosses a courtyard at noon. It can only stand in the shade, and every step it takes turns the sun a quarter. Push the tall stones to carry the shade along. One Tile Board holds the squares and two short rules; the figures, the sun, the sky and the words are ordinary nodes. Select the board to paint levels of your own: it says at once whether they can be won.",
+          "Ten puzzles, from a first step to a very long noon: a snowman crosses courtyards towards the cool of a well. It can only stand in the shade, and every step it takes turns the sun a quarter. Push the stones to carry the shade along, spend a handful of snow on one step in the sun, slide over marble. Each level has a single shortest way. One Tile Board holds the squares and a few short rules; the figures, the sun, the sky and the words are ordinary nodes. Select the board to paint levels of your own: it says at once whether they can be won.",
       },
       {
         file: "demo_game_gone_fishing.tsuji",

@@ -62,7 +62,7 @@ Une faute s'affiche **sur le node**, avec un badge rouge et le numéro de la lig
 | **Scatter on Surface** → *Mask*, avec le terrain dans *Surface* | arbres, pierres, fleurs : semés là seulement. *Only Where* ajoute écart, pente, hauteur |
 | toute entrée de texture | un mélange, un matériau |
 
-Exemple complet : la démo **The Painted Valley** (`python3 tools/gen_painted_valley.py`). Peindre *Wood* y fait pousser des arbres.
+Exemple complet : la démo **The Island** (`python3 tools/gen_island.py`), dont l'herbe, les fleurs et les pierres poussent chacune sur un calque.
 
 À savoir : les masques suivent la position et la taille du terrain, pas sa rotation.
 
@@ -404,7 +404,7 @@ out night ─► Expression 17.5 + 5x ─► heure du ciel
           └► Color Spreading du plateau
 ```
 
-Trois exemples, dans Demos → *Games* : **Snow at Noon** (`tools/gen_snow_at_noon.py`) pour l'ombre et la lumière ; **Gone Fishing** (`tools/gen_gone_fishing.py`) pour la clé, la porte, la glace, les téléporteurs et les objets animés ; **The Keeper's Memory** (`tools/gen_keeper.py`) pour un plateau qui raconte : il dit à la Story ce qui a retrouvé sa place, elle répond par la pièce suivante, la couleur et la musique. Limites : un seul joueur, un bloc poussé à la fois, 24 cases de côté.
+Trois exemples, dans Demos → *Games* : **Snow at Noon** (`tools/gen_snow_at_noon.py`), dix niveaux, pour l'ombre et la lumière, un pas au soleil payé d'une poignée de neige et le marbre où l'on glisse ; **Gone Fishing** (`tools/gen_gone_fishing.py`) pour la clé, la porte, la glace, les téléporteurs et les objets animés ; **The Keeper's Memory** (`tools/gen_keeper.py`) pour un plateau qui raconte : il dit à la Story ce qui a retrouvé sa place, elle répond par la pièce suivante, la couleur et la musique. Limites : un seul joueur, un bloc poussé à la fois, 24 cases de côté.
 
 ## Raconter
 
@@ -465,7 +465,7 @@ Deux nodes de la catégorie *Logic* vont avec :
 
 Pour mettre quelque chose **dans la main du joueur**, relier *Right Hand*, sortie du Player, à *Holder*. Un Player posé avant cette sortie ne l'a pas : en poser un neuf.
 
-Exemple complet : la démo **The Garden Door** (`python3 tools/gen_garden_door.py`). Le plus court avec un dialogue : **New game**. Avec un personnage qui sort de chez lui et un objet porté : **The Island**.
+Le plus court exemple, avec un dialogue : **New game**. Avec un personnage qui sort de chez lui et un objet porté : **The Island**.
 
 ## Jouer
 

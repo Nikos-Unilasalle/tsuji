@@ -8,9 +8,11 @@ import math
 import pathlib
 import random
 import sys
+import tempfile
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Euler, Matrix, Vector, noise
 
 ROOT = pathlib.Path(__file__).parents[2]
@@ -254,6 +256,66 @@ parts = [rim, lathe([(0.345, 0.018), (0.345, 0.03)], 48, 1)]
 for r in (0.24, 0.13):
     parts.append(lathe([(r + 0.012, 0.03), (r + 0.012, 0.036), (r - 0.012, 0.036), (r - 0.012, 0.03)], 48, 2))
 save("well", keep(join(parts), "well", [sand, cold, bright], 40))
+
+
+def veined(size=512):
+    """Polished marble, painted here: clouds, and veins where a warped wave is thin. Returns its file, without .jpg."""
+    step = 1 / size
+    data = np.empty((size, size, 4), "f4")
+    for j in range(size):
+        for i in range(size):
+            p = Vector((i * step * 2.6, j * step * 2.6, 3.7))
+            cloud = noise.fractal(p, 1, 2, 5)
+            thin = abs(math.sin((p.x * 0.8 + p.y * 1.3 + 1.5 * noise.fractal(p * 0.9 + Vector((9, 2, 5)), 1, 2, 5)) * 2.4))
+            fine = abs(math.sin((p.x * 1.9 - p.y * 0.7 + 1.9 * noise.fractal(p * 1.4 + Vector((1, 8, 2)), 1, 2, 5)) * 2.1))
+            vein = 0.62 * math.exp(-thin * 9) + 0.3 * math.exp(-fine * 16)
+            light = 0.9 + 0.08 * cloud
+            for c, (stone, dark) in enumerate(((0.86, 0.2), (0.95, 0.36), (1.0, 0.46))):
+                data[j, i, c] = min(1, max(0, light * stone * (1 - vein) + dark * vein))
+            data[j, i, 3] = 1
+    file = pathlib.Path(tempfile.mkdtemp()) / "marble"
+    picture = bpy.data.images.new("marble", size, size)
+    picture.pixels.foreach_set(data.ravel())
+    picture.filepath_raw, picture.file_format = f"{file}.jpg", "JPEG"
+    picture.save()
+    return file
+
+
+# A slab one slides on, in a thin frame of brass; its top is that of the floor.
+if not only or "marble" in only:
+    polished = matter("marble", 0xFFFFFF, veined(), None, 0.06, size=512)
+    top = slab((0.88, 0.88, 0.3), (0, 0, -0.149), 0.012)
+    faces_uv(top, 1.0, (0.5, 0.5))
+    save("marble", keep(join([top, slab((0.96, 0.96, 0.29), (0, 0, -0.152), 0.03, material=1)]), "marble", [polished, brass], 40))
+
+# A handful of snow: as it lies there, and as it is carried.
+packed = matter("packed snow", 0xF4F9FF, "plaster", "plaster_relief", 0.85)
+
+
+def ball(at, r, seed):
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=4, radius=r)
+    for v in bm.verts:
+        n = v.co.normalized()
+        v.co += n * r * (0.09 * noise.fractal(n * 1.6 + Vector((seed, 0, 0)), 1, 2, 3) + 0.035 * noise.noise(n * 9 + Vector((0, seed, 0))))
+    bmesh.ops.translate(bm, vec=at, verts=bm.verts)
+    bm.normal_update()
+    faces_uv(bm, 1.6, (seed * 0.3, 0))
+    return bm
+
+
+drift = bmesh.new()
+bmesh.ops.create_grid(drift, x_segments=48, y_segments=48, size=0.42)
+for v in drift.verts:
+    r, a = v.co.length, math.atan2(v.co.y, v.co.x)
+    edge = 0.36 + 0.07 * noise.noise(Vector((math.cos(a) * 1.5, math.sin(a) * 1.5, 4)))
+    k = max(0.0, 1 - (r / edge) ** 2)
+    v.co.z = (0.075 * k ** 0.6 + 0.02 * k * noise.fractal(v.co * 9, 1, 2, 3)) if k else -0.02
+bmesh.ops.delete(drift, geom=[f for f in drift.faces if all(v.co.z < -0.015 for v in f.verts)], context="FACES")
+drift.normal_update()
+faces_uv(drift, 1.4)
+save("snow_heap", keep(join([drift, ball((-0.11, 0.05, 0.14), 0.13, 1), ball((0.13, 0.08, 0.13), 0.12, 2), ball((0.02, -0.13, 0.13), 0.115, 3), ball((0.02, 0.02, 0.3), 0.12, 5)]), "heap", [packed], 60))
+save("snowball", keep(ball((0, 0, 0), 0.13, 7), "snowball", [packed], 60))
 
 # -------------------------------------------------------------------------------------------------- Gone Fishing
 snow = matter("snow", 0xF6FAFF, "plaster", "plaster_relief", 0.9)
