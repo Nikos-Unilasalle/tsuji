@@ -1,0 +1,16 @@
+{
+  "ending": "Stylized realistic game asset, high quality animated film look, detailed natural materials, warm slightly worn, clean silhouette",
+  "negative": "ground plane, base, pedestal, floor, text, blurry",
+  "models": {
+    "keeper": [14000, "Old lighthouse keeper standing upright facing forward, full body, about seventy-five, stocky and a little stooped, arms hanging slightly away from the body, empty hands. Kind tired face, bushy white beard, white eyebrows, dark navy wool sailor cap, long navy blue wool pea coat with brass buttons, cream knitted roll-neck sweater, dark brown trousers, worn black boots"],
+    "chair": [6000, "Single old rustic wooden kitchen chair, simple country chair with a ladder back of three curved slats, woven straw seat, red paint half worn off the wood, four sturdy legs"],
+    "bed": [9000, "Small old wooden single bed, short and compact, dark carved headboard, lower footboard, thick mattress, plump white pillow, faded blue patchwork quilt hanging over the sides"],
+    "cradle": [8000, "Old hand-made wooden baby cradle on two curved rockers, honey-coloured wood, carved little star on the headboard, soft pale yellow blanket and a tiny pillow inside, empty"],
+    "sail": [7000, "Folded ship's sail tied into one compact upright bundle, heavy faded violet canvas with visible stitches and patches, wrapped round with thick hemp rope tied in a knot, brass eyelets"],
+    "lens": [12000, "Antique lighthouse lamp, large first-order Fresnel lens, barrel of stacked concentric glass prism rings in a polished brass frame, standing on a short round cast-iron pillar painted dark green with brass details, tall and slender"],
+    "mirror": [6000, "Antique round concave lighthouse reflector mirror, polished silver dish in a thick brass rim, held upright in a cast-iron fork on a small square wooden plinth"],
+    "nets": [9000, "Open wooden fishing crate made of weathered planks, filled to the brim with folded brown fishing nets, round cork floats and a coil of rope on top"],
+    "stove": [10000, "Small old black cast-iron wood-burning kitchen stove, cube shaped, short curved legs, little front door with a glowing orange window, brass handles, round hot plates on top with one small copper kettle, no chimney pipe"],
+    "dresser": [9000, "Old low wooden kitchen cupboard, compact and square, two doors with iron hinges, sage green paint worn at the edges, on its top a few white and blue plates, a jug and a candlestick"]
+  }
+}
