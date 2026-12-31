@@ -7,6 +7,9 @@ import { DEFAULT_REGISTRY } from "../graph/nodes";
 import { simulateKeyDown, simulateKeyUp } from "../graph/nodes/keyboard";
 import { deserializeProject } from "../graph/storage";
 import type { Graph } from "../graph/types";
+import { musicDescriptionOf } from "../graph/nodes/music";
+import { EngineCore } from "../music/engine/core";
+import { findStory } from "./storyRuntime";
 import { buildLevel, readHappenings, readLegend, readLevels, solveBoard } from "./tileBoard";
 
 function player(given: Graph | (() => Graph)) {
@@ -100,6 +103,147 @@ describe("Gone Fishing", () => {
     expect(out("board")["var:keys"]).toBe(1);
     expect(graph.nodes.flatMap((n) => nodeIssues(n.id))).toEqual([]);
   }, 30000);
+});
+
+describe("The Keeper's Memory", () => {
+  const graph = deserializeProject(readFileSync("public/demos/demo_game_keepers_memory.tsuji", "utf8"), DEFAULT_REGISTRY).canvases[0];
+  const params = graph.nodes.find((n) => n.id === "board")!.params;
+  const { kinds } = readLegend(String(params.tiles));
+  const { drafts } = readLevels(String(params.levels));
+  const rules = { stepIf: String(params.stepIf), wonIf: String(params.wonIf), lightTurns: 0, shadowLength: 1, happens: readHappenings(String(params.happens), kinds).happens };
+  const solve = (i: number, but = (row: string) => row) => solveBoard(buildLevel({ ...drafts[i], rows: drafts[i].rows.map(but) }, kinds).level!, rules);
+  const solutions = drafts.map((_, i) => solve(i) as { steps: number[]; ways: number });
+
+  it("has four rooms that can all be put back, the bedroom only with its rug", () => {
+    expect(solutions.map((s) => [s.steps?.length, s.ways])).toEqual([[20, 2], [29, 1], [34, 1], [37, 1]]);
+    expect(solve(1, (row) => row.replace("R", "."))).toBe("none");
+  });
+
+  /** Plays the whole evening, asking about her (0) or about the sea (1); every line said on the way. */
+  const evening = (asks: 0 | 1) => {
+    const { run, press, out } = player(graph);
+    const said: string[] = [];
+    const hud = () => findStory("main")!.hud;
+    const listen = (seconds: number) => {
+      for (let t = 0; t < seconds; t += 0.1) {
+        run(0.1);
+        const line = hud().dialog?.text;
+        if (line && said[said.length - 1] !== line) said.push(line);
+      }
+    };
+    /** Turns the pages until the room can be walked, or a question is asked. */
+    const read = () => {
+      for (let i = 0; i < 400 && (out("story").locked || i < 3) && !hud().choice; i++) {
+        listen(0.2);
+        if (hud().dialog?.style === "say") press("e", 0.05);
+      }
+    };
+    /** How loud each part of the lullaby is asked to be. */
+    const loud = () => Object.fromEntries(["found", "harp", "celesta", "melodica", "strings", "bass"].map((n) => [n, Number(out(`${n}_level`).value)]));
+    const put = (room: number, answer = "") => {
+      expect(out("board")).toMatchObject({ level: room + 1, won: 0 });
+      const grey = out("colour").value;
+      for (const way of solutions[room].steps) {
+        press(ARROWS[way], 1.2);
+        listen(0.1);
+      }
+      expect(out("board")).toMatchObject({ won: 1, steps: solutions[room].steps.length });
+      expect(out("colour").value).toBeGreaterThan(grey);
+      listen(4);
+      expect(out("colour").value, answer).toBeGreaterThan(1);
+    };
+    const choose = (index: number) => {
+      expect(hud().choice?.index).toBe(0);
+      for (let i = 0; i < index; i++) press("arrowdown", 0.1);
+      press("e", 0.1);
+    };
+    listen(1);
+    expect(graph.nodes.flatMap((n) => nodeIssues(n.id))).toEqual([]);
+    expect(out("colour").value).toBeLessThan(0.2);
+    // The music box is alone, and does not remember all of its tune.
+    expect(Math.max(...Object.values(loud()))).toBeLessThan(0.01);
+    // Held while he speaks: an arrow moves nothing.
+    press("arrowright");
+    expect(out("board").steps).toBe(0);
+    read();
+    put(0);
+    read();
+    expect(loud().found).toBeGreaterThan(0.9);
+    expect(loud().celesta + loud().melodica + loud().strings).toBeLessThan(0.01);
+    choose(asks);
+    listen(1);
+    read();
+    const hers = asks === 0 ? "celesta" : "melodica";
+    expect(loud()[hers], "before anything has come home").toBeLessThan(0.01);
+    put(asks === 0 ? 1 : 2);
+    expect(loud()[hers], "once the room is as it was").toBeGreaterThan(0.2);
+    read();
+    put(3);
+    expect(out("story")["out:lamp"]).toBe(0);
+    read();
+    return { said, out, hud, read, choose, listen, press, loud };
+  };
+
+  it("has a lullaby that sounds from the first note, and does not clip with every part in", () => {
+    const all = JSON.parse(JSON.stringify(graph)) as Graph;
+    const story = all.nodes.find((n) => n.id === "story")!.params;
+    const render = (text: string) => {
+      story.script = text;
+      const { run, out } = player(all);
+      // Long enough for the next game to be seen as begun again, and the springs with it.
+      run(1);
+      const inputs = Object.fromEntries(all.connections.filter((c) => c.toNode === "music").map((c) => [c.toSocket, out(c.fromNode)[c.fromSocket]]));
+      const engine = new EngineCore(24_000);
+      const song = musicDescriptionOf(inputs, all.nodes.find((n) => n.id === "music")!.params, "music");
+      engine.describe(song);
+      engine.play(0);
+      const [left, right] = [new Float32Array(24_000 * 20), new Float32Array(24_000 * 20)];
+      for (let s = 0; s < left.length; s += 128) engine.render(left, right, s, Math.min(128, left.length - s));
+      return { tracks: song.tracks.length, peak: left.reduce((most, v, i) => Math.max(most, Math.abs(v), Math.abs(right[i])), 0) };
+    };
+    const script = String(story.script);
+    const alone = render(script);
+    const together = render(script.replace(/^out (found|harp|celesta|melodica|strings|lamp) 0$/gm, "out $1 1"));
+    expect(alone.tracks).toBe(8);
+    expect(alone.peak).toBeGreaterThan(0.15);
+    expect(together.peak).toBeGreaterThan(alone.peak);
+    expect(together.peak).toBeLessThan(0.95);
+  }, 60000);
+
+  it("is told to the end by her road: his daughter answers the lamp", () => {
+    const { said, out, hud, loud } = evening(0);
+    // Hers is the celesta; the melodica belongs to the sea.
+    for (const n of ["harp", "celesta", "strings", "bass"]) expect(loud()[n], n).toBeGreaterThan(0.2);
+    expect(loud().melodica).toBeLessThan(0.01);
+    expect(hud().choice?.options).toHaveLength(2);
+    expect(out("story")).toMatchObject({ "out:lamp": 1, "out:look": 1 });
+    expect(out("story")["out:answer"]).toBeGreaterThan(0.9);
+    const size = (id: string) => new THREE.Vector3().setFromMatrixScale(out(id).geometry.matrix).x;
+    expect(size("her_light")).toBeGreaterThan(0.5);
+    expect(size("bulb")).toBeGreaterThan(0.3);
+    for (const line of ["My chair.", "The table, yes.", "Another chair.", "There. We did that", "The bed,", "That is not a chair.", "This one is for the rocks.", "This one is for the harbour.", "There. Low on the water."]) expect(said.some((s) => s.startsWith(line)), line).toBe(true);
+    expect(said.some((s) => s.startsWith("Nobody answers."))).toBe(false);
+  }, 60000);
+
+  it("is told to the end by the sea: nobody answers, and one may ask again", () => {
+    const { said, out, hud, read, choose, listen, loud } = evening(1);
+    expect(loud().melodica).toBeGreaterThan(0.2);
+    expect(loud().celesta).toBeLessThan(0.01);
+    expect(out("story")).toMatchObject({ "out:lamp": 1, "out:answer": 0 });
+    expect(new THREE.Vector3().setFromMatrixScale(out("her_light").geometry.matrix).x).toBeLessThan(0.01);
+    for (const line of ["Her nets.", "The sail.", "Nobody answers."]) expect(said.some((s) => s.startsWith(line)), line).toBe(true);
+    // A while longer: back to the question, the lamp out; the other room, then all is news again.
+    choose(0);
+    listen(4);
+    expect(hud().choice?.options[0]).toBe("Tell me about her");
+    expect(out("story")["out:lamp"]).toBe(0);
+    choose(0);
+    listen(1);
+    read();
+    expect(out("board")).toMatchObject({ level: 2, won: 0 });
+    expect(out("colour").value).toBeLessThan(0.3);
+    expect(["first_mirror", "lights_it", "ending_sea"].some((b) => findStory("main")!.seen.has(b))).toBe(false);
+  }, 60000);
 });
 
 describe("a Tile Board by itself", () => {

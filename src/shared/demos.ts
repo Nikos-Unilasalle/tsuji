@@ -75,6 +75,13 @@ export const DEMO_CATALOG: DemoCategory[] = [
         description:
           "A puzzle in one level: a penguin, a fish, and a gate in between. There is a key to fetch, ice that slides whoever steps on it, two holes that lead to one another and a cube to push. The same Tile Board as Snow at Noon, with a variable and a few lines in What Happens. The penguin and all it meets have a Timeline of their own: open one to see its markers (idle, walk, slide, push), which the board plays for each copy apart. Drag to look around: an Orbit Camera, wired into the board so that up is always away from you.",
       },
+      {
+        file: "demo_game_keepers_memory.tsuji",
+        label: "The Keeper's Memory",
+        play: true,
+        description:
+          "A puzzle that is a story. An old lighthouse keeper no longer knows where things went; you put four rooms back as they were. The Tile Board tells the Story which thing is home, and the Story answers with a sentence, some colour, and one more instrument for the lullaby, which starts as a music box with missing notes. After the kitchen he asks you what to look for: that choice picks the next room and the ending. Push with the arrows, take a step back with Backspace. Open the Story to read the whole evening, or the board to paint a room of your own.",
+      },
     ],
   },
   {
