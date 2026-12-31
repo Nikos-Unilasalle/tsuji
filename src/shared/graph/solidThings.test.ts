@@ -74,7 +74,7 @@ describe("copies of one mesh, as solid things", () => {
 describe("The Painted Valley, sown with solid trees and stones", { timeout: 120_000 }, () => {
   /** The valley without its leaves and its grass, which stop nobody. */
   const load = () => {
-    const graph = deserializeProject(readFileSync("public/demos/demo_game_painted_valley.tsuji", "utf8"), DEFAULT_REGISTRY).canvases[0];
+    const graph = deserializeProject(readFileSync("src/shared/game/fixtures/painted_valley.tsuji", "utf8"), DEFAULT_REGISTRY).canvases[0];
     const gone = new Set(graph.nodes.filter((n) => n.type === "game/ground-cover" || n.type === "game/flow" || n.id === "bushs").map((n) => n.id));
     graph.nodes = graph.nodes.filter((n) => !gone.has(n.id));
     graph.connections = graph.connections.filter((c) => !gone.has(c.fromNode) && !gone.has(c.toNode));

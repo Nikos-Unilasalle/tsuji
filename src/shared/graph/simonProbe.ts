@@ -6,7 +6,7 @@ import { deserializeProject } from "./storage";
 import type { Graph } from "./types";
 import { findSkinnedMesh } from "./ik/importedSkin";
 
-/** For tests: the garden demo with Simon's body loaded, without his texture (it needs a browser). */
+/** For tests: a small garden with Simon's body loaded, without his texture (it needs a browser). */
 export function simonFile(): Uint8Array {
   const file = readFileSync("public/demos/simon.glb");
   const json = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString("utf8"));
@@ -21,7 +21,7 @@ export function simonFile(): Uint8Array {
 }
 
 export async function gardenWithSimon(session: string, change?: (graph: Graph) => void) {
-  const graph = deserializeProject(readFileSync("public/demos/demo_game_garden_door.tsuji", "utf8"), DEFAULT_REGISTRY).canvases[0];
+  const graph = deserializeProject(readFileSync("src/shared/game/fixtures/garden_door.tsuji", "utf8"), DEFAULT_REGISTRY).canvases[0];
   change?.(graph);
   const node = graph.nodes.find((n) => n.id === "simon")!;
   const field = DEFAULT_REGISTRY.get("object/gltf")!.dynamicParamFields!(node).find((f) => f.id === "filePath") as unknown as { onLoaded: (id: string, path: string, content: Uint8Array) => void };

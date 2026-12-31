@@ -230,7 +230,7 @@ describe("a Story with sockets of its own", () => {
 });
 
 describe("The Garden Door", () => {
-  const load = () => deserializeProject(readFileSync("public/demos/demo_game_garden_door.tsuji", "utf8"), DEFAULT_REGISTRY).canvases[0];
+  const load = () => deserializeProject(readFileSync("src/shared/game/fixtures/garden_door.tsuji", "utf8"), DEFAULT_REGISTRY).canvases[0];
   const open = (game: ReturnType<typeof player>) => Number(game.out("story")["out:open"]);
   /** Puts the player somewhere else: the walk itself is not what is tested. */
   const start = (x: number, z: number) => {

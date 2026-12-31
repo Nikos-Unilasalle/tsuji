@@ -62,7 +62,7 @@ Une faute s'affiche **sur le node**, avec un badge rouge et le numéro de la lig
 | **Scatter on Surface** → *Mask*, avec le terrain dans *Surface* | arbres, pierres, fleurs : semés là seulement. *Only Where* ajoute écart, pente, hauteur |
 | toute entrée de texture | un mélange, un matériau |
 
-Exemple complet : la démo **The Painted Valley** (`python3 tools/gen_painted_valley.py`). Peindre *Wood* y fait pousser des arbres.
+Exemple complet : la démo **The Island** (`python3 tools/gen_island.py`), dont l'herbe, les fleurs et les pierres poussent chacune sur un calque.
 
 À savoir : les masques suivent la position et la taille du terrain, pas sa rotation.
 
@@ -465,7 +465,7 @@ Deux nodes de la catégorie *Logic* vont avec :
 
 Pour mettre quelque chose **dans la main du joueur**, relier *Right Hand*, sortie du Player, à *Holder*. Un Player posé avant cette sortie ne l'a pas : en poser un neuf.
 
-Exemple complet : la démo **The Garden Door** (`python3 tools/gen_garden_door.py`). Le plus court avec un dialogue : **New game**. Avec un personnage qui sort de chez lui et un objet porté : **The Island**.
+Le plus court exemple, avec un dialogue : **New game**. Avec un personnage qui sort de chez lui et un objet porté : **The Island**.
 
 ## Jouer
 

@@ -128,7 +128,7 @@ add("output", "render", 1680, 0, timelineEnabled=False, fps=60, msaa=4)
 root = pathlib.Path(__file__).parent.parent
 graph = {"nodes": nodes, "connections": wires, "keyframes": {}, "markers": [], "exposedParams": []}
 empty = {"nodes": [], "connections": [], "keyframes": {}, "markers": [], "exposedParams": []}
-like = json.loads((root / "public/demos/demo_game_garden_door.tsuji").read_text())
+like = json.loads((root / "tools/empty_project.json").read_text())
 project = {**{k: v for k, v in like.items() if k != "canvases"}, "canvases": [graph] + [empty] * (len(like["canvases"]) - 1), "activeCanvas": 0}
 out = root / "public/demos/demo_game_snow_at_noon.tsuji"
 out.write_text(json.dumps(project, ensure_ascii=False, indent=1) + "\n")

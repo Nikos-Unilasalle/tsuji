@@ -202,7 +202,7 @@ wires = [
 ]
 
 root = pathlib.Path(__file__).parent.parent / "public/demos"
-like = json.loads((root / "demo_game_garden_door.tsuji").read_text())
+like = json.loads((root.parents[1] / "tools/empty_project.json").read_text())
 graph = {"nodes": nodes, "connections": wires, "keyframes": {"skeleton": {"pointsList": KEYS}}, "markers": [], "exposedParams": []}
 empty = {"nodes": [], "connections": [], "keyframes": {}, "markers": [], "exposedParams": []}
 project = {**{k: v for k, v in like.items() if k != "canvases"}, "canvases": [graph] + [empty] * (len(like["canvases"]) - 1), "activeCanvas": 0}
