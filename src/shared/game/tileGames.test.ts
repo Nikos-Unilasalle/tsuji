@@ -153,6 +153,17 @@ describe("a Tile Board by itself", () => {
     expect(heard).toMatchObject({ started: 2 });
   });
 
+  it("shows a mark on the floor it stands on, or on the first one", () => {
+    const tiles = ". | sand | floor | 0 | #ff0000\n, | deck | floor | 0 | #0000ff\na | cross | mark | 0 | #ffffff\nb | ring | mark | 0 | #ffffff | 0 | ,";
+    const { run, out } = player(graph({ levels: "== A\nab", tiles, wonIf: "" }));
+    run(0.1);
+    const colours = new Map<number, string>();
+    out("b").geometry.traverse((o: THREE.Object3D) => {
+      if (o instanceof THREE.Mesh && o.geometry.type !== "RingGeometry" && !(o instanceof THREE.InstancedMesh)) colours.set(o.getWorldPosition(new THREE.Vector3()).x, (o.material as THREE.MeshStandardMaterial).color.getHexString());
+    });
+    expect([colours.get(-0.5), colours.get(0.5)]).toEqual(["ff0000", "0000ff"]);
+  });
+
   it("lays things out with nobody to play, and says what it cannot read", () => {
     const { run, out } = player(graph({ levels: "== Trees\n.x.\nx.x", pointsOf: "crate", fit: 6 }));
     run(0.1);

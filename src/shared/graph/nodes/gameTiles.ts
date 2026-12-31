@@ -504,10 +504,11 @@ function makeSquare(s: BoardState, wired: readonly number[], cell: number, index
     }
     return { holder, kind, cell, material, key };
   };
-  const first = kinds.findIndex((k) => k.role === "floor");
+  const chosen = kinds.findIndex((k) => k.role === "floor" && k.symbol === kinds[index].on);
+  const under = chosen >= 0 ? chosen : kinds.findIndex((k) => k.role === "floor");
   const key = squareKey(cell, index);
   // A mark is something on the floor, not instead of it.
-  return [one(index, key), ...(kinds[index].role === "mark" && first >= 0 ? [one(first, `${key}:under`)] : [])];
+  return [one(index, key), ...(kinds[index].role === "mark" && under >= 0 ? [one(under, `${key}:under`)] : [])];
 }
 
 /** Shows another kind of floor on a square; what was there leaves, once its Timeline has played "gone". */
