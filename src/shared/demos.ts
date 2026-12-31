@@ -52,7 +52,7 @@ export const DEMO_CATALOG: DemoCategory[] = [
         label: "Snow at Noon",
         play: true,
         description:
-          "A puzzle in one level: a snowman crosses a courtyard at noon. It can only stand in the shade, and every step it takes turns the sun a quarter. Push the tall stones to carry the shade along. One Tile Board holds the squares and two short rules; the figures, the sun, the sky and the words are ordinary nodes. Select the board to paint levels of your own: it says at once whether they can be won.",
+          "Ten puzzles, from a first step to a very long noon: a snowman crosses courtyards towards the cool of a well. It can only stand in the shade, and every step it takes turns the sun a quarter. Push the stones to carry the shade along, spend a handful of snow on one step in the sun, slide over marble. Each level has a single shortest way. One Tile Board holds the squares and a few short rules; the figures, the sun, the sky and the words are ordinary nodes. Select the board to paint levels of your own: it says at once whether they can be won.",
       },
       {
         file: "demo_game_gone_fishing.tsuji",

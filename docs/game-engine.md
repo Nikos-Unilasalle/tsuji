@@ -404,7 +404,7 @@ out night ─► Expression 17.5 + 5x ─► heure du ciel
           └► Color Spreading du plateau
 ```
 
-Trois exemples, dans Demos → *Games* : **Snow at Noon** (`tools/gen_snow_at_noon.py`) pour l'ombre et la lumière ; **Gone Fishing** (`tools/gen_gone_fishing.py`) pour la clé, la porte, la glace, les téléporteurs et les objets animés ; **The Keeper's Memory** (`tools/gen_keeper.py`) pour un plateau qui raconte : il dit à la Story ce qui a retrouvé sa place, elle répond par la pièce suivante, la couleur et la musique. Limites : un seul joueur, un bloc poussé à la fois, 24 cases de côté.
+Trois exemples, dans Demos → *Games* : **Snow at Noon** (`tools/gen_snow_at_noon.py`), dix niveaux, pour l'ombre et la lumière, un pas au soleil payé d'une poignée de neige et le marbre où l'on glisse ; **Gone Fishing** (`tools/gen_gone_fishing.py`) pour la clé, la porte, la glace, les téléporteurs et les objets animés ; **The Keeper's Memory** (`tools/gen_keeper.py`) pour un plateau qui raconte : il dit à la Story ce qui a retrouvé sa place, elle répond par la pièce suivante, la couleur et la musique. Limites : un seul joueur, un bloc poussé à la fois, 24 cases de côté.
 
 ## Raconter
 
