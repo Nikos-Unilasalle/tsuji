@@ -656,6 +656,13 @@ for n in inside["nodes"]:
 for c in inside["connections"]:
     c.update(fromNode=f"player_{c['fromNode']}", toNode=f"player_{c['toNode']}")
     c["id"] = f"{c['fromNode']}.{c['fromSocket']}->{c['toNode']}.{c['toSocket']}"
+# Biped Motion's own presets, each value as the preset writes it: Bouncy to walk, Natural to run. Bouncy also asks for
+# "walk only"; the gait stays automatic here, or there would be no run.
+walk = next(n["params"] for n in inside["nodes"] if n["id"] == "player_walk")
+for key in [k for k in walk if k not in ("name", "clock", "showGuides")]:
+    del walk[key]
+walk.update(preset="bouncy", gait="auto", bob=2.4, stride=0.86, clearance=1.5, heelLift=1.4, heelTime=1.5, contact=-0.08, armSwing=1.5, armBend=0.2, headStabilize=0.1)
+walk.update(runStyle="natural", runArmSwing=1, runHeelStrike=1)
 add("player", "structure/group", 2640, 0)
 nodes[-1]["subgraph"] = {**inside, "keyframes": {}, "markers": [], "exposedParams": []}
 wire("start.matrix", "player.start")
