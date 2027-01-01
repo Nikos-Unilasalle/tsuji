@@ -292,6 +292,8 @@
       "shadowLength": 2.5,
       "fit": 5,
       "nextAfter": 7,
+      "chooser": true,
+      "remember": "snow-at-noon",
       "pace": 0.36,
       "nextColor": 4865946
      },
@@ -416,7 +418,7 @@
       "titleScreen": false,
       "save": false,
       "language": "en",
-      "script": "in board_start\nin board_step\nin board_push\nin board_refused\nin board_undo\nin board_won\nin level \"\"\nin hint \"\"\nin steps\nin number\nin levels\nin took\nin spent\nin slid\nout night 0\nvar cooled 0\nvar shown 0\n\n== arrives [repeat] [side]\nwhen board_start & number != shown\nset shown number\ntitle {number} · {level} | {hint}\n\n== helps\nwhen board_start\nwait 6.5\nthink Arrows to walk. Backspace takes a step back, R starts again.\n\n== steps [repeat] [side]\nwhen board_step\nsound snowstep 1 0.8\n\n== pushes [repeat] [side]\nwhen board_push\nsound stone 0.6 0.35\n\n== melts [repeat] [side]\nwhen board_refused\nsound splash 1.7 0.35\n\n== takes [repeat] [side]\nwhen took\nsound chime 1.6 0.35\n\n== spends [repeat] [side]\nwhen spent\nsound splash 1.3 0.5\n\n== slides [repeat] [side]\nwhen slid\nsound whoosh 1.5 0.25\n\n== cool [repeat] [side]\nwhen board_won & number < levels\nset cooled 1\nsound chime 1 0.8\ntween night 1 4\nwait 1.2\ntitle Cool at last | {steps} steps\n\n== last [repeat] [side]\nwhen board_won & number == levels\nset cooled 1\nsound chime 0.8 0.9\ntween night 1 6\nwait 2\ntitle Night, at last | Ten wells, and still snow\n\n== again [repeat] [side]\nwhen (board_start | board_undo) & cooled == 1\nset cooled 0\ntween night 0 1\n"
+      "script": "in board_start\nin board_step\nin board_push\nin board_refused\nin board_undo\nin board_won\nin level \"\"\nin hint \"\"\nin steps\nin number\nin levels\nin took\nin spent\nin slid\nout night 0\nvar cooled 0\nvar shown 0\n\n== arrives [repeat] [side]\nwhen board_start & number != shown\nset shown number\ntitle {number} · {level} | {hint}\n\n== helps\nwhen board_start\nwait 6.5\nthink Arrows to walk. Backspace takes a step back, R starts again, L shows the levels.\n\n== steps [repeat] [side]\nwhen board_step\nsound snowstep 1 0.8\n\n== pushes [repeat] [side]\nwhen board_push\nsound stone 0.6 0.35\n\n== melts [repeat] [side]\nwhen board_refused\nsound splash 1.7 0.35\n\n== takes [repeat] [side]\nwhen took\nsound chime 1.6 0.35\n\n== spends [repeat] [side]\nwhen spent\nsound splash 1.3 0.5\n\n== slides [repeat] [side]\nwhen slid\nsound whoosh 1.5 0.25\n\n== cool [repeat] [side]\nwhen board_won & number < levels\nset cooled 1\nsound chime 1 0.8\ntween night 1 4\nwait 1.2\ntitle Cool at last | {steps} steps\n\n== last [repeat] [side]\nwhen board_won & number == levels\nset cooled 1\nsound chime 0.8 0.9\ntween night 1 6\nwait 2\ntitle Night, at last | Ten wells, and still snow\n\n== again [repeat] [side]\nwhen (board_start | board_undo) & cooled == 1\nset cooled 0\ntween night 0 1\n"
      },
      "position": {
       "x": 1260,

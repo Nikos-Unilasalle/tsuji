@@ -166,7 +166,7 @@ when enter heap set snow = snow + 1 becomes floor
 when covered heap becomes floor
 show snowman one if snow == 1
 show snowman two if snow > 1"""
-add("board", "game/tile-board", 420, 260, name="board", levels=LEVELS, tiles=TILES, happens=HAPPENS, stepIf="shade | snow > 0", wonIf="on_well", lightTurns=1, shadowLength=2.5, fit=5, nextAfter=7, pace=0.36, nextColor=0x4A3F9A)
+add("board", "game/tile-board", 420, 260, name="board", levels=LEVELS, tiles=TILES, happens=HAPPENS, stepIf="shade | snow > 0", wonIf="on_well", lightTurns=1, shadowLength=2.5, fit=5, nextAfter=7, chooser=True, remember="snow-at-noon", pace=0.36, nextColor=0x4A3F9A)
 for i, who in enumerate(["snowman", "stone3", "block2", "block3", "well", "stone1", "stone2", "block1", "marble", "heap"]):
     wire(who, "geometry", "board", f"object{i}")
 
@@ -208,7 +208,7 @@ title {number} · {level} | {hint}
 == helps
 when board_start
 wait 6.5
-think Arrows to walk. Backspace takes a step back, R starts again.
+think Arrows to walk. Backspace takes a step back, R starts again, L shows the levels.
 
 == steps [repeat] [side]
 when board_step

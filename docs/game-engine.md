@@ -381,6 +381,15 @@ Une porte a plutôt un repère par état : `show door shut if keys == 0` et `sho
 
 Sur un Tile Board, relier son *Yaw* à *View* : « haut » veut alors dire « vers le fond de l'image », d'où qu'on regarde. *View* accepte aussi la matrice d'une autre caméra. Sans fil, « haut » reste le haut du plateau.
 
+### Choisir un niveau, reprendre sa partie
+
+Dans *Progress* :
+
+- **Screen to Choose a Level** : la touche **L** (ou *Start* à la manette), ou le bouton en bas à droite, montre tous les niveaux. Chacun est dessiné d'après ses cases, avec le plus petit nombre de pas qu'on y a mis. Un niveau s'ouvre quand le précédent est gagné. Le plateau attend pendant qu'on choisit, et un niveau commencé reprend où il en était.
+- **Remembers the Levels Won** : un nom, et le navigateur garde la partie. Elle reprend au niveau où l'on était. Donner à chaque jeu son propre nom ; vide, rien n'est gardé.
+
+Pour travailler sur un niveau précis, mettre *Level Shown and Started* à son numéro : la partie gardée n'est alors pas reprise. Elle retient les niveaux par leur titre : on peut les déplacer, mais un niveau renommé est à regagner.
+
 **Ce que le plateau dit**, chaque fois par une sortie :
 
 | Sortie | Vaut |
@@ -491,5 +500,5 @@ Le plus court exemple, avec un dialogue : **New game**. Avec un personnage qui s
 - Un Human coûte environ 0,2 à 0,3 ms par image, plus son Skin (environ 1 ms pour 20 000 sommets).
 - Les gestes des jambes (s'asseoir, se baisser) attendent que le personnage s'arrête.
 - Les textes à l'écran et les sons d'ambiance ne sont pas dans un export vidéo.
-- La sauvegarde est dans le navigateur (`localStorage`), une par histoire. Elle garde la Story, la place du joueur, les Timelines qu'elle a joués et les Counters ; pas les autres mémoires (Integrate, Trigger Zone, plateau d'un Tile Board).
+- La sauvegarde est dans le navigateur (`localStorage`), une par histoire. Elle garde la Story, la place du joueur, les Timelines qu'elle a joués et les Counters ; pas les autres mémoires (Integrate, Trigger Zone, plateau d'un Tile Board, qui garde lui-même ses niveaux gagnés).
 - Deux Player dans un même graphe : ce qui se relie tout seul suit le premier.

@@ -12820,7 +12820,7 @@ export function Viewport({
         />
       )}
 
-      {(outputMode || isCameraView) && graph.nodes.some((n) => n.type === "game/story") && (
+      {(outputMode || isCameraView) && graph.nodes.some((n) => n.type === "game/story" || (n.type === "game/tile-board" && n.params.chooser === true)) && (
         <GameHudOverlay frame={renderFrame} />
       )}
 
