@@ -15,6 +15,8 @@ export interface ProjectLink {
   identity: string;
   /** Who keeps the file, as shown to the player. */
   host: string;
+  /** Where to ask for the file's name, when the link does not tell it. */
+  nameUrl?: string;
 }
 
 /** Something wrong with a link, said so that its author knows what to do. */
@@ -91,7 +93,9 @@ export function resolveLink(link: string, { driveKey = "", local = false }: Opti
     const id = u.pathname.match(/\/d\/([\w-]+)/)?.[1] ?? u.searchParams.get("id");
     if (!id || !/^[\w-]+$/.test(id)) throw new LinkError("This Google Drive link does not lead to a file");
     if (!driveKey) throw new LinkError("Google Drive does not let other sites read its files. Put the project on Dropbox or GitHub instead");
-    return at("Google Drive", new URL(`https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${encodeURIComponent(driveKey)}`), `drive:${id}`);
+    const file = `https://www.googleapis.com/drive/v3/files/${id}`;
+    const key = `key=${encodeURIComponent(driveKey)}`;
+    return { ...at("Google Drive", new URL(`${file}?alt=media&${key}`), `drive:${id}`), nameUrl: `${file}?fields=name&${key}` };
   }
   if (host === "1drv.ms" || is(host, "onedrive.live.com") || is(host, "sharepoint.com")) {
     throw new LinkError("OneDrive does not let other sites read its files. Put the project on Dropbox or GitHub instead");
@@ -141,11 +145,25 @@ export async function downloadProject(from: ProjectLink, onProgress?: (loaded: n
   return text;
 }
 
+/** A file's name as a title: "my_game_shared.tsuji" is "my game". Empty for what is not a project's. */
+const titleOf = (name: string): string =>
+  /\.(tsuji|json|ovm)$/i.test(name) ? name.replace(/\.\w+$/, "").replace(/[_-]+/g, " ").trim().replace(/ shared$/, "") : "";
+
 /** What to call it while it loads: the file's own name, where the link tells it. */
 export function projectTitle(link: string): string {
   try {
-    const name = decodeURIComponent(new URL(link).pathname.split("/").pop() ?? "");
-    return /\.(tsuji|json|ovm)$/i.test(name) ? name.replace(/\.\w+$/, "").replace(/[_-]+/g, " ").trim() : "";
+    return titleOf(decodeURIComponent(new URL(link).pathname.split("/").pop() ?? ""));
+  } catch {
+    return "";
+  }
+}
+
+/** The same, asked of the host. Empty when it does not say: a project opens just as well without a title. */
+export async function askTitle(from: ProjectLink, signal?: AbortSignal): Promise<string> {
+  if (!from.nameUrl) return "";
+  try {
+    const res = await fetch(from.nameUrl, { credentials: "omit", signal });
+    return res.ok ? titleOf(String(((await res.json()) as { name?: unknown }).name ?? "")) : "";
   } catch {
     return "";
   }

@@ -11,7 +11,7 @@ import { consumeCanvasSwitchRequest } from "../shared/graph/canvasSwitchStore";
 import { findView2DNodeId } from "../shared/graph/nodes/view2d";
 import { onSimulationReset } from "../shared/graph/simulationEpoch";
 import { setSaveScope } from "../shared/saveScope";
-import { downloadProject, linkOptions, megabytes, playedProject, projectTitle, resolveLink } from "../shared/sharedProject";
+import { askTitle, downloadProject, linkOptions, megabytes, playedProject, projectTitle, resolveLink } from "../shared/sharedProject";
 import { deserializeProject } from "../shared/graph/storage";
 import type { Graph } from "../shared/graph/types";
 import { wantsPointerLock } from "../shared/game/playerInput";
@@ -66,7 +66,7 @@ export function PlayWindow() {
       return "";
     }
   }, [played]);
-  const title = played?.kind === "link" ? projectTitle(played.link) || T.untitled : "";
+  const [title, setTitle] = useState(() => (played?.kind === "link" ? projectTitle(played.link) : ""));
 
   useEffect(() => {
     if (!played) {
@@ -83,6 +83,7 @@ export function PlayWindow() {
       }
       const from = resolveLink(played.link, linkOptions());
       setSaveScope(from.identity);
+      void askTitle(from, stop.signal).then((name) => name && !gone() && setTitle(name));
       return downloadProject(from, (loaded, total) => !gone() && setProgress(total ? `${megabytes(loaded)} of ${megabytes(total)}` : megabytes(loaded)), stop.signal);
     };
     void read()
@@ -211,7 +212,7 @@ export function PlayWindow() {
       </div>
       {ready && !started && !error && (
         <div className="play-pause play-start" onClick={resume}>
-          <div className="play-pause-title">{title}</div>
+          <div className="play-pause-title">{title || T.untitled}</div>
           <div className="play-from">{`${T.from} ${host}`}</div>
           <button className="play-start-button">{`▶ ${T.play}`}</button>
         </div>
