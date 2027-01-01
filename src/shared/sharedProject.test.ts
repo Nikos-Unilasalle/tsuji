@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { downloadProject, playAddress, playedProject, projectTitle, resolveLink } from "./sharedProject";
+import { askTitle, downloadProject, playAddress, playedProject, projectTitle, resolveLink } from "./sharedProject";
 
 const DROPBOX = "https://www.dropbox.com/scl/fi/ab12/my_game.tsuji?rlkey=k3y&st=zz&dl=0";
 
@@ -35,7 +35,7 @@ describe("from a sharing link to the file", () => {
 
   it("reads Google Drive through its API, once the site has a key", () => {
     for (const link of ["https://drive.google.com/file/d/1a-B_c/view?usp=sharing", "https://drive.google.com/open?id=1a-B_c", "https://drive.google.com/uc?export=download&id=1a-B_c"]) {
-      expect(resolveLink(link, { driveKey: "K" })).toEqual({ url: "https://www.googleapis.com/drive/v3/files/1a-B_c?alt=media&key=K", identity: "drive:1a-B_c", host: "Google Drive" });
+      expect(resolveLink(link, { driveKey: "K" })).toEqual({ url: "https://www.googleapis.com/drive/v3/files/1a-B_c?alt=media&key=K", identity: "drive:1a-B_c", host: "Google Drive", nameUrl: "https://www.googleapis.com/drive/v3/files/1a-B_c?fields=name&key=K" });
       expect(() => resolveLink(link)).toThrow(/Dropbox or GitHub/);
     }
   });
@@ -73,6 +73,21 @@ describe("reading the file", () => {
     expect(heard).toEqual([[15, 15]]);
     // Never with who the visitor is signed in as.
     expect(fetched).toHaveBeenCalledWith(from.url, expect.objectContaining({ credentials: "omit" }));
+  });
+
+  it("asks for the name a link does not tell, and does without", async () => {
+    const drive = { ...from, nameUrl: "https://x.org/name" };
+    answer('{"name":"night_gallery_shared.tsuji"}');
+    expect(await askTitle(drive)).toBe("night gallery");
+    answer('{"name":"photo.png"}');
+    expect(await askTitle(drive)).toBe("");
+    answer("no", { status: 403 });
+    expect(await askTitle(drive)).toBe("");
+    vi.stubGlobal("fetch", async () => Promise.reject(new TypeError("Failed to fetch")));
+    expect(await askTitle(drive)).toBe("");
+    const fetched = answer("{}");
+    expect(await askTitle(from)).toBe("");
+    expect(fetched).not.toHaveBeenCalled();
   });
 
   it("explains each refusal", async () => {
