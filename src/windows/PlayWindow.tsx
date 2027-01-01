@@ -207,8 +207,13 @@ export function PlayWindow() {
         />
       )}
       <div className={`play-loading${ready && !error ? " play-loading-done" : ""}`}>
-        <div>{error ? `${T.failed}: ${error}` : progress ? `${T.fetching} ${progress}` : host ? T.opening : T.loading}</div>
-        {host && <div className="play-from">{`${T.from} ${host}`}</div>}
+        {/* A shared project's title comes up in the same place: these words leave at once, and only the dark fades. */}
+        {(!host || !ready || error) && (
+          <>
+            <div>{error ? `${T.failed}: ${error}` : progress ? `${T.fetching} ${progress}` : host ? T.opening : T.loading}</div>
+            {host && <div className="play-from">{`${T.from} ${host}`}</div>}
+          </>
+        )}
       </div>
       {ready && !started && !error && (
         <div className="play-pause play-start" onClick={resume}>
