@@ -6,6 +6,7 @@ import { LEGACY_ROTATION_MODE } from "./rotationMode";
 import { pruneDanglingConnections } from "./pruneConnections";
 import { CANVAS_COUNT, Graph, Marker, NodeRegistry, normalizeCanvases, Project } from "./types";
 import { isTauri } from "../isTauri";
+import { packedFilesOf, setPackedFiles } from "./browserFiles";
 
 /**
  * Markers were saved as bare frame numbers before labels existed
@@ -265,7 +266,15 @@ export function deserializeProject(jsonString: string, registry: NodeRegistry = 
     );
   });
 
-  return { canvases: normalizeCanvases(canvases), activeCanvas: clampCanvasIndex(data.activeCanvas) };
+  const files = Object.entries(data.files && typeof data.files === "object" ? data.files : {}).filter((f): f is [string, string] => typeof f[1] === "string");
+  return { canvases: normalizeCanvases(canvases), activeCanvas: clampCanvasIndex(data.activeCanvas), ...(files.length > 0 ? { files: Object.fromEntries(files) } : {}) };
+}
+
+/** What Save writes: the document, and the files that came inside it when it was opened. */
+function serializeForDisk(project: Project): string {
+  const text = serializeProject(project);
+  const files = packedFilesOf(text);
+  return Object.keys(files).length > 0 ? JSON.stringify({ ...JSON.parse(text), files }) : text;
 }
 
 // Re-exported so the many existing `from "./storage"` importers keep working.
@@ -290,6 +299,7 @@ export async function openProjectWithFilePicker(): Promise<{ project: Project; f
         try {
           const text = await file.text();
           const project = deserializeProject(text);
+          setPackedFiles(project.files);
           resolve({ project, filename: file.name });
         } catch (e) {
           alert("Error reading file: " + (e as Error).message);
@@ -310,6 +320,7 @@ export async function openProjectWithFilePicker(): Promise<{ project: Project; f
 
   const content = await readTextFile(selected);
   const project = deserializeProject(content);
+  setPackedFiles(project.files);
   const parts = selected.split(/[\/\\]/);
   const filename = parts[parts.length - 1] || "project_v1.tsuji";
   return { project, filename, path: selected };
@@ -324,8 +335,11 @@ export async function saveProjectAsWithFilePicker(
   suggestedFilename: string
 ): Promise<string | null> {
   const filename = ensureOvmExtension(suggestedFilename);
-  const jsonString = serializeProject(project);
+  return saveTextAs(serializeForDisk(project), filename);
+}
 
+/** Writes a project file where the user says: a dialog on the desktop, a download in a browser. Null when cancelled. */
+export async function saveTextAs(jsonString: string, filename: string): Promise<string | null> {
   if (!isTauri()) {
     const blob = new Blob([jsonString], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -358,7 +372,7 @@ export async function saveProjectToPath(
   project: Project,
   filePath: string
 ): Promise<string> {
-  const jsonString = serializeProject(project);
+  const jsonString = serializeForDisk(project);
 
   if (!isTauri()) {
     const parts = filePath.split(/[\/\\]/);

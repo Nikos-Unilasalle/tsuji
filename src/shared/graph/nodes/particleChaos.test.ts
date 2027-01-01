@@ -83,6 +83,17 @@ describe("PARTICLE_STRANGE_ATTRACTOR_NODE", () => {
     expect(res.points.length).toBeGreaterThan(0);
   });
 
+  it("reads its formulas as numbers, never as code", () => {
+    const run = (customDx: string, id: string) => {
+      const res = PARTICLE_STRANGE_ATTRACTOR_NODE.evaluate({}, { ...PARTICLE_STRANGE_ATTRACTOR_NODE.defaultParams, attractorType: "custom", customDx, steps: 200 }, { ...CTX, nodeId: id }) as any;
+      return Array.from((res.geometry as THREE.Points).geometry.attributes.position.array as Float32Array);
+    };
+    expect(run("Math.sin(y) + x ** 2 * 0 - sin(y) + 10 * (y - x)", "attractor-js")[597]).toBeCloseTo(run("10 * (y - x)", "attractor-plain")[597], 3);
+    run("(globalThis.__ran = 1, 1)", "attractor-evil");
+    run("x.constructor.constructor('globalThis.__ran = 1')()", "attractor-evil2");
+    expect((globalThis as any).__ran).toBeUndefined();
+  });
+
   it("gracefully falls back on malformed custom expressions without crashing", () => {
     const res = PARTICLE_STRANGE_ATTRACTOR_NODE.evaluate(
       {},

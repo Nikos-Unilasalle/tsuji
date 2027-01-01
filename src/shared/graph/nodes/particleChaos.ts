@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { ExpressionError } from "../../math/expression";
+import { cachedExpression } from "./expression";
 import { createNodeCache, disposeObject3D } from "../nodeCaches";
 import { NodeDefinition } from "../types";
 import { ForceFieldDescriptor } from "../particleRuntime";
@@ -89,38 +91,30 @@ export const PARTICLE_CURL_NOISE_NODE: NodeDefinition = {
 };
 
 type DerivativeFn = (x: number, y: number, z: number, t: number, a: number, b: number, c: number) => number;
-const formulaCache = new Map<string, DerivativeFn>();
+const FORMULA_VARIABLES = ["x", "y", "z", "t", "a", "b", "c"] as const;
 
 /**
- * JIT compiles a user-defined mathematical expression into a high-performance function.
+ * A formula as the Expression node reads them (math/expression.ts): it can only ever compute numbers. It used to be run
+ * as JavaScript, which would have let any project opened from a link do as it pleased with the page.
  */
 function compileFormula(expr: string, fallback: string): DerivativeFn {
-  const trimmed = (expr || "").trim() || fallback;
-  const cached = formulaCache.get(trimmed);
-  if (cached) return cached;
-
-  try {
-    const jsExpr = trimmed.replace(/\^/g, "**");
-    const fn = new Function(
-      "x", "y", "z", "t", "a", "b", "c", "Math",
-      `"use strict";
-       const { sin, cos, tan, asin, acos, atan, atan2, abs, sqrt, exp, log, pow, min, max, PI, floor, ceil, round, sign } = Math;
-       try {
-         const res = Number(${jsExpr});
-         return Number.isFinite(res) ? res : 0;
-       } catch (e) {
-         return 0;
-       }`
-    );
-    const wrapped: DerivativeFn = (x, y, z, t, a, b, c) => fn(x, y, z, t, a, b, c, Math);
-    wrapped(0.1, 0.1, 0.1, 0, 1, 1, 1);
-    formulaCache.set(trimmed, wrapped);
-    return wrapped;
-  } catch (err) {
-    const fallbackFn: DerivativeFn = () => 0;
-    formulaCache.set(trimmed, fallbackFn);
-    return fallbackFn;
-  }
+  // Written for JavaScript, some say Math.sin and **, and mean the natural log by "log".
+  const source = ((expr || "").trim() || fallback).replace(/\bMath\./g, "").replace(/\*\*/g, "^").replace(/\blog\s*\(([^(),]*)\)/g, "ln($1)");
+  const formula = cachedExpression(source, FORMULA_VARIABLES);
+  if (formula instanceof ExpressionError) return () => 0;
+  const scope: Record<string, number> = {};
+  const out: number[] = [0];
+  return (x, y, z, t, a, b, c) => {
+    scope.x = x;
+    scope.y = y;
+    scope.z = z;
+    scope.t = t;
+    scope.a = a;
+    scope.b = b;
+    scope.c = c;
+    const r = formula.evaluate(scope, out)[0];
+    return Number.isFinite(r) ? r : 0;
+  };
 }
 
 /**

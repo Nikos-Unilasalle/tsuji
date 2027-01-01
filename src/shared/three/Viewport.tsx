@@ -12750,7 +12750,7 @@ export function Viewport({
           naturally unmounted whenever this pane isn't on screen at all
           (full-canvas Graph view). */}
       {/* A shown Music Viewer draws the song as light over the view (see MusicViewerOverlay.tsx). */}
-      {!outputMode &&
+      {(!outputMode || exclusive) &&
         (() => {
           const viewer = graph.nodes.find((n) => n.type === "music/viewer" && n.params.show !== false);
           if (!viewer) return null;
@@ -12766,6 +12766,7 @@ export function Viewport({
               readScore={() => viewerScoreRef.current(graphRef.current, latestResultsRef.current, seconds)}
               readTime={() => (Math.max(0, currentFrameRef.current) - startFrame) / fps}
               onHide={() => onParamChange?.({ show: false }, viewer.id)}
+              bare={outputMode}
             />
           );
         })()}

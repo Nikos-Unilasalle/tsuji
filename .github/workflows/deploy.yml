@@ -43,8 +43,12 @@ jobs:
       - name: Test
         run: npm test
 
+      # VITE_GOOGLE_DRIVE_KEY: a browser key for the Google Drive API, limited to tsuji.xyz. It is meant to be public, hence a
+      # repository variable and not a secret. Without it, projects shared from Google Drive cannot be opened.
       - name: Build site
         run: npm run build
+        env:
+          VITE_GOOGLE_DRIVE_KEY: ${{ vars.GOOGLE_DRIVE_KEY }}
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

@@ -13,6 +13,7 @@ export function MusicViewerOverlay({
   readScore,
   readTime,
   onHide,
+  bare = false,
 }: {
   node: NodeInstance;
   title: string;
@@ -20,6 +21,8 @@ export function MusicViewerOverlay({
   /** Seconds into the song (negative before it starts). */
   readTime: () => number;
   onHide: () => void;
+  /** Without its buttons: the song is all there is to see (the Play window). */
+  bare?: boolean;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -89,7 +92,7 @@ export function MusicViewerOverlay({
       style={{ position: full ? "fixed" : "absolute", inset: 0, zIndex: full ? 10000 : 4, pointerEvents: full ? "auto" : "none", background: "#000" }}
     >
       <canvas ref={canvasRef} style={{ width: "100%", height: "100%", display: "block" }} />
-      <div className="music-viewer-buttons" style={{ position: "absolute", right: 12, bottom: 14, display: "flex", gap: 6, pointerEvents: "auto", opacity: full ? 0.35 : 1 }}>
+      {!bare && <div className="music-viewer-buttons" style={{ position: "absolute", right: 12, bottom: 14, display: "flex", gap: 6, pointerEvents: "auto", opacity: full ? 0.35 : 1 }}>
         <button
           type="button"
           className="viewport-hud-button"
@@ -104,7 +107,7 @@ export function MusicViewerOverlay({
             Hide
           </button>
         )}
-      </div>
+      </div>}
     </div>
   );
 }

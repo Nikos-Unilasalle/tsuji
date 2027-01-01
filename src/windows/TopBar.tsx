@@ -22,6 +22,7 @@ import {
 import logoUrl from "../assets/logo.png";
 import { DemosMenu } from "./DemosMenu";
 import { ExportSource, ShareMenu } from "./ShareMenu";
+import { ShareLinkModal } from "./ShareLinkModal";
 import { DownloadMenu } from "./DownloadMenu";
 import { PreferencesModal } from "./PreferencesModal";
 import { AboutModal } from "./AboutModal";
@@ -287,6 +288,8 @@ export const TopBar: React.FC<TopBarProps> = ({
       showToast(`2D Render error: ${error.message}`, true);
     }
   };
+
+  const [isSharingLink, setIsSharingLink] = useState(false);
 
   // 0. NEW GRAPH
   const handleNewGraph = () => {
@@ -714,7 +717,9 @@ export const TopBar: React.FC<TopBarProps> = ({
           exportMode={exportMode}
           exportProgress={exportProgress}
           onExportGraphSvg={onExportGraphSvg}
+          onShareLink={() => setIsSharingLink(true)}
         />
+        {isSharingLink && <ShareLinkModal project={project} filename={currentFilename} onChooseFolder={handleChooseFolder} onClose={() => setIsSharingLink(false)} />}
 
         {/* FULL SCREEN — whole-window fullscreen toggle (browser API or native window flag) */}
         <button

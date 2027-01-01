@@ -1,9 +1,9 @@
 import { readFile, readTextFile } from "@tauri-apps/plugin-fs";
 import { walkNodes } from "./groups";
 import { DEFAULT_REGISTRY } from "./nodes";
-import { findBrowserFile } from "./browserFiles";
+import { findBrowserFile, PACKED_FOLDER } from "./browserFiles";
 import { isTauri } from "./storage";
-import { Graph } from "./types";
+import { Graph, type NodeInstance } from "./types";
 
 /**
  * Every "file" param field (CSV Reader's filePath, OBJ Model's filePath/
@@ -83,14 +83,14 @@ async function fetchFile(path: string, binary: boolean): Promise<Uint8Array | st
 }
 
 /** Every file param that names a path, as [node id, param id, path, onLoaded] — interiors of groups included. */
-function fileParams(graph: Graph): { nodeId: string; fieldId: string; path: string; onLoaded: (nodeId: string, path: string, content: unknown) => void }[] {
+export function fileParams(graph: Graph): { node: NodeInstance; nodeId: string; fieldId: string; path: string; onLoaded: (nodeId: string, path: string, content: unknown) => void }[] {
   const out: ReturnType<typeof fileParams> = [];
   for (const node of walkNodes(graph)) {
     const def = DEFAULT_REGISTRY.get(node.type);
     for (const field of def?.dynamicParamFields?.(node) ?? []) {
       if (field.kind !== "file" || !field.onLoaded) continue;
       const path = node.params?.[field.id];
-      if (typeof path === "string" && path) out.push({ nodeId: node.id, fieldId: field.id, path, onLoaded: field.onLoaded });
+      if (typeof path === "string" && path) out.push({ node, nodeId: node.id, fieldId: field.id, path, onLoaded: field.onLoaded });
     }
   }
   return out;
@@ -121,7 +121,8 @@ export async function rehydrateFileNodesFromDisk(graph: Graph): Promise<Rehydrat
   for (const { nodeId, fieldId, path, onLoaded } of fileParams(graph)) {
     const fetchable = isFetchablePath(path);
     // A plain browser reads what the app serves, or what is in the folder the user chose; the desktop app reads the disk.
-    const picked = !fetchable && !desktop ? findBrowserFile(path) : null;
+    // What came inside the project itself is at hand in both.
+    const picked = !fetchable && (!desktop || path.startsWith(PACKED_FOLDER)) ? findBrowserFile(path) : null;
     if (!fetchable && !desktop && !picked) {
       missing++;
       continue;

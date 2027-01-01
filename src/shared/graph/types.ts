@@ -684,6 +684,8 @@ export interface Project {
   canvases: Graph[];
   /** Index into `canvases` — the one being edited, evaluated and rendered. */
   activeCanvas: number;
+  /** The files a packed project carries, in base64, by the path its nodes name them by (see packProject.ts). Only as read from a file. */
+  files?: Record<string, string>;
 }
 
 export function emptyProject(): Project {

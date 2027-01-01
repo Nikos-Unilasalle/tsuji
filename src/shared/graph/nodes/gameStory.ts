@@ -9,6 +9,7 @@ import { parseStory, storyPorts, type StoryPort, type StoryProgram } from "../..
 import { StoryRuntime, shotPose, publishStory, takeStart, withdrawSessionStories, withdrawStory, type StorySave } from "../../game/storyRuntime";
 import { publishHud, withdrawHud } from "../../game/hudStore";
 import { clickCount } from "../../game/playerInput";
+import { scopedName } from "../../saveScope";
 import { playSound } from "../../game/sfx";
 import { sampleHeight, standHeight, type LandscapeField } from "../../game/landscapeField";
 import { liveGraph } from "../nodeNames";
@@ -86,7 +87,7 @@ const storyCache = createNodeCache<StoryState>((s) => {
   withdrawHud(s.id);
 });
 
-const storageKey = (name: string) => `tsuji-game:${name}`;
+const storageKey = (name: string) => `tsuji-game:${scopedName(name)}`;
 
 function readSave(name: string): StorySave | null {
   try {

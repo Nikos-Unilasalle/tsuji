@@ -1,79 +1,118 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_REGISTRY } from "../shared/graph/nodes";
-import { findRenderNodeId } from "../shared/graph/nodes/render";
+import { findRenderNode } from "../shared/graph/nodes/render";
 import { collectKeyboardBindings, setGraphKeyBindings, setPlaybackActive } from "../shared/graph/playbackKeys";
 import { rehydrateFileNodesFromDisk } from "../shared/graph/rehydrateFiles";
 import { rehydrateGraphParams } from "../shared/graph/rehydrateParams";
+import { setPackedFiles } from "../shared/graph/browserFiles";
+import { withActiveCamera } from "../shared/graph/activeCamera";
+import { consumeCameraHandoffRequest } from "../shared/graph/cameraHandoffStore";
+import { consumeCanvasSwitchRequest } from "../shared/graph/canvasSwitchStore";
+import { findView2DNodeId } from "../shared/graph/nodes/view2d";
+import { onSimulationReset } from "../shared/graph/simulationEpoch";
+import { setSaveScope } from "../shared/saveScope";
+import { downloadProject, linkOptions, megabytes, playedProject, projectTitle, resolveLink } from "../shared/sharedProject";
 import { deserializeProject } from "../shared/graph/storage";
 import type { Graph } from "../shared/graph/types";
 import { wantsPointerLock } from "../shared/game/playerInput";
 import { Viewport } from "../shared/three/Viewport";
 import "./play-window.css";
 
-/** `#/play/<file>` — a demo from public/demos, by file name only, so the address can never point anywhere else. */
-export function playedFile(hash: string): string | null {
-  const m = decodeURIComponent(hash).match(/^#\/play\/([\w.-]+\.tsuji)$/);
-  return m ? m[1] : null;
-}
-
 export function openPlayWindow(file: string): void {
   window.location.hash = `#/play/${file}`;
   window.location.reload();
 }
 
-const T = { loading: "The land is taking shape…", failed: "This project could not be opened", paused: "Paused", resume: "Click to resume", full: "Full screen", edit: "See the graph" };
+const T = { loading: "The land is taking shape…", fetching: "Loading", opening: "Opening…", from: "Shared from", untitled: "A Tsuji project", play: "Play", empty: "There is nothing in this project", failed: "This project could not be opened", paused: "Paused", resume: "Click to resume", full: "Full screen", edit: "See the graph" };
+
+/** The project's own timeline, when it has one: how many frames go round. */
+function timelineOf(graph: Graph): number {
+  const render = findRenderNode(graph);
+  if (!render || Number(render.params.timelineEnabled ?? 1) === 0) return 0;
+  const count = Math.round(Number(render.params.frameCount));
+  return count > 0 ? count : 120;
+}
+
+/** The 2D Render node, in a project that wires nothing into its 3D one. */
+function flatOutput(graph: Graph): string | undefined {
+  const render = findRenderNode(graph);
+  return render && graph.connections.some((c) => c.toNode === render.id && c.toSocket === "geometry") ? undefined : findView2DNodeId(graph);
+}
 
 /**
- * A project played as a game: its camera, its sound and its story, full window, with nothing of the editor around it.
+ * A project by itself, full window, with nothing of the editor around it: a game with its camera, its sound and its
+ * story, an animation going round its timeline, a 2D picture, a song. One of Tsuji's own, or anybody's from a link.
  * Losing the mouse (Esc) or the window pauses; a click takes it back.
  */
 export function PlayWindow() {
-  const [graph, setGraph] = useState<Graph | null>(null);
+  const [canvases, setCanvases] = useState<Graph[] | null>(null);
+  const [active, setActive] = useState(0);
+  const graph = canvases?.[active] ?? null;
+  const [frame, setFrame] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState("");
   const [ready, setReady] = useState(false);
   /** The moment the game started counting from — taken when the graph is there, not while it was loading. */
   const [epochMs, setEpochMs] = useState(0);
+  const played = useMemo(() => playedProject(window.location.hash), []);
+  /** Somebody else's project waits for a click: one sees whose it is, and a browser lets no sound out before one. */
+  const [started, setStarted] = useState(played?.kind !== "link");
   const [paused, setPaused] = useState(false);
   const hadPointer = useRef(false);
-  const file = useMemo(() => playedFile(window.location.hash), []);
+  const host = useMemo(() => {
+    try {
+      return played?.kind === "link" ? resolveLink(played.link, linkOptions()).host : "";
+    } catch {
+      return "";
+    }
+  }, [played]);
+  const title = played?.kind === "link" ? projectTitle(played.link) || T.untitled : "";
 
   useEffect(() => {
-    if (!file) {
+    if (!played) {
       setError(window.location.hash);
       return;
     }
-    let gone = false;
-    void fetch(`demos/${file}`)
-      .then((r) => {
+    const stop = new AbortController();
+    const gone = () => stop.signal.aborted;
+    const read = async (): Promise<string> => {
+      if (played.kind === "demo") {
+        const r = await fetch(`demos/${played.file}`, { signal: stop.signal });
         if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
         return r.text();
-      })
+      }
+      const from = resolveLink(played.link, linkOptions());
+      setSaveScope(from.identity);
+      return downloadProject(from, (loaded, total) => !gone() && setProgress(total ? `${megabytes(loaded)} of ${megabytes(total)}` : megabytes(loaded)), stop.signal);
+    };
+    void read()
       .then(async (text) => {
-        if (gone) return;
+        if (gone()) return;
         const project = deserializeProject(text);
-        const canvas = project.canvases[project.activeCanvas] ?? project.canvases[0];
-        // Its models, pictures and sounds: the file only names them.
-        await rehydrateFileNodesFromDisk(canvas);
-        if (gone) return;
+        if (project.canvases.every((c) => c.nodes.length === 0)) throw new Error(T.empty);
+        setPackedFiles(project.files);
+        // Their models, pictures and sounds: the nodes only name them.
+        await Promise.all(project.canvases.map((c) => rehydrateFileNodesFromDisk(c)));
+        if (gone()) return;
+        setProgress("");
         // One frame on screen first: building a landscape holds the page for a second or two.
         requestAnimationFrame(() => setTimeout(() => {
-          if (gone) return;
+          if (gone()) return;
           setEpochMs(Date.now());
-          setGraph(rehydrateGraphParams(canvas, DEFAULT_REGISTRY));
+          setActive(project.activeCanvas);
+          setCanvases(project.canvases.map((c) => rehydrateGraphParams(c, DEFAULT_REGISTRY)));
         }, 60));
       })
-      .catch((e: Error) => !gone && setError(e.message));
-    return () => {
-      gone = true;
-    };
-  }, [file]);
+      .catch((e: Error) => !gone() && setError(e.message));
+    return () => stop.abort();
+  }, [played]);
 
   const lock = useRef(false);
   useEffect(() => {
     if (paused) lock.current = wantsPointerLock();
   }, [paused]);
 
-  const playing = graph !== null && !paused;
+  const playing = graph !== null && started && !paused;
   useEffect(() => {
     if (graph) setGraphKeyBindings(collectKeyboardBindings(graph.nodes));
     setPlaybackActive(playing);
@@ -105,6 +144,7 @@ export function PlayWindow() {
   }, []);
 
   const resume = useCallback(() => {
+    setStarted(true);
     setPaused(false);
     // A scene one drags, or that has no use for the mouse, leaves it to the player.
     const canvas = lock.current ? document.querySelector(".play-window canvas") : null;
@@ -133,15 +173,50 @@ export function PlayWindow() {
     });
   }, []);
 
-  const renderNodeId = graph ? findRenderNodeId(graph) : undefined;
-  const onEvaluated = useCallback(() => setReady(true), []);
+  // What a node asks of the page around it, which it cannot reach by itself.
+  const onEvaluated = useCallback(() => {
+    setReady(true);
+    const canvas = consumeCanvasSwitchRequest();
+    if (canvas !== null) {
+      setActive(canvas);
+      setFrame(0);
+    }
+    const camera = consumeCameraHandoffRequest();
+    if (camera !== null) setCanvases((all) => all?.map((c) => withActiveCamera(c, camera)) ?? null);
+  }, []);
+  useEffect(() => onSimulationReset(() => setFrame(0)), []);
+  const frames = graph ? timelineOf(graph) : 0;
   return (
     <div className="play-window">
-      {graph && renderNodeId && (
-        <Viewport graph={graph} registry={DEFAULT_REGISTRY} renderNodeId={renderNodeId} epochMs={epochMs} outputMode exclusive isPlaying={playing} onEvaluatedResults={onEvaluated} keyframesEnabled={false} />
+      {graph && (
+        <Viewport
+          graph={graph}
+          registry={DEFAULT_REGISTRY}
+          renderNodeId={findRenderNode(graph)?.id ?? ""}
+          view2DNodeId={flatOutput(graph)}
+          epochMs={epochMs}
+          outputMode
+          exclusive
+          isPlaying={playing}
+          onEvaluatedResults={onEvaluated}
+          currentFrame={frames > 0 ? Math.min(frame, frames - 1) : -1}
+          totalFrames={frames}
+          onFrameChange={frames > 0 ? setFrame : undefined}
+          keyframesEnabled={false}
+        />
       )}
-      <div className={`play-loading${ready ? " play-loading-done" : ""}`}>{error ? `${T.failed}: ${error}` : T.loading}</div>
-      {paused && (
+      <div className={`play-loading${ready && !error ? " play-loading-done" : ""}`}>
+        <div>{error ? `${T.failed}: ${error}` : progress ? `${T.fetching} ${progress}` : host ? T.opening : T.loading}</div>
+        {host && <div className="play-from">{`${T.from} ${host}`}</div>}
+      </div>
+      {ready && !started && !error && (
+        <div className="play-pause play-start" onClick={resume}>
+          <div className="play-pause-title">{title}</div>
+          <div className="play-from">{`${T.from} ${host}`}</div>
+          <button className="play-start-button">{`▶ ${T.play}`}</button>
+        </div>
+      )}
+      {paused && started && (
         <div className="play-pause" onClick={resume}>
           <div className="play-pause-title">{T.paused}</div>
           <div>{T.resume}</div>

@@ -7,6 +7,7 @@ import { vectorAxes } from "../shared/graph/exposedComponent";
 import { open } from "@tauri-apps/plugin-dialog";
 import { readFile, readTextFile } from "@tauri-apps/plugin-fs";
 import * as THREE from "three";
+import { addBrowserFiles } from "../shared/graph/browserFiles";
 import { isTauri } from "../shared/graph/storage";
 import { CATEGORY_COLOR, NodeCategory, UNKNOWN_CATEGORY_COLOR } from "../shared/graph/categories";
 import { GroupPort, portsOf } from "../shared/graph/groups";
@@ -248,6 +249,8 @@ function fileField(nodeId: string, field: ParamFieldDef & { kind: "file" }, valu
               const file = input.files?.[0];
               if (!file) return;
               const path = file.name;
+              // Kept within reach: packing the project for others reads it again.
+              addBrowserFiles([{ path, file }]);
               const ext = path.split(".").pop()?.toLowerCase() ?? "";
               const isBinary = [
                 "png", "jpg", "jpeg", "webp", "bmp", "hdr", "exr", "tif", "tiff",
@@ -297,6 +300,8 @@ function fileField(nodeId: string, field: ParamFieldDef & { kind: "file" }, valu
               const file = input.files?.[0];
               if (!file) return;
               const path = file.name;
+              // Kept within reach: packing the project for others reads it again.
+              addBrowserFiles([{ path, file }]);
               const ext = path.split(".").pop()?.toLowerCase() ?? "";
               const isBinary = [
                 "png", "jpg", "jpeg", "webp", "bmp", "hdr", "exr", "tif", "tiff",
