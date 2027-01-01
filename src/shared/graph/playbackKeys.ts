@@ -37,7 +37,7 @@ const KEY_CLAIMERS: Record<string, (params: Record<string, unknown>) => unknown[
   "io/keyboard": (params) => [params.key],
   // Named in gameStory.ts and gamePlay.ts; written out so this module does not import the whole game.
   "game/story": () => ["e", "enter", "space", "tab", "c", "arrowup", "arrowdown"],
-  "game/tile-board": () => ["z", "q", "s", "d", "w", "a", "arrowup", "arrowdown", "arrowleft", "arrowright", "backspace", "u", "r", "enter", "n"],
+  "game/tile-board": (params) => [...(params.chooser === true ? ["l"] : []), "z", "q", "s", "d", "w", "a", "arrowup", "arrowdown", "arrowleft", "arrowright", "backspace", "u", "r", "enter", "n"],
   "io/move-input": (params) => {
     const keys = layoutKeys(asMoveLayout(params.layout), [
       String(params.forwardKey ?? ""),

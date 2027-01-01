@@ -15,9 +15,13 @@ import { TILE_EVENT_CARDS } from "../../game/cards/tileEventCards";
 import { tellMarker } from "../../game/markerActions";
 import {
   WAYS, boardScope, buildLevel, firstState, isShaded, isWon, readHappenings, readLegend, readLevels, ruleProblems, stepBoard,
-  type TileCue, type TileHappenings, type TileKind, type TileLevel, type TileMove, type TileRules, type TileState,
+  type LevelDraft, type TileCue, type TileHappenings, type TileKind, type TileLevel, type TileMove, type TileRules, type TileState,
 } from "../../game/tileBoard";
 import { evalExpr, isTrue } from "../../game/storyExpr";
+import {
+  chooserColumns, levelKey, levelPlan, moveCursor, openLevels, publishChooser, readProgress, takeChooserRequest, withdrawChooser, writeProgress,
+  type ChooserLevel, type LevelProgress,
+} from "../../game/levelChooser";
 
 const LEGEND = `. | floor | floor | 0 | #d9cdb4
 ~ | gap | gap
@@ -58,6 +62,7 @@ interface Square {
 }
 
 interface BoardState {
+  id: string;
   group: THREE.Group;
   /** What is made here and thrown away with the level. */
   own: { dispose(): void }[];
@@ -95,11 +100,19 @@ interface BoardState {
   pieces: THREE.Object3D[];
   player: THREE.Object3D | null;
   dots: THREE.InstancedMesh | null;
+  /** Whether the scene was running the last time it was looked at: a game begins when it starts to. */
+  ran: boolean;
+  progress: LevelProgress;
+  /** The level pointed at on the screen to choose one; -1 while it is not up. */
+  choosing: number;
+  /** What that screen shows, and what it was made from. */
+  cards: { key: string; levels: ChooserLevel[] };
 }
 
 const boardCache = createNodeCache<BoardState>((s) => {
   s.own.forEach((o) => o.dispose());
   s.cast.dispose();
+  withdrawChooser(s.id);
 });
 
 /** A square of sliding is quicker than a step. */
@@ -109,7 +122,7 @@ const reachOf = (d: Doing) => Math.max(d.path.length, d.pushedPath.length, 2) - 
 const lengthOf = (d: Doing) => 1 + (reachOf(d) - 1) * GLIDE;
 
 const KEYS: Record<string, readonly string[]> = {
-  0: ["arrowup", "w", "z"], 1: ["arrowright", "d"], 2: ["arrowdown", "s"], 3: ["arrowleft", "a", "q"], undo: ["backspace", "u"], restart: ["r"], next: ["enter", "n"],
+  0: ["arrowup", "w", "z"], 1: ["arrowright", "d"], 2: ["arrowdown", "s"], 3: ["arrowleft", "a", "q"], undo: ["backspace", "u"], restart: ["r"], next: ["enter", "n"], levels: ["l"],
 };
 
 const OBJECT = "object";
@@ -204,7 +217,7 @@ export const TILE_BOARD_NODE: NodeDefinition = {
   },
   defaultParams: {
     levels: LEVELS, level: 1, tiles: LEGEND, happens: "", valueOf: "", stepIf: "", wonIf: "crate_on_target == crate", lightTurns: 0, shadowLength: 1, showNext: true, nextColor: new THREE.Color(0x3d3a78), wash: 0, washColor: new THREE.Color(0xeaf4ff),
-    pace: 0.32, hop: 0.18, afterWin: "next", nextAfter: 4, fit: 0, pointsOf: "floor", location: new THREE.Vector3(0, 0, 0),
+    pace: 0.32, hop: 0.18, afterWin: "next", nextAfter: 4, chooser: false, remember: "", fit: 0, pointsOf: "floor", location: new THREE.Vector3(0, 0, 0),
   },
   paramFields: [
     { id: "levels", label: "Levels", kind: "tile_levels" },
@@ -218,6 +231,9 @@ export const TILE_BOARD_NODE: NodeDefinition = {
     { id: "shadowLength", label: "Shadow Length (squares per height)", kind: "number", step: 0.25, group: "Rules" },
     { id: "afterWin", label: "Once Won", kind: "select", options: ["next", "stay"], optionLabels: ["Goes to the Next Level", "Stays There"], group: "Rules" },
     { id: "nextAfter", label: "Next Level after (s)", kind: "number", step: 0.5, group: "Rules", showIf: { afterWin: ["next"] } },
+    { id: "chooser", label: "Screen to Choose a Level (L)", kind: "boolean", group: "Progress" },
+    { id: "remember", label: "Remembers the Levels Won, as (a name; empty: no)", kind: "text", group: "Progress" },
+    { id: "progressNote", label: "Levels open one after the other. What is remembered stays in the browser, under that name: give each game its own. A game then starts where it was left, as long as Level Shown and Started is 1 and has no wire.", kind: "note", group: "Progress" },
     { id: "showNext", label: "Dots Where the Next Step May Stand", kind: "boolean", group: "Look" },
     { id: "nextColor", label: "Dots", kind: "color", group: "Look", showIf: { showNext: [true] } },
     { id: "wash", label: "Color Spreading from the Player (0–1)", kind: "number", step: 0.05, group: "Look" },
@@ -229,7 +245,7 @@ export const TILE_BOARD_NODE: NodeDefinition = {
     { id: "pointsOf", label: "Points of a Tile (its name)", kind: "text", group: "Output" },
     { id: "valueOf", label: "Value of a Rule (keys, crate_on_target == crate…)", kind: "text", group: "Output" },
     { id: "timelinesNote", label: "A Timeline wired into Object 1, 2… plays apart for each copy. Name its markers: idle, walk, push, slide, send, arrive, blocked, refused, won for what moves; enter, leave, covered, uncovered, gone for squares.", kind: "note", group: "Look" },
-    { id: "keysNote", label: "Arrows, WASD, ZQSD or gamepad · Backspace or U: undo · R: restart · Enter: next level once won", kind: "note" },
+    { id: "keysNote", label: "Arrows, WASD, ZQSD or gamepad · Backspace or U: undo · R: restart · Enter: next level once won · L: choose a level", kind: "note" },
   ],
   evaluate: (inputs, params, ctx) => {
     let s = boardCache.get(ctx.nodeId);
@@ -237,6 +253,7 @@ export const TILE_BOARD_NODE: NodeDefinition = {
       s = {
         group: new THREE.Group(), own: [], key: "", level: null, index: 0, asked: NaN, play: { at: -1, steps: 0, pushes: 0, pieces: [], ground: [], vars: {} }, past: [], doing: null, next: -1, held: new Map(), sun: 0, facing: 0, wonAt: null,
         startedAt: 0, quarter: 0, clock: {}, outbox: [], restartAsked: false, happens: { vars: {}, when: [], show: [] }, made: new Map(), shapes: new Map(), shown: [], leaving: [], now: new Map(), pieces: [], player: null, dots: null,
+        id: ctx.nodeId, ran: false, progress: { at: 0, won: {} }, choosing: -1, cards: { key: "", levels: [] },
         cast: new ClipCast((nodeId, steps) => tellMarker(nodeId, steps, true)),
       };
       s.group.userData.nodeId = ctx.nodeId;
@@ -256,6 +273,15 @@ export const TILE_BOARD_NODE: NodeDefinition = {
     const asked = Math.max(1, Math.round(numberInput(inputs.level, params.level, 1)));
     if (asked !== st.asked || reset || !running) st.index = asked - 1;
     st.asked = asked;
+    const { drafts, errors: unread } = readLevels(levels);
+    const count = drafts.length;
+    const remember = String(params.remember ?? "").trim();
+    if (running && (reset || !st.ran)) {
+      st.progress = remember ? readProgress(remember) : { at: 0, won: {} };
+      st.choosing = -1;
+      if (remember && asked === 1 && !ctx.connectedInputs?.has("level")) st.index = Math.min(st.progress.at, openLevels(drafts, st.progress.won) - 1);
+    }
+    st.ran = running;
     const wired = Object.keys(inputs).filter((id) => id.startsWith(OBJECT) && inputs[id] instanceof THREE.Object3D).map((id) => Number(id.slice(OBJECT.length)));
     const key = JSON.stringify([levels, tiles, st.index, wired]);
     const restart = () => {
@@ -277,7 +303,6 @@ export const TILE_BOARD_NODE: NodeDefinition = {
     if (st.key !== key) {
       st.key = key;
       const { kinds, errors } = readLegend(tiles);
-      const { drafts, errors: unread } = readLevels(levels);
       const last = Math.max(0, drafts.length - 1);
       const built = drafts.length > 0 ? buildLevel(drafts[Math.min(st.index, last)], kinds) : { level: null, problems: ["There is no level yet"] };
       const missing = kinds.filter((k) => k.object > 0 && !wired.includes(k.object - 1)).map((k) => `Tiles, ${k.name}: nothing is wired into Object ${k.object}`);
@@ -296,7 +321,32 @@ export const TILE_BOARD_NODE: NodeDefinition = {
 
     /* Playing --------------------------------------------------------------- */
     const pace = Math.max(0.02, n("pace", 0.32));
-    const pressed = dt > 0 && running && numberInput(inputs.enabled, undefined, 1) > 0.5 && !(Number(inputs.held) > 0.5) ? readKeys(st, inputs.move, dt) : null;
+    const free = numberInput(inputs.enabled, undefined, 1) > 0.5 && !(Number(inputs.held) > 0.5);
+    const keys = dt > 0 && running && (free || st.choosing >= 0) ? readKeys(st, inputs.move, dt) : null;
+    const chooses = params.chooser === true && count > 1;
+    const wasChoosing = chooses && st.choosing >= 0;
+    if (!chooses) st.choosing = -1;
+    else if (keys) {
+      const open = openLevels(drafts, st.progress.won);
+      const clicked = takeChooserRequest(ctx.nodeId);
+      const pick = (to: number) => {
+        st.choosing = -1;
+        // The level under way is taken up as it was left.
+        if (to === st.index && st.wonAt === null) return;
+        if (to === st.index) restart();
+        else st.index = to;
+      };
+      if (keys.levels || clicked?.kind === "toggle") st.choosing = wasChoosing ? -1 : Math.min(st.index, open - 1);
+      else if (wasChoosing) {
+        if (clicked && clicked.level < open) st.choosing = clicked.level;
+        if (keys.way !== undefined) st.choosing = moveCursor(st.choosing, keys.way, chooserColumns(count), open);
+        if (keys.next || clicked?.kind === "pick") {
+          if (clicked?.kind !== "pick" || clicked.level < open) pick(st.choosing);
+        } else if (keys.undo) st.choosing = -1;
+      }
+    }
+    // What is pressed on that screen is not for the board, the key that closes it included.
+    const pressed = free && !wasChoosing && st.choosing < 0 ? keys : null;
     st.quarter = quarterOf(inputs.view, st.quarter);
     // Up is away from whoever looks, wherever they look from.
     if (pressed?.way !== undefined) st.next = (pressed.way + 4 - st.quarter) % 4;
@@ -352,12 +402,25 @@ export const TILE_BOARD_NODE: NodeDefinition = {
         st.outbox.push("step");
         if (step.pushed >= 0) st.outbox.push("push");
         for (const by of ["slide", "send"] as const) if ([...step.path, ...step.pushedPath].some((m) => m.by === by)) st.outbox.push(by);
-        if (isWon(level, rules, step.state)) st.wonAt = time + pace * lengthOf(st.doing);
+        if (isWon(level, rules, step.state)) {
+          st.wonAt = time + pace * lengthOf(st.doing);
+          const won = levelKey(level, st.index);
+          st.progress = { ...st.progress, won: { ...st.progress.won, [won]: Math.min(st.progress.won[won] ?? Infinity, step.state.steps) } };
+          if (remember) writeProgress(remember, st.progress);
+        }
       } else st.outbox.push(step.result);
     }
-    const count = readLevels(levels).drafts.length;
-    if (st.wonAt !== null && params.afterWin !== "stay" && st.index + 1 < count && dt > 0 && (time - st.wonAt > Math.max(0, n("nextAfter", 4)) || (pressed?.next && time > st.wonAt))) st.index++;
+    if (!wasChoosing && st.choosing < 0 && st.wonAt !== null && params.afterWin !== "stay" && st.index + 1 < count && dt > 0 && (time - st.wonAt > Math.max(0, n("nextAfter", 4)) || (pressed?.next && time > st.wonAt))) st.index++;
     if (dt > 0) st.restartAsked = asksRestart;
+    if (dt > 0 && running) {
+      const at = st.wonAt !== null && params.afterWin !== "stay" ? Math.min(st.index + 1, count - 1) : st.index;
+      if (at !== st.progress.at) {
+        st.progress = { ...st.progress, at };
+        if (remember) writeProgress(remember, st.progress);
+      }
+    }
+    if (!chooses || !running) withdrawChooser(ctx.nodeId);
+    else publishChooser(ctx.nodeId, { cursor: st.choosing, index: Math.min(st.index, count - 1), columns: chooserColumns(count), levels: cardsOf(st, drafts, levels, tiles) });
     // Said once, by the view that plays: one that only watches has nothing new to say.
     const said = new Set(dt > 0 ? st.outbox.splice(0) : []);
     const happened: Record<string, number> = {};
@@ -476,6 +539,17 @@ export const TILE_BOARD_NODE: NodeDefinition = {
   },
 };
 
+/** What the screen shows of each level, made again when one is won or the board is repainted. */
+function cardsOf(s: BoardState, drafts: readonly LevelDraft[], levels: string, tiles: string): ChooserLevel[] {
+  const key = JSON.stringify([levels, tiles, s.progress.won]);
+  if (s.cards.key !== key) {
+    const { kinds } = readLegend(tiles);
+    const open = openLevels(drafts, s.progress.won);
+    s.cards = { key, levels: drafts.map((d, i) => ({ name: d.name, open: i < open, best: s.progress.won[levelKey(d, i)] ?? null, plan: levelPlan(d.rows, kinds) })) };
+  }
+  return s.cards.levels;
+}
+
 const squareKey = (cell: number, kind: number) => `${cell}:${kind}`;
 const onBoard = (s: BoardState, q: Square) => (s.made.get(squareKey(q.cell, s.shown[q.cell])) ?? []).includes(q);
 
@@ -584,13 +658,13 @@ function quarterOf(view: unknown, before: number): number {
 }
 
 /** What was just asked for; a way held down asks again after a moment. */
-function readKeys(s: BoardState, move: unknown, dt: number): { way?: number; undo: boolean; restart: boolean; next: boolean } {
+function readKeys(s: BoardState, move: unknown, dt: number): { way?: number; undo: boolean; restart: boolean; next: boolean; levels: boolean } {
   const pad = getGamepadSnapshot(0);
   const v = move as { x?: number; y?: number; z?: number } | undefined;
   const x = (Number(v?.x) || 0) + axisValue(pad, 0);
   const z = (Number(v?.z) || 0) + axisValue(pad, 1);
   const main = Math.max(Math.abs(x), Math.abs(z)) > 0.55 ? (Math.abs(x) > Math.abs(z) ? (x > 0 ? 1 : 3) : z > 0 ? 2 : 0) : -1;
-  const button = { 0: "dpadUp", 1: "dpadRight", 2: "dpadDown", 3: "dpadLeft", undo: "b", restart: "y", next: "a" } as const;
+  const button = { 0: "dpadUp", 1: "dpadRight", 2: "dpadDown", 3: "dpadLeft", undo: "b", restart: "y", next: "a", levels: "start" } as const;
   const asks = (id: keyof typeof button) => {
     const down = KEYS[id].some(isKeyPressed) || buttonValue(pad, button[id]) > 0.5 || String(main) === String(id);
     const before = s.held.get(String(id));
@@ -599,12 +673,12 @@ function readKeys(s: BoardState, move: unknown, dt: number): { way?: number; und
       return false;
     }
     const held = before === undefined ? 0 : before + dt;
-    const again = before !== undefined && id !== "restart" && id !== "next" && held > 0.38;
+    const again = before !== undefined && id !== "restart" && id !== "next" && id !== "levels" && held > 0.38;
     s.held.set(String(id), again ? 0.38 - 0.16 : held);
     return before === undefined || again;
   };
   const way = ([0, 1, 2, 3] as const).filter(asks)[0];
-  return { way, undo: asks("undo"), restart: asks("restart"), next: asks("next") };
+  return { way, undo: asks("undo"), restart: asks("restart"), next: asks("next"), levels: asks("levels") };
 }
 
 export const GAME_TILE_NODES: NodeDefinition[] = [TILE_BOARD_NODE];

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { evaluateGraph, type EvalResult } from "../graph/evaluate";
 import { nodeIssues } from "../graph/nodeIssues";
@@ -9,6 +9,7 @@ import { deserializeProject } from "../graph/storage";
 import type { Graph } from "../graph/types";
 import { musicDescriptionOf } from "../graph/nodes/music";
 import { EngineCore } from "../music/engine/core";
+import { askChooser, chooserColumns, currentChooser, moveCursor, openLevels, readProgress } from "./levelChooser";
 import { findStory } from "./storyRuntime";
 import { buildLevel, firstState, isShaded, readHappenings, readLegend, readLevels, solveBoard } from "./tileBoard";
 
@@ -283,6 +284,108 @@ describe("The Keeper's Memory", () => {
     expect(out("colour").value).toBeLessThan(0.3);
     expect(["first_mirror", "lights_it", "ending_sea"].some((b) => findStory("main")!.seen.has(b))).toBe(false);
   }, 60000);
+});
+
+describe("the levels of a Tile Board", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const disk = (kept = new Map<string, string>()) => {
+    vi.stubGlobal("localStorage", { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) });
+    return kept;
+  };
+  let made = 0;
+  /** Four rooms of two squares, each game a board of its own. */
+  const board = (more: Record<string, unknown> = {}) => {
+    const id = `levels${made++}`;
+    const params = { ...DEFAULT_REGISTRY.get("game/tile-board")!.defaultParams, levels: "== A\n@o.\n== B\n@.o\n== C\n@o.\n== D\n@o.", wonIf: "on_target", nextAfter: 1, chooser: true, remember: "rooms", ...more };
+    const game = player({ nodes: [{ id, type: "game/tile-board", params, position: { x: 0, y: 0 } }], connections: [], keyframes: {}, markers: [], exposedParams: [] } as unknown as Graph);
+    game.run(0.2);
+    return { ...game, id, now: () => game.out(id), screen: () => currentChooser()!.chooser };
+  };
+
+  it("opens them one after the other, and keeps the fewest steps", () => {
+    const kept = disk();
+    const { press, run, now, screen } = board();
+    expect(screen()).toMatchObject({ cursor: -1, index: 0, columns: 4 });
+    expect(screen().levels.map((l) => l.open)).toEqual([true, false, false, false]);
+    press("arrowright");
+    press("arrowleft");
+    expect(now().won).toBe(1);
+    run(1.2);
+    expect(now().level).toBe(2);
+    expect(screen().levels.map((l) => [l.open, l.best])).toEqual([[true, 1], [true, null], [false, null], [false, null]]);
+    // Won again by a longer way: what was done better stays.
+    press("l");
+    press("arrowleft");
+    press("enter");
+    press("r");
+    press("arrowdown");
+    expect(now().level).toBe(1);
+    press("arrowright");
+    expect(screen().levels[0].best).toBe(1);
+    expect(JSON.parse(kept.get("tsuji-levels:rooms")!)).toEqual({ at: 1, won: { A: 1 } });
+  });
+
+  it("starts where it was left, unless told where to start", () => {
+    disk(new Map([["tsuji-levels:rooms", JSON.stringify({ at: 2, won: { A: 1, B: 2 } })]]));
+    expect(board().now()).toMatchObject({ level: 3, title: "C" });
+    expect(board({ level: 2 }).now().level).toBe(2);
+    expect(board({ remember: "" }).now().level).toBe(1);
+    expect(board({ remember: "other" }).now().level).toBe(1);
+  });
+
+  it("is not led astray by what it finds kept", () => {
+    for (const text of ["", "null", "{", "[]", "{\"at\":-3,\"won\":{\"A\":\"x\"}}", "{\"at\":\"far\"}", "{\"at\":99}"]) {
+      disk(new Map([["tsuji-levels:rooms", text]]));
+      expect(board().now().level, text).toBe(1);
+    }
+    expect(readProgress("rooms").won).toEqual({});
+  });
+
+  it("holds the board while one chooses, by keys or by clicks, and only among the open ones", () => {
+    disk(new Map([["tsuji-levels:rooms", JSON.stringify({ at: 1, won: { A: 1 } })]]));
+    const { press, run, now, screen, id } = board();
+    press("arrowright");
+    expect(now()).toMatchObject({ level: 2, steps: 1 });
+    press("l");
+    expect(screen().cursor).toBe(1);
+    press("arrowright");
+    expect(screen().cursor).toBe(1);
+    expect(now().steps).toBe(1);
+    // Closed, or the same level chosen: it goes on from where it was.
+    press("l");
+    expect(screen().cursor).toBe(-1);
+    press("l");
+    press("enter");
+    expect(now()).toMatchObject({ level: 2, steps: 1 });
+    askChooser(id, { kind: "toggle" });
+    run(0.1);
+    askChooser(id, { kind: "pick", level: 3 });
+    run(0.1);
+    expect([screen().cursor, now().level]).toEqual([1, 2]);
+    askChooser(id, { kind: "pick", level: 0 });
+    askChooser(id, { kind: "point", level: 1 });
+    run(0.1);
+    expect(screen().cursor).toBe(-1);
+    expect(now()).toMatchObject({ level: 1, steps: 0, won: 0 });
+  });
+
+  it("does not go on to the next level behind the screen", () => {
+    disk();
+    const { press, run, now } = board();
+    press("arrowright");
+    press("l");
+    run(3);
+    expect(now()).toMatchObject({ level: 1, won: 1 });
+    // Chosen once won, a level begins again.
+    press("enter");
+    expect(now()).toMatchObject({ level: 1, steps: 0, won: 0 });
+  });
+
+  it("moves over the rows without leaving what is open", () => {
+    expect([3, 4, 8, 10, 12, 20].map(chooserColumns)).toEqual([3, 4, 4, 5, 6, 6]);
+    expect([moveCursor(3, 2, 5, 7), moveCursor(3, 2, 5, 5), moveCursor(6, 0, 5, 7), moveCursor(1, 0, 5, 7), moveCursor(6, 1, 5, 7), moveCursor(0, 3, 5, 7)]).toEqual([6, 3, 1, 1, 6, 0]);
+    expect(openLevels([{ name: "A" }, { name: "" }], { "#2": 4 })).toBe(2);
+  });
 });
 
 describe("a Tile Board by itself", () => {

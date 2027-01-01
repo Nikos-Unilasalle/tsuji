@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react";
 import { currentHud } from "../game/hudStore";
+import { currentChooser } from "../game/levelChooser";
 import type { StoryHud } from "../game/storyRuntime";
+import { buildChooser } from "./levelChooserHud";
 import "./gameHud.css";
 
 const LABELS = {
@@ -199,24 +201,37 @@ function buildHud(root: HTMLElement) {
   };
 }
 
-/** Draws what a Story node wants on screen — dialogue, prompts, letters — over the camera view, in the render frame. */
+/** Draws what a Story node wants on screen — dialogue, prompts, letters — and a Tile Board's levels, over the camera view, in the render frame. */
 export function GameHudOverlay({ frame }: { frame: { x: number; y: number; width: number; height: number } }) {
   const ref = useRef<HTMLDivElement>(null);
+  const levels = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const root = ref.current;
-    if (!root) return;
+    const over = levels.current;
+    if (!root || !over) return;
     root.replaceChildren();
+    over.replaceChildren();
+    const drawLevels = buildChooser(over);
     const draw = buildHud(root);
     let id = 0;
     const tick = () => {
       const hud = currentHud();
       root.style.display = hud ? "block" : "none";
       if (hud) draw(hud);
+      const playing = currentChooser();
+      over.style.display = playing ? "block" : "none";
+      if (playing) drawLevels(playing.nodeId, playing.chooser, hud?.language ?? "en");
       id = requestAnimationFrame(tick);
     };
     id = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(id);
   }, []);
   const size = Math.max(9, Math.min(frame.height / 42, frame.width / 62));
-  return <div ref={ref} className="game-hud" style={{ left: frame.x, top: frame.y, width: frame.width, height: frame.height, fontSize: size }} />;
+  const style = { left: frame.x, top: frame.y, width: frame.width, height: frame.height, fontSize: size };
+  return (
+    <>
+      <div ref={ref} className="game-hud" style={style} />
+      <div ref={levels} className="game-hud" style={style} />
+    </>
+  );
 }
