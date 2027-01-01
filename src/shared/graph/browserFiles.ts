@@ -10,6 +10,43 @@ const folderFiles = new Map<string, File>();
 
 const normalise = (path: string) => path.replace(/\\/g, "/").replace(/^\.\//, "").replace(/^\/+/, "");
 
+/** Where the files that came inside a project are, as its nodes name them (see packProject.ts). */
+export const PACKED_FOLDER = "files/";
+/** Kept as they were written, to be written again when the project is saved; each is made a File when first asked for. */
+const packed = new Map<string, { text: string; file?: File }>();
+
+/** The files of the project that was just opened; they take the place of the last one's. */
+export function setPackedFiles(files: Record<string, string> | undefined): void {
+  packed.clear();
+  for (const [path, text] of Object.entries(files ?? {})) if (path.startsWith(PACKED_FOLDER)) packed.set(path, { text });
+}
+
+function packedFile(path: string): File | null {
+  const entry = packed.get(path);
+  if (!entry) return null;
+  if (!entry.file) {
+    try {
+      const binary = atob(entry.text);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      entry.file = new File([bytes], path.split("/").pop() ?? path);
+    } catch {
+      return null;
+    }
+  }
+  return entry.file;
+}
+
+/** Those a written project still names, or that stand beside one it names. */
+export function packedFilesOf(serialized: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [path, { text }] of packed) {
+    const folder = path.slice(0, path.indexOf("/", PACKED_FOLDER.length) + 1);
+    if (folder && serialized.includes(`"${folder}`)) out[path] = text;
+  }
+  return out;
+}
+
 export function setBrowserFolder(files: { path: string; file: File }[]): void {
   folderFiles.clear();
   for (const { path, file } of files) folderFiles.set(normalise(path), file);
@@ -56,6 +93,8 @@ export function requestProjectFolder(request: FolderRequest): void {
  */
 export function findBrowserFile(path: string): File | null {
   const wanted = normalise(path);
+  const inside = packedFile(wanted);
+  if (inside) return inside;
   const exact = folderFiles.get(wanted);
   if (exact) return exact;
   for (const [key, file] of folderFiles) {

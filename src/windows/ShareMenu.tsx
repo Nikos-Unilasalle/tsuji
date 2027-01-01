@@ -23,6 +23,8 @@ export interface ShareMenuProps {
   exportProgress?: number;
   /** Absent hides the row entirely — e.g. an empty graph, nothing to schematize. */
   onExportGraphSvg?: () => void;
+  /** Opens the steps that lead to an address anyone can open the project at. */
+  onShareLink?: () => void;
 }
 
 /**
@@ -48,6 +50,7 @@ export const ShareMenu: React.FC<ShareMenuProps> = ({
   exportMode = null,
   exportProgress = 0,
   onExportGraphSvg,
+  onShareLink,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [source, setSource] = useState<ExportSource>("3d");
@@ -94,7 +97,7 @@ export const ShareMenu: React.FC<ShareMenuProps> = ({
       <button
         className={`top-bar-button top-bar-button-share${isOpen || isOutputOpen ? " top-bar-button-output-active" : ""}`}
         onClick={toggleOpen}
-        title="Fullscreen output and export"
+        title="Share a link, fullscreen output and export"
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <circle cx="18" cy="5" r="3" />
@@ -124,6 +127,20 @@ export const ShareMenu: React.FC<ShareMenuProps> = ({
               {isOutputOpen ? "Closes the external output window." : "Fullscreen projection on external monitor or projector."}
             </span>
           </button>
+
+          {onShareLink && (
+            <button
+              type="button"
+              className="share-menu-item"
+              onClick={() => {
+                onShareLink();
+                setIsOpen(false);
+              }}
+            >
+              <span className="share-menu-item-label">Share a Link</span>
+              <span className="share-menu-item-desc">Put the project online: a game, an animation, anything. Whoever has the link opens it in a browser.</span>
+            </button>
+          )}
 
           {hasView2DNode && onToggleView2D && (
             <button

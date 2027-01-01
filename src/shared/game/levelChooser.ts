@@ -1,3 +1,4 @@
+import { scopedName } from "../saveScope";
 import type { TileRole } from "./cards/tileCards";
 import type { LevelDraft, TileKind } from "./tileBoard";
 
@@ -25,7 +26,7 @@ export function openLevels(drafts: readonly Pick<LevelDraft, "name">[], won: Lev
   return Math.max(1, Math.min(drafts.length, open));
 }
 
-const storageKey = (name: string) => `tsuji-levels:${name}`;
+const storageKey = (name: string) => `tsuji-levels:${scopedName(name)}`;
 
 export function readProgress(name: string): LevelProgress {
   try {

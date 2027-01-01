@@ -65,6 +65,7 @@ import { findRenderNode, findRenderNodeId } from "./shared/graph/nodes/render";
 import { findView2DNodeId } from "./shared/graph/nodes/view2d";
 import { rehydrateFileNodesFromDisk } from "./shared/graph/rehydrateFiles";
 import { cloneGraph, cloneParams, cloneParamValue } from "./shared/graph/cloneGraph";
+import { withActiveCamera } from "./shared/graph/activeCamera";
 import { consumeCameraHandoffRequest } from "./shared/graph/cameraHandoffStore";
 import { consumeCanvasSwitchRequest } from "./shared/graph/canvasSwitchStore";
 import { computeSkinWeightTargets, consumeSkinBindRequests, SKIN_COMPUTE_ACTION, SKIN_REWEIGH_ACTION, skinReweighParams } from "./shared/graph/nodes/skin";
@@ -405,6 +406,15 @@ function LiveTimelineBar({
  * library needed for three routes.
  */
 function App() {
+  // A link to play pasted into a tab that is already here changes the address without loading anything.
+  useEffect(() => {
+    const wasPlay = window.location.hash;
+    const onHash = () => {
+      if (window.location.hash !== wasPlay && (window.location.hash.startsWith("#/play/") || wasPlay.startsWith("#/play/"))) window.location.reload();
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
   if (window.location.hash === "#/output") {
     return <OutputWindow />;
   }
@@ -875,26 +885,7 @@ function MainEditor() {
    * hand-off rather than the operator's last real edit.
    */
   const activateCameraNode = useCallback((nodeId: string) => {
-    setGraph((prevGraph) => {
-      const target = prevGraph.nodes.find((n) => n.id === nodeId);
-      if (!target) return prevGraph;
-      const isCameraLike = (type: string) => type === CAMERA_NODE.type || type === CAMERA_FLY_TO_NODE.type;
-      if (!isCameraLike(target.type)) return prevGraph;
-      if (target.params.active === true && prevGraph.nodes.every((n) => n.id === nodeId || !isCameraLike(n.type) || n.params.active !== true)) {
-        // Already the sole active camera — returning the same graph keeps
-        // this off the render path entirely.
-        return prevGraph;
-      }
-
-      return {
-        ...prevGraph,
-        nodes: prevGraph.nodes.map((n) => {
-          if (n.id === nodeId) return { ...n, params: { ...n.params, active: true } };
-          if (isCameraLike(n.type)) return { ...n, params: { ...n.params, active: false } };
-          return n;
-        }),
-      };
-    });
+    setGraph((prevGraph) => withActiveCamera(prevGraph, nodeId));
   }, [setGraph]);
 
   const onEvaluatedResults = useCallback(
