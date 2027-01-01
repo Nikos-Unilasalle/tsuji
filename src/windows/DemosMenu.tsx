@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DEMO_CATALOG, DemoEntry } from "../shared/demos";
 import { deserializeProject } from "../shared/graph/storage";
@@ -36,14 +36,17 @@ export const DemosMenu: React.FC<DemosMenuProps> = ({ onLoadDemo, onError }) => 
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
+  const placePanel = useCallback(() => {
+    if (!rootRef.current) return;
+    const rect = rootRef.current.getBoundingClientRect();
+    setPanelPos({
+      top: Math.max(6, rect.bottom + 6),
+      left: Math.max(12, rect.left),
+    });
+  }, []);
+
   const toggleOpen = () => {
-    if (!isOpen && rootRef.current) {
-      const rect = rootRef.current.getBoundingClientRect();
-      setPanelPos({
-        top: rect.bottom + 6,
-        left: Math.max(12, rect.left),
-      });
-    }
+    if (!isOpen) placePanel();
     setIsOpen((v) => !v);
   };
 
@@ -57,13 +60,12 @@ export const DemosMenu: React.FC<DemosMenuProps> = ({ onLoadDemo, onError }) => 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") setIsOpen(false);
     };
-    // The panel follows the button it hangs from, so the page scrolling away
-    // under it closes it — but not its own list scrolling: that used to close
-    // the menu on the first wheel tick, and the ticks after it then landed on
-    // the viewport behind and zoomed it.
-    const onScrollOrResize = (e?: Event) => {
-      if (e && panelRef.current && e.target instanceof Node && panelRef.current.contains(e.target)) return;
-      setIsOpen(false);
+    // The panel follows the button it hangs from. It must not close here: on a
+    // tablet, the on-screen keyboard resizes (or scrolls) the page as soon as
+    // the filter box takes focus, which would shut the menu while it is in use.
+    const onScrollOrResize = (e: Event) => {
+      if (e.target instanceof Node && panelRef.current?.contains(e.target)) return;
+      placePanel();
     };
 
     window.addEventListener("pointerdown", onPointerDown);
@@ -76,7 +78,7 @@ export const DemosMenu: React.FC<DemosMenuProps> = ({ onLoadDemo, onError }) => 
       window.removeEventListener("resize", onScrollOrResize);
       window.removeEventListener("scroll", onScrollOrResize, true);
     };
-  }, [isOpen]);
+  }, [isOpen, placePanel]);
 
   // Reopening should feel like opening, not like resuming someone else's scroll.
   useEffect(() => {
@@ -140,7 +142,8 @@ export const DemosMenu: React.FC<DemosMenuProps> = ({ onLoadDemo, onError }) => 
         >
           <input
             className="demos-menu-search"
-            autoFocus
+            // Only with a mouse: on touch, focusing pops the keyboard over the list.
+            autoFocus={window.matchMedia("(hover: hover) and (pointer: fine)").matches}
             value={query}
             placeholder="Filter demos…"
             onChange={(e) => setQuery(e.target.value)}
