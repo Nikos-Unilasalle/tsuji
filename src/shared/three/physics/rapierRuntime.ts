@@ -196,6 +196,11 @@ export function buildColliderDesc(
   api: typeof RAPIER,
   shape: Exclude<ColliderShape, "auto">,
   geometry: ColliderGeometry,
+  /**
+   * Triangle meshes only: what rolls over one no longer catches on the edges between its triangles. It takes faces that
+   * look outwards, and lets through what comes from behind them, so it is the author's to ask for.
+   */
+  smooth = false,
 ): RAPIER.ColliderDesc | null {
   const size = geometry.box.getSize(new THREE.Vector3());
   const centre = geometry.box.getCenter(new THREE.Vector3());
@@ -222,7 +227,7 @@ export function buildColliderDesc(
       desc = api.ColliderDesc.convexHull(geometry.vertices);
       break;
     case "trimesh":
-      desc = api.ColliderDesc.trimesh(geometry.vertices, geometry.indices);
+      desc = api.ColliderDesc.trimesh(geometry.vertices, geometry.indices, smooth ? api.TriMeshFlags.FIX_INTERNAL_EDGES : undefined);
       break;
   }
 

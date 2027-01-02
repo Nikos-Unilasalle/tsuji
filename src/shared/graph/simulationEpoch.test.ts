@@ -153,9 +153,8 @@ describe("the physics world rebuilds on a new epoch", () => {
     const fallen = ball.position.y;
     expect(fallen).toBeLessThan(10);
 
-    // The world is rebuilt, and the body with it — at whatever pose the object
-    // currently has, which is what "start over from here" means for a scene
-    // whose objects the graph places.
+    // The world is rebuilt, and the body with it — where the graph placed the
+    // object, not where the solver had last written it.
     resetSimulations();
     const world = PHYSICS_WORLD_NODE.evaluate({}, worldParams, ctx("w1", 1.55)) as {
       world: unknown;
@@ -168,7 +167,7 @@ describe("the physics world rebuilds on a new epoch", () => {
     ) as { position: THREE.Vector3; velocity: THREE.Vector3 };
 
     // A fresh world starts with no bodies until each one re-registers.
-    expect(after.position.y).toBeCloseTo(fallen, 3);
+    expect(after.position.y).toBeCloseTo(10, 3);
     // The inherited fall speed is gone, which is the point of the rebuild.
     expect(Math.abs(after.velocity.y)).toBeLessThan(1);
   });

@@ -410,8 +410,8 @@ describe("simulation", () => {
       makeContext("ball-8", 0),
     ) as { position: THREE.Vector3 };
 
-    // Re-created where the object now sits, with no inherited velocity.
-    expect(out.position.y).toBeCloseTo(fallen, 3);
+    // Re-created where the graph has the object, with no inherited velocity.
+    expect(out.position.y).toBeCloseTo(10, 3);
   });
 
   test("gravity is wired, so zero gravity leaves a body floating", () => {
@@ -447,6 +447,79 @@ describe("simulation", () => {
     }
     expect((last.position as THREE.Vector3).x).toBeGreaterThan(0.5);
     expect(last.speed).toBeGreaterThan(0);
+  });
+
+  test("a ball rolls over the edges of a mesh without catching, when asked", () => {
+    /** How high a fast ball ever hops, rolling along a floor made of long thin triangles. */
+    const hop = (smoothEdges: boolean) => {
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 2, 400, 3).rotateX(-Math.PI / 2));
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12));
+      ball.position.set(-25, 0.1, 0);
+      for (const o of [floor, ball]) o.updateMatrixWorld(true);
+      const id = `edges-${smoothEdges}`;
+      let highest = 0;
+      let far = -25;
+      for (let frame = 0; frame < 180; frame++) {
+        const at = (n: string) => makeContext(`${id}-${n}`, frame / 60);
+        const w = PHYSICS_WORLD_NODE.evaluate({}, worldParams({ timestep: 1 / 240, maxSteps: 16 }), at("w")) as { world: unknown };
+        RIGID_BODY_NODE.evaluate({ world: w.world, geometry: floor }, bodyParams({ bodyType: "fixed", shape: "trimesh", smoothEdges, restitution: 0 }), at("floor"));
+        const force = new THREE.Vector3(frame >= 10 && frame < 20 ? 90 : 0, 0, 0);
+        const b = RIGID_BODY_NODE.evaluate({ world: w.world, geometry: ball, force }, bodyParams({ shape: "sphere", ccd: true, restitution: 0 }), at("ball")) as { position: THREE.Vector3 };
+        if (b.position.x < 28) highest = Math.max(highest, b.position.y - 0.1);
+        far = b.position.x;
+      }
+      return { highest, far };
+    };
+    expect(hop(true).highest).toBeLessThan(0.002);
+    expect(hop(true).far).toBeGreaterThan(-5);
+  });
+
+  test("a reset puts things back where the graph has them, not where they fell", () => {
+    const of = (id: string, type: string, params: Record<string, unknown>) => ({ id, type, params: { ...DEFAULT_REGISTRY.get(type)!.defaultParams, ...params }, position: { x: 0, y: 0 } });
+    const wire = (from: string, to: string) => {
+      const [[a, b], [c, d]] = [from.split("."), to.split(".")];
+      return { id: `${from}>${to}`, fromNode: a, fromSocket: b, toNode: c, toSocket: d };
+    };
+    let graph: Graph = {
+      nodes: [of("rw", "physics/world", {}), of("rball", "object/sphere", { location: new THREE.Vector3(2, 5, 0), scale: new THREE.Vector3(0.2, 0.2, 0.2) }), of("rb", "physics/rigid-body", { shape: "sphere" }), of("again", "value/constant", { value: 0 })],
+      connections: [wire("rw.world", "rb.world"), wire("rball.geometry", "rb.geometry"), wire("again.out", "rw.reset")],
+    };
+    let time = 0;
+    const height = (frames: number) => {
+      let y = 0;
+      for (let i = 0; i < frames; i++) {
+        time += 1 / 60;
+        const r = evaluateGraph(graph, DEFAULT_REGISTRY, { time, step: 0, nodeId: "", isPlaying: true, simulationRun: true });
+        y = (r.get("rb")!.position as THREE.Vector3).y;
+      }
+      return y;
+    };
+    const ask = (value: number) => (graph = { ...graph, nodes: graph.nodes.map((n) => (n.id === "again" ? { ...n, params: { ...n.params, value } } : n)) });
+    for (let round = 0; round < 3; round++) {
+      expect(height(60), `round ${round}`).toBeLessThan(2);
+      ask(1);
+      expect(height(1), `round ${round}`).toBeCloseTo(5, 1);
+      ask(0);
+    }
+  });
+
+  test("a force pushes while it is there, no longer and no harder", () => {
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 8));
+    ball.updateMatrixWorld(true);
+    const world = worldParams({ gravity: new THREE.Vector3(0, 0, 0) });
+    const params = bodyParams({ shape: "sphere", linearDamping: 0 });
+    const speeds: number[] = [];
+    for (let frame = 0; frame < 120; frame++) {
+      const w = PHYSICS_WORLD_NODE.evaluate({}, world, makeContext("w-11", frame / 60)) as { world: unknown };
+      const force = new THREE.Vector3(frame >= 10 && frame < 40 ? 20 : 0, 0, 0);
+      speeds.push((RIGID_BODY_NODE.evaluate({ world: w.world, geometry: ball, force }, params, makeContext("ball-11", frame / 60)) as { speed: number }).speed);
+    }
+    // Each frame under it adds as much as the one before: a steady force does not pile up.
+    expect(speeds[35] - speeds[34]).toBeCloseTo(speeds[15] - speeds[14], 4);
+    expect(speeds[15] - speeds[14]).toBeGreaterThan(0);
+    // Let go, the ball keeps the speed it has.
+    expect(speeds[41]).toBeGreaterThan(0);
+    expect(speeds[119]).toBeCloseTo(speeds[41], 4);
   });
 });
 
