@@ -1,9 +1,10 @@
 import * as THREE from "three";
 import type { EvalContext, NodeDefinition } from "../types";
-import { createNodeCache, disposeObject3D } from "../nodeCaches";
+import { createNodeCache } from "../nodeCaches";
 import { objectWorldPosition, worldMatrixOf } from "../objectPosition";
 import { givenStamp, givenValue, keepValue, savedKey } from "../savedValues";
 import { perSession, sessionKey } from "../sessionState";
+import { rotationToQuaternion } from "../rotationMode";
 import { fromBoolean, toBoolean } from "../sockets";
 import { numberInput } from "./object";
 import { asVector3 } from "./transform";
@@ -43,33 +44,23 @@ function posesOf(value: unknown, parts: boolean): (THREE.Matrix4 | null)[] {
   return one ? [one] : [];
 }
 
-const OUTLINE = 0x7dd3fc;
 type Shape = "sphere" | "box" | "cone";
 
-function outlineOf(shape: Shape): THREE.LineSegments {
-  const points: number[] = [];
-  const line = (a: number[], b: number[]) => points.push(...a, ...b);
-  const ring = (at: (c: number, s: number) => number[]) => {
-    for (let i = 0; i < 48; i++) {
-      const [a, b] = [(i / 48) * Math.PI * 2, ((i + 1) / 48) * Math.PI * 2];
-      line(at(Math.cos(a), Math.sin(a)), at(Math.cos(b), Math.sin(b)));
-    }
-  };
-  if (shape === "sphere") {
-    ring((c, s) => [c, 0, s]);
-    ring((c, s) => [c, s, 0]);
-    ring((c, s) => [0, c, s]);
-  } else if (shape === "cone") {
-    ring((c, s) => [c, s, -1]);
-    for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) line([0, 0, 0], [x, y, -1]);
-  }
-  const geometry = shape === "box" ? new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)) : new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
-  const lines = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: OUTLINE, transparent: true, opacity: 0.85, depthTest: false }));
-  lines.userData.isHelper = true;
-  lines.renderOrder = 990;
-  lines.raycast = () => {};
-  lines.matrixAutoUpdate = false;
-  return lines;
+/** What the 3D view draws of a zone, and what its gizmo edits (see three/triggerZones.ts). Handed back as `__triggerZone`. */
+export interface TriggerZoneView {
+  shape: Shape;
+  poses: (THREE.Matrix4 | null)[];
+  radius: number;
+  size: THREE.Vector3;
+  /** The cone's whole opening, in degrees. */
+  angle: number;
+  enabled: boolean;
+  /** Ranks of the zones someone is in. */
+  occupied: number[];
+  running: boolean;
+  /** It stands at its own Location and Rotation, wired to nothing. */
+  placed: boolean;
+  radiusWired: boolean;
 }
 
 interface ZoneHistory {
@@ -81,10 +72,8 @@ interface ZoneHistory {
 }
 interface ZoneState {
   sessions: Map<string, ZoneHistory>;
-  outlines: THREE.Group;
-  shape: Shape | null;
 }
-const zoneCache = createNodeCache<ZoneState>((s) => disposeObject3D(s.outlines));
+const zoneCache = createNodeCache<ZoneState>();
 
 export const TRIGGER_ZONE_NODE: NodeDefinition = {
   type: "logic/trigger-zone",
@@ -103,12 +92,12 @@ export const TRIGGER_ZONE_NODE: NodeDefinition = {
     { id: "leave", label: "Leave", type: "value" },
     { id: "distance", label: "Distance", type: "value" },
     { id: "index", label: "Which Zone", type: "value" },
-    { id: "geometry", label: "Outline (editor)", type: "geometry" },
   ],
-  defaultParams: { shape: "sphere", location: new THREE.Vector3(0, 0, 0), radius: 2, size: new THREE.Vector3(2, 2, 2), angle: 60, parts: false, enabled: 1 },
+  defaultParams: { shape: "sphere", location: new THREE.Vector3(0, 0, 0), rotation: new THREE.Vector3(0, 0, 0), radius: 2, size: new THREE.Vector3(2, 2, 2), angle: 60, parts: false, enabled: 1 },
   paramFields: [
     { id: "shape", label: "Shape", kind: "select", options: ["sphere", "box", "cone"], optionLabels: ["Sphere", "Box", "Cone (Field of View)"] },
     { id: "location", label: "Location (when nothing is wired)", kind: "vector" },
+    { id: "rotation", label: "Rotation (°)", kind: "vector", step: 1, degrees: true, showIf: { shape: ["box", "cone"] } },
     { id: "radius", label: "Radius / Reach", kind: "number", step: 0.1, showIf: { shape: ["sphere", "cone"] } },
     { id: "size", label: "Size", kind: "vector", showIf: { shape: ["box"] } },
     { id: "angle", label: "Angle (°)", kind: "number", step: 1, showIf: { shape: ["cone"] } },
@@ -118,8 +107,7 @@ export const TRIGGER_ZONE_NODE: NodeDefinition = {
   evaluate: (inputs, params, ctx) => {
     let s = zoneCache.get(ctx.nodeId);
     if (!s) {
-      s = { sessions: new Map(), outlines: new THREE.Group(), shape: null };
-      s.outlines.userData.nodeId = ctx.nodeId;
+      s = { sessions: new Map() };
       zoneCache.set(ctx.nodeId, s);
     }
     const past = perSession(s.sessions, sessionKey(ctx), (): ZoneHistory => ({ clock: null, occupied: new Set(), entered: false, left: false }));
@@ -134,7 +122,10 @@ export const TRIGGER_ZONE_NODE: NodeDefinition = {
     const size = asVector3(params.size, new THREE.Vector3(2, 2, 2));
     const half = Math.min(179, Math.max(1, numberInput(undefined, params.angle, 60))) / 2;
     // Wired but empty (a model still loading) is no zone at all, rather than one at the origin.
-    const zones = ctx.connectedInputs?.has("zone") ? posesOf(inputs.zone, params.parts === true) : [poseOf(asVector3(params.location, new THREE.Vector3()))];
+    const placed = !ctx.connectedInputs?.has("zone");
+    const zones = placed
+      ? [new THREE.Matrix4().compose(asVector3(params.location, new THREE.Vector3()), rotationToQuaternion(asVector3(params.rotation, new THREE.Vector3()), params), new THREE.Vector3(1, 1, 1))]
+      : posesOf(inputs.zone, params.parts === true);
     const enabled = toBoolean(inputs.enabled ?? params.enabled ?? 1);
     const targets = posesOf(inputs.target, false).flatMap((m) => (m ? [new THREE.Vector3().setFromMatrixPosition(m)] : []));
 
@@ -178,24 +169,11 @@ export const TRIGGER_ZONE_NODE: NodeDefinition = {
       past.clock = readClock(ctx);
     }
 
-    const group = s.outlines;
-    group.visible = !running;
-    if (group.visible) {
-      if (s.shape !== shape) {
-        disposeObject3D(group);
-        group.clear();
-        s.shape = shape;
-      }
-      while (group.children.length < zones.length) group.add(outlineOf(shape));
-      const wide = shape === "cone" ? Math.tan(THREE.MathUtils.degToRad(Math.min(half, 80))) * radius : radius;
-      const scale = shape === "box" ? size : new THREE.Vector3(wide, wide, radius);
-      group.children.forEach((line, i) => {
-        const pose = zones[i];
-        line.visible = Boolean(pose);
-        if (pose) line.matrix.copy(pose).scale(scale);
-      });
-    }
-    return { inside: fromBoolean(occupied.size > 0), enter: fromBoolean(enter), leave: fromBoolean(leave), distance: Number.isFinite(distance) ? distance : 0, index, geometry: group };
+    const __triggerZone: TriggerZoneView = {
+      shape, poses: zones, radius, size, angle: half * 2, enabled, occupied: [...occupied.keys()], running, placed,
+      radiusWired: ctx.connectedInputs?.has("radius") === true,
+    };
+    return { inside: fromBoolean(occupied.size > 0), enter: fromBoolean(enter), leave: fromBoolean(leave), distance: Number.isFinite(distance) ? distance : 0, index, __triggerZone };
   },
 };
 

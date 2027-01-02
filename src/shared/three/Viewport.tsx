@@ -37,6 +37,8 @@ import { GizmoTarget, resolveGizmoTarget } from "../graph/transformLookup";
 import { CLIP_BOX_NODE, VISUAL_SLICE_NODE } from "../graph/nodes/visualSlice";
 import { DECAL_NODE } from "../graph/nodes/decal";
 import { POSE_PROXY_NODES } from "./poseProxyNodes";
+import { createTriggerZoneOverlay, zoneGizmoModes, zoneScale, zoneScalePatch } from "./triggerZones";
+import type { TriggerZoneView } from "../graph/nodes/trigger";
 import { createCurvePointHandles } from "./curveHandles";
 import { CurveHud, type CurveEditInfo, type CurveOp } from "./CurveHud";
 import { createPointCloudHandles } from "./pointCloudHandles";
@@ -2137,10 +2139,11 @@ export function Viewport({
       // result has in common, regardless of which key it's under.
       const nodeResult = latestResultsRef.current?.get(nodeId);
       const object = nodeResult && (Object.values(nodeResult).find((v) => v instanceof THREE.Object3D) as THREE.Object3D | undefined);
-      if (!object) return;
+      const zoneBox = triggerZones?.boundsOf(nodeId) ?? null;
+      if (!object && !zoneBox) return;
 
-      const box = new THREE.Box3().setFromObject(object);
-      const center = box.isEmpty() ? object.getWorldPosition(new THREE.Vector3()) : box.getCenter(new THREE.Vector3());
+      const box = zoneBox ?? new THREE.Box3().setFromObject(object!);
+      const center = box.isEmpty() ? object!.getWorldPosition(new THREE.Vector3()) : box.getCenter(new THREE.Vector3());
       const radius = box.isEmpty() ? 0 : box.getSize(new THREE.Vector3()).length() / 2;
       const comfortableRadius = Math.max(radius, 0.75);
 
@@ -2638,6 +2641,12 @@ export function Viewport({
     paintPoseProxy();
     const soundIcons = new Map<string, THREE.Sprite>();
 
+    // Trigger Zones: all of them drawn, and a stand-in at the selected one for the gizmo to hold — see triggerZones.ts.
+    const triggerZones = outputMode ? null : createTriggerZoneOverlay();
+    const zoneProxy = new THREE.Object3D();
+    /** The selected zone, as it was before any drag under way. */
+    let zoneHeld: { nodeId: string; view: TriggerZoneView; modes: TransformGizmoMode[] } | null = null;
+
     // Force Field 3D proxy: shows interactive position & direction helper for
     // particles/force-field — same structure as the Particle Emitter proxy
     // (core + one ring + arrow) so the editor's helper markers read as one
@@ -2711,6 +2720,8 @@ export function Viewport({
       editorUiScene.add(decalProxy);
       editorUiScene.add(poseProxy);
       editorUiScene.add(soundIconGroup);
+      if (triggerZones) editorUiScene.add(triggerZones.group);
+      editorUiScene.add(zoneProxy);
       editorUiScene.add(forceFieldProxy);
       editorUiScene.add(emitterProxy);
       editorUiScene.add(gizmoPivotProxy);
@@ -3773,7 +3784,7 @@ export function Viewport({
         // just whatever eventually gets written back to the graph.
         // (Edit Mesh's selection proxy snaps relative to where the drag began,
         // in applyEditMeshDrag, not to this absolute grid.)
-        if (snapEnabled && transformModeRef.current === "translate" && object !== editMeshCentroidProxy) {
+        if (snapEnabled && transformControls.getMode() === "translate" && object !== editMeshCentroidProxy) {
           object.position.set(
             Math.round(object.position.x / TRANSLATION_SNAP) * TRANSLATION_SNAP,
             Math.round(object.position.y / TRANSLATION_SNAP) * TRANSLATION_SNAP,
@@ -3871,6 +3882,18 @@ export function Viewport({
               scale: new THREE.Vector3(Math.abs(object.scale.x), Math.abs(object.scale.y), Math.abs(object.scale.z)),
             });
           }
+          return;
+        }
+
+        // A Trigger Zone: each mode writes its own param, its dimensions standing in for a scale.
+        if (object === zoneProxy && zoneHeld && onTransformChangeRef.current) {
+          const mode = transformControls.getMode();
+          const found = findNodeDeep(graphRef.current, zoneHeld.nodeId);
+          const patch =
+            mode === "scale" ? zoneScalePatch(zoneHeld.view, object.scale)
+            : mode === "rotate" ? { rotation: quaternionToRotation(object.quaternion, found ? paramsWithDefaults(found) : undefined).rotation }
+            : { location: object.position.clone() };
+          onTransformChangeRef.current(zoneHeld.nodeId, patch as TransformPatch);
           return;
         }
 
@@ -6713,6 +6736,13 @@ export function Viewport({
           })
         : undefined;
 
+      // A Trigger Zone is clicked by its outline, unless something solid stands in front of it.
+      const zoneHit = raycaster && showUiOverlayRef.current ? triggerZones?.pick(raycaster, activeCamera, host.clientHeight) : null;
+      if (zoneHit && (!hit || zoneHit.distance <= hit.distance + zoneHit.slack)) {
+        onSelectNodeRef.current(zoneHit.nodeId);
+        return;
+      }
+
       const pickedId = hit ? selectableNodeIdFor(hit.object, graphRef.current) : null;
       onSelectNodeRef.current(pickedId);
       // A node that edits by picking (SDF Stack's layers) is told where the click went.
@@ -8193,6 +8223,23 @@ export function Viewport({
         soundIcons.delete(id);
       }
 
+      // Trigger Zones, and the gizmo's hold on the selected one.
+      if (triggerZones) {
+        triggerZones.sync(results, selectedNodeIdRef.current, poseProxyColor);
+        if (!(transformControls?.dragging && transformControls.object === zoneProxy)) {
+          const id = selectedNodeIdRef.current;
+          const view = id ? (results.get(id)?.__triggerZone as TriggerZoneView | undefined) : undefined;
+          const pose = view?.poses.find((p) => p !== null);
+          const modes = view && pose ? zoneGizmoModes(view) : [];
+          zoneHeld = id && view && modes.length > 0 ? { nodeId: id, view, modes } : null;
+          if (view && pose) {
+            zoneProxy.position.setFromMatrixPosition(pose);
+            zoneProxy.quaternion.setFromRotationMatrix(pose);
+            zoneProxy.scale.copy(zoneScale(view));
+          }
+        }
+      }
+
       // Force Field proxy — position and axis gizmo
       if (!outputMode && (selectedNodeForPivot?.type === "particles/force-field" || selectedNodeForPivot?.type === "particles/curl-noise")) {
         forceFieldProxyNodeId = selectedNodeForPivot.id;
@@ -8287,6 +8334,8 @@ export function Viewport({
           pickedCurveHandle = decalProxy;
         } else if (poseProxyNodeId) {
           pickedCurveHandle = poseProxy;
+        } else if (zoneHeld) {
+          pickedCurveHandle = zoneProxy;
         } else if (forceFieldProxyNodeId) {
           pickedCurveHandle = forceFieldProxy;
         } else if (emitterProxyNodeId) {
@@ -8302,8 +8351,11 @@ export function Viewport({
         transformControls.setMode(
           pickedCurveHandle === poseProxy && poseProxyChannels === "location"
             ? (poseProxyRadii && transformModeRef.current === "scale" ? "scale" : "translate")
-            : transformModeRef.current,
+            : pickedCurveHandle === zoneProxy && zoneHeld && !zoneHeld.modes.includes(transformModeRef.current)
+              ? zoneHeld.modes[0]
+              : transformModeRef.current,
         );
+        if (pickedCurveHandle === zoneProxy) transformControls.setSpace(objectOrientationRef.current === "local" ? "local" : "world");
         transformControls.enabled = true;
         transformControls.showX = true;
         transformControls.showY = true;
@@ -9171,6 +9223,8 @@ export function Viewport({
       decalProxyFace.material.dispose();
       poseProxy.removeFromParent();
       soundIconGroup.removeFromParent();
+      triggerZones?.dispose();
+      zoneProxy.removeFromParent();
       for (const icon of soundIcons.values()) (icon.material as THREE.Material).dispose();
       soundIcons.clear();
       soundIconTexture.dispose();

@@ -467,7 +467,7 @@ tween open 1 1.8
 
 Deux nodes de la catégorie *Logic* vont avec :
 
-- **Trigger Zone** : dit quand quelque chose entre dans une sphère, une boîte ou un cône (le champ d'une caméra). *Inside, Enter, Leave, Distance, Which Zone*. Une liste de points fait autant de zones. Le cône ne tient pas compte des obstacles.
+- **Trigger Zone** : dit quand quelque chose entre dans une sphère, une boîte ou un cône (le champ d'une caméra). *Inside, Enter, Leave, Distance, Which Zone*. Une liste de points fait autant de zones. Le cône ne tient pas compte des obstacles. Son volume se voit dans la vue 3D sans rien relier : cliquer son contour la sélectionne, et le gizmo la déplace, la tourne et la redimensionne. Reliée à un objet, elle le suit, et seule sa taille se règle au gizmo. Pendant le jeu, seule la zone sélectionnée reste visible ; elle se remplit quand quelqu'un est dedans.
 - **Counter** : compte les impulsions, avec ou sans limites. Quand une Story enregistre la partie (`save`), sa valeur l'est aussi, et *Continue* la rend : l'objet pris reste pris. Décocher *Kept in the Saved Game* pour un compteur qui doit repartir de zéro.
 
 - **Attach** (catégorie *Transform*) : fait suivre un objet par un autre, tant qu'on le demande. Relier l'objet, puis son porteur dans *Holder* : une matrice, un objet, une position. *Held While On* suit une valeur ; *Attach* et *Release* sont des impulsions. *Stays Upright* le garde droit, pour une lanterne ou une tasse. Lâché, il reste là, ou se pose sur le terrain relié à *Ground*.
