@@ -48,6 +48,13 @@ export const DEMO_CATALOG: DemoCategory[] = [
           "An exhibition at night, through your own eyes, whose works only live while you look at them. One group says it for all six: a Trigger Zone shaped as the camera's view, and an Integrate that is the work's own clock. Every work is a formula of that clock: a sea, a sunflower, pendulums, a city, a knot, slow rain. See the six of them, and the last room opens. Replace a work by one of yours: the gallery does the rest.",
       },
       {
+        file: "demo_game_minigolf.tsuji",
+        label: "Three Holes Before Tea",
+        play: true,
+        description:
+          "A minigolf: round a giant teapot, between the sails of a mill, through a looping and over a pond with a dragon in it. Drag to aim, hold Space for strength, let go. The ball is a Rigid Body, the sails hang on a Constraint with a motor and knock it about, a putt is a Force held for a fifth of a second. The Story keeps the score, lays the ball on each tee and places the cameras. No node was made for it: take the lanes away, wire in your own, and it is another course.",
+      },
+      {
         file: "demo_game_snow_at_noon.tsuji",
         label: "Snow at Noon",
         play: true,

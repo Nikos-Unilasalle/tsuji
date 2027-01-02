@@ -415,6 +415,18 @@ out night ─► Expression 17.5 + 5x ─► heure du ciel
 
 Trois exemples, dans Demos → *Games* : **Snow at Noon** (`tools/gen_snow_at_noon.py`), dix niveaux, pour l'ombre et la lumière, un pas au soleil payé d'une poignée de neige et le marbre où l'on glisse ; **Gone Fishing** (`tools/gen_gone_fishing.py`) pour la clé, la porte, la glace, les téléporteurs et les objets animés ; **The Keeper's Memory** (`tools/gen_keeper.py`) pour un plateau qui raconte : il dit à la Story ce qui a retrouvé sa place, elle répond par la pièce suivante, la couleur et la musique. Limites : un seul joueur, un bloc poussé à la fois, 24 cases de côté.
 
+### Un jeu de balle avec la physique
+
+Exemple complet : **Three Holes Before Tea** (`tools/gen_minigolf.py`), un minigolf fait avec les nodes existants.
+
+- **Frapper** : une *Force* sur le Rigid Body de la balle, le temps d'un instant. Elle agit tant qu'elle est là, et cesse avec elle.
+- **Remettre la balle au départ** : donner la place à sa *Matrix*, puis une impulsion à *Reset* du Physics World. Chaque corps repart d'où le graphe le place.
+- **Rouler sans accrocher** : sur le Rigid Body du sol, *Balls Roll Smoothly over Its Edges*. Les faces du modèle doivent regarder vers l'extérieur.
+- **Un obstacle qui tourne** : un corps *dynamic*, sans gravité, tenu par un **Constraint** en *hinge* avec un moteur en *velocity*.
+- **Viser** : le *Yaw* d'une Orbit Camera. Pour suivre la balle et changer de sens à chaque trou, *Parent* place la caméra dans le repère de la balle.
+
+Le détail du parcours et des réglages : `tools/golf/README.md`.
+
 ## Raconter
 
 **Story → Open the story editor** : les scènes à gauche, les étapes de la scène à droite, en cartes. Une scène a un nom et un moment où elle arrive.

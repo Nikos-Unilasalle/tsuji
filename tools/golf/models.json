@@ -1,0 +1,13 @@
+{
+  "ending": "Whimsical storybook miniature golf prop, high quality animated film look, rich hand-painted natural materials with visible grain, warm slightly worn, crisp detailed clean silhouette",
+  "negative": "ground plane, base, pedestal, floor, text, letters, blurry, flat colours",
+  "models": {
+    "mill": [18000, "Tall fairytale windmill tower without any sails or blades, tapered round tower of cream plaster with patches of exposed stone blocks, conical roof of overlapping rose-red scalloped shingles with a golden finial, wooden balcony running all round halfway up, arched blue-framed windows glowing warm yellow, small round wooden hub plate on the front under the roof, a slim round side turret with a purple pointed roof, a little ivy climbing the wall"],
+    "teapot": [12000, "Giant antique porcelain teapot, round cream-white glazed body with fine crackle, hand-painted pink roses and green leaves, curved spout, ornate looping handle, domed lid with a small gold knob, worn gold trim on the edges"],
+    "ship": [18000, "Small cartoon pirate galleon ship, rich carved brown wooden hull with planks and dark red painted band, gun ports, high stern with small lit windows and a lantern, two masts with rolled cream sails and rope rigging, crow's nest, plain black flag, golden figurehead at the bow"],
+    "dragon": [16000, "Friendly sleepy sea serpent dragon rising out of water, turquoise green scales with lighter belly, purple fins along the back, small curled horns, gentle half closed eyes, long neck arching up with the head lowered forward, neck cut flat at the bottom"],
+    "treehouse": [20000, "Huge ancient storybook oak tree with a thick twisted trunk, roots spreading wide, big rounded masses of lush green leaves, a small wooden treehouse with an orange shingled roof built on a round wooden platform with railing in the branches, a spiral of wooden steps round the trunk, hanging vines"],
+    "clock": [14000, "Square fairytale clock tower, lower part of grey stone blocks, upper part of carved warm wood, one big ivory clock face with roman hour marks and brass hands on each side, large brass and wooden gear wheels on the sides, steep blue slate roof with little dormer windows and a golden finial"],
+    "mushrooms": [9000, "Cluster of three storybook toadstool mushrooms of different heights growing together, glossy red cap with raised cream spots on the tallest, orange cap and pink cap on the smaller ones, thick cream stems with fine gills under the caps, tuft of moss at the foot"]
+  }
+}
