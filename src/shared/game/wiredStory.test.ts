@@ -304,3 +304,72 @@ describe("The Garden Door", () => {
     expect(game.out("in_garden").inside).toBe(1);
   });
 });
+
+describe("a place wired to an object", () => {
+  const script = `place gate\nplace well 4 -5\n\n== go\nwhen start\nobjective Reach it @gate`;
+  const post = (id: string, x: number) => node(id, "object/box", { location: new THREE.Vector3(x, 0.5, -6), scale: new THREE.Vector3(1, 1, 1) });
+  const story = (text = script) => node("story", "game/story", { script: text, titleScreen: false, save: false });
+  const issues = () => nodeIssues("story") ?? [];
+
+  it("is a socket only when it has no coordinates, and survives the cards", () => {
+    const def = DEFAULT_REGISTRY.get("game/story")!;
+    const ids = (text: string) => def.dynamicInputs!([], undefined as never, { script: text }).filter((s) => s.id.startsWith("place:"));
+    expect(ids(script)).toEqual([{ id: "place:gate", label: "@gate", type: "any" }]);
+    expect(parseStory(script).errors).toEqual([]);
+    expect(readStoryDoc(script).places).toEqual([{ name: "gate", x: 0, z: 0, up: 0, wired: true }, { name: "well", x: 4, z: -5, up: 0 }]);
+    expect(writeStoryDoc(readStoryDoc(script))).toContain("place gate\nplace well 4 -5");
+    expect(parseStory("place gate 3").errors).toHaveLength(1);
+  });
+
+  it("is between the posts of a merged gate, and follows it", () => {
+    const left = post("left", 1);
+    const right = post("right", 5);
+    const graph = graphOf([left, right, node("gate", "structure/merge"), story()], [link("left.geometry", "gate.in0"), link("right.geometry", "gate.in1"), link("gate.geometry", "story.place:gate")]);
+    const p = player(graph);
+    p.run(0.2);
+    expect(p.out("story").objective.x).toBeCloseTo(3);
+    expect(p.out("story").objective.z).toBeCloseTo(-6);
+    expect(p.out("story").objective.y).toBeCloseTo(1.6);
+    left.params = { ...left.params, location: new THREE.Vector3(3, 0.5, -6) };
+    right.params = { ...right.params, location: new THREE.Vector3(7, 0.5, -6) };
+    p.run(0.1);
+    expect(p.out("story").objective.x).toBeCloseTo(5);
+  });
+
+  it("takes an Empty or a position, at their own height", () => {
+    const empty = node("gate", "object/empty", { location: new THREE.Vector3(2, 3, 1) });
+    for (const socket of ["geometry", "location", "matrix"]) {
+      const p = player(graphOf([empty, story()], [link(`gate.${socket}`, "story.place:gate")]), `${SESSION}-${socket}`);
+      p.run(0.2);
+      expect(p.out("story").objective.toArray().map((v: number) => Math.round(v * 100) / 100)).toEqual([2, 4.6, 1]);
+      disposeEvalSession(`${SESSION}-${socket}`);
+      disposeNodeCaches("story");
+    }
+  });
+
+  it("sends the player there", () => {
+    const text = `place gate\n\n== go\nwhen start\nteleport @gate yaw 90`;
+    const p = player(graphOf([post("gate", 4), story(text)], [link("gate.geometry", "story.place:gate")]));
+    p.run(0.2);
+    expect(new THREE.Vector3().setFromMatrixPosition(p.out("story").teleport).x).toBeCloseTo(4);
+  });
+
+  it("says so when nothing is wired, and shows no marker", () => {
+    const p = player(graphOf([story()]));
+    p.run(0.2);
+    expect(p.out("story").objective).toBeNull();
+    expect(p.out("story").text).toBe("Reach it");
+    expect(issues().join()).toContain('nothing says where "gate" is');
+  });
+
+  it("is still followed after a saved game", () => {
+    const program = parseStory(script);
+    const hooks = { sound: () => {}, save: () => {}, ground: () => 0, place: () => null };
+    const first = new StoryRuntime(program, hooks, [], false, false, "en");
+    first.objectiveText = "Reach it";
+    first.objectivePlace = program.places.get("gate")!;
+    const again = new StoryRuntime(program, hooks, [], false, false, "en");
+    again.restore(JSON.parse(JSON.stringify(first.snapshot())));
+    expect(again.objectivePlace?.wire).toBe("gate");
+  });
+});

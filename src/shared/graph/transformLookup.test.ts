@@ -370,7 +370,8 @@ describe("GIZMO_SELECTABLE_TYPES coverage", () => {
     // own kind. Anything else owning a pose and missing from the list simply
     // got no gizmo — Polygon did, for as long as it existed.
     // A Timeline is only a palette entry: what it places is a group, listed as such.
-    const exempt = new Set(["transform", "transform/pivot", "transform/matrix-transform", "structure/timeline"]);
+    // A Trigger Zone has a gizmo of its own, which edits its dimensions (three/triggerZones.ts).
+    const exempt = new Set(["transform", "transform/pivot", "transform/matrix-transform", "structure/timeline", "logic/trigger-zone"]);
     const missing = [...DEFAULT_REGISTRY.values()]
       .filter((def) => def.defaultParams?.location instanceof THREE.Vector3 && def.defaultParams?.rotation !== undefined)
       .filter((def) => !def.dynamicInputs && !def.inputs.some((socket) => socket.id === "geometry"))

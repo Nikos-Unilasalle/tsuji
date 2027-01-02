@@ -63,6 +63,8 @@ export interface StoryHooks {
   save(data: StorySave): void;
   /** Ground height, to stand cameras and markers on. */
   ground(x: number, z: number): number;
+  /** Where the object wired to a place is now. */
+  place?(name: string): StoryPlace | null;
   /** Plays or pauses every Timeline of that name. */
   clip?(name: string, request: ClipRequest): void;
 }
@@ -531,7 +533,8 @@ export class StoryRuntime {
         this.shotReleased = { at: this.now, blend: seconds(1, 1.5) };
         break;
       case "teleport": {
-        const place = this.placeOf(text);
+        const named = this.placeOf(text);
+        const place = named?.wire ? this.hooks.place?.(named.wire) : named;
         if (place) {
           const yaw = text.match(/\byaw\s+(-?[\d.]+)/);
           this.teleport = { to: new THREE.Vector3(place.x, this.hooks.ground(place.x, place.z) + 1.2 + place.up, place.z), yaw: yaw ? (Number(yaw[1]) * Math.PI) / 180 : null, at: this.now };
