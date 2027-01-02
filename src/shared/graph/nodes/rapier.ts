@@ -380,6 +380,30 @@ function honourUpstreamTransform(mesh: THREE.Object3D) {
 }
 
 /**
+ * Where the graph itself put a mesh, kept apart from where the solver has taken it: writing the solver's pose back
+ * erases the first, and a node whose inputs did not change is not asked for it again. Without this a Reset would
+ * start over from wherever things had come to rest.
+ */
+const authoredPoses = new WeakMap<THREE.Object3D, { authored: THREE.Matrix4; solved: THREE.Matrix4 | null }>();
+
+/** Notes what the graph says of a mesh, unless what it holds is only the solver's last word. */
+function noteAuthored(mesh: THREE.Object3D) {
+  if (mesh.matrixAutoUpdate) mesh.updateMatrix();
+  const slot = authoredPoses.get(mesh);
+  if (!slot) authoredPoses.set(mesh, { authored: mesh.matrix.clone(), solved: null });
+  else if (!slot.solved || !slot.solved.equals(mesh.matrix)) slot.authored.copy(mesh.matrix);
+}
+
+/** Puts a mesh back where the graph put it. */
+function backToAuthored(mesh: THREE.Object3D) {
+  const slot = authoredPoses.get(mesh);
+  if (!slot?.solved?.equals(mesh.matrix)) return;
+  mesh.matrix.copy(slot.authored);
+  mesh.matrix.decompose(mesh.position, mesh.quaternion, mesh.scale);
+  mesh.matrixWorldNeedsUpdate = true;
+}
+
+/**
  * What the set of targets *is*, rather than where they have got to.
  *
  * Rebuilding on every pose change would restart the simulation every frame;
@@ -528,6 +552,7 @@ function refitColliders(
   state: BodyState,
   targets: readonly BodyTarget[],
   shape: Exclude<ColliderShape, "auto">,
+  smooth: boolean,
 ): void {
   const shapes = new Map<string, ColliderGeometry | null>();
   const world = handle.world;
@@ -553,7 +578,7 @@ function refitColliders(
 
     try {
       const scaled = target.instanceIndex >= 0 ? scaleColliderGeometry(base, _refitScale) : base;
-      const desc = buildColliderDesc(api, shape, scaled);
+      const desc = buildColliderDesc(api, shape, scaled, smooth);
       if (!desc) continue;
       const body = entry.body;
       for (let c = body.numColliders() - 1; c >= 0; c--) {
@@ -636,6 +661,7 @@ export const RIGID_BODY_NODE: NodeDefinition = {
   defaultParams: {
     bodyType: "dynamic",
     shape: "auto",
+    smoothEdges: false,
     split: "per-child",
     mass: 1,
     friction: 0.7,
@@ -648,6 +674,7 @@ export const RIGID_BODY_NODE: NodeDefinition = {
   paramFields: [
     { id: "bodyType", label: "Body Type", kind: "select", options: [...BODY_TYPES] },
     { id: "shape", label: "Collider Shape", kind: "select", options: [...COLLIDER_SHAPES] },
+    { id: "smoothEdges", label: "Balls Roll Smoothly over Its Edges (faces outwards)", kind: "boolean", showIf: { shape: ["auto", "trimesh"] } },
     {
       id: "split",
       label: "Split",
@@ -729,17 +756,23 @@ export const RIGID_BODY_NODE: NodeDefinition = {
     const isDynamic = bodyType === "dynamic";
     const shape = resolveShape(asShape(params.shape), isDynamic);
     const split = asSplit(params.split);
+    const smooth = shape === "trimesh" && Boolean(params.smoothEdges);
 
     // An upstream node that re-authors its meshes through their properties
     // each frame (Bar Graph) must still be heard once they are bodies.
+    const before = bodyCache.get(ctx.nodeId);
+    const startsOver = !before || before.worldNodeId !== handle.nodeId || before.generation !== handle.generation;
     object.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh) honourUpstreamTransform(child);
+      if (!(child as THREE.Mesh).isMesh) return;
+      honourUpstreamTransform(child);
+      noteAuthored(child);
+      if (startsOver) backToAuthored(child);
     });
 
     const targets = collectBodyTargets(object, split);
     if (targets.length === 0) return idle();
 
-    const signature = `${bodyType}|${shape}|${split}|${handle.generation}|${describeTargets(targets)}`;
+    const signature = `${bodyType}|${shape}${smooth ? "~" : ""}|${split}|${handle.generation}|${describeTargets(targets)}`;
     let state = bodyCache.get(ctx.nodeId);
 
     if (!state || state.signature !== signature || state.worldNodeId !== handle.nodeId) {
@@ -815,7 +848,7 @@ export const RIGID_BODY_NODE: NodeDefinition = {
           // each distinct size needs its own scaled copy of the shape.
           const scaled =
             target.instanceIndex >= 0 ? scaleColliderGeometry(base, _poseScale) : base;
-          const colliderDesc = buildColliderDesc(api, shape, scaled);
+          const colliderDesc = buildColliderDesc(api, shape, scaled, smooth);
           if (colliderDesc) handle.world.createCollider(colliderDesc, body);
 
           entries.push({
@@ -852,7 +885,7 @@ export const RIGID_BODY_NODE: NodeDefinition = {
         state.entries[i].instanceIndex = targets[i].instanceIndex;
       }
       // Same bodies, maybe new sizes: resize colliders on the bodies in place.
-      refitColliders(api, handle, state, targets, shape);
+      refitColliders(api, handle, state, targets, shape, smooth);
     }
 
     const linearDamping = Math.max(0, numberInput(undefined, params.linearDamping, 0.05));
@@ -894,6 +927,9 @@ export const RIGID_BODY_NODE: NodeDefinition = {
 
       if (isDynamic) {
         if (mass > 0) body.setAdditionalMass(mass, true);
+        // Rapier keeps what it is given until told otherwise: a force of one frame would push for ever, and a steady one
+        // grow with each.
+        body.resetForces(false);
         if (hasForce && advancing) body.addForce({ x: force.x, y: force.y, z: force.z }, true);
       }
 
@@ -933,6 +969,8 @@ export const RIGID_BODY_NODE: NodeDefinition = {
         _parentInverse.decompose(entry.mesh.position, entry.mesh.quaternion, entry.mesh.scale);
         entry.mesh.matrixWorldNeedsUpdate = true;
         rememberWritten(entry.mesh);
+        const slot = authoredPoses.get(entry.mesh);
+        if (slot) slot.solved = (slot.solved ?? new THREE.Matrix4()).copy(entry.mesh.matrix);
       }
     }
 

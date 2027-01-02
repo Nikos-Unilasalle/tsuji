@@ -175,7 +175,6 @@ export const DemosMenu: React.FC<DemosMenuProps> = ({ onLoadDemo, onError }) => 
                       className="demos-menu-item"
                       disabled={loadingFile !== null}
                       onClick={() => handlePick(demo.file)}
-                      title={demo.description}
                     >
                       <span className="demos-menu-item-label">{demo.label}</span>
                       <span className="demos-menu-item-desc">{demo.description}</span>

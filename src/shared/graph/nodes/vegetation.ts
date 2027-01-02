@@ -43,7 +43,6 @@ import {
   createSwayingMaterial,
   createWindSwayUniforms,
   isPatchedForSway,
-  updateSwayMatrix,
 } from "../../three/vegetation/windSway";
 import {
   InteractionMapState,
@@ -842,7 +841,6 @@ export const TREE_NODE: NodeDefinition = {
     barkUniforms.uSwayAnchorY.value = 0;
     barkUniforms.uSwayHeight.value = state.height;
     barkUniforms.uSwayStiffness.value = Math.max(0.1, numberInput(undefined, params.trunkStiffness, 2.2));
-    updateSwayMatrix(group, barkUniforms);
 
     barkMaterial.color.copy(asColor(params.barkColor, new THREE.Color(0x5a4130)));
     barkMaterial.roughness = Math.max(0, Math.min(1, numberInput(undefined, params.barkRoughness, 0.9)));
@@ -1138,7 +1136,6 @@ export const WIND_SWAY_NODE: NodeDefinition = {
       mesh.material = Array.isArray(mesh.material) ? (patched as THREE.Material[]) : (patched[0] as THREE.Material);
     }
 
-    updateSwayMatrix(source, state.uniforms);
 
     if (source.matrixAutoUpdate) source.updateMatrix();
     return { geometry: source, matrix: source.matrix.clone() };
