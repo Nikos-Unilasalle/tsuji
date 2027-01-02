@@ -779,7 +779,7 @@ describe("geometry/wind-sway node", () => {
     expect(shader.vertexShader).toContain("uniform vec2 uWindDirection;");
     expect(shader.vertexShader).toContain("windOffset(swayWorld.xz)");
     expect(shader.vertexShader.indexOf("#include <begin_vertex>")).toBeLessThan(
-      shader.vertexShader.indexOf("transformed = (uSwayMatrixInverse"),
+      shader.vertexShader.indexOf("transformed += inverse(mat3(modelMatrix))"),
     );
   });
 

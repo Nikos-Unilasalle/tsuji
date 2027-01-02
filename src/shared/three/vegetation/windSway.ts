@@ -11,17 +11,16 @@ import { WIND_GLSL, WIND_UNIFORM_DECL, createWindUniforms } from "./windField";
  * amount is masked by height, so a trunk is planted and a tip whips.
  *
  * The displacement is computed in world space (wind is a property of the
- * world, not of the model) and converted back with a uniform inverse matrix
- * rather than a GLSL `inverse()` call — one CPU-side invert per frame is
- * cheaper than one per vertex, and it keeps the chunk valid on any GLSL
- * version three targets.
+ * world, not of the model) and converted back by the object's own matrix, in
+ * the shader. A uniform would be cheaper, but a material is shared: every copy
+ * of a swaying tree (Spawn, Array) would be converted back as if it stood
+ * where the first one does, its trunk far from its leaves.
  */
 export interface WindSwayUniforms extends Record<string, THREE.IUniform> {
   uSwayInfluence: THREE.IUniform<number>;
   uSwayAnchorY: THREE.IUniform<number>;
   uSwayHeight: THREE.IUniform<number>;
   uSwayStiffness: THREE.IUniform<number>;
-  uSwayMatrixInverse: THREE.IUniform<THREE.Matrix4>;
 }
 
 export function createWindSwayUniforms(): WindSwayUniforms {
@@ -31,7 +30,6 @@ export function createWindSwayUniforms(): WindSwayUniforms {
     uSwayAnchorY: { value: 0 },
     uSwayHeight: { value: 1 },
     uSwayStiffness: { value: 1.6 },
-    uSwayMatrixInverse: { value: new THREE.Matrix4() },
   } as WindSwayUniforms;
 }
 
@@ -41,7 +39,6 @@ const SWAY_DECLARATIONS = /* glsl */ `
   uniform float uSwayAnchorY;
   uniform float uSwayHeight;
   uniform float uSwayStiffness;
-  uniform mat4 uSwayMatrixInverse;
 
   ${WIND_GLSL}
 `;
@@ -53,8 +50,8 @@ const SWAY_BODY = /* glsl */ `
     swayMask = pow(swayMask, uSwayStiffness);
     vec2 swayOffset = windOffset(swayWorld.xz) * uSwayInfluence * swayMask;
     // Bending shortens: drop the vertex as it leans, or the mesh visibly stretches.
-    swayWorld.xyz += vec3(swayOffset.x, -length(swayOffset) * 0.25, swayOffset.y);
-    transformed = (uSwayMatrixInverse * swayWorld).xyz;
+    vec3 swayShift = vec3(swayOffset.x, -length(swayOffset) * 0.25, swayOffset.y);
+    transformed += inverse(mat3(modelMatrix)) * swayShift;
   }
 `;
 
@@ -107,10 +104,4 @@ export function createSwayingMaterial(
   nodeId: string,
 ): THREE.Material {
   return patchMaterialForSway(source.clone(), uniforms, nodeId);
-}
-
-/** Keeps the inverse-model uniform current. Call once per frame per swaying mesh. */
-export function updateSwayMatrix(mesh: THREE.Object3D, uniforms: WindSwayUniforms): void {
-  mesh.updateWorldMatrix(true, false);
-  uniforms.uSwayMatrixInverse.value.copy(mesh.matrixWorld).invert();
 }
