@@ -12726,10 +12726,10 @@ export function Viewport({
                     onClick={() => setTransformMode(mode)}
                     title={
                       mode === "translate"
-                        ? "Gizmo: Translate (W)"
+                        ? "Gizmo: Translate (G or W)"
                         : mode === "rotate"
-                        ? "Gizmo: Rotate (E)"
-                        : "Gizmo: Scale (R)"
+                        ? "Gizmo: Rotate (R)"
+                        : "Gizmo: Scale (S)"
                     }
                   >
                     {mode === "translate" ? (

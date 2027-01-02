@@ -5,7 +5,8 @@ import { createNodeCache } from "../nodeCaches";
 import { onEvalSessionDisposed } from "../evaluate";
 import { isKeyPressed } from "./keyboard";
 import { buttonValue, getGamepadSnapshot } from "../gamepadRuntime";
-import { parseStory, storyPorts, type StoryPort, type StoryProgram } from "../../game/storyScript";
+import { objectMiddle } from "../objectPosition";
+import { parseStory, storyPorts, type StoryPlace, type StoryProgram } from "../../game/storyScript";
 import { StoryRuntime, shotPose, publishStory, takeStart, withdrawSessionStories, withdrawStory, type StorySave } from "../../game/storyRuntime";
 import { publishHud, withdrawHud } from "../../game/hudStore";
 import { clickCount } from "../../game/playerInput";
@@ -18,21 +19,33 @@ import { forgetSavedSession, giveValuesBack, valuesToSave } from "../savedValues
 import { askClips } from "../clipPlayback";
 import { setNodeIssues } from "../nodeIssues";
 import { sentEvents } from "../../game/directory";
-import { LANDSCAPE_INPUT, gameDelta, isRunning, landscapeInput, playerInput, type GameClock } from "./gameShared";
+import { LANDSCAPE_INPUT, gameDelta, isRunning, landscapeInput, placeOf, playerInput, type GameClock } from "./gameShared";
 
-/** The sockets the script asks for: "in key" is `in:key`, "out open 0" is `out:open`. */
+/** The sockets the script asks for: "in key" is `in:key`, "out open 0" is `out:open`, "place well" is `place:well`. */
 const IN = "in:";
 const OUT = "out:";
+const PLACE = "place:";
 
 /**
  * Those the script declares, then those it no longer does but that still hold a wire: renaming a line must not lose
  * the cable plugged into it.
  */
-function scriptSockets(declared: StoryPort[], prefix: string, wired: Iterable<string>): SocketDef[] {
-  const sockets: SocketDef[] = declared.map((p) => ({ id: prefix + p.name, label: p.name, type: p.type }));
+function scriptSockets(declared: { name: string; type: SocketDef["type"]; label?: string }[], prefix: string, wired: Iterable<string>): SocketDef[] {
+  const sockets: SocketDef[] = declared.map((p) => ({ id: prefix + p.name, label: p.label ?? p.name, type: p.type }));
   for (const id of new Set(wired)) if (id.startsWith(prefix) && !sockets.some((s) => s.id === id)) sockets.push({ id, label: `${id.slice(prefix.length)} (not in the script)`, type: "any" });
   return sockets;
 }
+/** Labelled as the script calls them: "@well". */
+const placeSockets = (names: string[], wired: Iterable<string>) => scriptSockets(names.map((name) => ({ name, label: `@${name}`, type: "any" })), PLACE, wired);
+
+/** Where an object, a position or a pose wired to a place is, or null while nothing comes. */
+function wiredPlace(value: unknown, field: LandscapeField | null): StoryPlace | null {
+  const found = value instanceof THREE.Object3D ? objectMiddle(value) : placeOf(value);
+  if (!found) return null;
+  const { x, y, z } = found.at;
+  return { x, z, up: Math.max(0, ("bottom" in found ? found.bottom : y) - standHeight(field, x, z)) };
+}
+
 const STARTER_STORY = `// Lines before the first beat: places and starting variables.
 in at_well
 place well 0 -8
@@ -69,6 +82,8 @@ interface StoryState {
   keys: Record<string, boolean>;
   clicks: number;
   sounding: boolean;
+  /** Where the place a wire gives is now. */
+  place: (name: string) => StoryPlace | null;
   /** The render loop it was last told in. */
   session: string;
   /** The graph last searched for who sends the events the script waits for, and those nobody does. */
@@ -112,7 +127,7 @@ export const STORY_NODE: NodeDefinition = {
   label: "Story",
   category: "game",
   description:
-    "The game's script: beats that run when something happens — dialogue, letters, choices, objectives, camera shots, sounds — and the variables they change. What it hears and what it changes are wires: write \"in knock\" and \"out open 0\" at the top of the script, and it has those sockets.",
+    "The game's script: beats that run when something happens — dialogue, letters, choices, objectives, camera shots, sounds — and the variables they change. What it hears and what it changes are wires: write \"in knock\" and \"out open 0\" at the top of the script, and it has those sockets. \"place well\" is one too: the object wired to it is where @well is.",
   inputs: [
     playerInput("player", "Player"),
     LANDSCAPE_INPUT,
@@ -120,6 +135,7 @@ export const STORY_NODE: NodeDefinition = {
   ],
   dynamicInputs: (connections, _types, params) => [
     ...scriptSockets(storyPorts(String(params?.script ?? "")).ins, IN, connections.map((c) => c.toSocket)),
+    ...placeSockets(storyPorts(String(params?.script ?? "")).wiredPlaces, connections.map((c) => c.toSocket)),
     playerInput("player", "Player"),
     LANDSCAPE_INPUT,
     { id: "reveal", label: "Reveal Objective", type: "value" as const },
@@ -170,6 +186,7 @@ export const STORY_NODE: NodeDefinition = {
             writeSave(name, { ...data, values: valuesToSave(holder.state?.session ?? "", (id) => there.has(id)) });
           },
           ground: (x, z) => (holder.state?.field ? sampleHeight(holder.state.field, x, z) : 0),
+          place: (at) => holder.state?.place(at) ?? null,
           clip: askClips,
         },
         String(params.journal ?? "").split("\n").map((l) => l.trim()).filter(Boolean),
@@ -177,7 +194,7 @@ export const STORY_NODE: NodeDefinition = {
         Boolean(params.titleScreen ?? true),
         params.language === "fr" ? "fr" : "en",
       );
-      holder.state = { id: ctx.nodeId, clock, text, program, runtime, name, field, keys: {}, clicks: clickCount(), sounding: false, session: ctx.sessionId ?? "", unheard: [], view: { matrix: new THREE.Matrix4(), fov: 50 } };
+      holder.state = { id: ctx.nodeId, clock, text, program, runtime, name, field, keys: {}, clicks: clickCount(), sounding: false, place: () => null, session: ctx.sessionId ?? "", unheard: [], view: { matrix: new THREE.Matrix4(), fov: 50 } };
       return holder.state;
     };
     if (!s || s.text !== text || s.name !== name) {
@@ -193,13 +210,16 @@ export const STORY_NODE: NodeDefinition = {
       storyCache.set(ctx.nodeId, s);
     }
     s.field = field;
+    s.place = (at) => wiredPlace(inputs[PLACE + at], field);
     s.sounding = ctx.isPlaying === true;
     s.session = ctx.sessionId ?? "";
     publishStory(name, s.runtime, ctx.sessionId ?? "");
     const rt = s.runtime;
-    const { ins, outs } = s.program;
+    const { ins, outs, wiredPlaces } = s.program;
     const orphans = [
       ...[...(ctx.connectedInputs ?? [])].filter((id) => id.startsWith(IN) && !ins.some((p) => IN + p.name === id)).map((id) => `a wire goes to "${id.slice(IN.length)}": the script has no such "in"`),
+      ...[...(ctx.connectedInputs ?? [])].filter((id) => id.startsWith(PLACE) && !wiredPlaces.includes(id.slice(PLACE.length))).map((id) => `a wire goes to "@${id.slice(PLACE.length)}": the script has no "place ${id.slice(PLACE.length)}" without coordinates`),
+      ...wiredPlaces.filter((p) => !ctx.connectedInputs?.has(PLACE + p)).map((p) => `nothing says where "${p}" is: wire an object to @${p}, or write its x and z`),
       ...[...(ctx.connectedOutputs ?? [])].filter((id) => id.startsWith(OUT) && !outs.some((p) => OUT + p.name === id)).map((id) => `a wire leaves from "${id.slice(OUT.length)}": the script has no such "out"`),
     ];
     const graph = liveGraph()?.graph;
@@ -254,7 +274,7 @@ export const STORY_NODE: NodeDefinition = {
     }
 
     // Where the objective is on screen, or which edge of it to point at.
-    const place = rt.objectivePlace;
+    const place = rt.objectivePlace?.wire ? s.place(rt.objectivePlace.wire) : rt.objectivePlace;
     const objective = place ? new THREE.Vector3(place.x, standHeight(field, place.x, place.z) + 1.6 + place.up, place.z) : null;
     rt.hud.marker = null;
     const left = rt.markerUntil - (ctx.time ?? 0);

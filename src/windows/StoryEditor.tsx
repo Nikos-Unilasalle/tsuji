@@ -135,18 +135,23 @@ export function StoryEditor({ text, onChange, onClose, onPlayFrom }: StoryEditor
                   </div>
                 ))}
                 <h3>Places</h3>
-                <p>Spots with a name, for objectives and for moving the player.</p>
-                <div className="story-table" style={{ gridTemplateColumns: "1fr 90px 90px auto" }}>
+                <p>Spots with a name, for objectives and for moving the player. Wired to an object, a place is where that object is, and follows it: its socket is on the left of the node.</p>
+                <div className="story-table" style={{ gridTemplateColumns: "1fr 130px 90px 90px auto" }}>
                   {doc.places.map((p, i) => {
                     const set = (patch: Partial<typeof p>) => write({ places: doc.places.map((q, k) => (k === i ? { ...q, ...patch } : q)) });
                     return [
                       <input key={`n${i}`} className="param-text-input" value={p.name} onChange={(e) => set({ name: e.target.value.replace(/\s+/g, "_") })} />,
-                      <DragNumberInput key={`x${i}`} step={0.5} value={p.x} onChange={(x) => set({ x })} />, <DragNumberInput key={`z${i}`} step={0.5} value={p.z} onChange={(z) => set({ z })} />,
+                      <select key={`w${i}`} className="param-text-input" value={p.wired ? "wire" : "xz"} onChange={(e) => set({ wired: e.target.value === "wire" })}>
+                        <option value="wire">Wired object</option>
+                        <option value="xz">X and Z</option>
+                      </select>,
+                      p.wired ? <span key={`x${i}`} /> : <DragNumberInput key={`x${i}`} step={0.5} value={p.x} onChange={(x) => set({ x })} />,
+                      p.wired ? <span key={`z${i}`} /> : <DragNumberInput key={`z${i}`} step={0.5} value={p.z} onChange={(z) => set({ z })} />,
                       <button key={`d${i}`} type="button" onClick={() => write({ places: doc.places.filter((_, k) => k !== i) })}>Delete</button>,
                     ];
                   })}
                 </div>
-                <button type="button" style={{ marginTop: 6 }} onClick={() => write({ places: [...doc.places, { name: `place_${doc.places.length + 1}`, x: 0, z: 0, up: 0 }] })}>+ Add place</button>
+                <button type="button" style={{ marginTop: 6 }} onClick={() => write({ places: [...doc.places, { name: `place_${doc.places.length + 1}`, x: 0, z: 0, up: 0, wired: true }] })}>+ Add place</button>
                 <h3>Variables</h3>
                 <p>What the story remembers, and what it starts as.</p>
                 <div className="story-table" style={{ gridTemplateColumns: "1fr 1fr auto" }}>

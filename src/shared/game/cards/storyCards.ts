@@ -155,7 +155,8 @@ export interface StoryDoc {
   /** What wires bring and take away, places and variables: what comes before the first scene. */
   ins: { name: string; value: string }[];
   outs: { name: string; value: string }[];
-  places: { name: string; x: number; z: number; up: number }[];
+  /** `wired`: no coordinates, an object's wire says where. */
+  places: { name: string; x: number; z: number; up: number; wired?: boolean }[];
   vars: { name: string; value: string }[];
   /** Comments of the header, kept as they are. */
   notes: string[];
@@ -182,9 +183,11 @@ export function readStoryDoc(text: string): StoryDoc {
       continue;
     }
     const place = line.match(/^place\s+(\S+)\s+(-?[\d.]+)\s+(-?[\d.]+)(?:\s+(-?[\d.]+))?/);
+    const wired = line.match(/^place\s+(\S+)$/);
     const variable = line.match(/^var\s+(\S+)\s*(.*)$/);
     const port = line.match(/^(in|out)\s+(\S+)\s*(.*)$/);
     if (place) doc.places.push({ name: place[1], x: Number(place[2]), z: Number(place[3]), up: Number(place[4]) || 0 });
+    else if (wired) doc.places.push({ name: wired[1], x: 0, z: 0, up: 0, wired: true });
     else if (port) (port[1] === "in" ? doc.ins : doc.outs).push({ name: port[2], value: port[3] });
     else if (variable) doc.vars.push({ name: variable[1], value: variable[2] || "0" });
     else if (line) doc.notes.push(line);
@@ -198,7 +201,7 @@ export function writeStoryDoc(doc: StoryDoc): string {
     ...doc.notes,
     ...doc.ins.map((p) => `in ${p.name} ${p.value}`.trim()),
     ...doc.outs.map((p) => `out ${p.name} ${p.value || "0"}`),
-    ...doc.places.map((p) => `place ${p.name} ${str(p.x)} ${str(p.z)}${p.up ? ` ${str(p.up)}` : ""}`),
+    ...doc.places.map((p) => p.wired ? `place ${p.name}` : `place ${p.name} ${str(p.x)} ${str(p.z)}${p.up ? ` ${str(p.up)}` : ""}`),
     ...doc.vars.map((v) => `var ${v.name} ${v.value}`),
   ].join("\n");
   const scenes = doc.scenes.map((s) => [`== ${s.name}${s.repeat ? " [repeat]" : ""}${s.side ? " [side]" : ""}`, s.when ? `when ${s.when}` : "", s.body].filter(Boolean).join("\n"));

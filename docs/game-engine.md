@@ -462,6 +462,7 @@ tween open 1 1.8
 - Un `in` se lit comme une variable et ne s'écrit pas. Une impulsion d'une seule image est entendue.
 - Un `out` est une variable que l'on peut brancher : une lampe, une porte, un son. Les `var` restent internes.
 - Un texte entre guillemets (`out mood "calm"`) donne une prise de texte.
+- Un lieu sans coordonnées (`place puits`) est une prise, *@puits* : y relier un objet, un Empty, une position ou une matrice. Le lieu est au milieu de ce que l'objet montre, et le suit s'il bouge : repère de l'objectif et `teleport @puits` compris. Dans l'éditeur : *Places* → *Wired object*. Avec des coordonnées (`place puits 0 -8`), il reste fixe et n'a pas de prise.
 - Si l'on renomme ou retire une ligne déjà branchée, la prise reste, marquée *not in the script*, et le node le signale.
 - Les boucles sont permises (joueur → zone → Story → porte → joueur) : un fil de la boucle a une image de retard.
 

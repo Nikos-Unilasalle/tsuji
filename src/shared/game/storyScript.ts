@@ -25,6 +25,8 @@ export interface StoryPlace {
   z: number;
   /** Height above the ground. */
   up: number;
+  /** "place well" alone: it is wherever the object wired to this name is, asked again each time. */
+  wire?: string;
 }
 
 /** A socket of the Story node, declared in the script's header. */
@@ -38,6 +40,8 @@ export interface StoryProgram {
   ins: StoryPort[];
   /** "out name 0": a variable a wire can take away. */
   outs: StoryPort[];
+  /** "place name", with no coordinates: the places a wire gives. */
+  wiredPlaces: string[];
   beats: Map<string, StoryBeat>;
   order: StoryBeat[];
   places: Map<string, StoryPlace>;
@@ -56,16 +60,21 @@ const ASSIGNMENTS = new Set(["set", "add"]);
 const WRITES = new Set(["set", "add", "tween", "rate"]);
 const PORT = /^(in|out)\s+([\p{L}_][\p{L}\p{N}_]*)(?:\s+(.*))?$/u;
 
-const portsCache = new Map<string, { ins: StoryPort[]; outs: StoryPort[] }>();
+const WIRED_PLACE = /^place\s+([\p{L}_][\p{L}\p{N}_-]*)$/iu;
+
+type StoryPorts = Pick<StoryProgram, "ins" | "outs" | "wiredPlaces">;
+const portsCache = new Map<string, StoryPorts>();
 
 /** The sockets a script asks for, without reading the rest of it: asked every frame, for every wire. */
-export function storyPorts(source: string): { ins: StoryPort[]; outs: StoryPort[] } {
+export function storyPorts(source: string): StoryPorts {
   let known = portsCache.get(source);
   if (!known) {
-    known = { ins: [], outs: [] };
+    known = { ins: [], outs: [], wiredPlaces: [] };
     for (const raw of source.split("\n")) {
       const line = raw.trim();
       if (line.startsWith("==")) break;
+      const place = line.match(WIRED_PLACE)?.[1];
+      if (place && !known.wiredPlaces.includes(place)) known.wiredPlaces.push(place);
       const m = line.match(PORT);
       const list = m?.[1] === "in" ? known.ins : known.outs;
       if (m && !list.some((p) => p.name === m[2])) list.push({ name: m[2], type: m[3]?.startsWith('"') ? "text" : "value" });
@@ -110,7 +119,9 @@ export function parseStory(source: string): StoryProgram {
     if (!beat) {
       if (name === "place") {
         const [id, x, z, up] = text.split(/\s+/);
-        if (!id || !Number.isFinite(Number(x)) || !Number.isFinite(Number(z))) program.errors.push(`line ${at}: place needs a name, x and z`);
+        const wire = line.match(WIRED_PLACE)?.[1];
+        if (wire) program.places.set(wire, { x: 0, z: 0, up: 0, wire });
+        else if (!id || !Number.isFinite(Number(x)) || !Number.isFinite(Number(z))) program.errors.push(`line ${at}: place needs a name alone, to wire an object to it, or a name, x and z`);
         else program.places.set(id, { x: Number(x), z: Number(z), up: Number(up) || 0 });
       } else if (name === "var") {
         const cut = text.search(/\s/);

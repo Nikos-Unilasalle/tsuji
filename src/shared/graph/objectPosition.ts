@@ -64,3 +64,33 @@ export function objectWorldPosition(object: THREE.Object3D): THREE.Vector3 {
 
   return new THREE.Vector3().setFromMatrixPosition(world);
 }
+
+/**
+ * The middle of everything an object shows, and how low it reaches: where a
+ * person would say it is. A gate merged from two posts is between them, not at
+ * the first one. What shows nothing (an Empty, a light) is at its own pose.
+ */
+export function objectMiddle(object: THREE.Object3D): { at: THREE.Vector3; bottom: number } {
+  const box = new THREE.Box3();
+  if (!object.userData.isEmpty) {
+    object.updateWorldMatrix(true, true);
+    const part = new THREE.Box3();
+    const visit = (child: THREE.Object3D) => {
+      if (child.userData.isHelper) return;
+      const { geometry } = child as THREE.Mesh;
+      if (geometry instanceof THREE.BufferGeometry) {
+        // Copies and skinned bodies reach further than the shape they are made of.
+        const own = child instanceof THREE.InstancedMesh || child instanceof THREE.SkinnedMesh ? child : geometry;
+        if (!own.boundingBox) own.computeBoundingBox();
+        if (own.boundingBox && !own.boundingBox.isEmpty()) box.union(part.copy(own.boundingBox).applyMatrix4(child.matrixWorld));
+      }
+      child.children.forEach(visit);
+    };
+    visit(object);
+  }
+  if (box.isEmpty()) {
+    const at = objectWorldPosition(object);
+    return { at, bottom: at.y };
+  }
+  return { at: box.getCenter(new THREE.Vector3()), bottom: box.min.y };
+}
